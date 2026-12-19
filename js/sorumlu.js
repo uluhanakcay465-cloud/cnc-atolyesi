@@ -231,7 +231,7 @@ function sorumluPazarlik(sr, t) {
 function sorumluSiparis(sr) {
   const bosMakine = S.makineler.filter(makineMusait).length;
   const bekleyen = S.siparisler.aktif.filter(o => !o.makineId).length;
-  if (bekleyen >= bosMakine || S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= AYAR.maxAktifSiparis) return;
+  if (bekleyen >= bosMakine || S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) return;
   const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t));
 
   // Tecrübesiz sorumlu arada kurala uymayan iş alır
@@ -271,10 +271,10 @@ function sorumluKabul(sr, t, kotu) {
 // Boş makineye iş ata ve programı başlat
 function sorumluIsAta(sr) {
   const musait = S.makineler.filter(makineMusait);
-  const isler = S.siparisler.aktif.filter(o => !o.makineId && (!o.kopru || musait.some(m => makineDef(m).kopru))).sort((a, b) => a.sonGun - b.sonGun);
+  const isler = S.siparisler.aktif.filter(o => !o.makineId && musait.some(m => makineUygunIs(m, o))).sort((a, b) => a.sonGun - b.sonGun);
   if (!musait.length || !isler.length) return;
   const o = isler[0];
-  if (o.kopru) musait.splice(0, musait.length, ...musait.filter(m => makineDef(m).kopru));
+  musait.splice(0, musait.length, ...musait.filter(m => makineUygunIs(m, o)));
   // Programı kim yazacak?
   let yazici = null;
   if (camciBos()) yazici = S.camci;
@@ -284,7 +284,9 @@ function sorumluIsAta(sr) {
     if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', true); }
     return;
   }
-  musait.sort((a, b) => makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz);
+  // Gereğinden yetenekli tezgâh (3+2 / 5 eksen) sıradan işe en son verilir; önce en hızlı uygun tezgâh
+  const fazla = m => Math.max(0, (makineDef(m).eksenSeviye || 0) - (o.eksenGerek || 0));
+  musait.sort((a, b) => (fazla(a) - fazla(b)) || (makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz));
   let m = musait[0];
   if (sansli(sorumluHata(sr))) {                           // yanlış planlama: iş yavaş makineye gider, kurulum zaman kaybettirir
     m = musait[musait.length - 1];

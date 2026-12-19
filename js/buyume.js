@@ -94,8 +94,8 @@ function buyumeOnayBilgi(yol) {
 function sanayiTasin() {
   if (S.para < SANAYI_TASINMA_UCRET) { toast('Taşınma için ' + tl(SANAYI_TASINMA_UCRET) + ' lazım.', 'uyari'); return false; }
   paraEkle(-SANAYI_TASINMA_UCRET);
-  S.sanayi = { tasinmaBitis: S.gun + SANAYI_TASINMA_GUN, trafo: 0, kompresor: false, vinc: false };
-  while (S.yerler.length < SANAYI_MAX_YER) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
+  S.sanayi = { tasinmaBitis: S.gun + SANAYI_TASINMA_GUN, trafo: 0, kompresor: false, vinc: false, kademe: 0, bolumler: {} };
+  while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
   bildir('Sanayi Sitesi\'ne taşınıyoruz: ' + SANAYI_TASINMA_GUN + ' gün üretim durur. Yeni atölyede 8 makine yeri var.', 'iyi');
   if (S.proje) bildir('Dikkat: devam eden ' + S.proje.parca + ' projesi taşınma yüzünden gecikebilir.', 'uyari');
   adaylariYenile();
@@ -107,6 +107,7 @@ function kwKullanim() {
   let t = 0;
   for (const m of S.makineler) t += makineDef(m).kw || 0;
   for (const y of S.yerler) if (y.gelen) t += MAKINELER[y.gelen.tip].kw || 0;
+  if (S.sanayi) for (const id in TESIS_BOLUMLERI) if (bolumVar(id)) t += TESIS_BOLUMLERI[id].kw || 0;   // iklimlendirme vb.
   return t;
 }
 const makineSayisiToplam = () => S.makineler.length + S.yerler.filter(y => y.gelen).length;
@@ -114,6 +115,7 @@ const makineSayisiToplam = () => S.makineler.length + S.yerler.filter(y => y.gel
 // Yeni makine kurulumunu engelleyen altyapı eksiği (yoksa null). Sadece Sanayi Sitesi'nde geçerli.
 function altyapiEngeli(d) {
   if (!S.sanayi) return null;
+  if (d.bolum && !bolumVar(d.bolum)) return d.ad + ' için ' + TESIS_BOLUMLERI[d.bolum].ad + ' kurulmalı. Mağaza > Altyapı.';
   if (d.vinc && !S.sanayi.vinc) return 'Köprülü tezgâh için tavan vinci şart. Mağaza > Altyapı.';
   if (kwKullanim() + (d.kw || 0) > kwKapasite()) return 'Elektrik kapasitesi yetmiyor (' + kwKullanim() + '+' + d.kw + ' > ' + kwKapasite() + ' kW). Trafoyu yükselt.';
   if (makineSayisiToplam() + 1 > SANAYI_KOMPRESOR_ESIK && !S.sanayi.kompresor) return SANAYI_KOMPRESOR_ESIK + '\'ten fazla makine için kompresör odası lazım. Mağaza > Altyapı.';
@@ -143,6 +145,43 @@ function altyapiAl(tur) {
   } else return;
   paraEkle(-ucret);
   bildir(mesaj + ' (' + tl(ucret) + ')', 'iyi');
+  kaydet();
+}
+
+// ---------------------------------------------------------------------
+// Sanayi Sitesi: kapasite kademeleri ve bölümler (hassas işleme bölümü; ileride tesviye/montaj/seri hattı)
+// ---------------------------------------------------------------------
+const bolumVar = id => !!(S && S.sanayi && S.sanayi.bolumler && S.sanayi.bolumler[id]);
+const sanayiKademe = () => (S && S.sanayi && S.sanayi.kademe) || 0;
+// Kiraya binen ek çarpan: kademe + kurulu bölümler
+function sanayiKiraEk() {
+  let c = SANAYI_KADEMELER[sanayiKademe()].kira;
+  for (const id in TESIS_BOLUMLERI) if (bolumVar(id)) c *= TESIS_BOLUMLERI[id].kira || 1;
+  return c;
+}
+function sanayiGenislet() {
+  const sy = S.sanayi;
+  if (!sy) return;
+  const sonraki = SANAYI_KADEMELER[sanayiKademe() + 1];
+  if (!sonraki) { toast('Sanayi Sitesi zaten tam kapasitede.', 'bilgi'); return; }
+  if (tasiniyor()) { toast('Taşınma bitmeden genişletilemez.', 'uyari'); return; }
+  if (S.para < sonraki.ucret) { toast('Yetersiz bakiye. ' + tl(sonraki.ucret) + ' lazım.', 'uyari'); return; }
+  paraEkle(-sonraki.ucret);
+  sy.kademe = sanayiKademe() + 1;
+  while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
+  bildir(sonraki.ad + ' kiralandı: artık ' + sonraki.yer + ' makine yeri var. Kira ' + tl(kira()) + '/ay oldu.', 'iyi');
+  kaydet();
+}
+function bolumKur(id) {
+  const b = TESIS_BOLUMLERI[id];
+  if (!S.sanayi || !b || !b.hazir || bolumVar(id)) return;
+  if (sanayiKademe() < (b.minKademe || 0)) { toast(b.ad + ' için önce ' + SANAYI_KADEMELER[b.minKademe].ad.toLowerCase() + ' kiralanmalı (ayrı alan).', 'uyari'); return; }
+  if (kwKullanim() + (b.kw || 0) > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor. Önce trafoyu yükselt.', 'uyari'); return; }
+  if (S.para < b.ucret) { toast('Yetersiz bakiye. ' + tl(b.ucret) + ' lazım.', 'uyari'); return; }
+  paraEkle(-b.ucret);
+  S.sanayi.bolumler = S.sanayi.bolumler || {};
+  S.sanayi.bolumler[id] = true;
+  bildir(b.ad + ' kuruldu (' + tl(b.ucret) + '). Kira ' + tl(kira()) + '/ay oldu.', 'iyi');
   kaydet();
 }
 

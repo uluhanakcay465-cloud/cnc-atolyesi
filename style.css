@@ -335,3 +335,20 @@ body { background: #191715; }
 .altyapi-satir b { color: var(--vurgu); font-size: 12px; } .altyapi-satir span { font-size: 11px; }
 /* Sanayi Sitesi: daha büyük ve aydınlık atölye */
 .zemin.sanayi { filter: brightness(1.22) saturate(.95); }
+
+/* Liste görünümü (Sanayi Sitesi) */
+.liste { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
+.lg { background: rgba(38,35,31,.92); border: 1.5px solid var(--kenar); border-radius: 12px; overflow: hidden; }
+.lg-baslik { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #2d2925; font-size: 13px; }
+.lg-baslik b { font-family: var(--baslik); }
+.lg-baslik span { color: var(--yazi2); font-size: 12px; }
+.lr { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--kenar); cursor: pointer; min-width: 0; }
+.lr.secili { background: rgba(245,184,61,.14); }
+.lr.bos, .lr.gelen { opacity: .7; }
+.ld { width: 10px; height: 10px; border-radius: 50%; background: #4a443d; flex: none; }
+.ld.iyi { background: #7BD88F; } .ld.kotu { background: #E0703A; } .ld.uyari { background: #F5B83D; } .ld.bekle { background: #7d756a; }
+.lr-ad { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lr-ad b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr-ad small { color: var(--yazi2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr-yuzde { width: 52px; flex: none; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; font-size: 12px; }
+.lr-yuzde .cubuk { width: 100%; }

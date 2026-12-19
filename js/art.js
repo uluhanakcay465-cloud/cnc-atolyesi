@@ -171,7 +171,7 @@ const ART = (() => {
   // Makine: üstten görünüş (eski = Anadolu VM-600 tarzı, modern = beyaz-gri)
   // ---------------------------------------------------------------
   function makine(o) {
-    const id = o.id, eski = o.gorsel !== 'modern' && o.gorsel !== 'kopru';
+    const id = o.id, eski = o.gorsel !== 'modern' && o.gorsel !== 'kopru' && o.gorsel !== 'hassas';
     const k = o.k;
     const calis = k === 'calisiyor';
     const kirmizi = k === 'ariza' || k === 'uc';
@@ -222,6 +222,7 @@ const ART = (() => {
       '<circle cx="147.500" cy="' + (kuleY + 4) + '" r="12" fill="url(#kg' + id + ')" opacity=".75"' + (kirmizi ? ' class="kule-yan" style="' + faz(.8) + '"' : '') + '/>' +
       '<rect x="140" y="0" width="15" height="29" rx="4" fill="#2a2a2a" stroke="#14110f"/>' + kule('#ff4d3d', kirmizi, 2) + kule('#ffc83d', !calis && !kirmizi, 10.5) + kule('#5be37d', calis, 19) +
       (o.gorsel === 'kopru' ? '<g stroke="#14110f" stroke-width="1.3"><rect x="9" y="20" width="6" height="76" fill="#f5b83d"/><rect x="111" y="20" width="6" height="76" fill="#f5b83d"/><rect x="9" y="52" width="108" height="9" rx="2" fill="#f5b83d"/><rect x="52" y="49" width="22" height="15" rx="2" fill="#e08a1e"/><circle cx="63" cy="56" r="3" fill="#2a2a2a"/></g>' : '') +
+      (o.gorsel === 'hassas' ? '<g stroke="#14110f" stroke-width="1.2"><rect x="13" y="26" width="102" height="4" fill="#2fb5a8"/><path d="M31 76q32-30 64 0" fill="none" stroke="#2fb5a8" stroke-width="3"/><circle cx="63" cy="74" r="4" fill="#9fe7df"/><rect x="84" y="28" width="26" height="7" rx="2" fill="#0d2230" stroke="#2fb5a8"/></g><text x="97" y="34" font-size="6" font-weight="700" fill="#2fb5a8" text-anchor="middle">' + (o.etiket || '5X') + '</text>' : '') +
       '</svg>';
   }
 

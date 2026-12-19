@@ -15,6 +15,11 @@ const dokumRolSeviye = xp => { let s = 1; for (let i = 2; i < DOKUM_SEVIYE_XP.le
 const dokumEkip = rol => S.dokum.ekip.filter(e => e.rol === rol);
 const dokumCalisan = rol => dokumEkip(rol).filter(e => !(e.rapor && S.gun < e.rapor));
 const dokumMaas = () => S.dokum ? S.dokum.ekip.reduce((t, e) => t + e.maas, 0) : 0;
+const dokumKurulu = id => (S.dokum.ekipman[id] || 0) > 0;
+const dokumHatSayisi = () => (S.dokum && dokumKurulu('ocak2')) ? 2 : 1;
+const dokumSiraMax = () => dokumHatSayisi() > 1 ? DOKUM_SIRA_BUYUK : 3;
+const dokumRolMax = rol => DOKUM_ROLLER[rol].max + (rol === 'dokumcu' && dokumKurulu('ocak2') ? DOKUM_HAT2_DOKUMCU : 0);
+const dokumEkipmanDef = id => DOKUM_EKIPMAN[id] || DOKUM_BUYUK_EKIPMAN[id];
 const dokumOcakKw = () => DOKUM_EKIPMAN.ocak.kw * (S.dokum.ekipman.ocak >= 2 ? DOKUM_OCAK_VERIM2 : 1);
 
 function dokumHazir() {
@@ -38,6 +43,7 @@ function dokumHataOrani() {
   const ma = dokumCalisan('macaci')[0];
   if (ma) h -= DOKUM_HATA_MACACI * (0.7 + 0.1 * dokumRolSeviye(ma.xp));
   for (const id in D.ekipman) if (D.ekipman[id] >= 2) h -= DOKUM_YUKSELT_HATA;
+  if (dokumKurulu('otokalip')) h -= DOKUM_OTOKALIP_HATA;
   return Math.max(DOKUM_HATA_MIN, h);
 }
 
@@ -65,10 +71,11 @@ function dokumKur() {
 }
 
 function dokumEkipmanAl(id) {
-  const D = S.dokum, e = DOKUM_EKIPMAN[id];
+  const D = S.dokum, e = dokumEkipmanDef(id);
   if (!D || !e) return;
-  const sev = D.ekipman[id];
-  if (sev >= 2) return;
+  const sev = D.ekipman[id] || 0;
+  if (sev >= (e.max || 2)) return;
+  if (e.once && !dokumKurulu(e.once)) { toast(e.ad + ' için önce ' + dokumEkipmanDef(e.once).ad.toLowerCase() + ' kurulmalı.', 'uyari'); return; }
   const ucret = sev === 0 ? e.ucret : Math.round(e.ucret * DOKUM_YUKSELT_ORAN / 100) * 100;
   if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
   paraEkle(-ucret);
@@ -103,7 +110,7 @@ function dokumAdayYenile() {
 function dokumIseAl(rol, id) {
   const D = S.dokum, a = (D.adaylar[rol] || []).find(x => x.id === id);
   if (!a) return;
-  if (dokumEkip(rol).length >= DOKUM_ROLLER[rol].max) { toast(DOKUM_ROLLER[rol].ad + ' kadrosu dolu.', 'uyari'); return; }
+  if (dokumEkip(rol).length >= dokumRolMax(rol)) { toast(DOKUM_ROLLER[rol].ad + ' kadrosu dolu.', 'uyari'); return; }
   D.adaylar[rol] = D.adaylar[rol].filter(x => x.id !== id);
   D.ekip.push({ id: a.id, ad: a.ad, rol, maas: a.maas, xp: DOKUM_SEVIYE_XP[a.seviye], rapor: 0, sv: a.seviye });
   bildir(DOKUM_ROLLER[rol].ad + ' ' + a.ad + ' işe alındı. Maaşı ' + tl(a.maas) + '.', 'iyi');
@@ -125,18 +132,21 @@ function dokumTeklifUret() {
   const key = sec(Object.keys(DOKUM_MALZEME)), mal = DOKUM_MALZEME[key];
   const birim = Math.round(rastgele(mal.fiyat[0], mal.fiyat[1]) * sehir().fiyatCarpan);
   const musteri = sec(DOKUM_MUSTERILER);
-  let adet = rastgeleTam(mal.adet[0], mal.adet[1]), sure = rastgeleTam(mal.gun[0], mal.gun[1]);
-  const t = { id: yeniId(), tur: 'dis', musteri, malzeme: key, adet, birim, geldi: S.gun };
+  const buyuk = dokumHatSayisi() > 1;
+  let adet = Math.round(rastgeleTam(mal.adet[0], mal.adet[1]) * (buyuk ? DOKUM_BUYUK_ADET : 1)), sure = rastgeleTam(mal.gun[0], mal.gun[1]);
+  const t = { id: yeniId(), tur: 'dis', musteri, malzeme: key, adet, birim: Math.round(birim * (buyuk ? DOKUM_BUYUK_PRIM : 1)), geldi: S.gun, buyuk };
+  if (buyuk) sure = Math.ceil(sure * 1.35);
   if (sansli(0.4)) {                                             // döküm + işleme paketi
     const adaylar = PARCALAR.filter(p => p.malzeme === mal.ham && !p.sertifika);
     if (adaylar.length) {
       const p = sec(adaylar);
-      adet = Math.min(adet, Math.max(p.adet[0], Math.round((p.adet[0] + p.adet[1]) / 2)));
+      adet = Math.min(adet, Math.max(p.adet[0], Math.round((p.adet[0] + p.adet[1]) / 2 * (buyuk ? 1.6 : 1))));
       const cnc = Math.round(p.fiyat * GENEL_FIYAT_CARPANI * sehir().fiyatCarpan);
       const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);
       Object.assign(t, { tur: 'paket', adet, parca: p.ad, kategori: p.kategori, cycle: p.cycle, prog: p.prog, cncBirim: cnc,
         musteri: sec(sehir().musteriler[p.kategori] || p.musteriler) });
       sure = Math.ceil(adet / (DOKUM_TEMEL_HIZ * mal.hiz * 10 * 0.5)) + Math.ceil(makGun * 1.8) + 4;
+      if (buyuk) sure = Math.ceil(sure * 1.2);
     }
   }
   t.sure = sure;
@@ -147,7 +157,8 @@ function dokumTeklifUret() {
 function dokumTeklifYenile(ilk) {
   const D = S.dokum;
   D.teklif = D.teklif.filter(t => t.geldi + DOKUM_TEKLIF_OMRU >= S.gun);
-  const hedef = rastgeleTam(DOKUM_TEKLIF_SAYISI[0], DOKUM_TEKLIF_SAYISI[1]);
+  const ts = dokumHatSayisi() > 1 ? DOKUM_TEKLIF_SAYISI_BUYUK : DOKUM_TEKLIF_SAYISI;
+  const hedef = rastgeleTam(ts[0], ts[1]);
   while (D.teklif.length < hedef) D.teklif.push(dokumTeklifUret());
 }
 
@@ -155,18 +166,24 @@ function dokumTeklifYenile(ilk) {
 function dokumTeklifKar(t) {
   const mal = DOKUM_MALZEME[t.malzeme], h = dokumHataOrani();
   const deneme = t.adet / (1 - h);
-  const saat = deneme / (DOKUM_TEMEL_HIZ * mal.hiz * dokumCrewHiz());
-  const elek = saat * (dokumOcakKw() + DOKUM_YARDIMCI_KW) * DOKUM_ELEKTRIK * 1.25;
+  const saat = deneme / (DOKUM_TEMEL_HIZ * mal.hiz * Math.max(0.5, dokumHatHiz(0)));
+  const elek = saat * (dokumOcakKw() + DOKUM_YARDIMCI_KW + (dokumKurulu('otokalip') ? DOKUM_BUYUK_EKIPMAN.otokalip.kw : 0)) * DOKUM_ELEKTRIK * 1.25;
   const malz = deneme * mal.mat * (1 - h * DOKUM_HURDA_GERI);
   const cnc = t.tur === 'paket' ? t.adet * 0.0 : 0;
   return (t.fiyat - malz - elek - cnc) / t.fiyat * 100;
 }
 
-function dokumCrewHiz() { const n = Math.min(2, dokumCalisan('dokumcu').length); return n >= 2 ? 1.7 : n === 1 ? 1 : 0; }
+function dokumCrewHiz(n) { n = Math.min(2, n === undefined ? dokumCalisan('dokumcu').length : n); return n >= 2 ? 1.7 : n === 1 ? 1 : 0; }
+// Hat başına hız: dökümcüler hatlara bölünür; otomatik kalıp hızı artırır
+function dokumHatHiz(i) {
+  const L = dokumHatSayisi(), n = dokumCalisan('dokumcu').length;
+  const k = Math.floor(n / L) + (i < n % L ? 1 : 0);
+  return dokumCrewHiz(k) * (dokumKurulu('otokalip') ? DOKUM_OTOKALIP_HIZ : 1);
+}
 
 function dokumIsEkle(is) {
   const D = S.dokum;
-  if (D.isler.length >= 3) { toast('Döküm sırası dolu (3 iş).', 'uyari'); return false; }
+  if (D.isler.length >= dokumSiraMax()) { toast('Döküm sırası dolu (' + dokumSiraMax() + ' iş).', 'uyari'); return false; }
   D.isler.push(Object.assign({ yapilan: 0, hurda: 0, baslangic: S.gun, bosluk: 0, catlak: 0, eksik: 0 }, is));
   return true;
 }
@@ -252,15 +269,19 @@ function dokumElektrikHarca(kw) {
 function dokumSaat() {
   const D = S.dokum;
   if (!D) return;
-  const is = D.isler[0];
-  if (!is) return;
+  if (!D.isler.length) return;
   if (!dokumHazir().ok) return;
-  const mal = DOKUM_MALZEME[is.malzeme];
-  // Elektrik: ocak yandıkça fatura artar
-  dokumElektrikHarca(dokumOcakKw() + DOKUM_YARDIMCI_KW);
+  D.oranlar = D.oranlar || [D.oran || 0, 0];
+  const hatlar = dokumHatSayisi();
+  const aktif = D.isler.slice(0, hatlar).map((is, i) => ({ is, i, hiz: dokumHatHiz(i) })).filter(x => x.hiz > 0);
+  if (!aktif.length) return;
+  // Elektrik: yanan her ocak için fatura saatlik işler
+  let kw = DOKUM_YARDIMCI_KW + (dokumKurulu('otokalip') ? DOKUM_BUYUK_EKIPMAN.otokalip.kw : 0);
+  for (let k = 0; k < aktif.length; k++) kw += k === 0 ? dokumOcakKw() : DOKUM_BUYUK_EKIPMAN.ocak2.kw;
+  dokumElektrikHarca(kw);
   // İş güvenliği
   const g = DOKUM_GUVENLIK[D.guvenlik];
-  if (sansli(DOKUM_KAZA_SAAT * g.risk)) {
+  if (sansli(DOKUM_KAZA_SAAT * g.risk * (aktif.length > 1 ? DOKUM_KAZA_HAT2 : 1))) {
     const kisi = sec(D.ekip);
     const gun = rastgeleTam(DOKUM_KAZA_RAPOR[0], DOKUM_KAZA_RAPOR[1]);
     kisi.rapor = S.gun + 1 + gun;
@@ -274,22 +295,27 @@ function dokumSaat() {
     bildir('Dökümhanede yangın çıktı! Ocak ' + DOKUM_YANGIN_GUN + ' gün devre dışı, onarım ' + tl(DOKUM_YANGIN_ONARIM) + '. Yangın sistemi şart.', 'kotu');
     return;
   }
-  // Üretim
-  D.oran += DOKUM_TEMEL_HIZ * mal.hiz * dokumCrewHiz();
+  // Üretim (her hat kendi işini döker)
   const hata = dokumHataOrani();
-  while (D.oran >= 1 && is.yapilan < is.adet) {
-    D.oran -= 1;
-    paraEkle(-mal.mat); D.stat.malzeme += mal.mat; D.stat.adet++;
-    if (sansli(hata)) {
-      is.hurda++; D.stat.hurda++;
-      const r = Math.random(), tur = r < DOKUM_HATA_DAGILIM.bosluk ? 'bosluk' : r < DOKUM_HATA_DAGILIM.bosluk + DOKUM_HATA_DAGILIM.catlak ? 'catlak' : 'eksik';
-      is[tur]++; D.stat[tur]++;
-      paraEkle(Math.round(mal.mat * DOKUM_HURDA_GERI));        // hurda yeniden eritilir
-    } else is.yapilan++;
+  for (const x of aktif) {
+    const is = x.is, mal = DOKUM_MALZEME[is.malzeme];
+    D.oranlar[x.i] += DOKUM_TEMEL_HIZ * mal.hiz * x.hiz;
+    while (D.oranlar[x.i] >= 1 && is.yapilan < is.adet) {
+      D.oranlar[x.i] -= 1;
+      paraEkle(-mal.mat); D.stat.malzeme += mal.mat; D.stat.adet++;
+      if (sansli(hata)) {
+        is.hurda++; D.stat.hurda++;
+        const r = Math.random(), tur = r < DOKUM_HATA_DAGILIM.bosluk ? 'bosluk' : r < DOKUM_HATA_DAGILIM.bosluk + DOKUM_HATA_DAGILIM.catlak ? 'catlak' : 'eksik';
+        is[tur]++; D.stat[tur]++;
+        paraEkle(Math.round(mal.mat * DOKUM_HURDA_GERI));        // hurda yeniden eritilir
+      } else is.yapilan++;
+    }
   }
   // Tecrübe
   for (const e of D.ekip) if (!(e.rapor && S.gun < e.rapor)) e.xp += (e.rol === 'usta' || e.rol === 'dokumcu') ? 1 : 0.5;
-  if (is.yapilan >= is.adet) { D.oran = 0; dokumIsBitir(is); }
+  // Biten işler (bitince hattın kesri sıfırlanır)
+  for (const x of aktif) if (x.is.yapilan >= x.is.adet) { D.oranlar[x.i] = 0; dokumIsBitir(x.is); }
+  D.oran = D.oranlar[0];
 }
 
 function dokumGunluk() {
@@ -313,7 +339,7 @@ function dokumGunluk() {
 function sorumluDokum(sr) {
   const D = S.dokum;
   if (!D || !S.kurallar.dokumSorumlu || !dokumHazir().ok) return;
-  if (D.isler.length < 2) {
+  if (D.isler.length < dokumHatSayisi() + 1) {
     const uyan = D.teklif.filter(t => dokumTeklifKar(t) >= S.kurallar.minKar).sort((a, b) => dokumTeklifKar(b) - dokumTeklifKar(a));
     if (uyan.length) {
       const t = uyan[0];
@@ -335,24 +361,25 @@ function sorumluDokum(sr) {
 function dokumSayfa() {
   const D = S.dokum, h = dokumHazir();
   const hata = dokumHataOrani();
-  const ekipmanlar = Object.entries(DOKUM_EKIPMAN).map(([id, e]) => {
-    const sev = D.ekipman[id], ucret = sev === 0 ? e.ucret : Math.round(e.ucret * DOKUM_YUKSELT_ORAN / 100) * 100;
-    return '<div class="kart"><div class="kart-ust"><div><h3>' + e.ad + '</h3><div class="alt">' + e.aciklama + '</div></div><span class="et ' + (sev ? 'iyi' : 'uyari') + '">' + (sev === 0 ? 'Yok' : sev === 1 ? 'Standart' : 'Kaliteli') + '</span></div>' +
-      '<div class="butonlar"><button class="btn ' + (sev >= 2 ? 'pasif' : 'birincil') + '" data-act="dokumekip" data-id="' + id + '">' + (sev === 0 ? 'Kur · ' + tl(ucret) : sev === 1 ? 'Kaliteliye yükselt · ' + tl(ucret) : 'En iyisi kurulu') + '</button></div></div>';
+  const ekipmanlar = Object.entries(Object.assign({}, DOKUM_EKIPMAN, DOKUM_BUYUK_EKIPMAN)).map(([id, e]) => {
+    const sev = D.ekipman[id] || 0, maxSev = e.max || 2, ucret = sev === 0 ? e.ucret : Math.round(e.ucret * DOKUM_YUKSELT_ORAN / 100) * 100;
+    const kilit = e.once && !dokumKurulu(e.once);
+    return '<div class="kart"><div class="kart-ust"><div><h3>' + e.ad + '</h3><div class="alt">' + e.aciklama + '</div></div><span class="et ' + (sev ? 'iyi' : e.max ? '' : 'uyari') + '">' + (sev === 0 ? (e.max ? 'Büyütme' : 'Yok') : maxSev === 1 ? 'Kurulu' : sev === 1 ? 'Standart' : 'Kaliteli') + '</span></div>' +
+      '<div class="butonlar"><button class="btn ' + (sev >= maxSev || kilit ? 'pasif' : 'birincil') + '" data-act="dokumekip" data-id="' + id + '">' + (kilit ? 'Önce ' + dokumEkipmanDef(e.once).ad.toLowerCase() : sev >= maxSev ? 'Kurulu' : sev === 0 ? 'Kur · ' + tl(ucret) : 'Kaliteliye yükselt · ' + tl(ucret)) + '</button></div></div>';
   }).join('');
   const roller = Object.entries(DOKUM_ROLLER).map(([rol, r]) => {
     const kadro = dokumEkip(rol);
     const uyeler = kadro.map(e => '<div class="satir" style="flex-wrap:wrap"><span>' + e.ad + ' · seviye ' + dokumRolSeviye(e.xp) + (e.rapor && S.gun < e.rapor ? ' · raporlu' : '') + '</span><b>' + tl(e.maas) + '/ay</b>' +
       '<button class="btn kucuk" style="flex:1 1 100%" data-act="dokumcikar" data-id="' + e.id + '">İşten çıkar</button></div>').join('');
-    const adaylar = kadro.length < r.max ? (D.adaylar[rol] || []).map(a => '<button class="secenek" data-act="dokumise" data-rol="' + rol + '" data-id="' + a.id + '"><div><b>' + a.ad + '</b><small>Seviye ' + a.seviye + ' · ' + tl(a.maas) + '/ay</small></div><b>İşe al</b></button>').join('') : '';
-    return '<div class="kart"><div class="kart-ust"><h3>' + r.ad + '</h3><span class="et ' + (kadro.length ? 'iyi' : r.zorunlu ? 'uyari' : '') + '">' + kadro.length + '/' + r.max + (r.zorunlu ? ' · şart' : '') + '</span></div>' + uyeler + adaylar + '</div>';
+    const adaylar = kadro.length < dokumRolMax(rol) ?  (D.adaylar[rol] || []).map(a => '<button class="secenek" data-act="dokumise" data-rol="' + rol + '" data-id="' + a.id + '"><div><b>' + a.ad + '</b><small>Seviye ' + a.seviye + ' · ' + tl(a.maas) + '/ay</small></div><b>İşe al</b></button>').join('') : '';
+    return '<div class="kart"><div class="kart-ust"><h3>' + r.ad + '</h3><span class="et ' + (kadro.length ? 'iyi' : r.zorunlu ? 'uyari' : '') + '">' + kadro.length + '/' + dokumRolMax(rol) + (r.zorunlu ? ' · şart' : '') + '</span></div>' + uyeler + adaylar + '</div>';
   }).join('');
   const g = DOKUM_GUVENLIK[D.guvenlik], gs = DOKUM_GUVENLIK[D.guvenlik + 1];
   const isler = D.isler.map((is, i) => {
     const kalan = is.sonGun - S.gun, yuzde = Math.min(100, Math.round(is.yapilan / is.adet * 100));
     return '<div class="kart ' + (i === 0 ? 'vurgulu' : '') + '"><div class="kart-ust"><div><h3>' + (is.tur === 'ic' ? 'Kendi ham parçan' : is.musteri) + '</h3><div class="alt">' + DOKUM_MALZEME[is.malzeme].ad + ' · ' + is.yapilan + '/' + is.adet + ' adet' + (is.tur === 'paket' ? ' · döküm + işleme' : '') + '</div></div><div class="fiyat">' + (is.fiyat ? tl(is.fiyat) : 'Stok') + '</div></div>' +
       '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
-      '<div class="etiketler">' + (i === 0 ? '<span class="et sari">Dökülüyor</span>' : '<span class="et">Sırada</span>') + (is.tur !== 'ic' ? '<span class="et ' + (kalan < 0 ? 'uyari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan + ' gün kaldı') + '</span>' : '') +
+      '<div class="etiketler">' + (i < dokumHatSayisi() ? '<span class="et sari">' + (i < dokumHatSayisi() ? 'Dökülüyor' + (dokumHatSayisi() > 1 ? ' · hat ' + (i + 1) : '') : 'Sırada') + '</span>' : '<span class="et">Sırada</span>') + (is.tur !== 'ic' ? '<span class="et ' + (kalan < 0 ? 'uyari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan + ' gün kaldı') + '</span>' : '') +
       (is.hurda ? '<span class="et uyari">' + is.hurda + ' hatalı (boşluk ' + is.bosluk + ', çatlak ' + is.catlak + ', eksik ' + is.eksik + ')</span>' : '') + '</div>' +
       (is.tur === 'ic' || !is.yapilan ? '<div class="butonlar"><button class="btn kucuk" data-act="dokumiptal" data-id="' + is.id + '">Sıradan çıkar</button></div>' : '') + '</div>';
   }).join('') || '<div class="bos-mesaj">Döküm sırası boş. Aşağıdan iş al.</div>';

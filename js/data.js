@@ -285,6 +285,30 @@ const MAKINELER = {
     bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 1200, onarimUcret: 3600,
     yukseltUcret: 9000, maxYukselt: 2,
     satin: { yeni: { fiyat: 140000 } }
+  },
+  // ---- Hassas işleme bölümü makineleri (sadece Sanayi Sitesi, "Hassas işleme bölümü" şart) ----
+  // eksenSeviye: 0 = 3 eksen, 1 = 3+2 eksen, 2 = 5 eksen. Sipariş eksenGerek <= makine eksenSeviye ise işlenir.
+  // uzman: 5 eksen operatörü şart. hataEk: hatalı parça ihtimaline eklenir (negatif = daha az fire).
+  takumi32: {
+    ad: 'Takumi Seiki TS-32', gorsel: 'hassas', eksen: '3+2', eksenSeviye: 1, yil: 2024, aciklama: 'Açılı yüzeyler: tek bağlamada çok yüzey',
+    hiz: 1.7, hassasiyet: 0.008, arizaTaban: 0.0015, kw: 30, bolum: 'hassas', sadece: 'sanayi', hataEk: -0.02,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 900, onarimUcret: 2800,
+    yukseltUcret: 9000, maxYukselt: 3,
+    satin: { yeni: { fiyat: 120000 } }
+  },
+  takumi5: {
+    ad: 'Takumi Seiki TX-5', gorsel: 'hassas', eksen: 5, eksenSeviye: 2, yil: 2024, aciklama: 'Beş eksen: karmaşık yüzeyler, havacılık ve medikal',
+    hiz: 1.5, hassasiyet: 0.005, arizaTaban: 0.002, kw: 45, bolum: 'hassas', sadece: 'sanayi', uzman: true, hataEk: -0.025,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 1500, onarimUcret: 4800,
+    yukseltUcret: 14000, maxYukselt: 3,
+    satin: { yeni: { fiyat: 260000 } }
+  },
+  krone5: {
+    ad: 'Krone Präzision KP-5X', gorsel: 'hassas', eksen: 5, eksenSeviye: 2, yil: 2025, aciklama: 'Alman işi beş eksen: en hızlı, en hassas, en pahalı',
+    hiz: 1.8, hassasiyet: 0.003, arizaTaban: 0.0012, kw: 62, bolum: 'hassas', sadece: 'sanayi', uzman: true, hataEk: -0.035,
+    bakimAralik: BAKIM_ARALIK_YENI + 10, bakimUcret: 2200, onarimUcret: 7000,
+    yukseltUcret: 20000, maxYukselt: 3,
+    satin: { yeni: { fiyat: 380000 } }
   }
 };
 
@@ -334,7 +358,14 @@ const PARCALAR = [
   // --- Savunma ve havacılık (Ankara): sertifika ister, en kazançlı ---
   { ad: 'Havacılık braketi',    kategori: 'savunma',   malzeme: 'aluminyum', cycle: 0.9,  fiyat: 260, mat: 70,  prog: 3,    adet: [10, 40],  minItibar: 0,  sertifika: true, musteriler: ['Fabrikatör Nuri'] },
   { ad: 'Optik gövde',          kategori: 'savunma',   malzeme: 'aluminyum', cycle: 1.1,  fiyat: 330, mat: 85,  prog: 3,    adet: [8, 30],   minItibar: 0,  sertifika: true, musteriler: ['Fabrikatör Nuri'] },
-  { ad: 'Savunma bağlantı gövdesi', kategori: 'savunma', malzeme: 'paslanmaz', cycle: 1.3, fiyat: 420, mat: 120, prog: 3,   adet: [6, 20],   minItibar: 40, sertifika: true, musteriler: ['Fabrikatör Nuri'] }
+  { ad: 'Savunma bağlantı gövdesi', kategori: 'savunma', malzeme: 'paslanmaz', cycle: 1.3, fiyat: 420, mat: 120, prog: 3,   adet: [6, 20],   minItibar: 40, sertifika: true, musteriler: ['Fabrikatör Nuri'] },
+  // --- Hassas işler: sadece Sanayi Sitesi'nde, ilgili eksen makinesi kuruluysa gelir (eksenGerek: 1 = 3+2, 2 = 5 eksen) ---
+  { ad: 'Açılı hidrolik blok',  kategori: 'hassas', malzeme: 'aluminyum', cycle: 1.0, fiyat: 390,  mat: 110, prog: 3, adet: [12, 36], minItibar: 40, eksenGerek: 1, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri', 'Pompacı Orhan'] },
+  { ad: 'Pompa gövdesi (3+2)',  kategori: 'hassas', malzeme: 'paslanmaz', cycle: 1.5, fiyat: 620,  mat: 190, prog: 4, adet: [8, 24],  minItibar: 45, eksenGerek: 1, musteriler: ['Pompacı Orhan', 'Fabrikatör Nuri'] },
+  { ad: 'Kalıp insert (3+2)',   kategori: 'hassas', malzeme: 'celik',     cycle: 1.8, fiyat: 640,  mat: 170, prog: 4, adet: [6, 20],  minItibar: 45, eksenGerek: 1, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
+  { ad: 'Türbin kanat rotoru',  kategori: 'hassas', malzeme: 'aluminyum', cycle: 2.4, fiyat: 1500, mat: 340, prog: 6, adet: [6, 18],  minItibar: 0,  eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] },
+  { ad: 'Medikal implant gövdesi', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 1.7, fiyat: 1250, mat: 300, prog: 5, adet: [10, 30], minItibar: 50, eksenGerek: 2, musteriler: ['Fabrikatör Nuri', 'Kalıpçı Cemal'] },
+  { ad: 'Havacılık yapısal bağlantı', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 2.2, fiyat: 1600, mat: 420, prog: 6, adet: [6, 16], minItibar: 0, eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] }
 ];
 
 // Sertifikalı (savunma/havacılık) işlerin kilidi bu itibarda açılır (gerçek sertifika sistemi sonraki sürümde)
@@ -511,7 +542,14 @@ const PROJE_TURLERI = [
   { parca: 'Dev pres kalıbı',   malzeme: 'celik',     cycle: [52, 70], matSaat: 80, prog: 6, kopru: true,
     musteriler: ['Bursa Otomotiv Presleri', 'Anadolu Beyaz Eşya', 'Gebze Sac İşleme'] },
   { parca: 'Karoser kalıp bloğu', malzeme: 'celik',   cycle: [60, 80], matSaat: 85, prog: 6, kopru: true,
-    musteriler: ['Bursa Otomotiv Presleri', 'Ege Otomotiv Yan Sanayi'] }
+    musteriler: ['Bursa Otomotiv Presleri', 'Ege Otomotiv Yan Sanayi'] },
+  // 3+2 ve 5 eksen projeleri: eksen makinesi kuruluysa çıkar (fiyatCarpan: saat fiyatına ek çarpan)
+  { parca: 'Hassas kalıp takımı (3+2)', malzeme: 'celik', cycle: [30, 42], matSaat: 80, prog: 5, eksen: 1, fiyatCarpan: 1.35,
+    musteriler: ['Marmara Plastik Sanayi', 'Anadolu Beyaz Eşya', 'Kocaeli Aydınlatma'] },
+  { parca: 'Havacılık yapısal kiti (5 eksen)', malzeme: 'paslanmaz', cycle: [34, 46], matSaat: 110, prog: 6, eksen: 2, fiyatCarpan: 1.7,
+    musteriler: ['Havacılık Alt Yüklenicisi', 'Anadolu Savunma Sanayi'] },
+  { parca: 'Medikal implant serisi (5 eksen)', malzeme: 'paslanmaz', cycle: [28, 38], matSaat: 100, prog: 5, eksen: 2, fiyatCarpan: 1.6,
+    musteriler: ['Medikal Ortopedi A.Ş.', 'Ege Cerrahi Aletler'] }
 ];
 // Düzenli müşteri: en az bu kadar teslim aldıysa. Memnuniyet 0-100.
 const MUSTERI_DUZENLI_TESLIM = 2;
@@ -539,7 +577,44 @@ const SANAYI_TASINMA_GUN = 3;        // taşınma: üretim bu kadar gün durur
 const SANAYI_TASINMA_UCRET = 20000;
 const SANAYI_KIRA_CARPAN = 3.2;      // mevcut kiranın katı
 const SANAYI_MAX_YER = 8;
-const SANAYI_TRAFO = [{ kw: 60, ucret: 0 }, { kw: 120, ucret: 30000 }, { kw: 220, ucret: 70000 }];   // elektrik kapasitesi (kW) ve yükseltme ücreti
+// Kapasite kademeleri: kira çarpanı SANAYI_KIRA_CARPAN'ın üstüne biner. Kademe 0 = ilk taşınma.
+const SANAYI_KADEMELER = [
+  { ad: 'Ana salon',    yer: 8,  ucret: 0,      kira: 1 },
+  { ad: 'Yan bölme',    yer: 12, ucret: 60000,  kira: 1.3,  buton: 'Yan bölmeyi kirala' },
+  { ad: 'Arka hol',     yer: 20, ucret: 220000, kira: 1.7,  buton: 'Arka holü aç' }
+];
+// Makine yerlerinin bölümlere dağılımı (liste görünümü): [başlangıç yer no, ad]
+// Kapasite büyüdükçe talep de büyür: aynı anda tutulabilecek iş sayısı ve günlük teklif sayısı (kademeye göre)
+const SANAYI_AKTIF_LIMIT = [6, 12, 20], SANAYI_TEKLIF_EK = [0, 3, 7];
+const SANAYI_ADET_CARPAN = [1, 1.25, 1.5];   // büyük tesis daha büyük siparişler çeker
+const SANAYI_BOLUM_BASLIK = [[0, 'Ana salon'], [8, 'Yan bölme'], [12, 'Arka hol']];
+// Hassas işleme bölümü: iklimlendirmeli ayrı alan (3+2 ve 5 eksen için şart). Yan bölme kiralanmış olmalı.
+const SANAYI_HASSAS_UCRET = 90000, SANAYI_HASSAS_KW = 18, SANAYI_HASSAS_KIRA = 1.12, SANAYI_HASSAS_KADEME = 1;
+// 5 eksen operatörü: normal operatörden pahalı, nadir
+const UZMAN_GOREV = '5 Eksen Operatörü';
+const UZMAN_MAAS_CARPAN = 1.75, UZMAN_ADAY_OLASILIK = 0.14, UZMAN_HIZ = 1.08;
+// Hassas işler (3+2 ve 5 eksen) sipariş ağırlığı: şehre göre (Ankara havacılık, İstanbul/Bursa medikal-otomotiv)
+const HASSAS_SEHIR_AGIRLIK = { ankara: 4, istanbul: 2.5, bursa: 2.5, konya: 1.6 };
+
+// ---------------------------------------------------------------------
+// İLERİDE EKLENECEK BÖLÜMLER VE DEPARTMANLAR (şimdilik sadece kayıt; hazir:false = oyunda görünmez)
+// Yeni bölüm eklemek = buraya kayıt + S.sanayi.bolumler[id] = true yapan bir kurma fonksiyonu.
+// ---------------------------------------------------------------------
+const TESIS_BOLUMLERI = {
+  hassas:   { ad: 'Hassas işleme bölümü', hazir: true,  ucret: SANAYI_HASSAS_UCRET, kw: SANAYI_HASSAS_KW, kira: SANAYI_HASSAS_KIRA, minKademe: SANAYI_HASSAS_KADEME },
+  tesviye:  { ad: 'Kalıp tesviye hattı',  hazir: false },
+  montaj:   { ad: 'Montaj hattı',         hazir: false },
+  seri:     { ad: 'Seri üretim hattı',    hazir: false }
+};
+const OFIS_DEPARTMANLARI = {
+  tasarim:   { ad: 'Proje tasarım',  hazir: false },
+  arge:      { ad: 'AR-GE',          hazir: false },
+  muhasebe:  { ad: 'Muhasebe',       hazir: false },
+  satinalma: { ad: 'Satın alma',     hazir: false },
+  satis:     { ad: 'Satış',          hazir: false },
+  disticaret:{ ad: 'Dış ticaret',    hazir: false }
+};
+const SANAYI_TRAFO = [{ kw: 60, ucret: 0 }, { kw: 120, ucret: 30000 }, { kw: 220, ucret: 70000 }, { kw: 320, ucret: 110000 }, { kw: 440, ucret: 160000 }, { kw: 600, ucret: 230000 }];   // elektrik kapasitesi (kW) ve yükseltme ücreti
 const SANAYI_KOMPRESOR_UCRET = 18000, SANAYI_KOMPRESOR_ESIK = 4;   // kompresör odası: 4'ten fazla makine için hava hattı
 const SANAYI_VINC_UCRET = 35000;     // tavan vinci: köprülü tezgâh için şart
 const SANAYI_PROJE_PRIM = 1.12;      // sanayi sitesinde kalıp projeleri daha kazançlı
@@ -556,6 +631,18 @@ const DOKUM_EKIPMAN = {              // hepsi olmadan döküm başlamaz; seviye 
   maca:    { ad: 'Maça tezgâhı',     ucret: 12000, kw: 1,  aciklama: 'İçi boş parçaların maçasını yapar.' },
   kumlama: { ad: 'Kumlama',          ucret: 9000,  kw: 2,  aciklama: 'Dökümü temizler. Kaliteli kumlama yüzeyi düzgün yapar.' }
 };
+// Dökümhane büyütme (isteğe bağlı, döküm için şart değil): ikinci ocak = ikinci hat, otomatik kalıp = hız + az fire
+const DOKUM_BUYUK_EKIPMAN = {
+  ocak2:    { ad: 'İkinci indüksiyon ocağı', ucret: 110000, kw: 44, once: 'ocak', max: 1, aciklama: 'İkinci döküm hattı: iki iş aynı anda dökülür, daha büyük siparişler gelir. Ek dökümcü (2 kişi daha) ister.' },
+  otokalip: { ad: 'Otomatik kalıplama hattı', ucret: 160000, kw: 28, once: 'kum',  max: 1, aciklama: 'Kalıplar makineyle hazırlanır: hat %40 hızlanır, hatalı döküm azalır.' }
+};
+const DOKUM_OTOKALIP_HIZ = 1.25, DOKUM_OTOKALIP_HATA = 0.05;
+const DOKUM_HAT2_DOKUMCU = 2;          // ikinci ocakla dökümcü kadrosu bu kadar artar
+const DOKUM_KAZA_HAT2 = 1.4;           // iki hat çalışırken kaza riski çarpanı
+const DOKUM_BUYUK_ADET = 1.3;          // ikinci ocakla gelen siparişlerin adet çarpanı (daha büyük döküm siparişleri)
+const DOKUM_BUYUK_PRIM = 1.0;         // büyük siparişte birim fiyat çarpanı
+const DOKUM_TEKLIF_SAYISI_BUYUK = [3, 5];
+const DOKUM_SIRA_BUYUK = 5;            // döküm sırası kapasitesi (ikinci ocakla)
 const DOKUM_YUKSELT_ORAN = 0.9;      // seviye 2 ücreti = ucret x bu
 const DOKUM_YUKSELT_HATA = 0.02;     // her seviye-2 ekipman hatayı bu kadar azaltır
 const DOKUM_OCAK_VERIM2 = 0.85;      // seviye-2 ocağın elektrik çarpanı
@@ -585,7 +672,7 @@ const DOKUM_TEKLIF_OMRU = 4;
 const DOKUM_TEKLIF_SAYISI = [2, 4];
 const DOKUM_KIS_ADET = 30;           // kendi ham parça işi: parti büyüklüğü
 const DOKUM_HAM_MAT_PAYI = 0.2;      // kendi dökümünle işlerken CNC siparişinin malzeme bedelinin kalan payı
-const DOKUM_ELEKTRIK = 3.5;          // TL/kWh
+const DOKUM_ELEKTRIK = 4.3;          // TL/kWh
 const DOKUM_ELEKTRIK_KADEME = [{ kwh: 4000, carpan: 1.0 }, { kwh: 8000, carpan: 1.4 }, { kwh: Infinity, carpan: 1.9 }];   // aylık tüketime göre
 const DOKUM_YARDIMCI_KW = 3;         // ocak dışı sabit tüketim (aydınlatma, fan)
 const DOKUM_GUVENLIK = [

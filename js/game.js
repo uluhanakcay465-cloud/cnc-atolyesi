@@ -10,8 +10,12 @@
 const makineDef = m => MAKINELER[m.tip];
 // Seçili şehir ve şehre bağlı değerler (eski kayıtlarda şehir yoksa Konya)
 const sehir = () => SEHIRLER[(S && S.sehir) || VARSAYILAN_SEHIR];
-const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50;
-const maxYer = () => (S && S.sanayi) ? SANAYI_MAX_YER : AYAR.maxYer;
+const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50;
+const aktifLimit = () => (S && S.sanayi) ? SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0] : AYAR.maxAktifSiparis;
+const maxYer = () => (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].yer : AYAR.maxYer;
+// İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
+const makineUygunIs = (m, o) => (!o.kopru || !!makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (o.eksenGerek || 0);
+const eksenMakineVar = sev => S.makineler.some(m => S.gun >= m.kurulumGunu && (makineDef(m).eksenSeviye || 0) >= sev);
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
 const sertifikaKilitli = o => !!o.sertifika && S.itibar < SERTIFIKA_ITIBAR;
 const makineBul = id => S.makineler.find(m => m.id === id) || null;
@@ -94,6 +98,7 @@ function hataOrani(m, p) {
   if (bakimKalan(m) < 0) h += Math.min(HATA_GECIKME_TAVAN, -bakimKalan(m) * HATA_GUNLUK_ARTIS);
   if (p) { h += ozellikDef(p).hata; h -= (p.seviye - 1) * 0.012; }
   { const o2 = m.siparisId ? aktifSiparis(m.siparisId) : null; if (o2 && p && p.gorev === 'Kalıpçı' && o2.kategori === 'kalip') h += KALIPCI_HATA; }
+  h += makineDef(m).hataEk || 0;                           // 3+2 / 5 eksen: tek bağlama, daha az fire
   if (m.ikinciEl) h += 0.02;
   const sip = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (sip && !m.hamBu) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
@@ -246,6 +251,7 @@ function makineSaat(m) {
   if (!o || !o.programli || o.bitti) return;
   const p = personelBul(m.operatorId);
   if (!operatorHazir(p)) return;
+  if (makineDef(m).uzman && p.gorev !== UZMAN_GOREV) return;   // 5 eksen: uzman operatör şart
   if (S.temizlik && S.temizlik.kim === p.id) return;      // operatör temizlikte, makine bu saat durur
 
   if (sansli(kazaOrani())) {                             // kirli zeminde iş kazası
@@ -264,7 +270,7 @@ function makineSaat(m) {
     p.mesaiBugun = true;
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
   }
-  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o);
+  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1);
   m.ilerleme += hiz;
   while (m.ilerleme >= o.cycle) {
     m.ilerleme -= o.cycle;
@@ -335,15 +341,15 @@ function odemeSec() {
 function parcaSec(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
-    .filter(p => p.minItibar <= S.itibar + 10 && !(kilitsiz && p.sertifika) && (sh.parcaAgirlik[p.kategori] || 0) > 0)
-    .map(p => ({ p, agirlik: sh.parcaAgirlik[p.kategori] }));
+    .filter(p => p.minItibar <= S.itibar + 10 && !(kilitsiz && p.sertifika) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
+    .map(p => ({ p, agirlik: p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori] }));
   return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
 }
 
 function teklifUret(kilitsiz) {
   const sh = sehir();
   const p = parcaSec(kilitsiz);
-  const adet = rastgeleTam(p.adet[0], p.adet[1]);
+  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? SANAYI_ADET_CARPAN[S.sanayi.kademe || 0] : 1));
   const odeme = odemeSec();
   const acil = sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
@@ -351,7 +357,7 @@ function teklifUret(kilitsiz) {
   const gunSayisi = acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2;
   return {
     id: yeniId(), musteri: musteriSec((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler), parca: p.ad, malzeme: p.malzeme,
-    kategori: p.kategori, sertifika: !!p.sertifika,
+    kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0,
     adet, fiyat, vade: odeme.gun, sure: gunSayisi, acil,
     cycle: p.cycle, mat: p.mat, prog: p.prog,
     geldi: S.gun, pazarlik: false
@@ -361,7 +367,7 @@ function teklifUret(kilitsiz) {
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);
-  const ek = sehir().teklifEk;
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0);
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());
   if (S.siparisler.teklif.length > AYAR.maxTeklif + ek) S.siparisler.teklif.length = AYAR.maxTeklif + ek;
@@ -377,7 +383,7 @@ function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
   if (sertifikaKilitli(t)) { toast('Bu iş sertifika ister. İtibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + ' yıldıza ulaşınca açılır.', 'uyari'); return; }
-  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= AYAR.maxAktifSiparis) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
+  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
     sonGun: S.gun + t.sure, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
@@ -474,6 +480,7 @@ function programBaslat(makineId, siparisId) {
   if (!camci && patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   if (m.siparisId) { toast('Bu makinede zaten bir iş var.', 'uyari'); return; }
   if (o.kopru && !makineDef(m).kopru) { toast('Dev kalıp sadece köprülü tezgâhta işlenir.', 'uyari'); return; }
+  if ((o.eksenGerek || 0) > (makineDef(m).eksenSeviye || 0)) { toast('Bu iş ' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' tezgâh ister.', 'uyari'); return; }
   if (m.arizaTur || S.gun < m.kurulumGunu) { toast('Makine şu an hazır değil.', 'uyari'); return; }
   if (camci) { programAta(m, o, { kim: 'camci' }); toast('CAM programcısı programı yazıyor.', 'bilgi'); kaydet(); return; }
   const maliyet = programEnerji(o);
@@ -540,6 +547,8 @@ function bakimYap(makineId) {
 function operatorAta(makineId, personelId) {
   const m = makineBul(makineId);
   if (!m) return;
+  const pp = personelBul(personelId);
+  if (makineDef(m).uzman && pp && pp.gorev !== UZMAN_GOREV) { toast('5 eksen tezgâhı sadece 5 eksen operatörü kullanabilir.', 'uyari'); return; }
   for (const x of S.makineler) if (x.operatorId === personelId) x.operatorId = null; // başka makineden al
   m.operatorId = personelId;
   kaydet();
@@ -643,6 +652,10 @@ function hurdaciDegistir() {
 function adayUret() {
   const seviye = sec([1, 1, 2, 2, 3]);
   let maas = Math.round((SEVIYE_MAAS[seviye] + rastgeleTam(-400, 600)) * sehir().maasCarpan / 100) * 100;
+  if (S.sanayi && bolumVar('hassas') && sansli(UZMAN_ADAY_OLASILIK)) {   // 5 eksen operatörü: nadir ve pahalı
+    maas = Math.round(maas * UZMAN_MAAS_CARPAN / 100) * 100;
+    return { id: yeniId(), ad: sec(ISIMLER), gorev: UZMAN_GOREV, maas, seviye: Math.max(2, seviye), ozellik: sec(['usta', 'dakik', 'usta']) };
+  }
   if (S.sanayi && sansli(KALIPCI_ADAY_OLASILIK)) {          // Sanayi Sitesi'nde kalıpçı adayları çıkar
     maas = Math.round(maas * KALIPCI_MAAS_CARPAN / 100) * 100;
     return { id: yeniId(), ad: sec(ISIMLER), gorev: 'Kalıpçı', maas, seviye: Math.max(2, seviye), ozellik: sec(['usta', 'dakik', 'usta']) };
