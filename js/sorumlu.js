@@ -230,7 +230,7 @@ function sorumluPazarlik(sr, t) {
 function sorumluSiparis(sr) {
   const bosMakine = S.makineler.filter(makineMusait).length;
   const bekleyen = S.siparisler.aktif.filter(o => !o.makineId).length;
-  if (bekleyen >= bosMakine || S.siparisler.aktif.length >= AYAR.maxAktifSiparis) return;
+  if (bekleyen >= bosMakine || S.siparisler.aktif.filter(x => !x.projeId).length >= AYAR.maxAktifSiparis) return;
   const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t));
 
   // Tecrübesiz sorumlu arada kurala uymayan iş alır

@@ -307,3 +307,5 @@ body { background: #191715; }
 #ekran::-webkit-scrollbar, #sehir::-webkit-scrollbar, #iflas::-webkit-scrollbar { display: none; }
 #sehir, #iflas { scrollbar-width: none; }
 .modal-ic::-webkit-scrollbar { width: 5px; } .modal-ic::-webkit-scrollbar-thumb { background: var(--kenar); border-radius: 3px; }
+.satir b.iyi { color: var(--iyi); } .satir b.kotu, .alt.kotu { color: var(--uyari); }
+.proje-kart { border-color: var(--vurgu); }

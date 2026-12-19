@@ -466,3 +466,49 @@ const DEFTER_NOTLARI = [
   { gun: 21, metin: "Yorgun elle program yazılmaz. Dinlenmek de işin parçası." },
   { gun: 27, metin: "Bir gün buradan büyük bir fabrika çıkar derdim. Sen yaparsın." }
 ];
+
+// =====================================================================
+// BÜYÜK KALIP PROJELERİ ve DÜZENLİ MÜŞTERİLER
+// =====================================================================
+const PROJE_ILK_GUN = 25;            // bu günden önce proje teklifi gelmez
+const PROJE_MIN_MAKINE = 2;          // en az bu kadar kurulu makine
+const PROJE_GUNLUK_OLASILIK = 0.04;  // teklif yokken günlük gelme ihtimali (~ayda 1)
+const PROJE_ARA_GUN = 30;            // bir proje bittikten (ya da reddedilince) en az bu kadar gün sonra yenisi
+const PROJE_TEKLIF_OMRU = 7;         // teklif kaç gün beklenir
+const PROJE_SURELER = [90, 105, 120];
+const PROJE_YUK = [0.45, 0.65];      // teslimde atölye makinelerinin ortalama bu kadarı projeye gider
+const PROJE_ASINMA = 3;              // uzun kalıp parçası ucu normal parçanın bu kadar katı yıpratır (uç değişir ama parça kaybettirmez)
+const PROJE_VERIM = 0.8;             // makinenin fiilen çalışma oranı (uç, arıza, program)
+const PROJE_FIYAT_PRIM = 0.88;       // toplu iş iskontosu: saat başına normal işten biraz düşük, ama makine hep dolu + avans + itibar
+const PROJE_SAAT_FIYAT = 257;        // makine-saati başına temel fiyat (Kalıp plakası: 360 / 1.4)
+const PROJE_AVANS = 0.30;
+const PROJE_ARA_ODEME = [{ esik: 0.25, oran: 0.15 }, { esik: 0.50, oran: 0.15 }, { esik: 0.75, oran: 0.15 }];   // kalan: sonunda
+const PROJE_CEZA_GUNLUK = 0.003;     // gecikme: fiyatın günlük bu kadarı (son ödemeden kesilir)
+const PROJE_CEZA_TAVAN = 0.25;       // toplam ceza fiyatın en çok bu kadarı
+const PROJE_PAZARLIK_PARA = [0.08, 0.15];
+const PROJE_PAZARLIK_SURE = [0.15, 0.25];
+const PROJE_KISMEN_KABUL = 0.85;     // müşteri yarısına razı olma ihtimali
+const PROJE_FASON_MALIYET = 0.6;     // fasoncuya verilen partinin fiyatının oranı
+const PROJE_FASON_HATA = 0.12;       // fasoncu bir parçayı bozma ihtimali
+const PROJE_TURLERI = [
+  { parca: 'Enjeksiyon kalıbı', malzeme: 'celik',     cycle: [26, 36], matSaat: 75, prog: 4,
+    musteriler: ['Marmara Plastik Sanayi', 'Anadolu Beyaz Eşya', 'Trakya Ambalaj'] },
+  { parca: 'Pres kalıbı',       malzeme: 'celik',     cycle: [28, 38], matSaat: 75, prog: 4,
+    musteriler: ['Ege Otomotiv Yan Sanayi', 'Anadolu Beyaz Eşya', 'Gebze Sac İşleme'] },
+  { parca: 'Döküm kalıbı',      malzeme: 'dokum',     cycle: [22, 30], matSaat: 60, prog: 4,
+    musteriler: ['Marmara Döküm Holding', 'Ege Otomotiv Yan Sanayi'] },
+  { parca: 'Alüminyum kalıp',   malzeme: 'aluminyum', cycle: [18, 26], matSaat: 45, prog: 3,
+    musteriler: ['Marmara Plastik Sanayi', 'Trakya Ambalaj', 'Kocaeli Aydınlatma'] }
+];
+// Düzenli müşteri: en az bu kadar teslim aldıysa. Memnuniyet 0-100.
+const MUSTERI_DUZENLI_TESLIM = 2;
+const MUSTERI_TESLIM_ARTIS = 4;      // her zamanında teslimde memnuniyet artışı (geç teslimde düşer)
+const MUSTERI_GEC_DUSUS = 10;
+const MUSTERI_KAYIP_ESIK = 15;       // memnuniyet bunun altına inince müşteri başka atölyeye geçer
+const MUSTERI_UYARI_ESIK = 40;
+const MUSTERI_TOPARLANMA = 1;        // proje yokken günlük
+const MUSTERI_GERI_GUN = 75;         // kaybedilen müşteri bu kadar gün sonra geri dönebilir
+const PROJE_MEMNUN_DUSUS = 1.5;      // proje atölyenin tamamını tutarsa müşteri başına günlük düşüş (yük oranıyla çarpılır)
+const YENI_MUSTERILER = ['Kayseri Makine', 'Sakarya Fabrika', 'Eskişehir Atölye', 'Gaziantep Metal', 'Manisa Sanayi', 'Adana Parça'];
+const PROJE_PROGRAM_DUZELTME_SAAT = 8;   // büyük kalıpta program hatası deneme kesiminde yakalanır; parça yerine bu kadar saat kaybedilir
+const PROJE_KALITE_CEZA = 0.25;      // şehrin kalite cezası proje parçalarında bu oranda uygulanır

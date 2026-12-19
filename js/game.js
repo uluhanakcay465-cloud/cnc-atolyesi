@@ -277,7 +277,7 @@ function makineSaat(m) {
 
 // Şehre bağlı kalite cezası (örn. Bursa'da otomotiv): hatalı parça başına parça fiyatının oranı
 function kaliteCezasi(o) {
-  const oran = sehir().kaliteCeza[o.kategori] || 0;
+  const oran = (sehir().kaliteCeza[o.kategori] || 0) * (o.projeId ? PROJE_KALITE_CEZA : 1);
   if (!oran) return;
   const ceza = Math.round(o.fiyat / o.adet * oran);
   paraEkle(-ceza);
@@ -287,7 +287,7 @@ function kaliteCezasi(o) {
 function parcaBitti(m, o, p) {
   paraEkle(-o.mat);                                     // malzeme her denemede harcanır
   const hata = hataOrani(m, p);
-  m.ucOmru -= 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (1 - SEVIYE_ASINMA_AZALMA * (p.seviye - 1));
+  m.ucOmru -= 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (1 - SEVIYE_ASINMA_AZALMA * (p.seviye - 1)) * (o.asinma || 1);
   S.istat.parca++;
   if (m.ucOmru <= 0) {                                  // uç kırıldı: parça gider, makine durur
     m.ucOmru = 0; m.arizaTur = 'uc';
@@ -295,7 +295,12 @@ function parcaBitti(m, o, p) {
     bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu');
     return;
   }
-  const programHatasi = o.ilkHurda;                      // hatalı programda ilk parça hurda çıkar
+  let programHatasi = o.ilkHurda;                        // hatalı programda ilk parça hurda çıkar
+  if (programHatasi && o.projeId) {                       // büyük kalıpta hatayı deneme kesimi yakalar: parça gitmez, zaman kaybedilir
+    o.ilkHurda = false; programHatasi = false;
+    m.durSaat = PROJE_PROGRAM_DUZELTME_SAAT; m.durSebep = 'Program düzeltiliyor';
+    bildir(o.parca + ': deneme kesiminde program hatası bulundu, düzeltme ' + PROJE_PROGRAM_DUZELTME_SAAT + ' saat sürecek.', 'uyari', false);
+  }
   if (programHatasi) { o.ilkHurda = false; bildir(o.parca + ': programda hata çıktı, ilk parça hurda oldu.', 'uyari'); }
   if (programHatasi || sansli(hata)) {
     o.hurda++; S.istat.hurda++; kaliteCezasi(o);
@@ -339,7 +344,7 @@ function teklifUret(kilitsiz) {
   const fiyat = Math.round(adet * p.fiyat * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * ((sh.kategoriFiyat && sh.kategoriFiyat[p.kategori]) || 1) * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) / 10) * 10;
   const gunSayisi = acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2;
   return {
-    id: yeniId(), musteri: sec((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler), parca: p.ad, malzeme: p.malzeme,
+    id: yeniId(), musteri: musteriSec((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler), parca: p.ad, malzeme: p.malzeme,
     kategori: p.kategori, sertifika: !!p.sertifika,
     adet, fiyat, vade: odeme.gun, sure: gunSayisi, acil,
     cycle: p.cycle, mat: p.mat, prog: p.prog,
@@ -366,7 +371,7 @@ function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
   if (sertifikaKilitli(t)) { toast('Bu iş sertifika ister. İtibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + ' yıldıza ulaşınca açılır.', 'uyari'); return; }
-  if (S.siparisler.aktif.length >= AYAR.maxAktifSiparis) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
+  if (S.siparisler.aktif.filter(x => !x.projeId).length >= AYAR.maxAktifSiparis) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
     sonGun: S.gun + t.sure, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
@@ -402,7 +407,9 @@ function pazarlikYap(id) {
 }
 
 function teslimEt(o, m) {
+  if (o.projeId) { projeParti(o, m); return; }          // büyük proje partisi: ödeme proje planına göre
   const gec = S.gun - o.sonGun;
+  musteriTeslim(o.musteri, gec > 0);
   let tutar = o.fiyat;
   if (gec > 0) {
     tutar = Math.round(o.fiyat * Math.max(0.5, 1 - 0.1 * gec) / 10) * 10;
@@ -431,6 +438,7 @@ function teslimEt(o, m) {
 // Her yeni günde teslim tarihi geçen işleri kontrol et
 function gecikmeKontrol() {
   for (const o of S.siparisler.aktif.slice()) {
+    if (o.projeId) continue;                              // proje partilerinin gecikmesi proje düzeyinde izlenir
     const gec = S.gun - o.sonGun;
     if (gec <= 0) continue;
     if (!o.gecUyari) {
@@ -724,6 +732,7 @@ function yeniGun() {
 
   stajGunluk();
   sorumluGunluk();
+  projeGunluk();
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {
@@ -1067,7 +1076,10 @@ function stajAcemilik(st) {
     m.durSaat = 1; m.durSebep = 'Yanlış malzeme';
     bildir(doldur(sec(STAJ_MESAJLARI.malzeme), o) + ' (' + m.ad + ' 1 saat bekledi)', 'uyari');
   } else if (r < 93) {                                   // parça düştü
-    if (o.iyi > 0) {
+    if (o && o.projeId) {                                // dev kalıp düşmez: sadece zaman kaybı
+      m.durSaat = 4; m.durSebep = 'Kalıp yeniden hizalanıyor';
+      bildir(st.ad + ' kalıbı yanlış bağladı, ' + m.ad + ' 4 saat bekledi.', 'uyari');
+    } else if (o.iyi > 0) {
       o.iyi--; o.hurda++; S.istat.hurda++; paraEkle(-o.mat); kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
       bildir(doldur(sec(STAJ_MESAJLARI.dusme), o), 'uyari');
     } else bildir(doldur(sec(STAJ_MESAJLARI.bos), o), 'bilgi');

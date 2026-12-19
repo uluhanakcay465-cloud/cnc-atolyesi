@@ -74,7 +74,11 @@ function bosDurum() {
     dokulenBirikim: 0, dokulenToastGun: 0,
     bugun: { gelir: 0, gider: 0 },
     istat: { kabul: 0, teslim: 0, hurda: 0, parca: 0, gecikme: 0 },
-    defter: { gorulen: {}, notSayisi: 0 }
+    defter: { gorulen: {}, notSayisi: 0 },
+    musteriler: {},           // düzenli müşteriler: ad -> {teslim, memnun, hassas, kayip, kayipGun}
+    proje: null,              // aktif büyük proje
+    projeTeklif: null,        // bekleyen büyük proje teklifi
+    projeSon: 0               // son proje teklifi/bitişi (gün)
   };
 }
 

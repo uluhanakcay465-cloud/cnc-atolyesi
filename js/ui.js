@@ -202,20 +202,49 @@ function sheetCiz() {
 // ---------------------------------------------------------------------
 function odemeYaz(vade) { return vade === 0 ? 'Peşin' : vade + ' gün çek'; }
 
+function projeTeklifKarti() {
+  const t = S.projeTeklif;
+  if (!t) return '';
+  return '<div class="kart proje-kart"><div class="kart-ust"><div><h3>Büyük proje teklifi</h3><div class="alt">' + t.musteri + ' · ' + t.adet + ' adet ' + t.parca + '</div></div><div class="fiyat">' + tl(t.fiyat) + '</div></div>' +
+    '<div class="etiketler"><span class="et sari">' + t.sure + ' gün</span><span class="et uyari">' + Math.max(0, t.bitis - S.gun) + ' gün içinde karar ver</span></div>' +
+    '<div class="butonlar"><button class="btn birincil" data-act="projeincele">Teklifi incele</button></div></div>';
+}
+
+function projeKarti() {
+  const P = S.proje;
+  if (!P) return '';
+  const kalan = P.sonGun - S.gun, yuzde = Math.round(P.biten / P.adet * 100);
+  const sonraki = PROJE_ARA_ODEME.findIndex((x, i) => !P.araOdendi[i]);
+  const fb = projeFasonBilgi();
+  const mus = duzenliMusteriler().slice(0, 4).map(c => '<div class="satir"><span>' + c.ad + '</span><b class="' + (c.memnun < MUSTERI_UYARI_ESIK ? 'kotu' : '') + '">' + (c.memnun < MUSTERI_UYARI_ESIK ? 'Küsme riski · ' : '') + '%' + Math.round(c.memnun) + '</b></div>').join('');
+  const kayip = Object.keys(S.musteriler).filter(ad => S.musteriler[ad].kayip);
+  return '<div class="kart proje-kart"><div class="kart-ust"><div><h3>Büyük proje · ' + P.musteri + '</h3><div class="alt">' + P.parca + ' · ' + P.biten + '/' + P.adet + ' adet</div></div><div class="fiyat">' + tl(P.fiyat) + '</div></div>' +
+    '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
+    '<div class="etiketler"><span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 10 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan + ' gün kaldı') + '</span>' +
+    '<span class="et iyi">Alınan ' + tl(P.alinan) + '</span>' +
+    (sonraki >= 0 ? '<span class="et">Sıradaki ara ödeme: %' + Math.round(PROJE_ARA_ODEME[sonraki].esik * 100) + ' teslimde</span>' : '<span class="et">Kalan ödeme teslimde</span>') +
+    (P.ceza ? '<span class="et uyari">Ceza ' + tl(Math.round(P.ceza)) + '</span>' : '') +
+    (P.fason.length ? '<span class="et">Fasonda ' + P.fason.reduce((t, f) => t + f.adet, 0) + ' adet</span>' : '') + '</div>' +
+    (mus ? '<div class="alt" style="margin-top:6px">Düzenli müşteriler (proje sürerken iş alamıyorlar):</div>' + mus : '') +
+    (kayip.length ? '<div class="alt">Kaybedilen: ' + kayip.join(', ') + '</div>' : '') +
+    '<div class="butonlar"><button class="btn ' + (fb ? '' : 'pasif') + '" data-act="projefason">' + (fb ? 'Fason ver · ' + tl(fb.ucret) + ' · ' + fb.gun + ' gün' : 'Fason (boşta parti yok)') + '</button></div>' +
+    '<div class="alt">Yardım: Mağaza\'dan yeni makine, Ofis\'ten akşam mesaisi, ya da fason.</div></div>';
+}
+
 function siparisSayfa() {
   const t = S.siparisler.teklif, a = S.siparisler.aktif;
   let ic = '';
   if (UI.siparisSekme === 'teklif') {
-    ic = t.length ? t.map(o => '<div class="kart ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
+    ic = projeTeklifKarti() + (t.length ? t.map(o => '<div class="kart ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
       '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + tl(o.fiyat) + '</div></div>' +
       '<div class="etiketler">' + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · sertifika gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
       '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
       '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
       '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : 'Kabul et') + '</button>' +
       '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>').join('')
-      : '<div class="bos-mesaj">Şu an teklif yok. Yarın yenileri gelir.</div>';
+      : (S.projeTeklif ? '' : '<div class="bos-mesaj">Şu an teklif yok. Yarın yenileri gelir.</div>'));
   } else {
-    ic = a.length ? a.map(o => {
+    ic = projeKarti() + (a.length ? a.map(o => {
       const kalan = o.sonGun - S.gun;
       const yuzde = Math.round(o.iyi / o.adet * 100);
       const m = o.makineId ? makineBul(o.makineId) : null;
@@ -226,7 +255,7 @@ function siparisSayfa() {
         '<div class="etiketler">' + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
         '<span class="et">' + odemeYaz(o.vade) + '</span>' + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
         '<div class="alt">' + durum + '</div></div>';
-    }).join('') : '<div class="bos-mesaj">Aktif iş yok. Teklifler sekmesinden sipariş kabul et.</div>';
+    }).join('') : (S.proje ? '' : '<div class="bos-mesaj">Aktif iş yok. Teklifler sekmesinden sipariş kabul et.</div>'));
   }
   return '<div class="sayfa"><h2>Siparişler</h2>' +
     '<div class="segment"><button data-act="ssekme" data-s="teklif" class="' + (UI.siparisSekme === 'teklif' ? 'secili' : '') + '">Teklifler (' + t.length + ')</button>' +
@@ -508,6 +537,31 @@ function modalIcerik() {
       (k.bakimSorumlu ? '<div class="satir"><span>Onaysız harcama sınırı</span><b>' + tl(k.harcamaLimit) + '</b></div><div class="segment"><button data-act="kural" data-a="harcamaLimit" data-d="-' + HARCAMA_LIMIT_ADIM + '">-' + HARCAMA_LIMIT_ADIM + '</button><button data-act="kural" data-a="harcamaLimit" data-d="' + HARCAMA_LIMIT_ADIM + '">+' + HARCAMA_LIMIT_ADIM + '</button></div><div class="alt">Bundan pahalı servis için sana onay sorar.</div>' : '') +
       ac('programSorumlu', 'Programları sorumlu yazsın', k.programSorumlu, k.programSorumlu ? 'Sen karışmazsın; CAM becerisi ' + sr.cam + '/5' : 'Programı sen yüklersin (bana bırak)') +
       '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
+  } else if (md.tip === 'proje') {
+    baslik = 'Büyük proje teklifi';
+    const t = S.projeTeklif;
+    if (!t) ic = '<div class="bos-mesaj">Bu teklif artık geçerli değil.</div>';
+    else {
+      const an = projeAnaliz(t);
+      const riskAd = { yuksek: 'Kaybedebilirsin', orta: 'Küsebilir', dusuk: 'Sorun yok' };
+      ic = '<div class="defter-ip"><b>' + t.musteri + '</b>' + t.adet + ' adet ' + t.parca + ' istiyor: ' + tl(t.fiyat) + ', ' + t.sure + ' günde teslim. Bu teklifi sorumlu bile kabul edemez, karar senin.</div>' +
+        '<div class="satir"><span>Tahmini kâr</span><b class="' + (an.kar > 0 ? 'iyi' : 'kotu') + '">' + tl(an.kar) + ' (%' + Math.round(an.karOran) + ')</b></div>' +
+        '<div class="alt">Malzeme ' + tl(an.malzeme) + ' · uç ' + tl(an.uc) + ' · işçilik ' + tl(an.iscilik) + '</div>' +
+        '<div class="satir"><span>Makineler</span><b>' + (an.yetmez ? 'Yetişmez!' : 'Makinelerin ~%' + Math.round(an.yukOran * 100) + ' kadarı') + '</b></div>' +
+        an.dolu.map(d => '<div class="alt">' + d.ad + ': ~' + d.gun + ' gün dolu' + (d.tam ? '' : ' (kısmen)') + '</div>').join('') +
+        (an.yetmez ? '<div class="alt kotu">Bütün makineler projeye ayrılsa bile ~' + an.tamGun + ' gün sürer, ' + t.sure + ' günde yetişmez. Yeni makine, mesai ya da fason gerekir.</div>' : '') +
+        '<div class="satir"><span>Bekleyecek düzenli müşteriler</span><b>' + (an.musteriler.length ? '' : 'yok') + '</b></div>' +
+        an.musteriler.map(c => '<div class="alt">' + c.ad + ' · memnuniyet %' + c.memnun + ' · ' + riskAd[c.risk] + '</div>').join('') +
+        '<div class="satir"><span>Ödeme planı</span><b></b></div>' +
+        '<div class="alt">Avans (%' + Math.round(PROJE_AVANS * 100) + '): ' + tl(an.avans) + ' · ara ödemeler: ' + an.ara.map(a => '%' + Math.round(a.esik * 100) + ' teslimde ' + tl(a.tutar)).join(', ') + ' · sonunda ' + tl(an.son) + '</div>' +
+        '<div class="alt">Gecikmede günlük ceza ' + tl(an.cezaGun) + '.</div>' +
+        '<button class="secenek" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>Avans ' + tl(an.avans) + ' hemen kasaya girer</small></div></button>' +
+        '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazpara"><div><b>Pazarlık: daha fazla para</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Fiyatı %8-15 artırmayı dene (red riski var)') + '</small></div></button>' +
+        '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazsure"><div><b>Pazarlık: daha fazla süre</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Süreyi %15-25 uzatmayı dene') + '</small></div></button>' +
+        '<button class="secenek ' + (t.kismen ? 'pasif' : '') + '" data-act="projekarar" data-s="kismen"><div><b>Kısmen al (adedin yarısı)</b><small>' + (t.kismen ? 'Denendi' : 'Yarı adet, yarı fiyat, daha kısa süre') + '</small></div></button>' +
+        '<button class="secenek" data-act="projekarar" data-s="red"><div><b>Reddet</b><small>Teklif başka atölyeye gider</small></div></button>' +
+        '<div class="alt">Pencereyi kapatırsan teklif ' + Math.max(0, t.bitis - S.gun) + ' gün daha bekler (Siparişler sekmesi).</div>';
+    }
   } else if (md.tip === 'servis') {
     const o = S.olaylar[0] || {};
     const mk = makineBul(o.makineId);
@@ -689,6 +743,17 @@ const EYLEMLER = {
   camcicikar: () => camciCikar(),
   kurallar: () => { UI.modal = { tip: 'kurallar' }; },
   kural: d => kuralDegistir(d.a, d.a === 'minKar' || d.a === 'vade' || d.a === 'harcamaLimit' ? +d.d : d.d),
+  projeincele: () => { UI.modal = { tip: 'proje' }; },
+  projefason: () => projeFason(),
+  projekarar: d => {
+    const t = S.projeTeklif;
+    if (!t) { modalKapat(); return; }
+    if (d.s === 'kabul') projeBaslat(t);
+    else if (d.s === 'pazpara' || d.s === 'pazsure') { projePazarlik(d.s === 'pazpara' ? 'para' : 'sure'); if (S.projeTeklif) return; }
+    else if (d.s === 'kismen') { projeKismen(); if (S.projeTeklif) return; }
+    else if (d.s === 'red') projeReddet();
+    S.olaylar = S.olaylar.filter(o => o.tip !== 'proje'); UI.modal = null;
+  },
   servis: d => { const o = S.olaylar[0]; if (o && o.tip === 'servis') servisKarar(o.makineId, d.s); S.olaylar.shift(); UI.modal = null; },
   acilisdevam: () => { UI.acilis = false; hizAyarla(UI.acilisHiz || 1); },
   acilisyeni: () => { if (UI.acilisKayit) UI.acilisOnay = true; else UI.acilis = false; },
