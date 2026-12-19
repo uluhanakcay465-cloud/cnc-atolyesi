@@ -1,0 +1,92 @@
+'use strict';
+/* =====================================================================
+   state.js — Oyun durumu (S), kayıt/yükleme ve küçük yardımcılar.
+   ===================================================================== */
+
+let S = null; // Oyunun bütün durumu burada tutulur
+
+// ---- Rastgelelik yardımcıları ----
+const rastgele = (a, b) => a + Math.random() * (b - a);
+const rastgeleTam = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
+const sec = dizi => dizi[Math.floor(Math.random() * dizi.length)];
+const sinirla = (x, a, b) => Math.max(a, Math.min(b, x));
+const sansli = p => Math.random() < p;
+
+// Ağırlıklı seçim
+function agirlikliSec(dizi) {
+  const toplam = dizi.reduce((t, x) => t + x.agirlik, 0);
+  let r = Math.random() * toplam;
+  for (const x of dizi) { r -= x.agirlik; if (r <= 0) return x; }
+  return dizi[0];
+}
+
+// ---- Biçimlendirme ----
+function tl(n) {
+  const v = Math.round(n);
+  return (v < 0 ? '-' : '') + '₺' + Math.abs(v).toLocaleString('tr-TR');
+}
+const saatYaz = h => String(h).padStart(2, '0') + ':00';
+const bas2 = ad => ad.split(/\s+/).map(k => k[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR');
+
+function yeniId() { return S.sonId++; }
+
+// ---- Boş durum iskeleti (içi game.js'te yeniOyunKur ile doldurulur) ----
+function bosDurum() {
+  return {
+    surum: SURUM,
+    atolyeAdi: 'Yıldız CNC Atölyesi',
+    gun: 1, saat: AYAR.mesaiBas,
+    para: AYAR.baslangicPara,
+    itibar: 50,               // 0-100 (5 yıldız)
+    hiz: 1,                   // 0 = durdur
+    sonId: 1,
+    patron: { enerji: 100, gorev: null },
+    mesai: { acik: false, patron: false },   // akşam mesaisi: açık mı, patron da kalıyor mu
+    yerler: [],               // {id, makineId, gelen:{tip, ikinciEl, gun}}
+    makineler: [],
+    personel: [],
+    adaylar: [], adayGunu: 0,
+    siparisler: { teklif: [], aktif: [] },
+    cekler: [],               // {id, tutar, vade, musteri}
+    bildirimler: [],          // {id, gun, saat, metin, tip, okundu}
+    stok: { ucuz: 3, pahali: 0 },
+    kova: 0,                  // talaş kovası doluluk %
+    bugun: { gelir: 0, gider: 0 },
+    istat: { kabul: 0, teslim: 0, hurda: 0, parca: 0, gecikme: 0 },
+    defter: { gorulen: {}, notSayisi: 0 }
+  };
+}
+
+// ---- Kayıt ----
+function kaydet() {
+  try { localStorage.setItem(KAYIT_ANAHTARI, JSON.stringify(S)); } catch (e) { /* kota dolu olabilir */ }
+}
+
+function yukle() {
+  try {
+    const ham = localStorage.getItem(KAYIT_ANAHTARI);
+    if (!ham) return false;
+    const v = JSON.parse(ham);
+    if (!v || v.surum !== SURUM) return false;
+    S = Object.assign(bosDurum(), v); // eksik alanlar varsayılanla dolsun
+    return true;
+  } catch (e) { return false; }
+}
+
+function kayitSil() {
+  try { localStorage.removeItem(KAYIT_ANAHTARI); } catch (e) { /* yoksay */ }
+}
+
+// ---- Para ----
+function paraEkle(miktar) {
+  S.para += miktar;
+  if (miktar >= 0) S.bugun.gelir += miktar; else S.bugun.gider += -miktar;
+}
+
+// ---- Bildirim: kayda geçer + (önemliyse) ekranda kısa mesaj olur ----
+// tip: bilgi | iyi | uyari | kotu
+function bildir(metin, tip = 'bilgi', ekranda = true) {
+  S.bildirimler.unshift({ id: yeniId(), gun: S.gun, saat: S.saat, metin, tip, okundu: false });
+  if (S.bildirimler.length > AYAR.bildirimLimit) S.bildirimler.length = AYAR.bildirimLimit;
+  if (ekranda && typeof toast === 'function') toast(metin, tip);
+}

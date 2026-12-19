@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <rect width="180" height="180" fill="#191715"/>
+  <!-- freze ucu: sap -->
+  <rect x="73" y="18" width="34" height="46" rx="3" fill="#D9A02B"/>
+  <rect x="73" y="18" width="10" height="46" rx="3" fill="#F5B83D"/>
+  <!-- kesici gövde -->
+  <path d="M69 64h42v70l-8 12H77l-8-12z" fill="#F5B83D"/>
+  <!-- helis kanallar -->
+  <g stroke="#191715" stroke-width="7" stroke-linecap="round">
+    <path d="M70 76l40 -10"/><path d="M70 98l40 -10"/><path d="M70 120l40 -10"/><path d="M76 138l32 -6"/>
+  </g>
+  <rect x="69" y="64" width="42" height="5" fill="#D9A02B"/>
+</svg>

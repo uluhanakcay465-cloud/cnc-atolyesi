@@ -1,0 +1,221 @@
+'use strict';
+/* =====================================================================
+   data.js — Oyunun bütün VERİSİ burada.
+   Yeni makine / personel / parça / uç eklemek = sadece buraya veri eklemek.
+   ===================================================================== */
+
+// =====================================================================
+// DENGE AYARLARI — oyunun hissini buradan değiştir
+// =====================================================================
+// Uç ömrü: NORMAL (ucuz) bir ucun yaklaşık kaç parça dayanacağı (malzemeye göre).
+// Malzemeler listesinde "omurParca" olarak kullanılır. Küçük sayı = uç daha çabuk biter.
+const UC_OMUR_ALUMINYUM = 150;
+const UC_OMUR_PIRINC    = 110;
+const UC_OMUR_DOKUM     = 50;
+const UC_OMUR_CELIK     = 60;
+const UC_OMUR_PASLANMAZ = 35;
+// Pahalı uç, ucuz uca göre kaç kat dayanır
+const PAHALI_UC_CARPANI = 2;
+// Operatör seviyesi başına aşınma azalması (seviye 1 taban; seviye 3 = 2 x %5 = %10 az aşınma)
+const SEVIYE_ASINMA_AZALMA = 0.05;
+// Uç ömrü bu %'nin altına inince hata ihtimali YAVAŞ artar, KRİTİK % altında belirgin artar
+const UC_UYARI_ESIGI = 25;     // % (yavaş artış başlar)
+const UC_UYARI_EK_HATA = 0.04; // kritik eşikte ulaşılan ek hata ihtimali
+const UC_KRITIK_ESIGI = 10;    // % (belirgin artış başlar)
+const UC_KRITIK_EK_HATA = 0.30; // uç %0'da eklenen en yüksek hata ihtimali
+
+// Bakım aralığı (gün)
+const BAKIM_ARALIK_ESKI = 25;  // Anadolu VM-600 (babadan kalma)
+const BAKIM_ARALIK_YENI = 40;  // yeni makineler
+// Bakım günü geçtikten sonra, GEÇEN HER GÜN için eklenen ihtimaller
+const ARIZA_GUNLUK_ARTIS = 0.002; // saatlik arıza ihtimaline eklenir (gün başına)
+const HATA_GUNLUK_ARTIS = 0.01;   // hatalı parça ihtimaline eklenir (gün başına)
+const HATA_GECIKME_TAVAN = 0.12;  // bakım gecikmesinden gelen hata ihtimali üst sınırı
+
+// Üretim: referans makine hızı (teslim süresi hesabında kullanılır)
+const REFERANS_HIZ = 0.8;
+// Talaş kovası: her işlenen parça kovayı kaç % doldurur (iyi parça / hurda parça)
+const KOVA_IYI_PARCA = 0.5;
+const KOVA_HURDA_PARCA = 1.2;
+
+// Genel sipariş fiyat çarpanı (1 = olduğu gibi; kasa çok hızlı artıyorsa düşür)
+const GENEL_FIYAT_CARPANI = 0.86;
+
+// Acil siparişler: çıkma ihtimali, fiyat çarpanı (süre çok sıkı olur, mesai işe yarar)
+const ACIL_OLASILIK = 0.25;
+const ACIL_FIYAT_CARPANI = 1.25;
+
+// Akşam mesaisi
+const MESAI_BITIS = 22;             // mesai açıkken çalışma bu saate kadar uzar
+const MESAI_UCRET_CARPANI = 1.5;    // saatlik maaşın kaç katı
+const AYLIK_CALISMA_SAATI = 225;    // saatlik maaş = aylık maaş / bu sayı
+const MESAI_EK_HATA = 0.03;         // mesai saatlerinde hatalı parça ihtimaline eklenir
+const PATRON_MESAI_ENERJI = 4;      // patron da kalırsa mesai saati başına enerji kaybı
+
+// Moral (personel başına, 0-100)
+const MORAL_ASIRI_MESAI_GUN = 3;    // üst üste bu günden FAZLA mesai = moral düşer
+const MORAL_DUSUS = 12;             // aşırı mesai yapılan her gün düşen moral
+const MORAL_TOPARLANMA_GUN = 2;     // bu kadar gün mesaisiz geçince moral toparlanır
+const MORAL_TOPARLANMA = 20;        // toparlanma günü başına artış
+const MORAL_IYI = 60;               // bu değer ve üstü: "İyi"
+const MORAL_YORGUN = 30;            // bu değer ve üstü: "Yorgun", altı: "Bıkkın"
+const MORAL_OLAY_ESIK = 70;         // bunun altında geç kalma/hastalık ihtimali artmaya başlar
+const MORAL_OLAY_MAX_CARPAN = 3;    // moral 0 iken geç kalma/hastalık ihtimali çarpanı
+// =====================================================================
+
+const SURUM = 1;
+const KAYIT_ANAHTARI = 'cnc_atolyesi_kayit_v1';
+
+// ---- Genel ayarlar ----
+const AYAR = {
+  baslangicPara: 12000,
+  mesaiBas: 8,            // 08:00
+  mesaiBit: 18,           // 18:00 (gece makineler durur)
+  kira: 3500,             // aylık kira
+  odemeDongusu: 30,       // her 30 günde bir maaş + kira
+  maxAktifSiparis: 6,
+  maxYer: 4,              // atölyedeki en fazla makine yeri
+  yerFiyati: 6000,        // yeni makine yeri
+  teklifOmru: 3,          // teklif kaç gün ekranda kalır
+  minTeklif: 3,
+  maxTeklif: 5,
+  kovaKgFiyat: 7,         // kovanın her %1'i kaç TL eder
+  gecikmeIptalGun: 6,     // bu kadar gün geciken sipariş iptal olur
+  teslimatGun: 2,         // satın alınan makine kaç günde gelir
+  devreyeAlmaGun: 1,      // kurulumdan sonra devreye alma süresi
+  adayYenilemeGun: 4,
+  bildirimLimit: 60
+};
+
+// ---- Malzemeler (omurParca: ucuz ucun o malzemede dayanacağı parça sayısı) ----
+const MATERYALLER = {
+  celik:     { ad: 'Çelik',        omurParca: UC_OMUR_CELIK },
+  aluminyum: { ad: 'Alüminyum',    omurParca: UC_OMUR_ALUMINYUM },
+  pirinc:    { ad: 'Pirinç',       omurParca: UC_OMUR_PIRINC },
+  dokum:     { ad: 'Dökme demir',  omurParca: UC_OMUR_DOKUM },
+  paslanmaz: { ad: 'Paslanmaz',    omurParca: UC_OMUR_PASLANMAZ }
+};
+
+// ---- Freze uçları (omur: ucuz uca göre kaç kat dayanır) ----
+const UCLAR = {
+  ucuz:   { ad: 'Ucuz freze ucu',   fiyat: 120, omur: 1,   aciklama: 'Hızlı aşınır, kırılma riski yüksek.' },
+  pahali: { ad: 'Pahalı freze ucu', fiyat: 380, omur: PAHALI_UC_CARPANI, aciklama: 'Çok daha uzun ömürlü, az değişim.' }
+};
+
+// ---- Makineler ----
+// hiz: saatte tamamlanan "iş saati" çarpanı, hassasiyet: mm, arizaTaban: saatlik arıza ihtimali
+// satin: null ise mağazada satılmaz. Yeni eksen türleri (köprülü, 5 eksen) ileride buraya eklenir.
+const MAKINELER = {
+  vm600: {
+    ad: 'Anadolu VM-600', eksen: 3, yil: 1987, aciklama: 'Babanın tezgâhı',
+    hiz: 0.8, hassasiyet: 0.050, arizaTaban: 0.004,
+    bakimAralik: BAKIM_ARALIK_ESKI, bakimUcret: 350, onarimUcret: 900,
+    yukseltUcret: 3500, maxYukselt: 3,
+    satin: null
+  },
+  formosa850: {
+    ad: 'Formosa VMC 850', eksen: 3, yil: 2019, aciklama: 'Tayvan işi dikey işleme merkezi',
+    hiz: 1.25, hassasiyet: 0.015, arizaTaban: 0.0015,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 500, onarimUcret: 1500,
+    yukseltUcret: 6000, maxYukselt: 3,
+    satin: {
+      yeni:    { fiyat: 48000 },
+      ikinciEl: { fiyat: 26000, yil: 2011, arizaCarpan: 3, hassasiyetCarpan: 1.8, hizCarpan: 0.9 }
+    }
+  }
+};
+
+// ---- Personel özellikleri ----
+// hiz: çalışma hızı çarpanı, hata: hata ihtimaline eklenen, gec/hasta: olay ihtimal çarpanı
+const OZELLIKLER = {
+  dakik:     { ad: 'Dakik',      aciklama: 'Asla geç kalmaz, işini düzgün yapar.', hiz: 1.05, hata: 0,      gec: 0,   hasta: 1 },
+  usta:      { ad: 'Usta eller', aciklama: 'Az hata yapar, parçaları temiz çıkarır.', hiz: 1,    hata: -0.025, gec: 1,   hasta: 1 },
+  dikkatsiz: { ad: 'Dikkatsiz',  aciklama: 'Daha çok hatalı parça çıkarır.',       hiz: 1,    hata: 0.08,   gec: 1,   hasta: 1 },
+  tembel:    { ad: 'Tembel',     aciklama: 'Yavaş çalışır, sık geç kalır.',        hiz: 0.85, hata: 0.01,   gec: 2.2, hasta: 1.3 }
+};
+
+// ---- Aday isimleri ve ilk personel ----
+const ISIMLER = ['Kemal', 'Yusuf', 'Selim', 'Ramazan', 'Osman', 'Hakan', 'Murat', 'Emre', 'Burak', 'İbrahim', 'Cengiz', 'Volkan', 'Tuncay', 'Mustafa'];
+const ILK_PERSONEL = [
+  { ad: 'Mehmet', gorev: 'Operatör', maas: 5500, seviye: 1, ozellik: 'dakik' }
+];
+const SEVIYE_MAAS = { 1: 5200, 2: 6600, 3: 8200, 4: 10000, 5: 12500 }; // aday maaşı taban değerleri
+const MAX_SEVIYE = 5;
+
+// ---- Müşteriler ----
+const MUSTERILER = [
+  'Traktörcü Hasan', 'Tamirci Ali', 'Kaportacı Veli', 'Hidrolikçi Recep', 'Pompacı Orhan',
+  'Değirmenci Fikret', 'Ziraat Aletleri Yaşar', 'Makine İmalat Kemal', 'Torna Salih Usta',
+  'Fabrikatör Nuri', 'Dökümcü Bayram', 'Kalıpçı Cemal'
+];
+
+// ---- Parça şablonları ----
+// cycle: tek parçanın işleme süresi (saat, hız 1 için), fiyat: parça başı, mat: parça başı malzeme maliyeti,
+// prog: CAM programı yazma süresi (saat; 0.5 = 30 dk), adet: [min,max], minItibar: bu itibar altında gelmez
+const PARCALAR = [
+  { ad: 'Traktör burcu',        malzeme: 'celik',     cycle: 0.23, fiyat: 42,  mat: 14, prog: 0.5,  adet: [60, 160], minItibar: 0,  musteriler: ['Traktörcü Hasan', 'Tamirci Ali', 'Ziraat Aletleri Yaşar'] },
+  { ad: 'Flanş',                malzeme: 'celik',     cycle: 0.27, fiyat: 52,  mat: 18, prog: 0.75, adet: [50, 140], minItibar: 0,  musteriler: ['Pompacı Orhan', 'Kaportacı Veli', 'Makine İmalat Kemal'] },
+  { ad: 'Alüminyum kapak',      malzeme: 'aluminyum', cycle: 0.25, fiyat: 46,  mat: 14, prog: 0.75, adet: [60, 150], minItibar: 0,  musteriler: ['Kaportacı Veli', 'Tamirci Ali', 'Torna Salih Usta'] },
+  { ad: 'Pirinç dişli',         malzeme: 'pirinc',    cycle: 0.8,  fiyat: 150, mat: 45, prog: 2,    adet: [20, 60],  minItibar: 0,  musteriler: ['Değirmenci Fikret', 'Torna Salih Usta', 'Makine İmalat Kemal'] },
+  { ad: 'Yatak kovanı',         malzeme: 'dokum',     cycle: 0.5,  fiyat: 98,  mat: 30, prog: 1.5,  adet: [30, 90],  minItibar: 0,  musteriler: ['Dökümcü Bayram', 'Değirmenci Fikret', 'Traktörcü Hasan'] },
+  { ad: 'Hidrolik manifold',    malzeme: 'aluminyum', cycle: 1.2,  fiyat: 285, mat: 100, prog: 3,   adet: [10, 30],  minItibar: 40, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri'] },
+  { ad: 'Paslanmaz bağlantı',   malzeme: 'paslanmaz', cycle: 1.0,  fiyat: 230, mat: 80, prog: 3,    adet: [12, 35],  minItibar: 55, musteriler: ['Fabrikatör Nuri', 'Pompacı Orhan', 'Kalıpçı Cemal'] }
+];
+
+// ---- Ödeme şekilleri (carpan: vade uzadıkça fiyat biraz yüksek) ----
+const ODEMELER = [
+  { gun: 0,  ad: 'Peşin',      carpan: 1.00, agirlik: 40 },
+  { gun: 30, ad: '30 gün çek', carpan: 1.06, agirlik: 30 },
+  { gun: 60, ad: '60 gün çek', carpan: 1.12, agirlik: 20 },
+  { gun: 90, ad: '90 gün çek', carpan: 1.18, agirlik: 10 }
+];
+
+// ---- Alt menü ----
+const SEKMELER = [
+  { id: 'atolye',   ad: 'Atölye',    ikon: 'fabrika' },
+  { id: 'siparis',  ad: 'Siparişler', ikon: 'liste' },
+  { id: 'personel', ad: 'Personel',  ikon: 'kisi' },
+  { id: 'magaza',   ad: 'Mağaza',    ikon: 'sepet' },
+  { id: 'ofis',     ad: 'Ofis',      ikon: 'cantasi' }
+];
+
+// ---- Babanın defteri: durum bazlı ipuçları (kosul true olan görünür) ----
+const DEFTER_IPUCLARI = [
+  { id: 'ilk-siparis', ad: 'İlk sipariş', metin: "Önce Siparişler'e bak oğlum. İlk siparişi kabul et; küçük iş de olsa kasaya girer.",
+    kosul: S => S.istat.kabul === 0 },
+  { id: 'program', ad: 'Program yükle', metin: "Siparişi aldın. Şimdi tezgâhı seç, 'Program yükle'ye bas. Program yazmadan tezgâh çalışmaz; CAM masası bana hep vakit alırdı.",
+    kosul: S => S.siparisler.aktif.some(o => !o.programli && !o.makineId) },
+  { id: 'bekle', ad: 'İşi izle', metin: "Program hazır olunca Mehmet parçaları tek tek işler. Hızı 2x, 3x yapıp izleyebilirsin. Hatalı parça hurdaya gider, malzeme boşa harcanır.",
+    kosul: S => S.istat.teslim === 0 && S.siparisler.aktif.some(o => o.programli) },
+  { id: 'uc', ad: 'Uç değiştir', metin: "Uç aşınınca değiştir. %25'in altında parça bozulur, %0'da uç kırılır ve tezgâh durur. Uçta tasarruf etme.",
+    kosul: S => S.makineler.some(m => m.ucOmru < 45) },
+  { id: 'teslim', ad: 'Teslim tarihi', metin: "Teslim gününü kaçırma. Müşteri unutmaz; ödeme düşer, itibar gider.",
+    kosul: S => S.istat.teslim === 0 && S.siparisler.aktif.length > 0 },
+  { id: 'cek', ad: 'Çekler', metin: "Çek vadesinde yatar. Ofis'ten bekleyen çekleri gör. Peşin iş az kazandırır ama nakit olur.",
+    kosul: S => S.cekler.length > 0 },
+  { id: 'bakim', ad: 'Bakım', metin: "Bakım gününü geçirme. Tezgâh yaşlı; bakımsız kalırsa arıza yapar, parça bozar.",
+    kosul: S => S.makineler.some(m => bakimKalan(m) <= 2) },
+  { id: 'maas', ad: 'Maaş günü', metin: "Her ayın 1'inde maaşlar ve kira ödenir. O gün kasada para olsun, borçla yatma.",
+    kosul: S => S.gun >= 3 && S.gun <= 40 },
+  { id: 'enerji', ad: 'Yorgunluk', metin: "Yorulunca hata yaparsın, yanlış fiyat verirsin. Enerjin %20'nin altına inmeden Ofis'ten eve git, dinlen.",
+    kosul: S => S.patron.enerji < 45 },
+  { id: 'bosyer', ad: 'Boş yer', metin: "Zemindeki boş yeri gördün mü? Mağaza'dan makine alırsan oraya kurulur. İşler büyüyünce lazım olur.",
+    kosul: S => S.gun >= 3 && S.makineler.length < 2 },
+  { id: 'mesai', ad: 'Akşam mesaisi', metin: "Teslim günü yaklaşıp iş yetişmiyorsa Ofis'ten akşam mesaisini aç. Ama çocukları üst üste yorma, bıkarlar.",
+    kosul: S => S.siparisler.aktif.some(o => o.sonGun - S.gun <= 1) && !S.mesai.acik },
+  { id: 'kova', ad: 'Talaş kovası', metin: "Talaş kovası dolunca tezgâhlar durur. Hurdacıya sat, hem yer aç hem harçlık çıksın.",
+    kosul: S => S.kova >= 50 }
+];
+
+// ---- Babadan hatıra notları (gun: bu günden sonra açılır) ----
+const DEFTER_NOTLARI = [
+  { gun: 1,  metin: "Bu dükkân bana ekmek verdi, inşallah sana da verir. — Baban" },
+  { gun: 2,  metin: "Hasan'ın burçlarına iyi bak, yıllardır müşterimiz." },
+  { gun: 4,  metin: "Uçta tasarruf eden, parçada kaybeder." },
+  { gun: 6,  metin: "Mehmet'in elinde sabır var. Ona kıymet ver, giden usta geri gelmez." },
+  { gun: 9,  metin: "Çek senettir ama ekmek değildir. Kasada nakit bulundur." },
+  { gun: 12, metin: "Tezgâhı sev, sana küsmez. Bakımını aksatma." },
+  { gun: 16, metin: "Pazarlıkta ağzını sıkı tut ama müşteriyi kırma. Yarın yine kapıdan girecek." },
+  { gun: 21, metin: "Yorgun elle program yazılmaz. Dinlenmek de işin parçası." },
+  { gun: 27, metin: "Bir gün buradan büyük bir fabrika çıkar derdim. Sen yaparsın." }
+];
