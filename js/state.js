@@ -47,6 +47,8 @@ function bosDurum() {
     makineler: [],
     personel: [],
     adaylar: [], adayGunu: 0,
+    stajyerler: [],           // aktif stajyerler
+    stajAdaylari: [], stajAdayGunu: 0,
     siparisler: { teklif: [], aktif: [] },
     cekler: [],               // {id, tutar, vade, musteri}
     bildirimler: [],          // {id, gun, saat, metin, tip, okundu}

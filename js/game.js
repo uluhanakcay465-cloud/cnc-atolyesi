@@ -59,7 +59,7 @@ function maasaKalan() {
   const sonraki = Math.floor((S.gun - 1) / AYAR.odemeDongusu) * AYAR.odemeDongusu + 1 + AYAR.odemeDongusu;
   return sonraki - S.gun;
 }
-const aylikGider = () => kira() + S.personel.reduce((t, p) => t + p.maas, 0);
+const aylikGider = () => kira() + S.personel.reduce((t, p) => t + p.maas, 0) + stajyerMaas();
 
 // Makinenin anlık durumu (kayıtlı değil, hesaplanır)
 function makineDurum(m) {
@@ -131,8 +131,8 @@ function makineOlustur(tip, yerId, ikinciEl) {
   };
 }
 
-function personelOlustur(ad, gorev, maas, seviye, ozellik) {
-  return { id: yeniId(), ad, gorev, maas, seviye, xp: 0, ozellik, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
+function personelOlustur(ad, gorev, maas, seviye, ozellik, sadakat) {
+  return { id: yeniId(), ad, gorev, maas, seviye, xp: 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
 }
 
 function yeniOyunKur(sehirId) {
@@ -146,10 +146,11 @@ function yeniOyunKur(sehirId) {
   m.sonBakim = S.gun - 3;                 // eski tezgâh, bakıma 4 gün var
   S.makineler.push(m);
   S.yerler[0].makineId = m.id;
-  ILK_PERSONEL.forEach(x => S.personel.push(personelOlustur(x.ad, x.gorev, Math.round(x.maas * sh.maasCarpan / 100) * 100, x.seviye, x.ozellik)));
+  ILK_PERSONEL.forEach(x => S.personel.push(personelOlustur(x.ad, x.gorev, Math.round(x.maas * sh.maasCarpan / 100) * 100, x.seviye, x.ozellik, x.sadakat)));
   m.operatorId = S.personel[0].id;
   teklifleriYenile(true);
   adaylariYenile();
+  stajAdaylariYenile(true);
   bildir('Babandan kalan ' + sh.ad + ' (' + sh.semt + ') atölyesine hoş geldin patron. Defter CAM masasında.', 'bilgi', false);
 }
 
@@ -202,6 +203,7 @@ function mesaiSaati() {
   }
   const temiz = S.temizlik;
   for (const m of S.makineler) makineSaat(m);
+  stajyerSaat();
   if (temiz) {                                           // temizlik bu saat sürdü
     temiz.saat--;
     if (temiz.saat <= 0) {
@@ -243,7 +245,7 @@ function makineSaat(m) {
     p.mesaiBugun = true;
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
   }
-  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz;
+  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m);
   m.ilerleme += hiz;
   while (m.ilerleme >= o.cycle) {
     m.ilerleme -= o.cycle;
@@ -440,8 +442,8 @@ function programBaslat(makineId, siparisId) {
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
   enerjiHarca(maliyet);
   m.siparisId = o.id; o.makineId = m.id; o.programli = false;
-  S.patron.gorev = { tip: 'program', saat: o.prog, toplam: o.prog, makineId: m.id, siparisId: o.id };
-  toast('Program yazılıyor: yaklaşık ' + progYaz(o.prog) + '.', 'bilgi');
+  S.patron.gorev = { tip: 'program', saat: o.prog * camCarpani(), toplam: o.prog * camCarpani(), makineId: m.id, siparisId: o.id };
+  toast('Program yazılıyor: yaklaşık ' + progYaz(o.prog * camCarpani()) + '.', 'bilgi');
   kaydet();
 }
 
@@ -613,7 +615,7 @@ function iseAl(adayId) {
   const a = S.adaylar.find(x => x.id === adayId);
   if (!a) return;
   S.adaylar = S.adaylar.filter(x => x.id !== adayId);
-  S.personel.push(personelOlustur(a.ad, a.gorev, a.maas, a.seviye, a.ozellik));
+  S.personel.push(personelOlustur(a.ad, a.gorev, a.maas, a.seviye, a.ozellik, rastgeleTam(35, 65)));
   bildir(a.ad + ' işe alındı. Maaşı ' + tl(a.maas) + '.', 'iyi');
   kaydet();
 }
@@ -673,6 +675,18 @@ function yeniGun() {
     if (sonra !== once) bildir(p.ad + ' artık ' + sonra.toLowerCase() + (sonra === 'İyi' ? ' ve toparlandı.' : (kirlilik() > 0.4 ? '. Atölye çok kirli.' : '. Mesai çok uzadı.')), sonra === 'İyi' ? 'iyi' : 'uyari');
   }
 
+  // Bıkkın çalışan başka firmaya geçebilir (sadakat yüksekse çok düşük ihtimal)
+  for (const p of S.personel.slice()) {
+    if (moralDurum(p).ad === 'Bıkkın' && S.personel.length > 1 && sansli((1 - sadakatDeger(p) / 100) * SADAKAT_AYRILMA)) {
+      S.personel = S.personel.filter(x => x.id !== p.id);
+      for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
+      for (const st of S.stajyerler) if (st.ustaId === p.id) st.ustaId = null;
+      bildir(p.ad + ' bıkıp başka firmaya geçti. Moral ve sadakat önemli.', 'kotu');
+    }
+  }
+
+  stajGunluk();
+
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {
     if (p.raporBitis && S.gun < p.raporBitis) { p.durum = 'rapor'; continue; }   // iş kazası raporu sürüyor
@@ -722,7 +736,7 @@ function yeniGun() {
 
   // Maaş, kira ve kredi taksiti (her ayın 1'i)
   if ((S.gun - 1) % AYAR.odemeDongusu === 0 && S.gun > 1) {
-    const maas = S.personel.reduce((t, p) => t + p.maas, 0);
+    const maas = S.personel.reduce((t, p) => t + p.maas, 0) + stajyerMaas();
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
     const taksit = taksitToplami();
     const gerekli = maas + mesai + kira() + taksit;
@@ -805,7 +819,7 @@ function patronMesaiDegistir() {
 // Para sıkışıklığı: çek kırdırma, kredi, Hacı Usta, iflas
 // ---------------------------------------------------------------------
 const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + b.taksit, 0);
-const odenecekToplam = () => S.personel.reduce((t, p) => t + p.maas + biriken(p), 0) + kira() + taksitToplami();
+const odenecekToplam = () => S.personel.reduce((t, p) => t + p.maas + biriken(p), 0) + stajyerMaas() + kira() + taksitToplami();
 
 // Maaş gününe kadar vadesi gelecek çekler dahil, kasa maaşı karşılamıyor mu?
 function maasYetmiyor() {
@@ -887,5 +901,164 @@ function reklamOdulVer(tip, ekstra) {
   if (tip === 'uc') { S.stok.ucuz++; bildir('Reklam ödülü: 1 bedava ucuz freze ucu.', 'iyi'); }
   else if (tip === 'cift') { paraEkle(ekstra); bildir('Reklam ödülü: ödeme 2 katına çıktı, ekstra ' + tl(ekstra) + '.', 'iyi'); }
   else { const t = reklamPara(tip); paraEkle(t); bildir('Reklam ödülü: ' + tl(t) + ' kasaya girdi.', 'iyi'); }
+  kaydet();
+}
+
+// ---------------------------------------------------------------------
+// Takvim ve stajyerler
+// ---------------------------------------------------------------------
+const ayIndex = () => (TAKVIM_BASLANGIC_AY + Math.floor((S.gun - 1) / 30)) % 12;
+const ayAdi = () => AYLAR[ayIndex()];
+const yazMi = () => YAZ_AYLARI.includes(ayIndex());
+const sadakatDeger = p => p.sadakat === undefined ? 60 : p.sadakat;
+const sadakatAd = p => { const v = sadakatDeger(p); return v >= 75 ? 'Yüksek' : v >= 45 ? 'Orta' : 'Düşük'; };
+
+const stajyerMaas = () => (S.stajyerler || []).reduce((t, s) => t + s.maas, 0);
+const stajOkulda = st => st.tur === 'lise' && ((S.gun - 1) % STAJ_HAFTA) >= (STAJ_HAFTA - STAJ_OKUL_GUN);   // haftada 2 gün okul
+const stajIsbasi = st => !st.mezun && !stajOkulda(st) && S.saat >= AYAR.mesaiBas && S.saat < AYAR.mesaiBit;
+const stajSeviye = st => sinirla(1 + Math.floor(st.xp / STAJ_XP_SEVIYE), 1, 4);
+const stajOz = st => STAJYER_OZELLIKLERI[st.ozellik];
+const stajKalanGun = st => Math.max(0, st.bitis - S.gun);
+
+// Üniversite stajyeri atölyedeyse CAM yazma süresi kısalır
+const camCarpani = () => S.stajyerler.some(st => st.tur === 'universite' && stajIsbasi(st)) ? STAJ_UNI_CAM : 1;
+
+// Makinenin operatörüne bağlı stajyer etkileri: malzeme görevi hızlandırır, usta yanında ustayı yavaşlatır
+function stajyerHizCarpani(m) {
+  let c = 1;
+  for (const st of S.stajyerler) {
+    if (!stajIsbasi(st)) continue;
+    if (st.gorev === 'malzeme') c *= 1 + (STAJ_MALZEME_HIZ - 1) * stajOz(st).etki;
+    else if (st.gorev === 'usta' && st.ustaId && st.ustaId === m.operatorId) c *= STAJ_USTA_YAVASLAMA;
+  }
+  return c;
+}
+
+function stajAdayUret(tur) {
+  const ozellik = sec(Object.keys(STAJYER_OZELLIKLERI));
+  const taban = SEVIYE_MAAS[1] * sehir().maasCarpan;
+  const maas = Math.round(taban * (tur === 'lise' ? STAJ_UCRET_LISE : STAJ_UCRET_UNI) / 100) * 100;
+  return { id: yeniId(), ad: sec(ISIMLER), tur, bolum: STAJ_BOLUM[tur], ozellik, maas };
+}
+
+function stajAdaylariYenile(zorla) {
+  if (zorla || S.gun - S.stajAdayGunu >= STAJ_ADAY_YENILE_GUN) {
+    S.stajAdaylari = S.stajAdaylari.filter(a => a.tur === 'universite');
+    for (let i = rastgeleTam(1, 2); i > 0; i--) S.stajAdaylari.push(stajAdayUret('lise'));
+    S.stajAdayGunu = S.gun;
+  }
+  if (!yazMi()) S.stajAdaylari = S.stajAdaylari.filter(a => a.tur !== 'universite');
+  else if (!S.stajAdaylari.some(a => a.tur === 'universite') && !S.stajyerler.some(s => s.tur === 'universite') && sansli(STAJ_UNI_OLASILIK)) {
+    S.stajAdaylari.push(stajAdayUret('universite'));
+    bildir('Yaz stajı için bir makine mühendisliği öğrencisi başvurdu. Personel ekranına bak.', 'bilgi');
+  }
+}
+
+function stajAl(id) {
+  const a = S.stajAdaylari.find(x => x.id === id);
+  if (!a) return;
+  if (S.stajyerler.length >= STAJ_MAX) { toast('Atölyede en fazla ' + STAJ_MAX + ' stajyer olur.', 'uyari'); return; }
+  S.stajAdaylari = S.stajAdaylari.filter(x => x.id !== id);
+  S.stajyerler.push({
+    id: a.id, ad: a.ad, tur: a.tur, bolum: a.bolum, ozellik: a.ozellik, maas: a.maas,
+    baslangic: S.gun, bitis: S.gun + (a.tur === 'lise' ? STAJ_SURE_LISE : rastgeleTam(STAJ_SURE_UNI[0], STAJ_SURE_UNI[1])),
+    xp: 0, gorev: a.tur === 'lise' ? 'temizlik' : 'cam', ustaId: null, mezun: false
+  });
+  bildir('Stajyer ' + a.ad + ' başladı (' + (a.tur === 'lise' ? '6 ay' : 'yaz stajı') + '). Aylık ' + tl(a.maas) + '.', 'iyi');
+  kaydet();
+}
+
+function stajGorev(id, gorev, ustaId) {
+  const st = S.stajyerler.find(x => x.id === id);
+  if (!st || st.tur !== 'lise' || !STAJ_GOREVLERI[gorev]) return;
+  st.gorev = gorev;
+  st.ustaId = gorev === 'usta' ? (ustaId || null) : null;
+  if (gorev === 'usta' && !st.ustaId) { st.gorev = 'temizlik'; toast('Usta olarak bir operatör seç.', 'uyari'); }
+  kaydet();
+}
+
+function stajSonlandir(id) {
+  const st = S.stajyerler.find(x => x.id === id);
+  if (!st) return;
+  S.stajyerler = S.stajyerler.filter(x => x.id !== id);
+  S.olaylar = S.olaylar.filter(o => !(o.tip === 'mezun' && o.id === id));
+  bildir(st.ad + ' stajı bıraktı.', 'bilgi');
+  kaydet();
+}
+
+// Her çalışma saatinde stajyerlerin görevi ve acemilikleri
+function stajyerSaat() {
+  for (const st of S.stajyerler) {
+    if (!stajIsbasi(st)) continue;
+    const oz = stajOz(st);
+    // tecrübe: saat başına (gün başına ~10 saat)
+    const usta = st.gorev === 'usta' && st.ustaId && personelBul(st.ustaId);
+    st.xp += (usta ? STAJ_XP_USTA : STAJ_XP_NORMAL) * oz.ogren / (AYAR.mesaiBit - AYAR.mesaiBas);
+    if (st.gorev === 'temizlik') {
+      S.yer = Math.max(0, (S.yer || 0) - STAJ_TEMIZLIK_HIZ * oz.etki);
+      if (S.kova >= STAJ_KOVA_ESIK * kovaKapasite()) {                    // kovayı boşaltıp hurdacıya satar
+        const kazanc = Math.round(S.kova * AYAR.kovaKgFiyat);
+        paraEkle(kazanc); S.kova = 0;
+        bildir('Stajyer ' + st.ad + ' kovayı boşalttı: ' + tl(kazanc) + ' hurda geliri.', 'iyi', false);
+      }
+    }
+    if (st.tur === 'lise' && sansli(STAJ_ACEMILIK * oz.hata)) stajAcemilik(st);
+  }
+}
+
+// Acemilik: yanlış malzeme (makine 1 saat durur), parça düşürme (hurda), nadiren uç kırma
+function stajAcemilik(st) {
+  const calisan = S.makineler.filter(m => makineDurum(m).k === 'calisiyor');
+  const doldur = (metin, o) => {
+    const digerleri = Object.values(MATERYALLER).map(x => x.ad.toLowerCase());
+    const dogru = o ? MATERYALLER[o.malzeme].ad.toLowerCase() : 'çelik';
+    const yanlis = sec(digerleri.filter(x => x !== dogru));
+    return metin.replace('{ad}', st.ad).replace('{dogru}', dogru).replace('{yanlis}', yanlis);
+  };
+  if (!calisan.length) { bildir(doldur(sec(STAJ_MESAJLARI.bos)), 'bilgi'); return; }
+  const m = sec(calisan), o = aktifSiparis(m.siparisId);
+  const r = Math.random() * 100;
+  if (r < 55) {                                          // yanlış malzeme
+    m.durSaat = 1; m.durSebep = 'Yanlış malzeme';
+    bildir(doldur(sec(STAJ_MESAJLARI.malzeme), o) + ' (' + m.ad + ' 1 saat bekledi)', 'uyari');
+  } else if (r < 93) {                                   // parça düştü
+    if (o.iyi > 0) {
+      o.iyi--; o.hurda++; S.istat.hurda++; paraEkle(-o.mat); kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
+      bildir(doldur(sec(STAJ_MESAJLARI.dusme), o), 'uyari');
+    } else bildir(doldur(sec(STAJ_MESAJLARI.bos), o), 'bilgi');
+  } else {                                               // nadiren uç kırdı
+    m.arizaTur = 'uc'; m.ucOmru = 0; m.ilerleme = 0;
+    bildir(doldur(sec(STAJ_MESAJLARI.uc), o) + ' (' + m.ad + ' durdu)', 'kotu');
+  }
+}
+
+// Yeni gün: stajı biten stajyerler, aday yenileme
+function stajGunluk() {
+  for (const st of S.stajyerler.slice()) {
+    if (S.gun < st.bitis || st.mezun) continue;
+    if (st.tur === 'lise') {
+      st.mezun = true; st.gorev = null;
+      S.olaylar.push({ tip: 'mezun', id: st.id });
+    } else {
+      S.stajyerler = S.stajyerler.filter(x => x.id !== st.id);
+      bildir(st.ad + ' yaz stajını tamamladı, teşekkür edip okula döndü.', 'bilgi');
+    }
+  }
+  stajAdaylariYenile(false);
+}
+
+// Mezuniyet kararı: işe al (tecrübesiyle operatör, yüksek sadakat) ya da uğurla
+function mezunKarar(id, ise) {
+  const st = S.stajyerler.find(x => x.id === id);
+  if (!st) return;
+  S.stajyerler = S.stajyerler.filter(x => x.id !== id);
+  if (!ise) { bildir(st.ad + ' mezun oldu, başka işe girdi. Hakkını helal etti.', 'bilgi'); kaydet(); return; }
+  const seviye = stajSeviye(st);
+  const maas = Math.round(SEVIYE_MAAS[seviye] * sehir().maasCarpan / 100) * 100;
+  const p = personelOlustur(st.ad, 'Operatör', maas, seviye, stajOz(st).personel, SADAKAT_MEZUN);
+  p.xp = Math.floor(st.xp % STAJ_XP_SEVIYE);
+  S.personel.push(p);
+  S.istat.mezun = (S.istat.mezun || 0) + 1;
+  bildir(st.ad + ' operatör olarak işe alındı (Seviye ' + seviye + ', ' + tl(maas) + '/ay). Sadakati yüksek.', 'iyi');
   kaydet();
 }

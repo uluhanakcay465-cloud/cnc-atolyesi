@@ -108,6 +108,71 @@ const REKLAM_LIMIT = { uc: 3, para: 2, acil: 1, cift: 2 };   // günlük hak
 const REKLAM_PARA = 1500;            // Ofis ödülü (atölye büyüdükçe artar)
 const REKLAM_ACIL_PARA = 3000;       // kasa eksideyken acil ödül
 const REKLAM_SURE = 5;               // sahte reklam geri sayımı (sn)
+
+// ---- Takvim (oyunda 1 ay = 30 gün) ----
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const TAKVIM_BASLANGIC_AY = 2;      // oyun Mart'ta başlar (0 = Ocak)
+const YAZ_AYLARI = [5, 6, 7];       // Haziran, Temmuz, Ağustos: üniversite stajyeri çıkabilir
+
+// ---- Stajyer sistemi ----
+const STAJ_HAFTA = 5;               // staj haftası: 5 oyun günü
+const STAJ_OKUL_GUN = 2;            // bunun son 2 günü okulda (haftada 3 gün atölye)
+const STAJ_UCRET_LISE = 0.30;       // normal operatör maaşının %30'u
+const STAJ_UCRET_UNI = 0.40;
+const STAJ_SURE_LISE = 180;         // 6 ay
+const STAJ_SURE_UNI = [30, 60];     // 1-2 ay
+const STAJ_MAX = 3;                 // aynı anda en çok stajyer
+const STAJ_ADAY_YENILE_GUN = 15;
+const STAJ_TEMIZLIK_HIZ = 40;       // temizlik görevinde saatte süpürülen talaş (birim)
+const STAJ_KOVA_ESIK = 0.8;         // temizlik görevi: kova bu doluluğa gelince boşaltıp satar
+const STAJ_MALZEME_HIZ = 1.05;      // malzeme/çapak görevi: operatör üretimi +%5
+const STAJ_USTA_YAVASLAMA = 0.9;    // usta yanında: ustanın üretimi -%10
+const STAJ_XP_NORMAL = 0.4;         // çalışılan gün başına tecrübe (usta yanında: STAJ_XP_USTA)
+const STAJ_XP_USTA = 1.2;
+const STAJ_XP_SEVIYE = 50;          // tecrübe / 50 = mezuniyette operatör seviyesi eklemesi
+const STAJ_ACEMILIK = 0.02;         // saatlik acemilik ihtimali (özellik çarpanıyla)
+const STAJ_UNI_CAM = 0.85;          // üniversite stajyeri: CAM programlama süresi -%15
+const STAJ_UNI_OLASILIK = 0.15;     // yaz aylarında günlük başvuru ihtimali
+const SADAKAT_ILK = 80;             // Mehmet
+const SADAKAT_MEZUN = 92;           // mezun stajyer
+const SADAKAT_AYRILMA = 0.03;       // bıkkın çalışan günlük ayrılma ihtimali = (1 - sadakat/100) x bu
+
+// Stajyer özellikleri: hata = acemilik çarpanı, ogren = tecrübe çarpanı, etki = görev etkisi
+const STAJYER_OZELLIKLERI = {
+  hevesli: { ad: 'Hevesli', aciklama: 'Çok hevesli, az acemilik yapar, çabuk öğrenir.', hata: 0.7, ogren: 1.2, etki: 1,   personel: 'dakik' },
+  dalgin:  { ad: 'Dalgın',  aciklama: 'Aklı hep başka yerde, sık acemilik yapar.',     hata: 2.2, ogren: 1,   etki: 1,   personel: 'dikkatsiz' },
+  merakli: { ad: 'Meraklı', aciklama: 'Her şeyi sorar, çok hızlı öğrenir.',            hata: 1,   ogren: 1.5, etki: 1,   personel: 'usta' },
+  tembel:  { ad: 'Tembel',  aciklama: 'Yavaş, işi savsaklar.',                         hata: 1.2, ogren: 0.7, etki: 0.5, personel: 'tembel' }
+};
+const STAJ_GOREVLERI = {
+  temizlik: { ad: 'Temizlik ve talaş', aciklama: 'Kovayı boşaltır, yerdeki talaşı otomatik temizler.' },
+  malzeme:  { ad: 'Malzeme ve çapak',  aciklama: 'Malzeme taşır, çapak alır: operatör üretimi %5 hızlanır.' },
+  usta:     { ad: 'Usta yanında',      aciklama: 'Bir operatörü izler: hızlı tecrübe kazanır, ustanın üretimi %10 yavaşlar.' },
+  cam:      { ad: 'CAM yardımcısı',    aciklama: 'Programlamada yardım eder: CAM yazma süresi %15 kısalır.' }
+};
+const STAJ_BOLUM = { lise: 'Meslek lisesi · Makine ve metal', universite: 'Makine mühendisliği (yaz stajı)' };
+// Acemilik mesajları ({ad}, {dogru}, {yanlis} yer tutucuları)
+const STAJ_MESAJLARI = {
+  malzeme: [
+    'Stajyer {ad} {dogru} yerine {yanlis} getirdi.',
+    '{ad} rafı karıştırdı: {dogru} diye {yanlis} getirdi.',
+    '{ad} "bu hangi malzeme usta?" diye sorarken yanlış malzemeyi yükledi.'
+  ],
+  dusme: [
+    'Stajyer {ad} parçayı yere düşürdü. Hurda oldu.',
+    '{ad} "kaygan çıktı usta" dedi, parça yerde.',
+    '{ad} parçayı çapaklarken elinden kaçırdı. Gümm!'
+  ],
+  uc: [
+    '{ad} "ucu biraz sıkayım" derken kırdı.',
+    '{ad} ucu parmağıyla yokladı. Tık. Uç kırıldı.',
+    'Stajyer {ad} makineyi "biraz hızlandırdı", uç dayanamadı.'
+  ],
+  bos: [
+    '{ad} rafı karıştırdı, neyse ki işe yetişti.',
+    '{ad} süpürgeyle kavga etti, süpürge kazandı.'
+  ]
+};
 // =====================================================================
 
 const SURUM = 1;
@@ -184,7 +249,7 @@ const OZELLIKLER = {
 // ---- Aday isimleri ve ilk personel ----
 const ISIMLER = ['Kemal', 'Yusuf', 'Selim', 'Ramazan', 'Osman', 'Hakan', 'Murat', 'Emre', 'Burak', 'İbrahim', 'Cengiz', 'Volkan', 'Tuncay', 'Mustafa'];
 const ILK_PERSONEL = [
-  { ad: 'Mehmet', gorev: 'Operatör', maas: 5500, seviye: 1, ozellik: 'dakik' }
+  { ad: 'Mehmet', gorev: 'Operatör', maas: 5500, seviye: 1, ozellik: 'dakik', sadakat: 80 }
 ];
 const SEVIYE_MAAS = { 1: 5200, 2: 6600, 3: 8200, 4: 10000, 5: 12500 }; // aday maaşı taban değerleri
 const MAX_SEVIYE = 5;
@@ -348,6 +413,7 @@ const DEFTER_IPUCLARI = [
 const DEFTER_NOTLARI = [
   { gun: 1,  metin: "Bu dükkân bana ekmek verdi, inşallah sana da verir. — Baban" },
   { gun: 2,  metin: "Hasan'ın burçlarına iyi bak, yıllardır müşterimiz." },
+  { gun: 3,  metin: "Ben de bu dükkâna çırak olarak girdim." },
   { gun: 4,  metin: "Uçta tasarruf eden, parçada kaybeder." },
   { gun: 6,  metin: "Mehmet'in elinde sabır var. Ona kıymet ver, giden usta geri gelmez." },
   { gun: 9,  metin: "Çek senettir ama ekmek değildir. Kasada nakit bulundur." },
