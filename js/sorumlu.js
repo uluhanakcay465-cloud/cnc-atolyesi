@@ -384,7 +384,7 @@ function sorumluAriza(sr) {
     const det = m.arizaDetay || { ad: 'Arıza', buyuk: false, ucret: Math.round(makineDef(m).onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
     const kisa = kisaAd(m);
     if (!det.buyuk) {
-      const cozer = !sansli(ARIZA_COZEMEME[sr.seviye] * kr.hata);
+      const cozer = !sansli(ARIZA_COZEMEME[sr.seviye] * (1 + (kr.hata - 1) * 0.4));   // karakter etkisi hafifletilmiş
       sr.gorev = { tip: 'ariza', makineId: m.id, saat: ARIZA_COZME_SAAT[sr.seviye], coz: cozer };
       sLog('Sorumlu ' + sr.ad + ', ' + ilgi(kisa) + ' "' + det.ad + '" arızasına bakıyor, atölye kendi başına.', 'bilgi');
       return;
