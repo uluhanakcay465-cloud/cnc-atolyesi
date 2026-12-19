@@ -24,7 +24,7 @@ body { display: flex; justify-content: center; align-items: center; }
   #telefon { border: 1px solid var(--kenar); border-radius: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 }
 #ust { flex: none; background: var(--panel); border-bottom: 1px solid var(--kenar); padding: calc(8px + var(--g-ust)) calc(12px + var(--g-sag)) 6px calc(12px + var(--g-sol)); }
-#ekran { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }
+#ekran { flex: 1; scrollbar-width: none; overflow-y: auto; overflow-x: hidden; position: relative; }
 #ekran.sheet-acik { padding-bottom: 300px; }
 #alt { flex: none; height: calc(62px + var(--g-alt)); padding-bottom: var(--g-alt); display: flex; background: var(--panel); border-top: 1px solid var(--kenar); position: relative; z-index: 6; }
 
@@ -195,7 +195,7 @@ body { background: #191715; }
 .modal-kutu { width: 100%; max-height: 82%; background: var(--panel); border-top: 2px solid var(--vurgu); border-radius: 18px 18px 0 0; padding: 12px 14px calc(16px + var(--g-alt)); display: flex; flex-direction: column; gap: 8px; }
 .modal-bas { display: flex; align-items: center; justify-content: space-between; }
 .modal-bas h3 { font-size: 17px; }
-.modal-ic { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.modal-ic { overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 8px; margin-right: -8px; padding-right: 8px; scrollbar-width: thin; scrollbar-color: var(--kenar) transparent; }
 .secenek { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--kenar); text-align: left; width: 100%; }
 .secenek.secili { border-color: var(--vurgu); }
 .secenek.pasif { opacity: .45; }
@@ -304,3 +304,6 @@ body { background: #191715; }
 .acilis-dugme { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .acilis-dugme .btn { flex: none; }
 .acilis-not { color: var(--uyari); margin: 0; }
+#ekran::-webkit-scrollbar, #sehir::-webkit-scrollbar, #iflas::-webkit-scrollbar { display: none; }
+#sehir, #iflas { scrollbar-width: none; }
+.modal-ic::-webkit-scrollbar { width: 5px; } .modal-ic::-webkit-scrollbar-thumb { background: var(--kenar); border-radius: 3px; }
