@@ -36,8 +36,29 @@ const HATA_GECIKME_TAVAN = 0.12;  // bakım gecikmesinden gelen hata ihtimali ü
 // Üretim: referans makine hızı (teslim süresi hesabında kullanılır)
 const REFERANS_HIZ = 0.8;
 // Talaş kovası: her işlenen parça kovayı kaç % doldurur (iyi parça / hurda parça)
-const KOVA_IYI_PARCA = 0.5;
-const KOVA_HURDA_PARCA = 1.2;
+const KOVA_IYI_PARCA = 0.5;         // talaş birimi / iyi parça
+const KOVA_HURDA_PARCA = 1.2;       // talaş birimi / hatalı parça (AYAR.kovaKgFiyat: birim fiyatı)
+
+// ---- Talaş sistemi: kova dolunca makine DURMAZ, talaş yere dökülür (ziyan olur) ----
+const KOVA_KAPASITE_TEMEL = 300;    // başlangıç kova kapasitesi (birim)
+const KOVA_BUYUK_CARPAN = 2;        // Büyük kova: kapasite x2
+const KOVA_BUYUK_FIYAT = 1500;
+const KONTEYNER_CARPAN = 5;         // Talaş konteyneri: kapasite x5
+const KONTEYNER_FIYAT = 6000;
+const KONTEYNER_KURULUM_GUN = 1;    // satın alındıktan kaç gün sonra devreye girer
+const YER_TAM_KIRLI = 300;          // yerde bu kadar talaş = kirlilik %100
+const YER_MAX = 600;                // yerdeki talaş en çok bu kadar birikir
+const TALAS_ZIYAN_BILDIRIM = 100;   // birikmiş ziyan bu TL'yi geçince bildirim yaz
+const KIRLI_MORAL_DUSUS = 8;        // kirlilik %100'de günlük moral kaybı (kirlilikle orantılı)
+const KIRLI_BAKIM_HIZ = 0.3;        // kirlilik %100'de bakım sayacı günde ek bu kadar gün ilerler
+const KAZA_TEMEL = 0.0003;          // çalışan operatör başına saatlik iş kazası ihtimali (temiz zemin)
+const KAZA_KIRLI = 0.004;           // kirlilik %100'de eklenen saatlik ihtimal
+const RAPOR_GUN = [1, 2];           // iş kazasında rapor süresi (gün)
+const TEMIZLIK_ENERJI = 3;          // patron temizlik yaparsa harcadığı enerji
+// Hurdacı anlaşması: haftalık ücret karşılığı hurdacı kovayı boşaltır, hurdayı biraz düşük fiyata alır
+const HURDACI_UCRET = 300;
+const HURDACI_GUN = 7;
+const HURDACI_FIYAT_CARPANI = 0.8;
 
 // Genel sipariş fiyat çarpanı (1 = olduğu gibi; kasa çok hızlı artıyorsa düşür)
 const GENEL_FIYAT_CARPANI = 0.86;
@@ -317,8 +338,10 @@ const DEFTER_IPUCLARI = [
     kosul: S => typeof maasYetmiyor === 'function' && maasaKalan() <= MAAS_UYARI_GUN && S.gun > 1 && maasYetmiyor() },
   { id: 'mesai', ad: 'Akşam mesaisi', metin: "Teslim günü yaklaşıp iş yetişmiyorsa Ofis'ten akşam mesaisini aç. Ama çocukları üst üste yorma, bıkarlar.",
     kosul: S => S.siparisler.aktif.some(o => o.sonGun - S.gun <= 1) && !S.mesai.acik },
-  { id: 'kova', ad: 'Talaş kovası', metin: "Talaş kovası dolunca tezgâhlar durur. Hurdacıya sat, hem yer aç hem harçlık çıksın.",
-    kosul: S => S.kova >= 50 }
+  { id: 'kova', ad: 'Talaş kovası', metin: "Talaş kovası dolunca talaş yere dökülür, para da boşa gider. Hurdacıya sat ya da hurdacıyla anlaş (Ofis).",
+    kosul: S => S.kova >= 0.5 * kovaKapasite() },
+  { id: 'talasyer', ad: 'Yerde talaş', metin: "Yerde talaş birikti. Temizlemezsen moral düşer, iş kazası olur, tezgâh çabuk yıpranır. Kovaya ya da yerdeki talaşa dokun, Temizle.",
+    kosul: S => (S.yer || 0) >= 60 }
 ];
 
 // ---- Babadan hatıra notları (gun: bu günden sonra açılır) ----

@@ -36,12 +36,20 @@ const moralOlayCarpani = p => 1 + Math.max(0, MORAL_OLAY_ESIK - moralDeger(p)) /
 const biriken = p => Math.round(p.mesaiUcret || 0);
 
 // Bakıma kalan gün (negatif = bakım günü geçti)
-const bakimKalan = m => makineDef(m).bakimAralik - (S.gun - m.sonBakim);
+const bakimKalan = m => makineDef(m).bakimAralik - (S.gun - m.sonBakim) - Math.floor(m.ekAsinma || 0);   // ekAsinma: kirli zeminin ek yıpratması (gün)
+
+// ---- Talaş yardımcıları ----
+const kovaKapasite = () => KOVA_KAPASITE_TEMEL * (S.kovaSeviye === 2 ? KONTEYNER_CARPAN : S.kovaSeviye === 1 ? KOVA_BUYUK_CARPAN : 1);
+const kirlilik = () => sinirla((S.yer || 0) / YER_TAM_KIRLI, 0, 1);          // 0-1
+function kirlilikAd() { const k = kirlilik(); return k < 0.1 ? 'Temiz' : k < 0.5 ? 'Kirli' : 'Çok kirli'; }
+const kazaOrani = () => KAZA_TEMEL + kirlilik() * KAZA_KIRLI;
+// Patron temizlik yaparken başka iş yapamaz
+const patronTemizlikte = () => !!(S.temizlik && S.temizlik.kim === 'patron');
 
 // Operatör şu an işbaşında mı? (hasta değil, geç kalan geldi mi)
 function operatorHazir(p) {
   if (!p) return false;
-  if (p.durum === 'hasta') return false;
+  if (p.durum === 'hasta' || p.durum === 'rapor') return false;
   if (p.durum === 'gec') return S.saat >= p.gecSaat;
   return true;
 }
@@ -66,8 +74,8 @@ function makineDurum(m) {
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
   const p = personelBul(m.operatorId);
   if (!p) return { k: 'operatoryok', ad: 'Operatör yok', sinif: 'uyari' };
-  if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'hasta' ? 'Operatör hasta' : 'Operatör geç kaldı', sinif: 'uyari' };
-  if (S.kova >= 100) return { k: 'kova', ad: 'Talaş kovası dolu', sinif: 'uyari' };
+  if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'hasta' ? 'Operatör hasta' : p.durum === 'rapor' ? 'Operatör raporlu' : 'Operatör geç kaldı', sinif: 'uyari' };
+  if (S.temizlik && S.temizlik.kim === p.id) return { k: 'temizlik', ad: 'Operatör temizlikte', sinif: 'bekle' };
   return { k: 'calisiyor', ad: 'Çalışıyor', sinif: 'iyi' };
 }
 
@@ -116,7 +124,7 @@ function makineOlustur(tip, yerId, ikinciEl) {
     ikinciEl: !!ie,
     carp: { hiz: ie ? d.satin.ikinciEl.hizCarpan : 1, hass: ie ? d.satin.ikinciEl.hassasiyetCarpan : 1, ariza: ie ? d.satin.ikinciEl.arizaCarpan : 1 },
     ucOmru: 100, ucTur: 'ucuz',
-    sonBakim: S.gun,
+    sonBakim: S.gun, ekAsinma: 0,
     siparisId: null, ilerleme: 0, operatorId: null,
     durdu: false, arizaTur: null, durSaat: 0, durSebep: '',
     yukselt: 0, kurulumGunu: 0
@@ -188,11 +196,20 @@ function mesaiSaati() {
   if (fazla && patronVar) enerjiHarca(PATRON_MESAI_ENERJI);
   // Patronun CAM işi
   const g = S.patron.gorev;
-  if (g && patronVar) {
+  if (g && patronVar && !patronTemizlikte()) {
     g.saat--;
     if (g.saat <= 0) programBitti(g);
   }
+  const temiz = S.temizlik;
   for (const m of S.makineler) makineSaat(m);
+  if (temiz) {                                           // temizlik bu saat sürdü
+    temiz.saat--;
+    if (temiz.saat <= 0) {
+      const miktar = Math.round(S.yer || 0);
+      S.yer = 0; S.temizlik = null;
+      bildir('Atölye zemini temizlendi (' + miktar + ' birim talaş süpürüldü).', 'iyi');
+    }
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -207,7 +224,14 @@ function makineSaat(m) {
   if (!o || !o.programli) return;
   const p = personelBul(m.operatorId);
   if (!operatorHazir(p)) return;
-  if (S.kova >= 100) return;
+  if (S.temizlik && S.temizlik.kim === p.id) return;      // operatör temizlikte, makine bu saat durur
+
+  if (sansli(kazaOrani())) {                             // kirli zeminde iş kazası
+    const gun = rastgeleTam(RAPOR_GUN[0], RAPOR_GUN[1]);
+    p.durum = 'rapor'; p.raporBitis = S.gun + 1 + gun;
+    bildir(p.ad + ' kaygan talaşta iş kazası geçirdi, ' + gun + ' gün rapor aldı.', 'kotu');
+    return;
+  }
 
   if (sansli(arizaOrani(m))) {
     m.arizaTur = 'ariza'; m.ilerleme = 0;
@@ -251,19 +275,18 @@ function parcaBitti(m, o, p) {
   S.istat.parca++;
   if (m.ucOmru <= 0) {                                  // uç kırıldı: parça gider, makine durur
     m.ucOmru = 0; m.arizaTur = 'uc';
-    o.hurda++; S.istat.hurda++; kaliteCezasi(o); S.kova = Math.min(100, S.kova + KOVA_HURDA_PARCA);
+    o.hurda++; S.istat.hurda++; kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
     bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu');
     return;
   }
   if (sansli(hata)) {
     o.hurda++; S.istat.hurda++; kaliteCezasi(o);
-    S.kova = Math.min(100, S.kova + KOVA_HURDA_PARCA);
+    talasEkle(KOVA_HURDA_PARCA);
   } else {
     o.iyi++;
-    S.kova = Math.min(100, S.kova + KOVA_IYI_PARCA);
+    talasEkle(KOVA_IYI_PARCA);
     if (o.iyi >= o.adet) teslimEt(o, m);
   }
-  if (S.kova >= 90 && S.kova - KOVA_HURDA_PARCA < 90) bildir('Talaş kovası dolmak üzere. Hurdacıya satabilirsin.', 'uyari');
 }
 
 // ---------------------------------------------------------------------
@@ -410,6 +433,7 @@ function programBaslat(makineId, siparisId) {
   const m = makineBul(makineId), o = aktifSiparis(siparisId);
   if (!m || !o) return;
   if (S.patron.gorev) { toast('Patron zaten CAM masasında meşgul.', 'uyari'); return; }
+  if (patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   if (m.siparisId) { toast('Bu makinede zaten bir iş var.', 'uyari'); return; }
   if (m.arizaTur || S.gun < m.kurulumGunu) { toast('Makine şu an hazır değil.', 'uyari'); return; }
   const maliyet = programEnerji(o);
@@ -440,6 +464,7 @@ function programBitti(g) {
 function ucDegistir(makineId, tur) {
   const m = makineBul(makineId);
   if (!m) return;
+  if (patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   if (m.arizaTur === 'ariza') { toast('Önce arızayı gider (Bakım yap).', 'uyari'); return; }
   if (m.durSaat > 0) { toast('Makine serviste.', 'uyari'); return; }
   if (!S.stok[tur]) { toast('Stokta ' + UCLAR[tur].ad.toLowerCase() + ' yok. Mağaza\'dan al.', 'uyari'); return; }
@@ -455,6 +480,7 @@ function ucDegistir(makineId, tur) {
 function bakimYap(makineId) {
   const m = makineBul(makineId);
   if (!m) return;
+  if (patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   const d = makineDef(m);
   const ariza = m.arizaTur === 'ariza';
   if (m.arizaTur === 'uc') { toast('Önce kırık ucu değiştir.', 'uyari'); return; }
@@ -462,7 +488,7 @@ function bakimYap(makineId) {
   if (S.patron.enerji < 3) { toast('Patron çok yorgun, dinlen.', 'uyari'); return; }
   const ucret = ariza ? d.onarimUcret : d.bakimUcret;
   paraEkle(-ucret);
-  m.arizaTur = null; m.sonBakim = S.gun;
+  m.arizaTur = null; m.sonBakim = S.gun; m.ekAsinma = 0;
   m.durSaat = ariza ? 3 : 2; m.durSebep = ariza ? 'Onarılıyor' : 'Bakımda';
   enerjiHarca(ariza ? 10 : 8);
   toast((ariza ? 'Arıza giderildi: ' : 'Bakım yapıldı: ') + tl(ucret), 'iyi');
@@ -499,11 +525,73 @@ function makineYukselt(makineId) {
 // ---------------------------------------------------------------------
 // Talaş kovası
 // ---------------------------------------------------------------------
+// Kovaya talaş ekle; kapasite aşılırsa fazlası yere dökülür ve ziyan olur
+function talasEkle(u) {
+  const kap = kovaKapasite();
+  const onceki = S.kova;
+  S.kova += u;
+  if (S.kova > kap) {
+    const fazla = S.kova - kap;
+    S.kova = kap;
+    S.yer = Math.min(YER_MAX, (S.yer || 0) + fazla);
+    S.dokulenBirikim = (S.dokulenBirikim || 0) + fazla * AYAR.kovaKgFiyat;
+    S.istat.talasZiyan = (S.istat.talasZiyan || 0) + fazla * AYAR.kovaKgFiyat;
+    if (S.dokulenBirikim >= TALAS_ZIYAN_BILDIRIM) {
+      bildir('Talaş yere döküldü, ' + tl(Math.round(S.dokulenBirikim / 10) * 10) + ' hurda ziyan oldu.', 'uyari', S.dokulenToastGun !== S.gun);
+      S.dokulenToastGun = S.gun; S.dokulenBirikim = 0;
+    }
+  } else if (S.kova >= 0.9 * kap && onceki < 0.9 * kap) {
+    bildir('Talaş kovası dolmak üzere. Boşaltmazsan talaş yere dökülür.', 'uyari');
+  }
+}
+
 function kovaSat() {
-  if (S.kova < 10) { toast('Kova henüz çok boş, satmaya değmez.', 'uyari'); return; }
+  if (S.kova < 0.1 * kovaKapasite()) { toast('Kova henüz çok boş, satmaya değmez.', 'uyari'); return; }
   const kazanc = Math.round(S.kova * AYAR.kovaKgFiyat);
   paraEkle(kazanc); S.kova = 0;
   bildir('Hurdacıya talaş satıldı: ' + tl(kazanc), 'iyi');
+  kaydet();
+}
+
+// Zemin temizliği: 1 saat sürer, yapan kişi (patron ya da bir operatör) o saat başka iş yapamaz
+function temizlikBaslat(kim) {
+  if (S.temizlik) { toast('Temizlik zaten sürüyor.', 'uyari'); return; }
+  if ((S.yer || 0) < 1) { toast('Zemin zaten temiz.', 'uyari'); return; }
+  if (kim === 'patron') {
+    if (S.patron.gorev) { toast('Patron CAM masasında meşgul.', 'uyari'); return; }
+    if (S.patron.enerji < 3) { toast('Patron çok yorgun, dinlen.', 'uyari'); return; }
+    enerjiHarca(TEMIZLIK_ENERJI);
+    S.temizlik = { kim: 'patron', saat: 1 };
+  } else {
+    const p = personelBul(kim);
+    if (!p || !operatorHazir(p)) { toast('Bu eleman şu an işbaşında değil.', 'uyari'); return; }
+    S.temizlik = { kim: p.id, saat: 1 };
+  }
+  toast('Temizlik başladı: 1 saat sürecek.', 'bilgi');
+  kaydet();
+}
+
+// Talaş ekipmanı (Mağaza)
+function kovaYukselt(seviye) {
+  if (seviye === 1) {
+    if (S.kovaSeviye >= 1 || S.konteynerHazirGun) { toast('Zaten daha iyi bir ekipmanın var.', 'uyari'); return; }
+    if (S.para < KOVA_BUYUK_FIYAT) { toast('Yetersiz bakiye.', 'uyari'); return; }
+    paraEkle(-KOVA_BUYUK_FIYAT); S.kovaSeviye = 1;
+    bildir('Büyük kova alındı: kapasite ' + kovaKapasite() + ' birim.', 'iyi');
+  } else {
+    if (S.kovaSeviye >= 2 || S.konteynerHazirGun) { toast('Konteyner zaten alındı.', 'uyari'); return; }
+    if (S.para < KONTEYNER_FIYAT) { toast('Yetersiz bakiye.', 'uyari'); return; }
+    paraEkle(-KONTEYNER_FIYAT); S.konteynerHazirGun = S.gun + KONTEYNER_KURULUM_GUN;
+    bildir('Talaş konteyneri sipariş edildi. ' + KONTEYNER_KURULUM_GUN + ' gün sonra kurulacak.', 'iyi');
+  }
+  kaydet();
+}
+
+// Hurdacı anlaşması (Ofis)
+function hurdaciDegistir() {
+  S.hurdaci.aktif = !S.hurdaci.aktif;
+  if (S.hurdaci.aktif) S.hurdaci.sonGel = S.gun;
+  toast(S.hurdaci.aktif ? 'Hurdacıyla anlaştın: ' + HURDACI_GUN + ' günde bir gelecek.' : 'Hurdacı anlaşması bitti.', S.hurdaci.aktif ? 'iyi' : 'bilgi');
   kaydet();
 }
 
@@ -577,15 +665,18 @@ function yeniGun() {
     else { p.ardisikMesai = 0; p.mesaisizGun = (p.mesaisizGun || 0) + 1; }
     let mo = moralDeger(p);
     if (p.ardisikMesai > MORAL_ASIRI_MESAI_GUN) mo -= MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
-    else if (p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA;
+    else if (p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA * (1 - kirlilik());   // kirli ortamda moral zor toparlanır
+    mo -= KIRLI_MORAL_DUSUS * kirlilik();                                                     // kirli zemin moral bozar
     p.moral = sinirla(mo, 0, 100);
     p.mesaiBugun = false;
     const sonra = moralDurum(p).ad;
-    if (sonra !== once) bildir(p.ad + ' artık ' + sonra.toLowerCase() + (sonra === 'İyi' ? ' ve toparlandı.' : '. Mesai çok uzadı.'), sonra === 'İyi' ? 'iyi' : 'uyari');
+    if (sonra !== once) bildir(p.ad + ' artık ' + sonra.toLowerCase() + (sonra === 'İyi' ? ' ve toparlandı.' : (kirlilik() > 0.4 ? '. Atölye çok kirli.' : '. Mesai çok uzadı.')), sonra === 'İyi' ? 'iyi' : 'uyari');
   }
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {
+    if (p.raporBitis && S.gun < p.raporBitis) { p.durum = 'rapor'; continue; }   // iş kazası raporu sürüyor
+    p.raporBitis = 0;
     p.durum = 'ok';
     const oz = ozellikDef(p), mc = moralOlayCarpani(p);
     if (sansli(0.04 * oz.hasta * mc)) {
@@ -595,6 +686,23 @@ function yeniGun() {
       p.durum = 'gec'; p.gecSaat = AYAR.mesaiBas + 2;
       bildir(p.ad + ' servisi kaçırdı, 2 saat geç gelecek.', 'uyari');
     }
+  }
+
+  // Kirli zemin makineleri biraz daha çabuk yıpratır
+  for (const m of S.makineler) m.ekAsinma = (m.ekAsinma || 0) + KIRLI_BAKIM_HIZ * kirlilik();
+  if (kirlilik() >= 0.5 && S.gun % 3 === 0) bildir('Zemin talaş içinde: moral, iş güvenliği ve makineler zarar görüyor. Temizle.', 'uyari');
+
+  // Talaş konteyneri kurulumu
+  if (S.konteynerHazirGun && S.gun >= S.konteynerHazirGun) {
+    S.kovaSeviye = 2; S.konteynerHazirGun = 0;
+    bildir('Talaş konteyneri kuruldu: kapasite ' + kovaKapasite() + ' birim.', 'iyi');
+  }
+  // Hurdacı anlaşması: haftalık ücret, kovayı boşaltıp hurdayı biraz düşük fiyata alır
+  if (S.hurdaci.aktif && S.gun - S.hurdaci.sonGel >= HURDACI_GUN) {
+    const gelir = Math.round(S.kova * AYAR.kovaKgFiyat * HURDACI_FIYAT_CARPANI);
+    paraEkle(gelir - HURDACI_UCRET);
+    S.kova = 0; S.hurdaci.sonGel = S.gun;
+    bildir('Hurdacı geldi, kovayı boşalttı: +' + tl(gelir) + ', ücret -' + tl(HURDACI_UCRET) + '.', 'bilgi');
   }
 
   // Çekler

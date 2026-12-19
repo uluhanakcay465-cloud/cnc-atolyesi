@@ -58,7 +58,13 @@ function bosDurum() {
     olaylar: [],              // ekranda açılacak olay pencereleri (sıra)
     eksiUyariGunu: 0,
     reklam: { tarih: '', sayac: {} },
-    kova: 0,                  // talaş kovası doluluk %
+    kova: 0,                  // kovadaki talaş (birim); kapasite için kovaKapasite()
+    yer: 0,                   // yere dökülmüş talaş (birim)
+    kovaSeviye: 0,            // 0 normal, 1 büyük kova, 2 talaş konteyneri
+    konteynerHazirGun: 0,     // konteyner kurulumunun biteceği gün (0 = yok)
+    temizlik: null,           // {kim:'patron'|personelId, saat}
+    hurdaci: { aktif: false, sonGel: 1 },
+    dokulenBirikim: 0, dokulenToastGun: 0,
     bugun: { gelir: 0, gider: 0 },
     istat: { kabul: 0, teslim: 0, hurda: 0, parca: 0, gecikme: 0 },
     defter: { gorulen: {}, notSayisi: 0 }

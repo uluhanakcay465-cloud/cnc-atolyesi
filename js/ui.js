@@ -121,12 +121,14 @@ function makineKarti(m) {
   else if (m.ucOmru < 25) et = '<span class="mk-et">UÇ %' + Math.round(m.ucOmru) + '</span>';
   else if (bakimKalan(m) < 0) et = '<span class="mk-et sari">BAKIM GEÇTİ</span>';
   const patronBurada = m.durSaat > 0 && !m.arizaTur;
+  const kl = kirlilik();
+  const birikinti = kl > 0.03 ? '<div class="talas-yer" data-act="talasmodal" style="--s:' + Math.round(48 + kl * 74) + 'px" aria-label="Yerde talaş"></div>' : '';
   return '<div class="mk ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '">' +
     operatorRozeti(m) + et + MAKINE_SVG +
     '<div class="mk-ad">' + m.ad + '</div>' +
     '<div class="mk-durum ' + du.sinif + '">' + du.ad + '</div>' +
     '<div class="mk-yuzde"><span>%' + yuzde + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div>' +
-    (patronBurada ? '<div class="patron-fig kucuk">UA</div>' : '') +
+    (patronBurada ? '<div class="patron-fig kucuk">UA</div>' : '') + birikinti +
     '</div>';
 }
 
@@ -139,6 +141,8 @@ function yerKarti(y) {
   return '<div class="bos-yer" data-act="bosyer">' + ik('artı') + '+ Boş yer<small>Mağaza\'dan makine al</small></div>';
 }
 
+const kovaYuzde = () => Math.round(S.kova / kovaKapasite() * 100);
+
 function atolyeCiz() {
   const camMesgul = !!S.patron.gorev;
   const yeniIp = DEFTER_IPUCLARI.filter(i => i.kosul(S) && !S.defter.gorulen[i.id]).length +
@@ -150,8 +154,8 @@ function atolyeCiz() {
     '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ik('defter') + '<b>CAM masası</b>' +
       (camMesgul ? '<div style="display:flex;gap:4px;align-items:center"><div class="patron-fig">UA</div><span>' + Math.ceil(g.saat) + ' sa</span></div>' : '<span>Babanın defteri</span>') + '</div>' +
     S.yerler.map(yerKarti).join('') +
-    '<div class="obje kova span3 ' + (S.kova >= 90 ? 'dolu' : '') + '" data-act="kova">' + ik('kova') + '<b>Talaş kovası %' + Math.round(S.kova) + '</b><div class="kova-dolu"><i style="width:' + S.kova + '%"></i></div><span>' + (S.kova >= 10 ? 'Dokun: hurdacıya sat' : 'Henüz boş') + '</span></div>' +
-    '<div class="obje span3">' + (camMesgul ? '' : '<div class="patron-fig">UA</div>') + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : 'Atölyede') + '</span></div>' +
+    '<div class="obje kova span3 ' + (kovaYuzde() >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ik('kova') + '<b>Talaş kovası %' + kovaYuzde() + '</b><div class="kova-dolu"><i style="width:' + kovaYuzde() + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
+    '<div class="obje span3">' + (camMesgul ? '' : '<div class="patron-fig">UA</div>') + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     '</div>';
 }
 
@@ -232,7 +236,7 @@ function personelSayfa() {
   const kartlar = S.personel.map(p => {
     const oz = OZELLIKLER[p.ozellik];
     const m = S.makineler.find(x => x.operatorId === p.id);
-    const durum = p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
+    const durum = p.durum === 'rapor' ? '<span class="et uyari">Raporlu (iş kazası)</span>' : S.temizlik && S.temizlik.kim === p.id ? '<span class="et sari">Temizlikte</span>' : p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
     return '<div class="kart"><div class="kart-ust"><div><h3>' + p.ad + '</h3><div class="alt">' + p.gorev + ' · ' + (m ? m.ad : 'Makinesi yok') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(p.maas) + '/ay</div></div>' +
       '<div class="etiketler"><span class="et sari">Seviye ' + p.seviye + '</span><span class="et">' + oz.ad + '</span><span class="et ' + moralDurum(p).sinif + '">Moral: ' + moralDurum(p).ad + '</span>' + durum + '</div>' +
       '<div class="alt">' + oz.aciklama + (p.ardisikMesai > 0 ? ' Üst üste ' + p.ardisikMesai + ' gün mesai yaptı.' : '') + (biriken(p) ? ' Biriken mesai: ' + tl(biriken(p)) + '.' : '') + '</div>' +
@@ -274,6 +278,14 @@ function magazaSayfa() {
     '<div class="alt-baslik">Makineler</div>' + makineKartlari +
     '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + AYAR.maxYer + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.yerler.length >= AYAR.maxYer ? 'pasif' : '') + '" data-act="yeral">Yer aç</button></div></div>' +
+    '<div class="alt-baslik">Talaş ekipmanı</div>' +
+    '<div class="kart"><div class="alt">Kapasite: <b>' + kovaKapasite() + ' birim</b>' + (S.konteynerHazirGun ? ' · konteyner kuruluyor (gün ' + S.konteynerHazirGun + ')' : '') + '</div>' +
+    '<div class="kart-ust"><div><h3>Büyük kova</h3><div class="alt">Kapasite x' + KOVA_BUYUK_CARPAN + '</div></div><div class="fiyat" style="font-size:15px">' + tl(KOVA_BUYUK_FIYAT) + '</div></div>' +
+    '<div class="butonlar"><button class="btn ' + (S.kovaSeviye >= 1 || S.konteynerHazirGun ? 'pasif' : '') + '" data-act="kovayukselt" data-sev="1">' + (S.kovaSeviye >= 1 ? 'Alındı' : 'Satın al') + '</button></div>' +
+    '<div class="kart-ust"><div><h3>Talaş konteyneri</h3><div class="alt">Kapasite x' + KONTEYNER_CARPAN + ' · kurulumu ' + KONTEYNER_KURULUM_GUN + ' gün</div></div><div class="fiyat" style="font-size:15px">' + tl(KONTEYNER_FIYAT) + '</div></div>' +
+    '<div class="butonlar"><button class="btn ' + (S.kovaSeviye >= 2 || S.konteynerHazirGun ? 'pasif' : '') + '" data-act="kovayukselt" data-sev="2">' + (S.kovaSeviye >= 2 ? 'Kurulu' : S.konteynerHazirGun ? 'Kuruluyor...' : 'Satın al') + '</button></div>' +
+    '<div class="kart-ust"><div><h3>Talaş konveyörü</h3><div class="alt">Talaş otomatik konteynere gider. Daha ileride açılacak.</div></div><span class="et">Kilitli</span></div>' +
+    '<div class="butonlar"><button class="btn pasif" disabled>Kilitli</button></div></div>' +
     '<div class="alt-baslik">Freze uçları</div>' + uclar +
     '<div class="kart"><h3>Bedava uç</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('uc') + '/' + REKLAM_LIMIT.uc + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('uc') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="uc">Reklam izle: 1 bedava uç</button></div></div></div>';
@@ -297,6 +309,9 @@ function ofisSayfa() {
     '<div class="satir"><span>Sonraki ödeme</span><b>' + maasaKalan() + ' gün sonra</b></div></div>' +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
+    '<div class="kart ' + (S.hurdaci.aktif ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Hurdacı anlaşması</h3><span class="et ' + (S.hurdaci.aktif ? 'iyi' : '') + '">' + (S.hurdaci.aktif ? 'Aktif' : 'Yok') + '</span></div>' +
+    '<div class="alt">Haftalık ' + tl(HURDACI_UCRET) + ' karşılığı hurdacı ' + HURDACI_GUN + ' günde bir gelir, kovayı boşaltır ve hurdayı ' + (HURDACI_FIYAT_CARPANI * 100) + '% fiyata alır (kova şu an ' + tl(S.kova * AYAR.kovaKgFiyat * HURDACI_FIYAT_CARPANI) + ').' + (S.hurdaci.aktif ? ' Sonraki ziyaret ' + Math.max(0, HURDACI_GUN - (S.gun - S.hurdaci.sonGel)) + ' gün sonra.' : '') + '</div>' +
+    '<div class="butonlar"><button class="btn ' + (S.hurdaci.aktif ? 'tehlike' : 'birincil') + '" data-act="hurdaci">' + (S.hurdaci.aktif ? 'Anlaşmayı bitir' : 'Anlaş') + '</button></div></div>' +
     '<div class="kart"><h3>Banka kredisi</h3><div class="alt">Faizli, aylık taksitle maaş gününde ödenir. Aynı anda tek kredi.</div>' + krediler + '</div>' +
     '<div class="kart"><h3>Reklam ödülü</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('para') + '/' + REKLAM_LIMIT.para + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('para') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="para">Reklam izle: ' + tl(reklamPara('para')) + ' kazan</button></div>' +
@@ -349,6 +364,22 @@ function modalIcerik() {
     else ic = (bekleyen.length ? bekleyen.map(o => '<button class="secenek" data-act="progsec" data-id="' + o.id + '"><div><b>' + o.parca + ' × ' + o.adet + '</b><small>' + o.musteri + ' · ' + (o.sonGun - S.gun) + ' gün kaldı · yazma ' + progYaz(o.prog) + '</small></div><b>' + programEnerji(o) + ' enerji</b></button>').join('')
       : '<div class="bos-mesaj">Programı bekleyen sipariş yok. Önce Siparişler\'den bir iş kabul et.</div>') +
       '<div class="alt">Program yazmak zaman ve patron enerjisi harcar. Enerji %20\'nin altındayken hata çıkabilir.</div>';
+  } else if (md.tip === 'talas') {
+    baslik = 'Talaş ve temizlik';
+    const kap = kovaKapasite(), yer = Math.round(S.yer || 0);
+    const temizlenebilir = yer >= 1 && !S.temizlik;
+    const kim = S.temizlik ? (S.temizlik.kim === 'patron' ? 'Patron' : (personelBul(S.temizlik.kim) || {}).ad) : '';
+    ic = '<div class="kart"><h3>Kova</h3><div class="satir"><span>Doluluk</span><b>' + Math.round(S.kova) + ' / ' + kap + ' birim (%' + kovaYuzde() + ')</b></div>' +
+      '<div class="satir"><span>Hurdacıya değeri</span><b>' + tl(S.kova * AYAR.kovaKgFiyat) + '</b></div>' +
+      '<div class="alt">Kova dolunca makineler durmaz ama talaş yere dökülür ve ziyan olur.</div>' +
+      '<button class="btn ' + (S.kova >= 0.1 * kap ? 'birincil' : 'pasif') + '" data-act="kovasat">Kovayı boşalt ve sat</button></div>' +
+      '<div class="kart"><h3>Zemin: ' + kirlilikAd() + '</h3><div class="satir"><span>Yerdeki talaş</span><b>' + yer + ' birim</b></div>' +
+      '<div class="alt">Zemin kirlendikçe moral düşer, iş kazası ihtimali artar (kazada operatör 1-2 gün rapor alır) ve makineler çabuk yıpranır. Yerdeki talaş satılamaz.</div>' +
+      (S.temizlik ? '<div class="defter-ip"><b>Temizlik sürüyor</b>' + kim + ' zemini temizliyor, bu saat başka iş yapamaz.</div>' : '') +
+      (yer < 1 ? '<div class="alt">Zemin temiz.</div>' : '') +
+      (temizlenebilir ? '<div class="alt-baslik">Temizle (1 saat sürer)</div>' +
+        '<button class="secenek" data-act="temizle" data-kim="patron"><div><b>Patron temizlesin</b><small>Bu sırada CAM işi ve makine işleri yapılamaz</small></div><b>' + TEMIZLIK_ENERJI + ' enerji</b></button>' +
+        S.personel.filter(p => operatorHazir(p)).map(p => '<button class="secenek" data-act="temizle" data-kim="' + p.id + '"><div><b>' + p.ad + ' temizlesin</b><small>' + (S.makineler.some(m => m.operatorId === p.id) ? 'Makinesi 1 saat durur' : 'Boşta') + '</small></div></button>').join('') : '') + '</div>';
   } else if (md.tip === 'haci') {
     const o = S.olaylar[0] || {};
     baslik = 'Hacı Usta uğradı';
@@ -474,7 +505,11 @@ const EYLEMLER = {
   sec: d => { UI.secili = UI.secili === +d.id ? null : +d.id; },
   sheetkapat: () => { UI.secili = null; },
   bosyer: () => { UI.sekme = 'magaza'; UI.secili = null; },
-  kova: () => kovaSat(),
+  talasmodal: () => { UI.modal = { tip: 'talas' }; },
+  kovasat: () => kovaSat(),
+  temizle: d => { temizlikBaslat(d.kim === 'patron' ? 'patron' : +d.kim); UI.modal = null; },
+  kovayukselt: d => kovaYukselt(+d.sev),
+  hurdaci: () => hurdaciDegistir(),
   zil: () => {
     const yeniler = {};
     S.bildirimler.forEach(b => { if (!b.okundu) yeniler[b.id] = true; b.okundu = true; });

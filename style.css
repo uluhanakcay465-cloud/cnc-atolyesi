@@ -227,3 +227,16 @@ body { background: #191715; }
 .ust-baslik .sehir-yazi { flex: none; color: var(--vurgu); font: 500 12px var(--metin); margin-left: 4px; white-space: nowrap; }
 .kart.kilitli { opacity: .65; border-style: dashed; }
 .ust-ad b.ust-baslik { overflow: visible; text-overflow: clip; font-size: 14px; }
+
+/* ---- Yerdeki talaş birikintisi (makinenin çevresinde, kirlendikçe büyür) ---- */
+.talas-yer {
+  position: absolute; right: -14px; bottom: -24px; z-index: 3; width: var(--s); height: calc(var(--s) * .62); min-height: 44px; cursor: pointer;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 22% 38%, #d7cdbd 0 2px, transparent 3px),
+    radial-gradient(circle at 68% 30%, #cfc4b2 0 2px, transparent 3px),
+    radial-gradient(circle at 48% 68%, #d7cdbd 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 80% 62%, #b8afa3 0 2px, transparent 3px),
+    radial-gradient(ellipse at 50% 55%, rgba(158,148,132,.95) 0 38%, rgba(120,112,100,.6) 58%, transparent 74%);
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
+}
