@@ -248,14 +248,14 @@ const UCLAR = {
 // satin: null ise mağazada satılmaz. Yeni eksen türleri (köprülü, 5 eksen) ileride buraya eklenir.
 const MAKINELER = {
   vm600: {
-    ad: 'Anadolu VM-600', eksen: 3, yil: 1987, aciklama: 'Babanın tezgâhı',
+    ad: 'Anadolu VM-600', gorsel: 'eski', eksen: 3, yil: 1987, aciklama: 'Babanın tezgâhı',
     hiz: 0.8, hassasiyet: 0.050, arizaTaban: 0.004,
     bakimAralik: BAKIM_ARALIK_ESKI, bakimUcret: 350, onarimUcret: 900,
     yukseltUcret: 3500, maxYukselt: 3,
     satin: null
   },
   formosa850: {
-    ad: 'Formosa VMC 850', eksen: 3, yil: 2019, aciklama: 'Tayvan işi dikey işleme merkezi',
+    ad: 'Formosa VMC 850', gorsel: 'modern', eksen: 3, yil: 2019, aciklama: 'Tayvan işi dikey işleme merkezi',
     hiz: 1.25, hassasiyet: 0.015, arizaTaban: 0.0015,
     bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 500, onarimUcret: 1500,
     yukseltUcret: 6000, maxYukselt: 3,

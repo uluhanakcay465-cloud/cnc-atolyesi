@@ -40,7 +40,6 @@ function ik(ad, ekstra = '') {
   return '<svg class="ik ' + ekstra + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (IKONLAR[ad] || '') + '</svg>';
 }
 // Makine çizimi (kuşbakışı basit tezgâh)
-const MAKINE_SVG = '<svg class="makine-ik" viewBox="0 0 120 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="14" width="70" height="22" rx="3"/><rect x="82" y="6" width="32" height="30" rx="3"/><path d="M30 14V6h16v8"/><path d="M38 6V2"/><path d="M14 22h54M14 28h54" opacity=".4"/><circle cx="98" cy="21" r="5"/></svg>';
 
 // ---------------------------------------------------------------------
 // Küçük yardımcılar
@@ -104,8 +103,8 @@ function ustCiz() {
 function operatorRozeti(m) {
   const p = personelBul(m.operatorId);
   if (!p) return '<div class="mk-op yok">?</div>';
-  const durum = !operatorHazir(p) ? ' yok-hasta' : '';
-  return '<div class="mk-op' + durum + '">' + bas2(p.ad) + '</div>';
+  const du = makineDurum(m);
+  return '<div class="mk-op' + (!operatorHazir(p) ? ' yok-hasta' : '') + '">' + ART.kisi('operator', du.k === 'calisiyor', 34, !operatorHazir(p)) + '</div>';
 }
 
 function makineKarti(m) {
@@ -122,13 +121,13 @@ function makineKarti(m) {
   else if (bakimKalan(m) < 0) et = '<span class="mk-et sari">BAKIM GEÇTİ</span>';
   const patronBurada = m.durSaat > 0 && !m.arizaTur;
   const kl = kirlilik();
-  const birikinti = kl > 0.03 ? '<div class="talas-yer" data-act="talasmodal" style="--s:' + Math.round(48 + kl * 74) + 'px" aria-label="Yerde talaş"></div>' : '';
+  const birikinti = kl > 0.03 ? '<div class="talas-yer" data-act="talasmodal" style="--s:' + Math.round(46 + kl * 56) + 'px" aria-label="Yerde talaş">' + ART.yerTalas(kl) + '</div>' : '';
   return '<div class="mk ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '">' +
-    operatorRozeti(m) + et + MAKINE_SVG +
+    operatorRozeti(m) + et + ART.makine({ id: m.id, gorsel: makineDef(m).gorsel, k: du.k }) +
     '<div class="mk-ad">' + m.ad + '</div>' +
     '<div class="mk-durum ' + du.sinif + '">' + du.ad + '</div>' +
     '<div class="mk-yuzde"><span>%' + yuzde + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div>' +
-    (patronBurada ? '<div class="patron-fig kucuk">UA</div>' : '') + birikinti +
+    (patronBurada ? '<div class="patron-fig kucuk">' + ART.kisi('patron', true, 30) + '</div>' : '') + birikinti +
     '</div>';
 }
 
@@ -148,16 +147,21 @@ function atolyeCiz() {
   const yeniIp = DEFTER_IPUCLARI.filter(i => i.kosul(S) && !S.defter.gorulen[i.id]).length +
     Math.max(0, S.defter.notSayisi - (S.defter.gorulenNot || 0));
   const g = S.patron.gorev;
+  const kl = Math.min(100, kovaYuzde());
+  const stajyerler = S.stajyerler.filter(st => !st.mezun).map(st => '<div class="ekip-uye">' + ART.kisi('stajyer', stajIsbasi(st) && st.gorev !== 'cam', 34, stajOkulda(st)) + '<small>' + st.ad + (stajOkulda(st) ? ' · okulda' : '') + '</small></div>').join('');
   return '<div class="zemin">' +
-    '<div class="obje span2">' + ik('kapi') + '<b>Kapı</b></div>' +
-    '<div class="obje span2">' + ik('raf') + '<b>Malzeme rafı</b></div>' +
-    '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ik('defter') + '<b>CAM masası</b>' +
-      (camMesgul ? '<div style="display:flex;gap:4px;align-items:center"><div class="patron-fig">UA</div><span>' + Math.ceil(g.saat) + ' sa</span></div>' : '<span>Babanın defteri</span>') + '</div>' +
+    '<div class="duvar span6">' + ART.duvar(ayAdi(), S.gun, S.saat) + '</div>' +
+    '<div class="obje span2">' + ART.kapi() + '<b>Kapı</b></div>' +
+    '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
+    '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ART.camMasasi(camMesgul) + '<b>CAM masası</b>' +
+      (camMesgul ? '<span>' + Math.ceil(g.saat) + ' sa</span>' : '<span>Babanın defteri</span>') + '</div>' +
     S.yerler.map(yerKarti).join('') +
-    '<div class="obje kova span3 ' + (kovaYuzde() >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ik('kova') + '<b>Talaş kovası %' + kovaYuzde() + '</b><div class="kova-dolu"><i style="width:' + kovaYuzde() + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
-    '<div class="obje span3">' + (camMesgul ? '' : '<div class="patron-fig">UA</div>') + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
-    (S.sorumlu ? '<div class="obje span3"><div class="patron-fig" style="background:var(--iyi)">' + S.sorumlu.ad.charAt(0) + '</div><b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? 'Programda (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
-    (S.camci ? '<div class="obje span3"><div class="patron-fig" style="background:var(--iyi)">' + S.camci.ad.charAt(0) + '</div><b>CAM: ' + S.camci.ad + '</b><span>' + (S.camci.gorev ? 'Program yazıyor (' + progYaz(S.camci.gorev.saat) + ')' : 'Boşta') + '</span></div>' : '') +
+    '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
+    '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
+    (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? 'Programda (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
+    (S.camci ? '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!S.camci.gorev, 40) + '<b>CAM: ' + S.camci.ad + '</b><span>' + (S.camci.gorev ? 'Program yazıyor (' + progYaz(S.camci.gorev.saat) + ')' : 'Boşta') + '</span></div>' : '') +
+    (stajyerler ? '<div class="obje span6 ekip">' + stajyerler + '</div>' : '') +
+    '<div class="kose span6">' + ART.kose() + '</div>' +
     '</div>';
 }
 
@@ -579,11 +583,23 @@ function sehirCiz() {
   htmlYaz(el, '<div class="sehir-ic"><h1>Babanın dükkânı hangi şehirde?</h1>' +
     '<p>Şehir; müşterileri, parça türlerini, kira, maaş ve fiyatları değiştirir. Oyun boyunca değişmez.</p>' +
     Object.entries(SEHIRLER).filter(([, c]) => c.secilebilir).map(([id, c]) =>
-      '<div class="kart sehir-kart"><h3>' + c.ad + '<small>' + c.semt + '</small></h3>' +
+      '<div class="kart sehir-kart"><div class="sehir-resim">' + ART.sehir(id) + '</div><h3>' + c.ad + '<small>' + c.semt + '</small></h3>' +
       '<ul class="artilar">' + c.artilar.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
       '<ul class="eksiler">' + c.eksiler.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
       '<div class="butonlar"><button class="btn birincil" data-act="sehirsec" data-id="' + id + '">Burada başla</button></div></div>').join('') +
     '</div>');
+}
+
+function acilisCiz() {
+  const el = $('acilis');
+  if (!UI.acilis) { el.className = 'gizli'; son.acilis = ''; el.innerHTML = ''; return; }
+  el.className = '';
+  const kayit = UI.acilisKayit;
+  const dugmeler = UI.acilisOnay
+    ? '<p class="acilis-not">Kayıtlı oyunun silinecek. Emin misin?</p><button class="btn" data-act="acilisvazgec">Vazgeç</button><button class="btn tehlike" data-act="acilisonay">Evet, yeni oyun</button>'
+    : (kayit ? '<button class="btn birincil" data-act="acilisdevam">Devam et</button><button class="btn" data-act="acilisyeni">Yeni oyun</button>' : '<button class="btn birincil" data-act="acilisyeni">Yeni oyun</button>');
+  htmlYaz(el, '<div class="acilis-ic"><div class="acilis-resim">' + ART.acilis() + '<div class="acilis-baslik"><h1>CNC Atölyesi</h1><span>Babadan kalma atölye</span></div></div>' +
+    '<div class="acilis-alt"><p>' + (kayit ? 'Atölyeye geri hoş geldin patron.' : 'Babandan kalan eski tezgâhla işe başla.') + '</p><div class="acilis-dugme">' + dugmeler + '</div></div></div>');
 }
 
 function arayuzCiz() {
@@ -603,6 +619,7 @@ function arayuzCiz() {
   modalCiz();
   iflasCiz();
   sehirCiz();
+  acilisCiz();
 }
 
 // ---------------------------------------------------------------------
@@ -656,6 +673,10 @@ const EYLEMLER = {
   camcicikar: () => camciCikar(),
   kurallar: () => { UI.modal = { tip: 'kurallar' }; },
   kural: d => kuralDegistir(d.a, d.a === 'minKar' || d.a === 'vade' ? +d.d : d.d),
+  acilisdevam: () => { UI.acilis = false; hizAyarla(UI.acilisHiz || 1); },
+  acilisyeni: () => { if (UI.acilisKayit) UI.acilisOnay = true; else UI.acilis = false; },
+  acilisvazgec: () => { UI.acilisOnay = false; },
+  acilisonay: () => { yeniOyunBaslat(); UI.acilis = false; UI.acilisOnay = false; UI.acilisKayit = false; },
   zamver: d => { const o = S.olaylar[0]; if (o && o.tip === 'zam') zamKarar(o.id, d.s); S.olaylar.shift(); UI.modal = null; },
   mezunal: () => { const o = S.olaylar[0]; if (o) mezunKarar(o.id, true); S.olaylar.shift(); UI.modal = null; },
   talasmodal: () => { UI.modal = { tip: 'talas' }; },
@@ -731,7 +752,10 @@ function baslat() {
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(o => document.addEventListener(o, e => e.preventDefault()));
   let sonDokunma = 0;
   document.addEventListener('touchend', e => { const t = Date.now(); if (t - sonDokunma < 350) e.preventDefault(); sonDokunma = t; }, { passive: false });
-  if (!yukle()) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
+  const kayitVar = yukle();
+  if (!kayitVar) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
+  UI.acilis = true; UI.acilisKayit = kayitVar; UI.acilisHiz = S.hiz; S.hiz = 0;   // açılış ekranı: oyun beklemede
+  ART.kuruluma();
   dokunmaKur();
   arayuzCiz();
   zamanlamaYap();
