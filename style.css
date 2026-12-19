@@ -210,3 +210,20 @@ body { background: #191715; }
 .iflas-ic h1 { font-size: 28px; color: var(--uyari); }
 .iflas-ic p { color: var(--yazi2); line-height: 1.5; margin: 0; }
 .iflas-ic .btn { flex: none; }
+
+/* ---- Şehir seçimi ---- */
+#sehir { position: absolute; inset: 0; z-index: 55; background: #191715; overflow-y: auto; }
+#sehir.gizli { display: none; }
+.sehir-ic { padding: calc(24px + var(--g-ust)) calc(16px + var(--g-sag)) calc(24px + var(--g-alt)) calc(16px + var(--g-sol)); display: flex; flex-direction: column; gap: 12px; }
+.sehir-ic h1 { font-size: 24px; }
+.sehir-ic > p { color: var(--yazi2); margin: 0; line-height: 1.45; }
+.sehir-kart h3 { font-size: 18px; }
+.sehir-kart h3 small { font: 400 13px var(--metin); color: var(--yazi2); margin-left: 6px; }
+.artilar, .eksiler { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.artilar li::before { content: '+ '; color: var(--iyi); font-weight: 700; }
+.eksiler li::before { content: '− '; color: var(--uyari); font-weight: 700; }
+.ust-baslik { display: flex; align-items: baseline; min-width: 0; }
+.ust-baslik .ad-yazi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ust-baslik .sehir-yazi { flex: none; color: var(--vurgu); font: 500 12px var(--metin); margin-left: 4px; white-space: nowrap; }
+.kart.kilitli { opacity: .65; border-style: dashed; }
+.ust-ad b.ust-baslik { overflow: visible; text-overflow: clip; font-size: 14px; }

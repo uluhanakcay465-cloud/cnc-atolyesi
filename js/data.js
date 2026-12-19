@@ -8,12 +8,13 @@
 // DENGE AYARLARI — oyunun hissini buradan değiştir
 // =====================================================================
 // Uç ömrü: NORMAL (ucuz) bir ucun yaklaşık kaç parça dayanacağı (malzemeye göre).
+// (Hepsi 3,5 katına çıkarıldı: normal tempoda çelikte ~1 hafta, alüminyumda ~2-3 hafta.)
 // Malzemeler listesinde "omurParca" olarak kullanılır. Küçük sayı = uç daha çabuk biter.
-const UC_OMUR_ALUMINYUM = 150;
-const UC_OMUR_PIRINC    = 110;
-const UC_OMUR_DOKUM     = 50;
-const UC_OMUR_CELIK     = 60;
-const UC_OMUR_PASLANMAZ = 35;
+const UC_OMUR_ALUMINYUM = 525;
+const UC_OMUR_PIRINC    = 385;
+const UC_OMUR_DOKUM     = 175;
+const UC_OMUR_CELIK     = 210;
+const UC_OMUR_PASLANMAZ = 123;
 // Pahalı uç, ucuz uca göre kaç kat dayanır
 const PAHALI_UC_CARPANI = 2;
 // Operatör seviyesi başına aşınma azalması (seviye 1 taban; seviye 3 = 2 x %5 = %10 az aşınma)
@@ -178,14 +179,100 @@ const MUSTERILER = [
 // cycle: tek parçanın işleme süresi (saat, hız 1 için), fiyat: parça başı, mat: parça başı malzeme maliyeti,
 // prog: CAM programı yazma süresi (saat; 0.5 = 30 dk), adet: [min,max], minItibar: bu itibar altında gelmez
 const PARCALAR = [
-  { ad: 'Traktör burcu',        malzeme: 'celik',     cycle: 0.23, fiyat: 42,  mat: 14, prog: 0.5,  adet: [60, 160], minItibar: 0,  musteriler: ['Traktörcü Hasan', 'Tamirci Ali', 'Ziraat Aletleri Yaşar'] },
-  { ad: 'Flanş',                malzeme: 'celik',     cycle: 0.27, fiyat: 52,  mat: 18, prog: 0.75, adet: [50, 140], minItibar: 0,  musteriler: ['Pompacı Orhan', 'Kaportacı Veli', 'Makine İmalat Kemal'] },
-  { ad: 'Alüminyum kapak',      malzeme: 'aluminyum', cycle: 0.25, fiyat: 46,  mat: 14, prog: 0.75, adet: [60, 150], minItibar: 0,  musteriler: ['Kaportacı Veli', 'Tamirci Ali', 'Torna Salih Usta'] },
-  { ad: 'Pirinç dişli',         malzeme: 'pirinc',    cycle: 0.8,  fiyat: 150, mat: 45, prog: 2,    adet: [20, 60],  minItibar: 0,  musteriler: ['Değirmenci Fikret', 'Torna Salih Usta', 'Makine İmalat Kemal'] },
-  { ad: 'Yatak kovanı',         malzeme: 'dokum',     cycle: 0.5,  fiyat: 98,  mat: 30, prog: 1.5,  adet: [30, 90],  minItibar: 0,  musteriler: ['Dökümcü Bayram', 'Değirmenci Fikret', 'Traktörcü Hasan'] },
-  { ad: 'Hidrolik manifold',    malzeme: 'aluminyum', cycle: 1.2,  fiyat: 285, mat: 100, prog: 3,   adet: [10, 30],  minItibar: 40, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri'] },
-  { ad: 'Paslanmaz bağlantı',   malzeme: 'paslanmaz', cycle: 1.0,  fiyat: 230, mat: 80, prog: 3,    adet: [12, 35],  minItibar: 55, musteriler: ['Fabrikatör Nuri', 'Pompacı Orhan', 'Kalıpçı Cemal'] }
+  // --- Tarım ---
+  { ad: 'Traktör burcu',        kategori: 'tarim',     malzeme: 'celik',     cycle: 0.23, fiyat: 42,  mat: 14,  prog: 0.5,  adet: [60, 160], minItibar: 0,  musteriler: ['Traktörcü Hasan', 'Tamirci Ali', 'Ziraat Aletleri Yaşar'] },
+  { ad: 'Biçerdöver mili',      kategori: 'tarim',     malzeme: 'celik',     cycle: 0.5,  fiyat: 85,  mat: 28,  prog: 1,    adet: [40, 100], minItibar: 0,  musteriler: ['Ziraat Aletleri Yaşar', 'Traktörcü Hasan'] },
+  { ad: 'Yatak kovanı',         kategori: 'tarim',     malzeme: 'dokum',     cycle: 0.5,  fiyat: 98,  mat: 30,  prog: 1.5,  adet: [30, 90],  minItibar: 0,  musteriler: ['Dökümcü Bayram', 'Değirmenci Fikret', 'Traktörcü Hasan'] },
+  // --- Genel sanayi ---
+  { ad: 'Flanş',                kategori: 'genel',     malzeme: 'celik',     cycle: 0.27, fiyat: 52,  mat: 18,  prog: 0.75, adet: [50, 140], minItibar: 0,  musteriler: ['Pompacı Orhan', 'Kaportacı Veli', 'Makine İmalat Kemal'] },
+  { ad: 'Alüminyum kapak',      kategori: 'genel',     malzeme: 'aluminyum', cycle: 0.25, fiyat: 46,  mat: 14,  prog: 0.75, adet: [60, 150], minItibar: 0,  musteriler: ['Kaportacı Veli', 'Tamirci Ali', 'Torna Salih Usta'] },
+  { ad: 'Pirinç dişli',         kategori: 'genel',     malzeme: 'pirinc',    cycle: 0.8,  fiyat: 150, mat: 45,  prog: 2,    adet: [20, 60],  minItibar: 0,  musteriler: ['Değirmenci Fikret', 'Torna Salih Usta', 'Makine İmalat Kemal'] },
+  { ad: 'Paslanmaz bağlantı',   kategori: 'genel',     malzeme: 'paslanmaz', cycle: 1.0,  fiyat: 230, mat: 80,  prog: 3,    adet: [12, 35],  minItibar: 55, musteriler: ['Fabrikatör Nuri', 'Pompacı Orhan', 'Kalıpçı Cemal'] },
+  // --- Hidrolik ---
+  { ad: 'Hidrolik manifold',    kategori: 'hidrolik',  malzeme: 'aluminyum', cycle: 1.2,  fiyat: 285, mat: 100, prog: 3,    adet: [10, 30],  minItibar: 40, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri'] },
+  // --- Otomotiv ve kalıp (Bursa, İstanbul) ---
+  { ad: 'Motor braketi',        kategori: 'otomotiv',  malzeme: 'aluminyum', cycle: 0.3,  fiyat: 70,  mat: 20,  prog: 1,    adet: [60, 160], minItibar: 0,  musteriler: ['Kaportacı Veli', 'Fabrikatör Nuri'] },
+  { ad: 'Aks mili',             kategori: 'otomotiv',  malzeme: 'celik',     cycle: 0.6,  fiyat: 120, mat: 35,  prog: 1.5,  adet: [40, 100], minItibar: 0,  musteriler: ['Kaportacı Veli', 'Fabrikatör Nuri'] },
+  { ad: 'Kalıp plakası',        kategori: 'kalip',     malzeme: 'celik',     cycle: 1.4,  fiyat: 360, mat: 110, prog: 3,    adet: [8, 25],   minItibar: 35, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
+  // --- Savunma ve havacılık (Ankara): sertifika ister, en kazançlı ---
+  { ad: 'Havacılık braketi',    kategori: 'savunma',   malzeme: 'aluminyum', cycle: 0.9,  fiyat: 260, mat: 70,  prog: 3,    adet: [10, 40],  minItibar: 0,  sertifika: true, musteriler: ['Fabrikatör Nuri'] },
+  { ad: 'Optik gövde',          kategori: 'savunma',   malzeme: 'aluminyum', cycle: 1.1,  fiyat: 330, mat: 85,  prog: 3,    adet: [8, 30],   minItibar: 0,  sertifika: true, musteriler: ['Fabrikatör Nuri'] },
+  { ad: 'Savunma bağlantı gövdesi', kategori: 'savunma', malzeme: 'paslanmaz', cycle: 1.3, fiyat: 420, mat: 120, prog: 3,   adet: [6, 20],   minItibar: 40, sertifika: true, musteriler: ['Fabrikatör Nuri'] }
 ];
+
+// Sertifikalı (savunma/havacılık) işlerin kilidi bu itibarda açılır (gerçek sertifika sistemi sonraki sürümde)
+const SERTIFIKA_ITIBAR = 65;
+const MIN_KILITSIZ_TEKLIF = 2;   // her zaman en az bu kadar kilitsiz teklif görünür
+
+// ---- Şehirler ----
+// Yeni şehir eklemek = buraya bir kayıt eklemek (Kocaeli, Eskişehir, İzmir, Kayseri ileride; şube sistemi için).
+// secilebilir: false ise oyun başında seçim ekranında görünmez (ileride şube şehirleri için).
+// kiraCarpan/maasCarpan: kira ve maaş çarpanı, fiyatCarpan: sipariş fiyatları, teklifEk: günlük ek teklif sayısı,
+// pazarlik: pazarlık kabul ihtimaline eklenir (negatif = zor), itibarBonus: vaktinde tesliminde ek itibar,
+// malzemeHata: malzemeye göre hatalı parça ihtimaline eklenir, kaliteCeza: kategoriye göre hatalı parça başına
+// ceza (parça fiyatının oranı), parcaAgirlik: kategori ağırlıkları (0 = hiç gelmez), musteriler: kategoriye göre.
+const SEHIRLER = {
+  istanbul: {
+    ad: 'İstanbul', semt: 'İkitelli', secilebilir: true,
+    artilar: ['Sipariş çok ve çeşitli (günde 5-7 teklif)', 'Büyük şehir: fiyatlar %12 yüksek'],
+    eksiler: ['Kira ve maaşlar %40 pahalı', 'Rakip çok: pazarlık zor'],
+    kiraCarpan: 1.4, maasCarpan: 1.4, fiyatCarpan: 1.12, teklifEk: 2, pazarlik: -0.2, itibarBonus: 0,
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: {},
+    parcaAgirlik: { genel: 3, hidrolik: 2, tarim: 1, otomotiv: 2, kalip: 1.5, savunma: 0 },
+    musteriler: {
+      genel: ['Bağcılar Makine', 'İkitelli Yedek Parça', 'Esenyurt Pompa', 'Tamirci Ali'],
+      hidrolik: ['Tuzla Hidrolik', 'Pendik Otomasyon'],
+      tarim: ['Silivri Çiftlik Aletleri'],
+      otomotiv: ['Gebze Yan Sanayi', 'Sultanbeyli Oto'],
+      kalip: ['Esenyurt Kalıp', 'Dudullu Kalıpçılık']
+    }
+  },
+  bursa: {
+    ad: 'Bursa', semt: 'Nilüfer', secilebilir: true,
+    artilar: ['Otomotiv ve kalıp işleri bol ve kazançlı', 'Kira ve maaşlar normal'],
+    eksiler: ['Otomotiv müşterisi kalitede sıkı: hatalı parçada yüksek ceza (parça fiyatının %60\'ı)'],
+    kiraCarpan: 1, maasCarpan: 1, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: { otomotiv: 0.6, kalip: 0.6 },
+    parcaAgirlik: { otomotiv: 4, kalip: 3, genel: 1, hidrolik: 1, tarim: 0.5, savunma: 0 },
+    musteriler: {
+      otomotiv: ['Nilüfer Oto Yan Sanayi', 'Osmangazi Fren Sistemleri', 'Mudanya Aks Sanayi', 'Organize Tedarikçi Murat'],
+      kalip: ['Nilüfer Kalıp', 'Kalıpçı Cemal', 'Demirtaş Kalıp'],
+      genel: ['Bursa Makine Ayhan', 'Tamirci Ali'],
+      hidrolik: ['Hidrolikçi Recep'],
+      tarim: ['Karacabey Ziraat']
+    }
+  },
+  konya: {
+    ad: 'Konya', semt: 'Karatay', secilebilir: true,
+    artilar: ['Kira ve maaşlar %25 ucuz', 'Esnaf sadık: pazarlık kolay, itibar çabuk artar', 'Tarım makinesi parçaları çok'],
+    eksiler: ['İşler düşük kârlı (fiyatlar %10 düşük)', 'Döküm parçalarda boşluk çıkma ihtimali yüksek'],
+    kiraCarpan: 0.75, maasCarpan: 0.75, fiyatCarpan: 0.9, teklifEk: 0, pazarlik: 0.1, itibarBonus: 1,
+    baslangicParaCarpan: 1, baslangicItibar: 55, malzemeHata: { dokum: 0.10 }, kaliteCeza: {},
+    parcaAgirlik: { tarim: 4, genel: 1.5, hidrolik: 0.3, otomotiv: 0, kalip: 0, savunma: 0 },
+    musteriler: {
+      tarim: ['Traktörcü Hasan', 'Ziraat Aletleri Yaşar', 'Karatay Pulluk', 'Çumra Biçerdöver'],
+      genel: ['Tamirci Ali', 'Pompacı Orhan', 'Torna Salih Usta', 'Değirmenci Fikret'],
+      hidrolik: ['Hidrolikçi Recep']
+    }
+  },
+  ankara: {
+    ad: 'Ankara', semt: 'Ostim', secilebilir: true,
+    artilar: ['Savunma ve havacılık işleri en kazançlı'],
+    eksiler: ['Başta çoğu iş sertifika ister: kilitli görünür (itibar yükselince açılır)', 'Başlangıç en zor: az para, düşük itibar'],
+    kiraCarpan: 1.1, maasCarpan: 1.1, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
+    baslangicParaCarpan: 0.85, baslangicItibar: 45, malzemeHata: {}, kaliteCeza: {},
+    parcaAgirlik: { savunma: 10, genel: 1.5, hidrolik: 1, kalip: 0.5, otomotiv: 0.5, tarim: 0.2 },
+    musteriler: {
+      savunma: ['Ostim Savunma Sistemleri', 'Havacılık Alt Yüklenicisi', 'Elektro-Optik Ostim'],
+      genel: ['Ostim Makine Ali', 'Fabrikatör Nuri'],
+      hidrolik: ['Ostim Hidrolik'],
+      kalip: ['Ostim Kalıp'],
+      otomotiv: ['Sincan Yan Sanayi'],
+      tarim: ['Polatlı Tarım']
+    }
+  }
+};
+const VARSAYILAN_SEHIR = 'konya';   // şehri olmayan eski kayıtlar bunu kabul eder
 
 // ---- Ödeme şekilleri (carpan: vade uzadıkça fiyat biraz yüksek) ----
 const ODEMELER = [

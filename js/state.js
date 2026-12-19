@@ -34,7 +34,8 @@ function yeniId() { return S.sonId++; }
 function bosDurum() {
   return {
     surum: SURUM,
-    atolyeAdi: 'Yıldız CNC Atölyesi',
+    atolyeAdi: 'Babadan Kalma Atölye',
+    sehir: null,              // SEHIRLER anahtarı; eski kayıtlarda yoksa VARSAYILAN_SEHIR kabul edilir
     gun: 1, saat: AYAR.mesaiBas,
     para: AYAR.baslangicPara,
     itibar: 50,               // 0-100 (5 yıldız)
@@ -66,6 +67,7 @@ function bosDurum() {
 
 // ---- Kayıt ----
 function kaydet() {
+  if (!S || !S.sehir) return;                      // şehir seçilmeden (geçici durum) kaydetme
   try { localStorage.setItem(KAYIT_ANAHTARI, JSON.stringify(S)); } catch (e) { /* kota dolu olabilir */ }
 }
 
@@ -76,6 +78,7 @@ function yukle() {
     const v = JSON.parse(ham);
     if (!v || v.surum !== SURUM) return false;
     S = Object.assign(bosDurum(), v); // eksik alanlar varsayılanla dolsun
+    if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
     return true;
   } catch (e) { return false; }
 }

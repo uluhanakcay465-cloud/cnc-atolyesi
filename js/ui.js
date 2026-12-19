@@ -82,7 +82,7 @@ function ustCiz() {
   return '' +
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA</div>' +
-      '<div class="ust-ad"><b>' + S.atolyeAdi + '</b><span>Gün ' + S.gun + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : ' · mesai dışı') + '</span></div>' +
+      '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tl(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tl(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
@@ -196,13 +196,13 @@ function siparisSayfa() {
   const t = S.siparisler.teklif, a = S.siparisler.aktif;
   let ic = '';
   if (UI.siparisSekme === 'teklif') {
-    ic = t.length ? t.map(o => '<div class="kart">' +
+    ic = t.length ? t.map(o => '<div class="kart ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
       '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + tl(o.fiyat) + '</div></div>' +
-      '<div class="etiketler">' + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+      '<div class="etiketler">' + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · sertifika gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
       '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
       '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + '</div>' +
-      '<div class="butonlar"><button class="btn birincil" data-act="kabul" data-id="' + o.id + '">Kabul et</button>' +
-      '<button class="btn ' + (o.pazarlik ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>').join('')
+      '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : 'Kabul et') + '</button>' +
+      '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>').join('')
       : '<div class="bos-mesaj">Şu an teklif yok. Yarın yenileri gelir.</div>';
   } else {
     ic = a.length ? a.map(o => {
@@ -214,7 +214,7 @@ function siparisSayfa() {
         '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + tl(o.fiyat) + '</div></div>' +
         '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
         '<div class="etiketler">' + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
-        '<span class="et">' + odemeYaz(o.vade) + '</span>' + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + '</div>' +
+        '<span class="et">' + odemeYaz(o.vade) + '</span>' + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
         '<div class="alt">' + durum + '</div></div>';
     }).join('') : '<div class="bos-mesaj">Aktif iş yok. Teklifler sekmesinden sipariş kabul et.</div>';
   }
@@ -292,7 +292,7 @@ function ofisSayfa() {
   const maas = S.personel.reduce((t, p) => t + p.maas, 0);
   return '<div class="sayfa"><h2>Ofis</h2>' +
     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
-    '<div class="kart"><h3>Aylık giderler</h3><div class="satir"><span>Maaşlar</span><b>' + tl(maas) + '</b></div><div class="satir"><span>Kira</span><b>' + tl(AYAR.kira) + '</b></div>' +
+    '<div class="kart"><h3>Aylık giderler</h3><div class="satir"><span>Maaşlar</span><b>' + tl(maas) + '</b></div><div class="satir"><span>Kira</span><b>' + tl(kira()) + '</b></div>' +
     '<div class="satir"><span>Biriken mesai ücreti</span><b>' + tl(S.personel.reduce((t, p) => t + biriken(p), 0)) + '</b></div>' +
     '<div class="satir"><span>Sonraki ödeme</span><b>' + maasaKalan() + ' gün sonra</b></div></div>' +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
@@ -404,6 +404,20 @@ function iflasCiz() {
     '<button class="btn birincil" data-act="yenidenbasla">Yeniden başla</button></div>');
 }
 
+function sehirCiz() {
+  const el = $('sehir');
+  if (!UI.sehirSecimi) { el.className = 'gizli'; son.sehir = ''; el.innerHTML = ''; return; }
+  el.className = '';
+  htmlYaz(el, '<div class="sehir-ic"><h1>Babanın dükkânı hangi şehirde?</h1>' +
+    '<p>Şehir; müşterileri, parça türlerini, kira, maaş ve fiyatları değiştirir. Oyun boyunca değişmez.</p>' +
+    Object.entries(SEHIRLER).filter(([, c]) => c.secilebilir).map(([id, c]) =>
+      '<div class="kart sehir-kart"><h3>' + c.ad + '<small>' + c.semt + '</small></h3>' +
+      '<ul class="artilar">' + c.artilar.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+      '<ul class="eksiler">' + c.eksiler.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+      '<div class="butonlar"><button class="btn birincil" data-act="sehirsec" data-id="' + id + '">Burada başla</button></div></div>').join('') +
+    '</div>');
+}
+
 function arayuzCiz() {
   if (!UI.modal && S.olaylar.length && !S.iflas) UI.modal = { tip: S.olaylar[0].tip, olay: true };
   htmlYaz($('ust'), ustCiz());
@@ -420,11 +434,20 @@ function arayuzCiz() {
   }).join(''));
   modalCiz();
   iflasCiz();
+  sehirCiz();
 }
 
 // ---------------------------------------------------------------------
 // Dokunma olayları
 // ---------------------------------------------------------------------
+// Yeni oyun: kaydı sil, oyunu durdur ve şehir seçim ekranını aç
+function yeniOyunBaslat() {
+  kayitSil();
+  zamanDurdur();
+  S = bosDurum(); S.hiz = 0;
+  UI.sehirSecimi = true; UI.modal = null; UI.secili = null; UI.sekme = 'atolye';
+}
+
 // Modalı kapat; olay penceresiyse kuyruktan düş
 function modalKapat() {
   if (UI.modal && UI.modal.olay) S.olaylar.shift();
@@ -481,12 +504,13 @@ const EYLEMLER = {
   mesai: () => mesaiDegistir(),
   patronmesai: () => patronMesaiDegistir(),
   yenioyun: () => { UI.modal = { tip: 'yenioyun' }; },
-  yenioyunonay: () => { kayitSil(); yeniOyunKur(); UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); toast('Yeni oyun başladı.', 'iyi'); },
+  yenioyunonay: () => { yeniOyunBaslat(); },
+  sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
   modalkapat: () => { modalKapat(); },
   cekkirdir: d => cekKirdir(+d.id),
   kredial: d => krediAl(d.id),
   gitofis: () => { modalKapat(); UI.sekme = 'ofis'; UI.secili = null; },
-  yenidenbasla: () => { kayitSil(); yeniOyunKur(); UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); },
+  yenidenbasla: () => { yeniOyunBaslat(); },
   reklam: d => reklamIzle(d.tip, +d.tutar || 0),
   modalic: () => {}
 };
@@ -519,7 +543,7 @@ function baslat() {
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(o => document.addEventListener(o, e => e.preventDefault()));
   let sonDokunma = 0;
   document.addEventListener('touchend', e => { const t = Date.now(); if (t - sonDokunma < 350) e.preventDefault(); sonDokunma = t; }, { passive: false });
-  if (!yukle()) yeniOyunKur();
+  if (!yukle()) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
   dokunmaKur();
   arayuzCiz();
   zamanlamaYap();
