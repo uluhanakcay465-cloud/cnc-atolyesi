@@ -168,8 +168,8 @@ const GECE_MORAL_DUSUS = 1.5;        // günlük moral kaybı (vardiya değişim
 
 // ---- Oyun kapalıyken ilerleme ----
 const OFFLINE_MAX_SAAT = 24;         // en fazla 1 oyun günü
-const OFFLINE_SANIYE_SAAT = 1;       // 1 gerçek saniye = 1 oyun saati (oyunun 1x hızı)
-const OFFLINE_MIN_SN = 30;           // bundan kısa süren ayrılmalarda ilerleme/rapor yok
+const OFFLINE_SANIYE_SAAT = 60;      // gerçek 1 dakika = 1 oyun saati (24 saatlik üst sınır için 24 dakika)
+const OFFLINE_MIN_SN = 60;           // bundan kısa süren ayrılmalarda ilerleme/rapor yok (oyun duraklatılmışken kapatılırsa hiç ilerleme olmaz)
 
 const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'cek', vade: 60, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000, dokumSorumlu: true };
 // Arızalar: küçük arızayı sorumlu çözer, büyüğü servis gerektirir (ücret = onarım ücreti x çarpan)

@@ -1174,7 +1174,10 @@ function baslat() {
   if (!kayitVar) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
   UI.acilis = true; UI.acilisKayit = kayitVar; UI.acilisHiz = S.hiz; S.hiz = 0;   // açılış ekranı: oyun beklemede
   ART.kuruluma();
-  if (kayitVar) { const r = cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000); if (r) UI.modal = { tip: 'rapor', rapor: r }; }   // oyun kapalıyken geçen süre
+  if (kayitVar && UI.acilisHiz > 0) {                    // duraklatılmış oyun kapalıyken ilerlemez
+    const r = cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000);
+    if (r) { UI.modal = { tip: 'rapor', rapor: r }; S.hiz = UI.acilisHiz; kaydet(); S.hiz = 0; }   // kayıtta hız korunur
+  }   // oyun kapalıyken geçen süre
   // Üst bar her zaman görünsün: pencereler onun altından başlar (yüksekliği CSS değişkenine yaz)
   const ustOlc = () => $('telefon').style.setProperty('--ust-yuk', $('ust').offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(ustOlc).observe($('ust'));
@@ -1189,7 +1192,7 @@ function baslat() {
       kaydet();
     } else if (UI.gizliHiz !== undefined) {
       const hiz = UI.gizliHiz; UI.gizliHiz = undefined;
-      const r = oyundaMi() ? cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000) : null;
+      const r = oyundaMi() && hiz > 0 ? cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000) : null;
       if (r) { UI.raporHiz = hiz; S.hiz = 0; UI.modal = { tip: 'rapor', rapor: r }; }
       else S.hiz = hiz;
       zamanlamaYap(); arayuzCiz();
