@@ -17,7 +17,7 @@ function ilgi(ad) {
 
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
 const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + (S.sorumlu ? S.sorumlu.maas : 0) + (S.camci ? S.camci.maas : 0);
+const ekMaas = () => stajyerMaas() + (S.sorumlu ? S.sorumlu.maas : 0) + (S.camci ? S.camci.maas : 0) + dokumMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
@@ -166,6 +166,7 @@ function sorumluSaat() {
     sorumluKova(sr);
     sorumluSiparis(sr);
     sorumluIsAta(sr);
+    sorumluDokum(sr);
   }
 }
 
@@ -230,7 +231,7 @@ function sorumluPazarlik(sr, t) {
 function sorumluSiparis(sr) {
   const bosMakine = S.makineler.filter(makineMusait).length;
   const bekleyen = S.siparisler.aktif.filter(o => !o.makineId).length;
-  if (bekleyen >= bosMakine || S.siparisler.aktif.filter(x => !x.projeId).length >= AYAR.maxAktifSiparis) return;
+  if (bekleyen >= bosMakine || S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= AYAR.maxAktifSiparis) return;
   const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t));
 
   // Tecrübesiz sorumlu arada kurala uymayan iş alır

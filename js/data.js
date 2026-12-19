@@ -154,7 +154,7 @@ const CAM_HATA = [0, 0.30, 0.20, 0.12, 0.06, 0.02];             // CAM becerisin
 const CAMCI_MAAS_CARPAN = 1.2;      // CAM programcısı maaşı = SEVIYE_MAAS[CAM becerisi] x bu
 const CAMCI_SURE_CARPAN = 0.85, CAMCI_HATA_CARPAN = 0.7;        // uzman CAM programcısı daha hızlı, daha az hatalı
 const SORUMLU_CAMCILI_BONUS = 0.25, SORUMLU_CAMCILI_HATA = 0.75; // CAM programcısı varsa sorumlu yönetime odaklanır
-const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'pesin', vade: 30, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000 };
+const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'pesin', vade: 30, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000, dokumSorumlu: true };
 // Arızalar: küçük arızayı sorumlu çözer, büyüğü servis gerektirir (ücret = onarım ücreti x çarpan)
 const ARIZALAR = {
   kucuk: ['Alarm hatası', 'Hava basıncı düşüklüğü', 'Kapı sensörü arızası', 'Soğutma sıvısı seviye alarmı'],
@@ -546,3 +546,56 @@ const SANAYI_PROJE_PRIM = 1.12;      // sanayi sitesinde kalıp projeleri daha k
 const DEV_PROJE_ORAN = 0.45;         // köprülü tezgâh varsa dev kalıp projesi çıkma payı
 const KALIPCI_MAAS_CARPAN = 1.45, KALIPCI_HIZ = 1.12, KALIPCI_HATA = -0.03;   // kalıpçı: kalıp işlerinde hızlı ve temiz
 const KALIPCI_ADAY_OLASILIK = 0.45;
+
+// ---- Yol 2: Dökümhane ----
+const DOKUM_KURULUS_UCRET = 25000;   // yan bina, kum havuzu, zemin hazırlığı
+const DOKUM_KIRA_CARPAN = 1.4;       // dökümhane binası kirayı bu kadar artırır
+const DOKUM_EKIPMAN = {              // hepsi olmadan döküm başlamaz; seviye 2 = kaliteli ekipman
+  ocak:    { ad: 'İndüksiyon ocağı', ucret: 45000, kw: 36, aciklama: 'Metali eritir. Kaliteli ocak gaz boşluğunu azaltır, daha az elektrik çeker.' },
+  kum:     { ad: 'Kum kalıp hattı',  ucret: 24000, kw: 5,  aciklama: 'Kum kalıpları hazırlar. Kaliteli hat çatlak ve eksik dolumu azaltır.' },
+  maca:    { ad: 'Maça tezgâhı',     ucret: 12000, kw: 1,  aciklama: 'İçi boş parçaların maçasını yapar.' },
+  kumlama: { ad: 'Kumlama',          ucret: 9000,  kw: 2,  aciklama: 'Dökümü temizler. Kaliteli kumlama yüzeyi düzgün yapar.' }
+};
+const DOKUM_YUKSELT_ORAN = 0.9;      // seviye 2 ücreti = ucret x bu
+const DOKUM_YUKSELT_HATA = 0.02;     // her seviye-2 ekipman hatayı bu kadar azaltır
+const DOKUM_OCAK_VERIM2 = 0.85;      // seviye-2 ocağın elektrik çarpanı
+const DOKUM_ROLLER = {
+  usta:    { ad: 'Döküm ustası', maas: 9000, zorunlu: true, max: 1 },
+  dokumcu: { ad: 'Dökümcü',      maas: 6500, zorunlu: true, max: 2 },
+  modelci: { ad: 'Modelci',      maas: 7500, zorunlu: false, max: 1 },
+  macaci:  { ad: 'Maçacı',       maas: 7000, zorunlu: false, max: 1 }
+};
+const DOKUM_SEVIYE_XP = [0, 0, 600, 1800, 4000, 8000];   // operatörden yavaş: döküm hatasını öğrenmek zor
+const DOKUM_HATA_TABAN = 0.32;       // ilk günlerdeki hatalı döküm oranı
+const DOKUM_HATA_USTA = 0.04;        // döküm ustası seviyesi başına azalma
+const DOKUM_HATA_DOKUMCU = 0.012;    // dökümcü seviyesi başına
+const DOKUM_HATA_MODELCI = 0.05;     // modelci eksik dolumu azaltır
+const DOKUM_HATA_MACACI = 0.04;      // maçacı gaz boşluğu / çatlağı azaltır
+const DOKUM_HATA_MIN = 0.04;
+const DOKUM_HATA_DAGILIM = { bosluk: 0.45, catlak: 0.25, eksik: 0.30 };
+const DOKUM_HURDA_GERI = 0.4;        // hurda parça yeniden eritilir: malzeme bedelinin bu kadarı geri döner
+const DOKUM_TEMEL_HIZ = 1.6;           // saatte döküm (parça), ekip ve malzemeyle çarpılır
+const DOKUM_MALZEME = {
+  dokme:     { ad: 'Dökme demir', ham: 'dokum',     hiz: 1.0, mat: 14, fiyat: [118, 150], adet: [40, 120], gun: [7, 14] },
+  aluminyum: { ad: 'Alüminyum',   ham: 'aluminyum', hiz: 0.95, mat: 20, fiyat: [150, 190], adet: [40, 110], gun: [7, 14] },
+  pirinc:    { ad: 'Pirinç',      ham: 'pirinc',    hiz: 0.8, mat: 38, fiyat: [250, 320], adet: [25, 80], gun: [8, 15] }
+};
+const DOKUM_PAKET_PRIM = 1.15;       // döküm + işleme paketi: iki ayrı işin toplamının bu katı
+const DOKUM_TEKLIF_OMRU = 4;
+const DOKUM_TEKLIF_SAYISI = [2, 4];
+const DOKUM_KIS_ADET = 30;           // kendi ham parça işi: parti büyüklüğü
+const DOKUM_HAM_MAT_PAYI = 0.2;      // kendi dökümünle işlerken CNC siparişinin malzeme bedelinin kalan payı
+const DOKUM_ELEKTRIK = 3.5;          // TL/kWh
+const DOKUM_ELEKTRIK_KADEME = [{ kwh: 4000, carpan: 1.0 }, { kwh: 8000, carpan: 1.4 }, { kwh: Infinity, carpan: 1.9 }];   // aylık tüketime göre
+const DOKUM_YARDIMCI_KW = 3;         // ocak dışı sabit tüketim (aydınlatma, fan)
+const DOKUM_GUVENLIK = [
+  { ad: 'Yok', ucret: 0, risk: 1 },
+  { ad: 'Temel (kask, tulum, gözlük)', ucret: 6000, risk: 0.55 },
+  { ad: 'Tam (havalandırma + yangın sistemi)', ucret: 18000, risk: 0.2 }
+];
+const DOKUM_KAZA_SAAT = 0.0035;      // güvenlik yokken dökümhane çalıştığı saat başına kaza ihtimali
+const DOKUM_KAZA_RAPOR = [4, 8];
+const DOKUM_KAZA_TAZMINAT = 5000;
+const DOKUM_YANGIN_OLASILIK = 0.0004; // güvenlik yokken saatlik: ocak yanar
+const DOKUM_YANGIN_ONARIM = 14000, DOKUM_YANGIN_GUN = 4;
+const DOKUM_ADAY_YENILE_GUN = 20;

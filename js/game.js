@@ -10,7 +10,7 @@
 const makineDef = m => MAKINELER[m.tip];
 // Seçili şehir ve şehre bağlı değerler (eski kayıtlarda şehir yoksa Konya)
 const sehir = () => SEHIRLER[(S && S.sehir) || VARSAYILAN_SEHIR];
-const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN : 1) / 50) * 50;
+const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50;
 const maxYer = () => (S && S.sanayi) ? SANAYI_MAX_YER : AYAR.maxYer;
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
 const sertifikaKilitli = o => !!o.sertifika && S.itibar < SERTIFIKA_ITIBAR;
@@ -96,7 +96,7 @@ function hataOrani(m, p) {
   { const o2 = m.siparisId ? aktifSiparis(m.siparisId) : null; if (o2 && p && p.gorev === 'Kalıpçı' && o2.kategori === 'kalip') h += KALIPCI_HATA; }
   if (m.ikinciEl) h += 0.02;
   const sip = m.siparisId ? aktifSiparis(m.siparisId) : null;
-  if (sip) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
+  if (sip && !m.hamBu) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
   if (fazlaMesaiMi()) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
   h -= m.yukselt * 0.005;
   return sinirla(h, 0.005, 0.85);
@@ -222,7 +222,7 @@ function mesaiSaati() {
   const temiz = S.temizlik;
   for (const m of S.makineler) makineSaat(m);
   stajyerSaat();
-  if (!fazla) { sorumluSaat(); camciSaat(); }          // sorumlu ve CAM programcısı normal mesai saatlerinde çalışır
+  if (!fazla) { sorumluSaat(); camciSaat(); dokumSaat(); }          // sorumlu ve CAM programcısı normal mesai saatlerinde çalışır
   if (temiz) {                                           // temizlik bu saat sürdü
     temiz.saat--;
     if (temiz.saat <= 0) {
@@ -290,7 +290,8 @@ function kaliteCezasi(o) {
 }
 
 function parcaBitti(m, o, p) {
-  paraEkle(-o.mat);                                     // malzeme her denemede harcanır
+  const ham = hamKullan(o); m.hamBu = ham;              // kendi dökümün varsa malzeme ucuz
+  paraEkle(-(ham && !o.paket ? o.mat * DOKUM_HAM_MAT_PAYI : o.mat));   // malzeme her denemede harcanır
   const hata = hataOrani(m, p);
   m.ucOmru -= 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (1 - SEVIYE_ASINMA_AZALMA * (p.seviye - 1)) * (o.asinma || 1);
   S.istat.parca++;
@@ -376,7 +377,7 @@ function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
   if (sertifikaKilitli(t)) { toast('Bu iş sertifika ister. İtibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + ' yıldıza ulaşınca açılır.', 'uyari'); return; }
-  if (S.siparisler.aktif.filter(x => !x.projeId).length >= AYAR.maxAktifSiparis) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
+  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= AYAR.maxAktifSiparis) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
     sonGun: S.gun + t.sure, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
@@ -747,6 +748,7 @@ function yeniGun() {
   sorumluGunluk();
   projeGunluk();
   buyumeGunluk();
+  dokumGunluk();
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {

@@ -143,6 +143,12 @@ function yerKarti(y) {
 const kovaYuzde = () => Math.round(S.kova / kovaKapasite() * 100);
 
 function atolyeCiz() {
+  if (!S.dokum) return atolyeIc();
+  const sek = UI.atolyeSekme === 'dokum' ? 'dokum' : 'atolye';
+  return '<div class="sayfa" style="padding-bottom:0"><div class="segment"><button data-act="atolyesekme" data-s="atolye" class="' + (sek === 'atolye' ? 'secili' : '') + '">Atölye</button><button data-act="atolyesekme" data-s="dokum" class="' + (sek === 'dokum' ? 'secili' : '') + '">Dökümhane' + (S.dokum.isler.length ? ' (' + S.dokum.isler.length + ')' : '') + '</button></div></div>' + (sek === 'dokum' ? dokumSayfa() : atolyeIc());
+}
+
+function atolyeIc() {
   const camMesgul = !!S.patron.gorev;
   const yeniIp = DEFTER_IPUCLARI.filter(i => i.kosul(S) && !S.defter.gorulen[i.id]).length +
     Math.max(0, S.defter.notSayisi - (S.defter.gorulenNot || 0));
@@ -439,6 +445,7 @@ function buyumeKartlari() {
   let h = '';
   if (b.bekliyor) h += '<div class="kart proje-kart"><div class="kart-ust"><h3>Büyüme kararı bekliyor</h3><span class="et sari">Babanın defteri</span></div><div class="alt">Dükkân artık dar geliyor: Sanayi Sitesi mi, Dökümhane mi? Karar kalıcıdır.</div><div class="butonlar"><button class="btn birincil" data-act="buyumeac">Karara git</button></div></div>';
   else if (b.ikinciAcik && buyumeSecilebilir().length) h += '<div class="kart proje-kart"><div class="kart-ust"><h3>İkinci büyüme yolu açıldı</h3><span class="et iyi">' + BUYUME_YOLLAR[buyumeSecilebilir()[0]].ad + '</span></div><div class="alt">Atölye yeterince büyüdü: seçmediğin yolu da açabilirsin.</div><div class="butonlar"><button class="btn birincil" data-act="buyumeac">Aç</button></div></div>';
+  if (S.dokum) h += '<div class="kart"><div class="kart-ust"><h3>Dökümhane</h3><span class="et iyi">Yol 2</span></div><div class="satir"><span>Ekip maaşı</span><b>' + tl(dokumMaas()) + '/ay</b></div><div class="satir"><span>Kira (iki bina)</span><b>' + tl(kira()) + '/ay</b></div><div class="satir"><span>Elektrik bu ay</span><b>' + Math.round(S.dokum.kwhAy).toLocaleString('tr-TR') + ' kWh</b></div></div>';
   if (S.sanayi) h += '<div class="kart"><div class="kart-ust"><h3>Sanayi Sitesi</h3><span class="et iyi">Yol 1</span></div><div class="satir"><span>Kira</span><b>' + tl(kira()) + '/ay</b></div><div class="satir"><span>Elektrik</span><b>' + kwKullanim() + '/' + kwKapasite() + ' kW</b></div></div>';
   return h;
 }
@@ -585,6 +592,7 @@ function modalIcerik() {
       ac('acil', 'Acil işler alınsın', k.acil, 'Acil işler %25 fazla öder ama zaman kısıtlıdır') +
       ac('kovaStajyer', 'Kova dolunca stajyer boşaltsın', k.kovaStajyer, 'Atölyede stajyer varsa kovayı satar') +
       ac('mesai', 'Gerekirse akşam mesaisi açsın', k.mesai, 'Teslim yaklaşınca mesaiyi o açar') +
+      (S.dokum ? ac('dokumSorumlu', 'Dökümhane işlerini sorumlu yönetsin', k.dokumSorumlu, 'Uygun döküm siparişini alır, boşken kendi ham parçanı döker') : '') +
       ac('bakimSorumlu', 'Bakımları sorumlu planlasın', k.bakimSorumlu, 'Bakımı boş ana denk getirir, küçük arızaları kendisi çözer') +
       (k.bakimSorumlu ? '<div class="satir"><span>Onaysız harcama sınırı</span><b>' + tl(k.harcamaLimit) + '</b></div><div class="segment"><button data-act="kural" data-a="harcamaLimit" data-d="-' + HARCAMA_LIMIT_ADIM + '">-' + HARCAMA_LIMIT_ADIM + '</button><button data-act="kural" data-a="harcamaLimit" data-d="' + HARCAMA_LIMIT_ADIM + '">+' + HARCAMA_LIMIT_ADIM + '</button></div><div class="alt">Bundan pahalı servis için sana onay sorar.</div>' : '') +
       ac('programSorumlu', 'Programları sorumlu yazsın', k.programSorumlu, k.programSorumlu ? 'Sen karışmazsın; CAM becerisi ' + sr.cam + '/5' : 'Programı sen yüklersin (bana bırak)') +
@@ -814,6 +822,14 @@ const EYLEMLER = {
   buyumekapat: () => buyumeKapat(),
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
   altyapi: d => altyapiAl(d.t),
+  atolyesekme: d => { UI.atolyeSekme = d.s; UI.secili = null; $('ekran').scrollTop = 0; },
+  dokumekip: d => dokumEkipmanAl(d.id),
+  dokumguvenlik: () => dokumGuvenlikAl(),
+  dokumise: d => dokumIseAl(d.rol, +d.id),
+  dokumcikar: d => dokumIstenCikar(+d.id),
+  dokumteklif: d => dokumTeklifKabul(+d.id),
+  dokumic: d => dokumIcIs(d.m),
+  dokumiptal: d => dokumIsIptal(+d.id),
   servis: d => { const o = S.olaylar[0]; if (o && o.tip === 'servis') servisKarar(o.makineId, d.s); S.olaylar.shift(); UI.modal = null; },
   acilisdevam: () => { UI.acilis = false; hizAyarla(UI.acilisHiz || 1); },
   acilisyeni: () => { if (UI.acilisKayit) UI.acilisOnay = true; else UI.acilis = false; },
