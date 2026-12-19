@@ -157,6 +157,20 @@ const SORUMLU_CAMCILI_BONUS = 0.25, SORUMLU_CAMCILI_HATA = 0.75; // CAM programc
 // Gizli test menüsü (açılışta oyun adına 5 kez hızlı dokun). Yayına çıkarken false yap: menü ve hileler tamamen kapanır.
 const TEST_MENUSU_ACIK = true;
 
+// ---- Gece vardiyası (22:00 - 06:00) ----
+const GECE_BASLANGIC = 22;           // saat 22'de gece vardiyası başlar
+const GECE_BITIS = 30;               // 30 = ertesi gün 06:00 (S.saat gece boyunca 22..29 sayılır)
+const GECE_MAAS_CARPAN = 1.25;       // gece çalışanın maaşına %25 zam
+const GECE_EK_HATA = 0.025;          // geceleri hatalı parça ihtimaline eklenir
+const GECE_ASINMA = 1.2;             // geceleri uç aşınması (kırılma) %20 hızlı
+const GECE_ROTASYON_GUN = 7;         // bu kadar gün aynı vardiyada kalan gece çalışanının morali düşmeye başlar
+const GECE_MORAL_DUSUS = 1.5;        // günlük moral kaybı (vardiya değişimi sayacı sıfırlar)
+
+// ---- Oyun kapalıyken ilerleme ----
+const OFFLINE_MAX_SAAT = 24;         // en fazla 1 oyun günü
+const OFFLINE_SANIYE_SAAT = 1;       // 1 gerçek saniye = 1 oyun saati (oyunun 1x hızı)
+const OFFLINE_MIN_SN = 30;           // bundan kısa süren ayrılmalarda ilerleme/rapor yok
+
 const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'cek', vade: 60, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000, dokumSorumlu: true };
 // Arızalar: küçük arızayı sorumlu çözer, büyüğü servis gerektirir (ücret = onarım ücreti x çarpan)
 const ARIZALAR = {

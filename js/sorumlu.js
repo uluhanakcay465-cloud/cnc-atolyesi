@@ -17,7 +17,7 @@ function ilgi(ad) {
 
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
 const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + (S.sorumlu ? S.sorumlu.maas : 0) + (S.camci ? S.camci.maas : 0) + dokumMaas();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
@@ -137,7 +137,7 @@ function sLog(metin, tip, secenek) {
   if (sr.log.length > SORUMLU_LOG_MAX) sr.log.shift();
 }
 
-function sorumluSaat() {
+function sorumluSaat(gece) {
   const sr = S.sorumlu;
   if (!sr) return;
   sr.xp += 1;
@@ -149,6 +149,12 @@ function sorumluSaat() {
     const g = sr.gorev, m = makineBul(g.makineId);
     if (!m || m.arizaTur !== 'ariza') { sr.gorev = null; return; }
     if (--g.saat <= 0) arizaCozuldu(sr, m, g);
+    return;
+  }
+  if (gece) {                                             // gece nöbeti: sadece teslim, uç ve arıza
+    if (sr.gorev) return;
+    sorumluTeslim(sr); sorumluUc(sr);
+    if (S.kurallar.bakimSorumlu) sorumluAriza(sr);
     return;
   }
   if (sr.gorev) {                                         // programda: atölye kendi başına
@@ -211,7 +217,7 @@ function sorumluKova(sr) {
   sLog('Sorumlu ' + sr.ad + ' kovayı stajyer ' + st.ad + "'e boşalttırdı: " + tl(kazanc) + ' hurda geliri.', 'bilgi');
 }
 
-const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && !!personelBul(m.operatorId);
+const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && !!(personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId)));
 
 // Müşteri ile pazarlık: sorumlunun seviyesi ve karakteri başarıyı etkiler
 function sorumluPazarlik(sr, t) {

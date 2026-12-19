@@ -26,6 +26,17 @@ const mesaiBitisSaati = () => (S.mesai && S.mesai.acik) ? MESAI_BITIS : AYAR.mes
 const mesaiMi = () => S.saat >= AYAR.mesaiBas && S.saat < mesaiBitisSaati();
 const fazlaMesaiMi = () => S.saat >= AYAR.mesaiBit && mesaiMi();   // akşam mesaisi saati mi?
 
+// ---- Gece vardiyası ----
+const geceSaatiMi = () => S.saat >= GECE_BASLANGIC;
+const geceOperatorlar = () => S.makineler.map(m => personelBul(m.geceOperatorId)).filter((p, i, a) => p && a.indexOf(p) === i);
+// Açık sayılması için: oyuncu açtı + vardiya sorumlusu var + en az 1 gece operatörü bir makineye atanmış
+const geceAcikMi = () => !!(S.mesai && S.mesai.gece && S.sorumlu && geceOperatorlar().length);
+const geceSorumluAktif = () => geceAcikMi() && !!S.mesai.geceSorumlu;
+const geceCalisan = p => !!p && p.vardiya === 'gece' && geceAcikMi();
+const maasEf = p => Math.round(p.maas * (geceCalisan(p) ? GECE_MAAS_CARPAN : 1));          // gece zammı dahil
+const sorumluMaasEf = () => S.sorumlu ? Math.round(S.sorumlu.maas * (geceSorumluAktif() ? GECE_MAAS_CARPAN : 1)) : 0;
+const aktifOperator = m => personelBul(geceSaatiMi() && geceAcikMi() ? m.geceOperatorId : m.operatorId);
+
 // Program süresi yazısı (0.5 = 30 dk)
 function progYaz(h) { return h < 1 ? Math.round(h * 60) + ' dk' : (h % 1 ? h + ' sa' : h + ' saat'); }
 const programEnerji = o => Math.round(6 + 3 * o.prog);
@@ -65,7 +76,7 @@ function maasaKalan() {
   const sonraki = Math.floor((S.gun - 1) / AYAR.odemeDongusu) * AYAR.odemeDongusu + 1 + AYAR.odemeDongusu;
   return sonraki - S.gun;
 }
-const aylikGider = () => kira() + S.personel.reduce((t, p) => t + p.maas, 0) + ekMaas();
+const aylikGider = () => kira() + S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
 
 // Makinenin anlık durumu (kayıtlı değil, hesaplanır)
 function makineDurum(m) {
@@ -74,13 +85,14 @@ function makineDurum(m) {
   if (m.arizaTur === 'uc') return { k: 'uc', ad: 'Uç kırıldı', sinif: 'kotu' };
   if (m.arizaTur === 'ariza') return { k: 'ariza', ad: m.servisBitis ? 'Ucuz servis yolda' : 'Arızalı', sinif: 'kotu' };
   if (m.durSaat > 0) return { k: 'servis', ad: m.durSebep || 'Serviste', sinif: 'bekle' };
-  if (!mesaiMi()) return { k: 'gece', ad: 'Mesai dışı', sinif: 'bekle' };
+  const gece = geceSaatiMi();
+  if (gece ? !(geceAcikMi() && m.geceOperatorId) : !mesaiMi()) return { k: 'gece', ad: 'Mesai dışı', sinif: 'bekle' };
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (!o) return { k: 'bos', ad: 'Boşta', sinif: 'bekle' };
   if (o.bitti) return { k: 'teslim', ad: 'Teslim bekliyor', sinif: 'bekle' };
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
-  const p = personelBul(m.operatorId);
+  const p = personelBul(gece ? m.geceOperatorId : m.operatorId);
   if (!p) return { k: 'operatoryok', ad: 'Operatör yok', sinif: 'uyari' };
   if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'kurs' ? 'Operatör kursta' : p.durum === 'hasta' ? 'Operatör hasta' : p.durum === 'rapor' ? 'Operatör raporlu' : 'Operatör geç kaldı', sinif: 'uyari' };
   if (S.temizlik && S.temizlik.kim === p.id) return { k: 'temizlik', ad: 'Operatör temizlikte', sinif: 'bekle' };
@@ -103,6 +115,7 @@ function hataOrani(m, p) {
   const sip = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (sip && !m.hamBu) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
   if (fazlaMesaiMi()) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
+  if (geceSaatiMi()) h += GECE_EK_HATA;                   // gece vardiyası
   h -= m.yukselt * 0.005;
   return sinirla(h, 0.005, 0.85);
 }
@@ -117,6 +130,7 @@ function arizaOrani(m) {
 function arizaUret(m) {
   const d = makineDef(m), buyuk = sansli(ARIZA_BUYUK_OLASILIK);
   m.arizaTur = 'ariza'; m.ilerleme = 0; m.farkSaat = 0; m.servisBitis = 0; m.onayGun = 0;
+  if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.ariza++;
   m.arizaDetay = buyuk
     ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
     : { ad: sec(ARIZALAR.kucuk), buyuk: false, ucret: Math.round(d.onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
@@ -155,7 +169,7 @@ function makineOlustur(tip, yerId, ikinciEl) {
 }
 
 function personelOlustur(ad, gorev, maas, seviye, ozellik, sadakat) {
-  return { id: yeniId(), ad, gorev, maas, seviye, xp: SEVIYE_XP[seviye] || 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
+  return { id: yeniId(), bolum: 'cnc', vardiya: 'gunduz', vardiyaBas: 0, ad, gorev, maas, seviye, xp: SEVIYE_XP[seviye] || 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
 }
 
 function yeniOyunKur(sehirId) {
@@ -205,18 +219,32 @@ function zamanAdimi() {
 // Oyunda 1 saat ilerler
 function saatIlerlet() {
   if (S.iflas) return;                                  // atölye kapandı
-  if (S.saat >= mesaiBitisSaati()) { yeniGun(); return; }   // geceyi atla
-  mesaiSaati();
+  const gece = geceAcikMi();
+  if (S.saat >= (gece ? GECE_BITIS : mesaiBitisSaati())) { yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
+  if (gece && geceSaatiMi()) geceSaati();
+  else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
   S.saat++;
-  if (S.saat === mesaiBitisSaati()) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);
+  if (S.saat === mesaiBitisSaati() && !gece) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);
   eksiKontrol();
   kaydet();
+}
+
+// Gece vardiyası saati: sadece gece operatörü olan makineler çalışır; patron yok
+function geceSaati() {
+  for (const m of S.makineler) makineSaat(m, true);
+  if (S.mesai.geceSorumlu) sorumluSaat(true);            // gece sorumlusu: uç değiştirir, küçük arızaya bakar
+}
+
+// Bir saatIlerlet() adımının kapsadığı oyun saati (gün atlama adımı gece boyunca ya da akşamdan sabaha kadar sayılır)
+function saatMaliyeti() {
+  const sonu = geceAcikMi() ? GECE_BITIS : mesaiBitisSaati();
+  return S.saat >= sonu ? 24 + AYAR.mesaiBas - S.saat : 1;
 }
 
 function mesaiSaati() {
   // Akşam mesaisinde patron ancak kalıyorsa çalışır; kalırsa enerjisi hızlı düşer
   const fazla = fazlaMesaiMi();
-  const patronVar = !fazla || (S.mesai.patron && !S.patron.evde);
+  const patronVar = !CEVRIMDISI.aktif && (!fazla || (S.mesai.patron && !S.patron.evde));   // kapalıyken patron atölyede değil
   if (fazla && patronVar) enerjiHarca(PATRON_MESAI_ENERJI);
   // Patronun CAM işi
   const g = S.patron.gorev;
@@ -225,7 +253,7 @@ function mesaiSaati() {
     if (g.saat <= 0) programBitti(g);
   }
   const temiz = S.temizlik;
-  for (const m of S.makineler) makineSaat(m);
+  for (const m of S.makineler) makineSaat(m, false);
   stajyerSaat();
   if (!fazla) { sorumluSaat(); camciSaat(); dokumSaat(); }          // sorumlu ve CAM programcısı normal mesai saatlerinde çalışır
   if (temiz) {                                           // temizlik bu saat sürdü
@@ -239,17 +267,52 @@ function mesaiSaati() {
 }
 
 // ---------------------------------------------------------------------
+// Oyun kapalıyken ilerleme (en fazla 1 oyun günü)
+// ---------------------------------------------------------------------
+// Vardiya sorumlusu varsa atölye kurallarla çalışmaya devam eder; yoksa makineler eldeki işi bitirip durur.
+// Patron atölyede değildir: enerjisi dolar, program yazma gerektiren işler bekler.
+// Büyük kararlar (proje teklifi, sınır üstü harcama...) S.olaylar kuyruğunda birikir, açılınca sırayla sorulur.
+function cevrimdisiIlerle(sn) {
+  if (!S || !S.sehir || S.iflas || CEVRIMDISI.aktif) return null;
+  const saatler = Math.min(OFFLINE_MAX_SAAT, Math.floor(sn / OFFLINE_SANIYE_SAAT));
+  if (!(sn >= OFFLINE_MIN_SN) || saatler < 1) return null;
+  zamanDurdur();
+  const D = S.dokum;
+  const bas = { gun: S.gun, saat: S.saat, para: S.para, parca: S.istat.parca, teslim: S.istat.teslim, dokumAdet: D ? D.stat.adet : 0, dokumTeslim: D ? D.stat.dis + D.stat.paket : 0, sorumlu: !!S.sorumlu };
+  const r = { gercekSn: Math.round(sn), gelir: 0, gider: 0, ariza: 0, uc: 0, olaylar: [] };
+  CEVRIMDISI.aktif = true; CEVRIMDISI.rapor = r;
+  let harcanan = 0;
+  try {
+    for (let guard = 0; !S.iflas && guard < 120; guard++) {
+      const c = saatMaliyeti();
+      if (harcanan + c > saatler) break;
+      saatIlerlet(); harcanan += c;
+    }
+  } finally { CEVRIMDISI.aktif = false; }
+  S.patron.enerji = 100;                                  // patron evde dinlendi
+  S.olaylar = S.olaylar.filter(o => o.tip !== 'teslim');  // "reklamla ödeme 2 katı" teklifi anlamsız
+  const D2 = S.dokum;
+  Object.assign(r, { oyunSaat: harcanan, basGun: bas.gun, basSaat: bas.saat, sonGun: S.gun, sonSaat: S.saat, sorumlu: bas.sorumlu,
+    parca: S.istat.parca - bas.parca, teslim: S.istat.teslim - bas.teslim, dokumAdet: D2 ? D2.stat.adet - bas.dokumAdet : 0, dokumTeslim: D2 ? D2.stat.dis + D2.stat.paket - bas.dokumTeslim : 0,
+    para0: bas.para, para1: S.para, bekleyen: S.olaylar.length });
+  S.sonZaman = Date.now();
+  kaydet();
+  return r;
+}
+
+// ---------------------------------------------------------------------
 // Makine çalışması
 // ---------------------------------------------------------------------
-function makineSaat(m) {
+function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
   if (tasiniyor()) return;                               // Sanayi Sitesi'ne taşınma: üretim durur
+  if (gece && !m.geceOperatorId) return;                 // gece vardiyasında operatörü yoksa makine durur
   if (m.arizaTur) return;
   if (m.durSaat > 0) { m.durSaat--; return; }
   if (m.durdu) return;
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (!o || !o.programli || o.bitti) return;
-  const p = personelBul(m.operatorId);
+  const p = personelBul(gece ? m.geceOperatorId : m.operatorId);
   if (!operatorHazir(p)) return;
   if (makineDef(m).uzman && p.gorev !== UZMAN_GOREV) return;   // 5 eksen: uzman operatör şart
   if (S.temizlik && S.temizlik.kim === p.id) return;      // operatör temizlikte, makine bu saat durur
@@ -299,10 +362,11 @@ function parcaBitti(m, o, p) {
   const ham = hamKullan(o); m.hamBu = ham;              // kendi dökümün varsa malzeme ucuz
   paraEkle(-(ham && !o.paket ? o.mat * DOKUM_HAM_MAT_PAYI : o.mat));   // malzeme her denemede harcanır
   const hata = hataOrani(m, p);
-  m.ucOmru -= 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (1 - SEVIYE_ASINMA_AZALMA * (p.seviye - 1)) * (o.asinma || 1);
+  m.ucOmru -= 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (1 - SEVIYE_ASINMA_AZALMA * (p.seviye - 1)) * (o.asinma || 1) * (geceSaatiMi() ? GECE_ASINMA : 1);
   S.istat.parca++;
   if (m.ucOmru <= 0) {                                  // uç kırıldı: parça gider, makine durur
     m.ucOmru = 0; m.arizaTur = 'uc';
+    if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.uc++;
     o.hurda++; S.istat.hurda++; kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
     bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu', { git: { sekme: 'atolye', makine: m.id } });
     return;
@@ -567,13 +631,39 @@ function kursaGonder(id) {
   kaydet();
 }
 
-function operatorAta(makineId, personelId) {
+function operatorAta(makineId, personelId, geceSlot) {
   const m = makineBul(makineId);
   if (!m) return;
   const pp = personelBul(personelId);
+  if (personelId && !pp) { toast('Bu kişi talaşlı imalat personeli değil (dökümhane ekibi CNC tezgâhında çalışamaz).', 'uyari'); return; }
   if (makineDef(m).uzman && pp && pp.gorev !== UZMAN_GOREV) { toast('5 eksen tezgâhı sadece 5 eksen operatörü kullanabilir.', 'uyari'); return; }
-  for (const x of S.makineler) if (x.operatorId === personelId) x.operatorId = null; // başka makineden al
-  m.operatorId = personelId;
+  if (pp) for (const x of S.makineler) { if (x.operatorId === personelId) x.operatorId = null; if (x.geceOperatorId === personelId) x.geceOperatorId = null; }   // başka makineden al
+  const gece = pp ? pp.vardiya === 'gece' : !!geceSlot;
+  if (gece) m.geceOperatorId = personelId; else m.operatorId = personelId;
+  kaydet();
+}
+
+// Vardiya değiştir (Gündüz <-> Gece): makine ataması yeni vardiyaya taşınır; sayaç sıfırlanır (moral düşmesini önler)
+function vardiyaDegistir(id) {
+  const p = personelBul(id);
+  if (!p) return;
+  if (p.vardiya !== 'gece' && !S.sorumlu) { toast('Gece vardiyası için önce vardiya sorumlusu lazım.', 'uyari'); return; }
+  const yeni = p.vardiya === 'gece' ? 'gunduz' : 'gece';
+  for (const m of S.makineler) {
+    if (yeni === 'gece' && m.operatorId === id) { m.operatorId = null; if (!m.geceOperatorId) m.geceOperatorId = id; }
+    else if (yeni === 'gunduz' && m.geceOperatorId === id) { m.geceOperatorId = null; if (!m.operatorId) m.operatorId = id; }
+  }
+  p.vardiya = yeni; p.vardiyaBas = S.gun;
+  bildir(p.ad + ' artık ' + (yeni === 'gece' ? 'gece' : 'gündüz') + ' vardiyasında' + (yeni === 'gece' ? ' (maaş %25 fazla).' : '.'), 'bilgi');
+  kaydet();
+}
+
+function geceDegistir() {
+  if (S.mesai.gece) { S.mesai.gece = false; S.mesai.geceSorumlu = false; kaydet(); return; }
+  if (!S.sorumlu) { toast('Gece vardiyası için vardiya sorumlusu lazım.', 'uyari'); return; }
+  if (!geceOperatorlar().length) { toast('En az 1 operatörü gece vardiyasına alıp bir makineye ata.', 'uyari'); return; }
+  S.mesai.gece = true;
+  bildir('Gece vardiyası açıldı: 22:00-06:00 gece operatörlerinin makineleri çalışır.', 'bilgi');
   kaydet();
 }
 
@@ -749,13 +839,15 @@ function yeniGun() {
     if (p.mesaiBugun) { p.ardisikMesai = (p.ardisikMesai || 0) + 1; p.mesaisizGun = 0; }
     else { p.ardisikMesai = 0; p.mesaisizGun = (p.mesaisizGun || 0) + 1; }
     let mo = moralDeger(p);
+    const geceYorgun = geceCalisan(p) && S.makineler.some(m => m.geceOperatorId === p.id) && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN;   // haftadan uzun süredir aynı gece vardiyasında
+    if (geceYorgun) mo -= GECE_MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
     if (p.ardisikMesai > MORAL_ASIRI_MESAI_GUN) mo -= MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
-    else if (p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA * (1 - kirlilik());   // kirli ortamda moral zor toparlanır
+    else if (!geceYorgun && p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA * (1 - kirlilik());   // kirli ortamda moral zor toparlanır
     mo -= KIRLI_MORAL_DUSUS * kirlilik();                                                     // kirli zemin moral bozar
     p.moral = sinirla(mo, 0, 100);
     p.mesaiBugun = false;
     const sonra = moralDurum(p).ad;
-    if (sonra !== once) bildir(p.ad + ' artık ' + sonra.toLowerCase() + (sonra === 'İyi' ? ' ve toparlandı.' : (kirlilik() > 0.4 ? '. Atölye çok kirli.' : '. Mesai çok uzadı.')), sonra === 'İyi' ? 'iyi' : 'uyari');
+    if (sonra !== once) bildir(p.ad + ' artık ' + sonra.toLowerCase() + (sonra === 'İyi' ? ' ve toparlandı.' : (kirlilik() > 0.4 ? '. Atölye çok kirli.' : geceYorgun ? '. Aylardır gece çalışıyor, vardiya değişimi lazım.' : '. Mesai çok uzadı.')), sonra === 'İyi' ? 'iyi' : 'uyari');
   }
 
   // Bıkkın çalışan başka firmaya geçebilir (sadakat yüksekse çok düşük ihtimal)
@@ -841,7 +933,7 @@ function yeniGun() {
 
   // Maaş, kira ve kredi taksiti (her ayın 1'i)
   if ((S.gun - 1) % AYAR.odemeDongusu === 0 && S.gun > 1) {
-    const maas = S.personel.reduce((t, p) => t + p.maas, 0) + ekMaas();
+    const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
     const taksit = taksitToplami();
     const gerekli = maas + mesai + kira() + taksit;
@@ -935,7 +1027,7 @@ function patronMesaiDegistir() {
 // Para sıkışıklığı: çek kırdırma, kredi, Hacı Usta, iflas
 // ---------------------------------------------------------------------
 const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + b.taksit, 0);
-const odenecekToplam = () => S.personel.reduce((t, p) => t + p.maas + biriken(p), 0) + ekMaas() + kira() + taksitToplami();
+const odenecekToplam = () => S.personel.reduce((t, p) => t + maasEf(p) + biriken(p), 0) + ekMaas() + kira() + taksitToplami();
 
 // Maaş gününe kadar vadesi gelecek çekler dahil, kasa maaşı karşılamıyor mu?
 function maasYetmiyor() {

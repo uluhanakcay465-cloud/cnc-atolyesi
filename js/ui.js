@@ -84,7 +84,7 @@ function ustCiz() {
   return '' +
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
-      '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : ' · mesai dışı') + '</span></div>' +
+      '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say' + (okunmamisKritik() ? ' kritik' : '') + '">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
@@ -114,7 +114,7 @@ function makineKarti(m) {
   const du = makineDurum(m);
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   const yuzde = o ? Math.min(100, Math.round(o.iyi / o.adet * 100)) : 0;
-  const p = personelBul(m.operatorId);
+  const p = aktifOperator(m);
   // uyarı etiketi (en önemli olan)
   let et = '';
   if (m.arizaTur === 'uc') et = '<span class="mk-et">UÇ KIRIK</span>';
@@ -136,7 +136,7 @@ function makineKarti(m) {
 
 // Liste görünümü: makineler bölüm bölüm gruplanır (20 makineyi telefonda rahat yönetmek için)
 function makineSatiri(m) {
-  const du = makineDurum(m), o = m.siparisId ? aktifSiparis(m.siparisId) : null, p = personelBul(m.operatorId);
+  const du = makineDurum(m), o = m.siparisId ? aktifSiparis(m.siparisId) : null, p = aktifOperator(m);
   const yuzde = o ? Math.min(100, Math.round(o.iyi / o.adet * 100)) : 0;
   const nokta = du.sinif === 'iyi' ? 'iyi' : du.sinif === 'kotu' ? 'kotu' : du.sinif === 'uyari' ? 'uyari' : 'bekle';
   return '<div class="lr ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '"><i class="ld ' + nokta + '"></i>' +
@@ -194,7 +194,7 @@ function atolyeIc() {
   const gorunumSecici = S.sanayi ? '<div class="span6"><div class="segment"><button data-act="gorunum" data-g="harita" class="' + (liste ? '' : 'secili') + '">Harita</button><button data-act="gorunum" data-g="liste" class="' + (liste ? 'secili' : '') + '">Liste (bölümler)</button></div></div>' : '';
   const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : 'Sanayi Sitesi') + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
   return '<div class="zemin' + (S.sanayi ? ' sanayi' : '') + '">' +
-    '<div class="duvar span6">' + (S.sanayi ? ART.sanayiDuvar(ayAdi(), S.gun, S.saat) : ART.duvar(ayAdi(), S.gun, S.saat)) + '</div>' + altyapiSatiri +
+    '<div class="duvar span6">' + (S.sanayi ? ART.sanayiDuvar(ayAdi(), S.gun, S.saat % 24) : ART.duvar(ayAdi(), S.gun, S.saat % 24)) + '</div>' + altyapiSatiri +
     '<div class="obje span2">' + ART.kapi() + '<b>Kapı</b></div>' +
     '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
     '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ART.camMasasi(camMesgul) + '<b>CAM masası</b>' +
@@ -217,7 +217,7 @@ function sheetCiz() {
   if (!m) return '';
   const d = makineDef(m), du = makineDurum(m);
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
-  const p = personelBul(m.operatorId);
+  const p = personelBul(m.operatorId), pg = personelBul(m.geceOperatorId);
   const kal = bakimKalan(m);
   const ucAcil = m.ucOmru < 25 || m.arizaTur === 'uc';
   const hata = Math.round(hataOrani(m, p) * 100);
@@ -234,7 +234,7 @@ function sheetCiz() {
     '<div class="islem6">' +
       '<button class="islem ' + (ucAcil ? 'turuncu' : '') + '" data-act="ucmodal">' + ik('anahtar') + 'Uç değiştir<small>' + (S.stok.ucuz + S.stok.pahali) + ' uç stokta</small></button>' +
       '<button class="islem ' + (kal < 0 || m.arizaTur === 'ariza' ? 'turuncu' : '') + '" data-act="bakim">' + ik('anahtar') + (m.arizaTur === 'ariza' ? 'Arızayı gider' : 'Bakım yap') + '<small>' + tl(m.arizaTur === 'ariza' ? arizaUcret(m) : d.bakimUcret) + '</small></button>' +
-      '<button class="islem" data-act="opmodal">' + ik('kisi') + 'Operatör ata<small>' + (p ? p.ad : 'Yok') + '</small></button>' +
+      '<button class="islem" data-act="opmodal">' + ik('kisi') + 'Operatör ata<small>' + (p ? p.ad : 'Yok') + (pg ? ' · Gece: ' + pg.ad : '') + '</small></button>' +
       '<button class="islem" data-act="progmodal">' + ik('program') + 'Program yükle<small>' + (o ? (o.programli ? 'Yüklü' : 'Yazılıyor') : 'Boş') + '</small></button>' +
       '<button class="islem" data-act="durdur">' + ik(m.durdu ? 'oynat' : 'guc') + (m.durdu ? 'Başlat' : 'Durdur') + '<small>' + (m.durdu ? 'Durduruldu' : 'Çalışır') + '</small></button>' +
       '<button class="islem ' + (maxYuk ? 'pasif' : '') + '" data-act="yukselt">' + ik('yukari') + 'Yükselt<small>' + (maxYuk ? 'Azami seviye' : tl(yukseltUcreti(m))) + '</small></button>' +
@@ -401,9 +401,11 @@ function personelSayfa() {
     const durum = p.durum === 'rapor' ? '<span class="et uyari">Raporlu (iş kazası)</span>' : S.temizlik && S.temizlik.kim === p.id ? '<span class="et sari">Temizlikte</span>' : p.durum === 'kurs' ? '<span class="et sari">5 eksen kursunda (' + Math.max(0, p.kursBitis - S.gun) + ' gün)</span>' : p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
     return '<div class="kart"><div class="kart-ust"><div><h3>' + p.ad + '</h3><div class="alt">' + p.gorev + ' · ' + (m ? m.ad : 'Makinesi yok') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(p.maas) + '/ay</div></div>' +
       '<div class="etiketler"><span class="et sari">Seviye ' + p.seviye + '</span><span class="et">' + oz.ad + '</span><span class="et ' + moralDurum(p).sinif + '">Moral: ' + moralDurum(p).ad + '</span><span class="et ' + (sadakatDeger(p) >= 75 ? 'iyi' : '') + '">Sadakat: ' + sadakatAd(p) + '</span>' + durum + '</div>' +
+      '<div class="etiketler"><span class="et ' + (p.vardiya === 'gece' ? 'sari' : '') + '">' + (p.vardiya === 'gece' ? 'Gece vardiyası' : 'Gündüz vardiyası') + '</span>' + (geceCalisan(p) ? '<span class="et uyari">Maaş +%25: ' + tl(maasEf(p)) + '</span>' : '') + (p.vardiya === 'gece' && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN ? '<span class="et uyari">Vardiya değişimi lazım</span>' : '') + '</div>' +
       '<div class="alt">' + oz.aciklama + (p.ardisikMesai > 0 ? ' Üst üste ' + p.ardisikMesai + ' gün mesai yaptı.' : '') + (biriken(p) ? ' Biriken mesai: ' + tl(biriken(p)) + '.' : '') + '</div>' +
       '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + tecrubeCubugu(p) + '</span></div><div class="cubuk"><i style="width:' + tecrubeCubugu(p) + '%"></i></div></div>' +
-      '<div><div class="enerji-et"><span>Moral</span><span>%' + Math.round(moralDeger(p)) + '</span></div><div class="cubuk ' + (moralDeger(p) < MORAL_YORGUN ? 'dusuk' : moralDeger(p) >= MORAL_IYI ? 'iyi' : '') + '"><i style="width:' + moralDeger(p) + '%"></i></div></div>' + kursBolumu(p) + '</div>';
+      '<div><div class="enerji-et"><span>Moral</span><span>%' + Math.round(moralDeger(p)) + '</span></div><div class="cubuk ' + (moralDeger(p) < MORAL_YORGUN ? 'dusuk' : moralDeger(p) >= MORAL_IYI ? 'iyi' : '') + '"><i style="width:' + moralDeger(p) + '%"></i></div></div>' +
+      '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="vardiya" data-id="' + p.id + '">' + (p.vardiya === 'gece' ? 'Gündüze al' : 'Geceye al') + '</button></div>' + kursBolumu(p) + '</div>';
   }).join('');
   const adaylar = S.adaylar.map(a => {
     const oz = OZELLIKLER[a.ozellik];
@@ -531,6 +533,17 @@ function buyumeCiz() {
   htmlYaz(el, '<div class="sehir-ic">' + ic + '</div>');
 }
 
+function geceKarti() {
+  const acik = geceAcikMi(), sorumlu = !!S.sorumlu, gop = geceOperatorlar().length;
+  const sart = (ok, m) => '<div class="satir"><span>' + m + '</span><b class="' + (ok ? 'iyi' : 'kotu') + '">' + (ok ? 'Tamam' : 'Eksik') + '</b></div>';
+  return '<div class="kart ' + (acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Gece vardiyası</h3><span class="et ' + (acik ? 'sari' : '') + '">' + (acik ? 'AÇIK · 22:00-06:00' : 'Kapalı') + '</span></div>' +
+    '<div class="alt">Gece operatörlerinin makineleri 22:00-06:00 arası çalışır. Gece çalışanın maaşı %25 fazla; geceleri hata ve uç kırılma ihtimali biraz artar. Gece uç kırılırsa ve gece nöbetçi sorumlu yoksa makine sabaha kadar durur. Gece çalışan gündüz çalışmaz. Aynı vardiyada ' + GECE_ROTASYON_GUN + ' günden uzun kalan gece çalışanının morali düşer: haftalık vardiya değişimi yap (Personel ekranı).</div>' +
+    sart(sorumlu, 'Vardiya sorumlusu') + sart(gop > 0, 'Gece vardiyasına atanmış operatör (' + gop + ')') +
+    '<div class="butonlar"><button class="btn ' + (acik || (sorumlu && gop) ? (acik ? 'tehlike' : 'birincil') : 'pasif') + '" data-act="gece">' + ik('ay') + (acik ? 'Gece vardiyasını kapat' : 'Gece vardiyasını aç') + '</button></div>' +
+    '<div class="butonlar"><button class="btn ' + (acik ? '' : 'pasif') + '" data-act="gecesorumlu">' + (S.mesai.geceSorumlu ? 'Sorumlu geceleri de nöbette (maaşı +%25)' : 'Gece nöbetçi sorumlu yok') + '</button></div>' +
+    '<div class="alt">Nöbetçi sorumlu geceleri uç değiştirir ve küçük arızalara bakar; sorumlunun maaşı %25 artar.</div></div>';
+}
+
 function ofisSayfa() {
   const cekler = S.cekler.slice().sort((a, b) => a.vade - b.vade).map(c => {
     const oran = cekKesintiOrani(c);
@@ -541,7 +554,7 @@ function ofisSayfa() {
   const krediVar = S.borclar.some(b => b.tur === 'kredi');
   const krediler = KREDILER.map(k => '<button class="secenek ' + (krediVar ? 'pasif' : '') + '" data-act="kredial" data-id="' + k.id + '"><div><b>' + tl(k.tutar) + ' kredi</b><small>' + k.ay + ' ay · aylık ' + tl(krediTaksit(k)) + ' · toplam ' + tl(krediTaksit(k) * k.ay) + '</small></div><b>Al</b></button>').join('');
   const toplamCek = S.cekler.reduce((t, c) => t + c.tutar, 0);
-  const maas = S.personel.reduce((t, p) => t + p.maas, 0) + ekMaas();
+  const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
   return '<div class="sayfa"><h2>Ofis</h2>' +
     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
     buyumeKartlari() + sorumluOzet() +
@@ -561,6 +574,7 @@ function ofisSayfa() {
     '<div class="alt">18:00-' + saatYaz(MESAI_BITIS) + ' arası makineler çalışır. Mesai ücreti saatlik maaşın ' + MESAI_UCRET_CARPANI + ' katı, ay sonu maaşa eklenir. Mesaide hata ihtimali biraz artar. ' + MORAL_ASIRI_MESAI_GUN + ' günden fazla üst üste mesai moral bozar, geç kalma ve hastalık artar; ' + MORAL_TOPARLANMA_GUN + ' gün mesaisiz geçince moral toparlanır.</div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? 'tehlike' : 'birincil') + '" data-act="mesai">' + ik('ay') + (S.mesai.acik ? 'Mesaiyi kapat' : 'Mesaiyi aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? '' : 'pasif') + '" data-act="patronmesai">' + (S.mesai.patron ? 'Patron da kalıyor (enerji -' + PATRON_MESAI_ENERJI + '/sa)' : 'Patron akşam eve gitsin') + '</button></div></div>' +
+    geceKarti() +
     '<div class="kart vurgulu"><h3>Dinlen</h3><div class="alt">Günü bitirir, enerjiyi doldurur. Makineler çalışmaya devam eder.</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="evegit">' + ik('ay') + 'Eve git, dinlen</button></div></div>' +
     '<div class="kart"><h3>Ayarlar</h3><div class="alt">Oyun otomatik kaydedilir.</div>' +
@@ -601,9 +615,10 @@ function modalIcerik() {
   } else if (md.tip === 'operator' && m) {
     baslik = 'Operatör ata';
     ic = S.personel.map(p => {
-      const x = S.makineler.find(q => q.operatorId === p.id);
-      return '<button class="secenek ' + (m.operatorId === p.id ? 'secili' : '') + '" data-act="opsec" data-id="' + p.id + '"><div><b>' + p.ad + '</b><small>' + (p.gorev !== 'Operatör' ? p.gorev + ' · ' : '') + 'Seviye ' + p.seviye + ' · ' + OZELLIKLER[p.ozellik].ad + (makineDef(m).uzman && p.gorev !== UZMAN_GOREV ? ' · bu tezgâhı kullanamaz' : '') + (x && x.id !== m.id ? ' · şu an ' + x.ad : '') + '</small></div><b>' + (m.operatorId === p.id ? 'Atandı' : '') + '</b></button>';
-    }).join('') + (m.operatorId ? '<button class="secenek" data-act="opsec" data-id="0"><b>Operatörü çıkar</b></button>' : '');
+      const x = S.makineler.find(q => q.operatorId === p.id || q.geceOperatorId === p.id);
+      const secili = m.operatorId === p.id || m.geceOperatorId === p.id;
+      return '<button class="secenek ' + (secili ? 'secili' : '') + '" data-act="opsec" data-id="' + p.id + '"><div><b>' + p.ad + '</b><small>' + (p.vardiya === 'gece' ? 'GECE · ' : '') + (p.gorev !== 'Operatör' ? p.gorev + ' · ' : '') + 'Seviye ' + p.seviye + ' · ' + OZELLIKLER[p.ozellik].ad + (makineDef(m).uzman && p.gorev !== UZMAN_GOREV ? ' · bu tezgâhı kullanamaz' : '') + (x && x.id !== m.id ? ' · şu an ' + x.ad : '') + '</small></div><b>' + (secili ? 'Atandı' : '') + '</b></button>';
+    }).join('') + (m.operatorId ? '<button class="secenek" data-act="opsec" data-id="0"><b>Gündüz operatörünü çıkar</b></button>' : '') + (m.geceOperatorId ? '<button class="secenek" data-act="opsec" data-id="0" data-gece="1"><b>Gece operatörünü çıkar</b></button>' : '') + '<div class="alt">Gündüz vardiyasındaki kişi gündüz, gece vardiyasındaki kişi gece slotuna atanır (vardiyayı Personel ekranından değiştirirsin).</div>';
   } else if (md.tip === 'program' && m) {
     baslik = 'Program yükle';
     const bekleyen = S.siparisler.aktif.filter(o => !o.makineId);
@@ -737,6 +752,25 @@ function modalIcerik() {
     baslik = 'Yeni oyun';
     ic = '<div class="alt">Kayıtlı oyun silinir ve baştan başlarsın. Emin misin?</div>' +
       '<div class="butonlar"><button class="btn" data-act="modalkapat">Vazgeç</button><button class="btn tehlike" data-act="yenioyunonay">Evet, sil</button></div>';
+  } else if (md.tip === 'rapor') {
+    const r = md.rapor;
+    baslik = 'Sen yokken neler oldu';
+    const sure = r.gercekSn >= 3600 ? Math.floor(r.gercekSn / 3600) + ' sa ' + Math.round(r.gercekSn % 3600 / 60) + ' dk' : r.gercekSn >= 60 ? Math.round(r.gercekSn / 60) + ' dk' : r.gercekSn + ' sn';
+    const net = r.gelir - r.gider;
+    const satir = (a, b, sinif) => '<div class="satir"><span>' + a + '</span><b class="' + (sinif || '') + '">' + b + '</b></div>';
+    const teslimler = r.olaylar.filter(o => /teslim (edildi|etti)/.test(o.metin));
+    const onemli = r.olaylar.filter(o => o.sev >= 1);
+    const gor = onemli.slice(0, 8).map(o => '<div class="bildirim s' + o.sev + ' yeni"><span class="b-ik">' + ik(BILDIRIM_IKON[o.sev]) + '</span><div><b>' + o.metin + '</b></div></div>').join('');
+    ic = satir('Geçen süre', sure + ' (oyunda ' + r.oyunSaat + ' saat · gün ' + r.basGun + ' → ' + r.sonGun + ')') +
+      satir('Üretilen parça', r.parca + (S.dokum ? ' (+ ' + r.dokumAdet + ' döküm)' : '')) +
+      satir('Teslim edilen iş', (r.teslim + r.dokumTeslim) + (teslimler.length ? '' : '')) +
+      satir('Kazanılan para', '+' + tl(r.gelir), 'iyi') + satir('Harcanan para', '-' + tl(r.gider), r.gider ? 'kotu' : '') +
+      satir('Net / kasa', (net >= 0 ? '+' : '') + tl(net) + ' → ' + tl(r.para1), net >= 0 ? 'iyi' : 'kotu') +
+      satir('Arıza / kırık uç', r.ariza + ' / ' + r.uc, r.ariza + r.uc ? 'kotu' : '') +
+      (teslimler.length ? '<div class="alt-baslik">Teslimler</div>' + teslimler.slice(0, 5).map(o => '<div class="alt">' + o.metin + '</div>').join('') : '') +
+      (gor ? '<div class="alt-baslik">Önemli olaylar</div>' + gor + (onemli.length > 8 ? '<div class="alt">+' + (onemli.length - 8) + ' olay daha: bildirim kutusunda.</div>' : '') : '') +
+      '<div class="alt">' + (r.sorumlu ? 'Vardiya sorumlusu kurallarına göre atölyeyi yönetti.' : 'Vardiya sorumlusu olmadığı için makineler eldeki işi sürdürdü, yeni iş alınmadı.') + ' Patron evde dinlendi (enerji %100); program yazma gerektiren işler seni bekliyor.' + (r.bekleyen ? ' Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak.' : '') + '</div>' +
+      '<button class="btn birincil" data-act="modalkapat">Tamam</button>';
   } else return null;
   return '<div class="modal-kutu" data-act="modalic"><div class="modal-bas"><h3>' + baslik + '</h3><button class="kapat" data-act="modalkapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="modal-ic">' + ic + '</div></div>';
 }
@@ -874,6 +908,7 @@ function yeniOyunBaslat() {
 
 // Modalı kapat; olay penceresiyse kuyruktan düş
 function modalKapat() {
+  if (UI.modal && UI.modal.tip === 'rapor' && UI.raporHiz) { const h = UI.raporHiz; UI.raporHiz = 0; S.hiz = h; zamanlamaYap(); }   // rapor açıkken duran oyun devam eder
   if (UI.modal && UI.modal.olay) {
     const o = S.olaylar.shift();
     if (o && o.tip === 'mezun') mezunKarar(o.id, false);      // pencereyi kapatmak = işe almamak
@@ -1000,7 +1035,10 @@ const EYLEMLER = {
   ucsec: d => { ucDegistir(UI.modal.makineId, d.tur); UI.modal = null; },
   bakim: () => bakimYap(UI.secili),
   opmodal: () => { UI.modal = { tip: 'operator', makineId: UI.secili }; },
-  opsec: d => { operatorAta(UI.modal.makineId, +d.id || null); UI.modal = null; },
+  opsec: d => { operatorAta(UI.modal.makineId, +d.id || null, d.gece === '1'); UI.modal = null; },
+  vardiya: d => vardiyaDegistir(+d.id),
+  gece: () => geceDegistir(),
+  gecesorumlu: () => { if (geceAcikMi()) S.mesai.geceSorumlu = !S.mesai.geceSorumlu; },
   progmodal: () => { UI.modal = { tip: 'program', makineId: UI.secili }; },
   progsec: d => { programBaslat(UI.modal.makineId, +d.id); UI.modal = null; },
   durdur: () => durdurBaslat(UI.secili),
@@ -1056,13 +1094,28 @@ function baslat() {
   if (!kayitVar) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
   UI.acilis = true; UI.acilisKayit = kayitVar; UI.acilisHiz = S.hiz; S.hiz = 0;   // açılış ekranı: oyun beklemede
   ART.kuruluma();
+  if (kayitVar) { const r = cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000); if (r) UI.modal = { tip: 'rapor', rapor: r }; }   // oyun kapalıyken geçen süre
   // Üst bar her zaman görünsün: pencereler onun altından başlar (yüksekliği CSS değişkenine yaz)
   const ustOlc = () => $('telefon').style.setProperty('--ust-yuk', $('ust').offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(ustOlc).observe($('ust'));
   dokunmaKur();
   arayuzCiz();
   zamanlamaYap();
-  document.addEventListener('visibilitychange', () => { if (document.hidden) kaydet(); });
+  // Sekme arka plana alınınca zaman kaydedilir; dönünce geçen süre kadar (en çok 1 oyun günü) ilerler
+  const oyundaMi = () => S && S.sehir && !UI.acilis && !UI.sehirSecimi && !S.iflas;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (oyundaMi() && UI.gizliHiz === undefined) { UI.gizliHiz = S.hiz; zamanDurdur(); }
+      kaydet();
+    } else if (UI.gizliHiz !== undefined) {
+      const hiz = UI.gizliHiz; UI.gizliHiz = undefined;
+      const r = oyundaMi() ? cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000) : null;
+      if (r) { UI.raporHiz = hiz; S.hiz = 0; UI.modal = { tip: 'rapor', rapor: r }; }
+      else S.hiz = hiz;
+      zamanlamaYap(); arayuzCiz();
+    }
+  });
+  window.addEventListener('pagehide', () => { if (S && S.sehir) kaydet(); });
 }
 
 baslat();

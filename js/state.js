@@ -33,7 +33,7 @@ function tlKisa(n) {
   const x = Math.round(a / bol * 10) / 10;
   return (v < 0 ? '-' : '') + '₺' + x.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + ek;
 }
-const saatYaz = h => String(h).padStart(2, '0') + ':00';
+const saatYaz = h => String(h % 24).padStart(2, '0') + ':00';
 const bas2 = ad => ad.split(/\s+/).map(k => k[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR');
 
 function yeniId() { return S.sonId++; }
@@ -50,7 +50,7 @@ function bosDurum() {
     hiz: 1,                   // 0 = durdur
     sonId: 1,
     patron: { enerji: 100, gorev: null },
-    mesai: { acik: false, patron: false },   // akşam mesaisi: açık mı, patron da kalıyor mu
+    mesai: { acik: false, patron: false, gece: false, geceSorumlu: false },   // akşam mesaisi: açık mı, patron da kalıyor mu
     yerler: [],               // {id, makineId, gelen:{tip, ikinciEl, gun}}
     makineler: [],
     personel: [],
@@ -90,6 +90,7 @@ function bosDurum() {
     buyume: { bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false },   // büyüme kararı
     sanayi: null,             // Yol 1: {tasinmaBitis, trafo, kompresor, vinc}
     dokum: null,              // Yol 2: dökümhane
+    sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
     ayarlar: { uyariEkranda: false }   // oyuncu ayarları
   };
 }
@@ -97,6 +98,7 @@ function bosDurum() {
 // ---- Kayıt ----
 function kaydet() {
   if (!S || !S.sehir) return;                      // şehir seçilmeden (geçici durum) kaydetme
+  S.sonZaman = Date.now();
   try { localStorage.setItem(KAYIT_ANAHTARI, JSON.stringify(S)); } catch (e) { /* kota dolu olabilir */ }
 }
 
@@ -111,6 +113,7 @@ function yukle() {
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false }, S.ayarlar);
+    S.mesai = Object.assign({ acik: false, patron: false, gece: false, geceSorumlu: false }, S.mesai);
     for (const b of S.bildirimler) if (b.sev === undefined) { b.sev = b.tip === 'kotu' ? 2 : b.tip === 'uyari' ? 1 : 0; b.okundu = true; }   // eski kayıtlar: yeni seviye sistemi, eskiler okundu
     for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş
     return true;
@@ -122,8 +125,11 @@ function kayitSil() {
 }
 
 // ---- Para ----
+// Kapalıyken ilerleme sırasında olaylar rapora da yazılır
+const CEVRIMDISI = { aktif: false, rapor: null };
 function paraEkle(miktar) {
   S.para += miktar;
+  if (CEVRIMDISI.aktif) { if (miktar >= 0) CEVRIMDISI.rapor.gelir += miktar; else CEVRIMDISI.rapor.gider += -miktar; }
   if (S.para > (S.istat.maxPara || 0)) S.istat.maxPara = S.para;
   if (miktar >= 0) S.bugun.gelir += miktar; else S.bugun.gider += -miktar;
 }
@@ -161,6 +167,7 @@ function bildir(metin, tip = 'bilgi', secenek) {
   const sec = (typeof secenek === 'number') ? { sev: secenek } : (secenek && typeof secenek === 'object' ? secenek : {});
   const sev = sec.sev !== undefined ? sec.sev : (tip === 'kotu' ? 2 : tip === 'uyari' ? 1 : 0);
   const popup = sec.popup !== false;
+  if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.olaylar.push({ metin, sev, grup: sec.grup });
   if (sec.grup && BILDIRIM_GRUPLAR[sec.grup]) {       // aynı günün benzer olayını tek satırda topla
     const var_ = S.bildirimler.slice(0, 40).find(b => b.grup === sec.grup && b.gun === S.gun && b.ad === sec.ad);
     if (var_) {
@@ -174,7 +181,7 @@ function bildir(metin, tip = 'bilgi', secenek) {
   if (sec.grup) { b.grup = sec.grup; b.n = 1; b.tutar = sec.tutar || 0; b.ad = sec.ad; }
   S.bildirimler.unshift(b);
   if (S.bildirimler.length > BILDIRIM_LIMIT) S.bildirimler.length = BILDIRIM_LIMIT;
-  const ekranda = popup && (sev === 2 || (sev === 1 && S.ayarlar && S.ayarlar.uyariEkranda));
+  const ekranda = !CEVRIMDISI.aktif && popup && (sev === 2 || (sev === 1 && S.ayarlar && S.ayarlar.uyariEkranda));
   if (ekranda && typeof kritikEkle === 'function') kritikEkle(b, sec.git || bildirimGit(metin), sev);
 }
 
