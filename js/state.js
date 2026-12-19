@@ -25,6 +25,14 @@ function tl(n) {
   const v = Math.round(n);
   return (v < 0 ? '-' : '') + '₺' + Math.abs(v).toLocaleString('tr-TR');
 }
+// Büyük tutarları kısaltır: ₺1,2 Mn, ₺12,5 Mn, ₺3,4 Mr (1 milyonun altı olduğu gibi)
+function tlKisa(n) {
+  const v = Math.round(n), a = Math.abs(v);
+  if (a < 1e6) return tl(v);
+  const [bol, ek] = a >= 1e9 ? [1e9, ' Mr'] : [1e6, ' Mn'];
+  const x = Math.round(a / bol * 10) / 10;
+  return (v < 0 ? '-' : '') + '₺' + x.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + ek;
+}
 const saatYaz = h => String(h).padStart(2, '0') + ':00';
 const bas2 = ad => ad.split(/\s+/).map(k => k[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR');
 

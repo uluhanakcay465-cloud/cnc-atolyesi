@@ -82,7 +82,7 @@ function ustCiz() {
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA</div>' +
       '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : ' · mesai dışı') + '</span></div>' +
-      '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tl(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tl(net) + ' bugün</span></div>' +
+      '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
     '<div class="ust-satir ust-satir2">' +

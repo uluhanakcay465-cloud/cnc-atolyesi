@@ -253,7 +253,7 @@ body { background: #191715; }
 .ust-baslik .ad-yazi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ust-baslik .sehir-yazi { flex: none; color: var(--vurgu); font: 500 12px var(--metin); margin-left: 4px; white-space: nowrap; }
 .kart.kilitli { opacity: .65; border-style: dashed; }
-.ust-ad b.ust-baslik { overflow: visible; text-overflow: clip; font-size: 14px; }
+.ust-ad b.ust-baslik { display: flex; overflow: hidden; text-overflow: clip; font-size: 14px; line-height: 1.35; }
 
 /* ---- Yerdeki talaş birikintisi (makinenin çevresinde, kirlendikçe büyür) ---- */
 .talas-yer {
@@ -309,3 +309,6 @@ body { background: #191715; }
 .modal-ic::-webkit-scrollbar { width: 5px; } .modal-ic::-webkit-scrollbar-thumb { background: var(--kenar); border-radius: 3px; }
 .satir b.iyi { color: var(--iyi); } .satir b.kotu, .alt.kotu { color: var(--uyari); }
 .proje-kart { border-color: var(--vurgu); }
+.ust-satir { gap: 10px; }
+.ust-para { flex: none; max-width: 42%; margin-left: 4px; white-space: nowrap; }
+.ust-para b, .ust-para span { overflow: hidden; text-overflow: ellipsis; }
