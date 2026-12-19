@@ -270,9 +270,10 @@ function sorumluKabul(sr, t, kotu) {
 // Boş makineye iş ata ve programı başlat
 function sorumluIsAta(sr) {
   const musait = S.makineler.filter(makineMusait);
-  const isler = S.siparisler.aktif.filter(o => !o.makineId).sort((a, b) => a.sonGun - b.sonGun);
+  const isler = S.siparisler.aktif.filter(o => !o.makineId && (!o.kopru || musait.some(m => makineDef(m).kopru))).sort((a, b) => a.sonGun - b.sonGun);
   if (!musait.length || !isler.length) return;
   const o = isler[0];
+  if (o.kopru) musait.splice(0, musait.length, ...musait.filter(m => makineDef(m).kopru));
   // Programı kim yazacak?
   let yazici = null;
   if (camciBos()) yazici = S.camci;

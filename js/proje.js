@@ -38,14 +38,16 @@ function duzenliMusteriler() {
 // Kapasite ve analiz
 // ---------------------------------------------------------------------
 const projeGunSaat = () => AYAR.mesaiBit - AYAR.mesaiBas;
-const projeMakineler = () => S.makineler.filter(m => S.gun >= m.kurulumGunu);
+const projeMakineler = kopru => S.makineler.filter(m => S.gun >= m.kurulumGunu && (!kopru || makineDef(m).kopru));
+const kopruVar = () => projeMakineler(true).length > 0;
 const makineHizi = m => makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt);
 
 // Atölyenin boyutuna göre teklif üretir: adet, fiyat ve süre makine kapasitesine uyar
 function projeTeklifUret() {
-  const mk = projeMakineler();
+  const dev = kopruVar() && sansli(DEV_PROJE_ORAN);
+  const tur = sec(PROJE_TURLERI.filter(x => !!x.kopru === dev));
+  const mk = projeMakineler(tur.kopru);
   const H = mk.reduce((t, m) => t + makineHizi(m), 0);
-  const tur = sec(PROJE_TURLERI);
   const cycle = Math.round(rastgele(tur.cycle[0], tur.cycle[1]));
   const sure = sec(PROJE_SURELER);
   const yuk = rastgele(PROJE_YUK[0], PROJE_YUK[1]);
@@ -53,9 +55,9 @@ function projeTeklifUret() {
   let adet = Math.round(yuk * H * projeGunSaat() * PROJE_VERIM * sure / (cycle * 1.1) / partiBoyu) * partiBoyu;
   adet = Math.max(partiBoyu * 3, adet);
   const sh = sehir();
-  const birim = Math.round(cycle * PROJE_SAAT_FIYAT * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * PROJE_FIYAT_PRIM * rastgele(0.96, 1.06) / 100) * 100;
+  const birim = Math.round(cycle * PROJE_SAAT_FIYAT * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * PROJE_FIYAT_PRIM * (S.sanayi ? SANAYI_PROJE_PRIM : 1) * rastgele(0.96, 1.06) / 100) * 100;
   return {
-    id: yeniId(), musteri: sec(tur.musteriler), parca: tur.parca, malzeme: tur.malzeme, kategori: 'kalip',
+    id: yeniId(), musteri: sec(tur.musteriler), parca: tur.parca, malzeme: tur.malzeme, kategori: 'kalip', kopru: !!tur.kopru,
     adet, partiBoyu, cycle, mat: Math.round(cycle * tur.matSaat / 10) * 10, prog: tur.prog,
     fiyat: Math.round(adet * birim / 1000) * 1000, sure,
     geldi: S.gun, bitis: S.gun + PROJE_TEKLIF_OMRU, pazarlik: false, kismen: false
@@ -64,7 +66,7 @@ function projeTeklifUret() {
 
 // Patrona gösterilecek analiz
 function projeAnaliz(t) {
-  const mk = projeMakineler().slice().sort((a, b) => makineHizi(b) - makineHizi(a));
+  const mk = projeMakineler(t.kopru).slice().sort((a, b) => makineHizi(b) - makineHizi(a));
   const H = mk.reduce((x, m) => x + makineHizi(m), 0) || 1;
   const gs = projeGunSaat(), saat = t.adet * t.cycle;
   const tamGun = Math.ceil(saat / (H * gs * PROJE_VERIM));            // bütün makineler projeye ayrılırsa
@@ -152,7 +154,7 @@ function projeReddet() {
 function projeBaslat(t) {
   const avans = Math.round(t.fiyat * PROJE_AVANS);
   S.proje = {
-    id: t.id, musteri: t.musteri, parca: t.parca, malzeme: t.malzeme, adet: t.adet, partiBoyu: t.partiBoyu,
+    id: t.id, musteri: t.musteri, parca: t.parca, malzeme: t.malzeme, adet: t.adet, partiBoyu: t.partiBoyu, kopru: !!t.kopru,
     cycle: t.cycle, mat: t.mat, prog: t.prog, fiyat: t.fiyat, sure: t.sure,
     basla: S.gun, sonGun: S.gun + t.sure, biten: 0, partiNo: 0, araOdendi: [], alinan: avans,
     ceza: 0, fason: [], hurda: 0, gecUyari: false
@@ -178,7 +180,7 @@ function projeKalanHavuz() {
 function projePartiUret() {
   const P = S.proje;
   if (!P) return;
-  const hedef = projeMakineler().length + 1;
+  const hedef = projeMakineler(P.kopru).length + 1;
   while (projePartileri().length < hedef && projeKalanHavuz() > 0) {
     const adet = Math.min(P.partiBoyu, projeKalanHavuz());
     P.partiNo++;
@@ -186,7 +188,7 @@ function projePartiUret() {
       id: yeniId(), musteri: P.musteri, parca: P.parca + ' · parti ' + P.partiNo, malzeme: P.malzeme, kategori: 'kalip', sertifika: false,
       adet, fiyat: Math.round(P.fiyat * adet / P.adet / 10) * 10, vade: 0, sure: P.sure, acil: false,
       cycle: P.cycle, mat: P.mat, prog: P.prog, geldi: S.gun, pazarlik: true, asinma: PROJE_ASINMA,
-      sonGun: P.sonGun, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false, projeId: P.id
+      sonGun: P.sonGun, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false, projeId: P.id, kopru: !!P.kopru
     });
   }
 }

@@ -263,20 +263,28 @@ const UCLAR = {
 const MAKINELER = {
   vm600: {
     ad: 'Anadolu VM-600', gorsel: 'eski', eksen: 3, yil: 1987, aciklama: 'Babanın tezgâhı',
-    hiz: 0.8, hassasiyet: 0.050, arizaTaban: 0.004,
+    hiz: 0.8, hassasiyet: 0.050, arizaTaban: 0.004, kw: 7,
     bakimAralik: BAKIM_ARALIK_ESKI, bakimUcret: 350, onarimUcret: 900,
     yukseltUcret: 3500, maxYukselt: 3,
     satin: null
   },
   formosa850: {
     ad: 'Formosa VMC 850', gorsel: 'modern', eksen: 3, yil: 2019, aciklama: 'Tayvan işi dikey işleme merkezi',
-    hiz: 1.25, hassasiyet: 0.015, arizaTaban: 0.0015,
+    hiz: 1.25, hassasiyet: 0.015, arizaTaban: 0.0015, kw: 18,
     bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 500, onarimUcret: 1500,
     yukseltUcret: 6000, maxYukselt: 3,
     satin: {
       yeni:    { fiyat: 48000 },
       ikinciEl: { fiyat: 26000, yil: 2011, arizaCarpan: 3, hassasiyetCarpan: 1.8, hizCarpan: 0.9 }
     }
+  },
+  // Köprülü tezgâh: sadece Sanayi Sitesi'nde, tavan vinci şart. Dev kalıp projeleri bunun üstünde çalışır.
+  ponte3020: {
+    ad: 'Ponte BR 3020', gorsel: 'kopru', eksen: 3, yil: 2023, aciklama: 'Köprülü tezgâh: büyük parça ve kalıp blokları',
+    hiz: 1.0, hassasiyet: 0.020, arizaTaban: 0.002, kw: 55, kopru: true, vinc: true, sadece: 'sanayi',
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 1200, onarimUcret: 3600,
+    yukseltUcret: 9000, maxYukselt: 2,
+    satin: { yeni: { fiyat: 140000 } }
   }
 };
 
@@ -498,7 +506,12 @@ const PROJE_TURLERI = [
   { parca: 'Döküm kalıbı',      malzeme: 'dokum',     cycle: [22, 30], matSaat: 60, prog: 4,
     musteriler: ['Marmara Döküm Holding', 'Ege Otomotiv Yan Sanayi'] },
   { parca: 'Alüminyum kalıp',   malzeme: 'aluminyum', cycle: [18, 26], matSaat: 45, prog: 3,
-    musteriler: ['Marmara Plastik Sanayi', 'Trakya Ambalaj', 'Kocaeli Aydınlatma'] }
+    musteriler: ['Marmara Plastik Sanayi', 'Trakya Ambalaj', 'Kocaeli Aydınlatma'] },
+  // Dev kalıplar: sadece köprülü tezgâhta işlenir
+  { parca: 'Dev pres kalıbı',   malzeme: 'celik',     cycle: [52, 70], matSaat: 80, prog: 6, kopru: true,
+    musteriler: ['Bursa Otomotiv Presleri', 'Anadolu Beyaz Eşya', 'Gebze Sac İşleme'] },
+  { parca: 'Karoser kalıp bloğu', malzeme: 'celik',   cycle: [60, 80], matSaat: 85, prog: 6, kopru: true,
+    musteriler: ['Bursa Otomotiv Presleri', 'Ege Otomotiv Yan Sanayi'] }
 ];
 // Düzenli müşteri: en az bu kadar teslim aldıysa. Memnuniyet 0-100.
 const MUSTERI_DUZENLI_TESLIM = 2;
@@ -512,3 +525,24 @@ const PROJE_MEMNUN_DUSUS = 1.5;      // proje atölyenin tamamını tutarsa mü�
 const YENI_MUSTERILER = ['Kayseri Makine', 'Sakarya Fabrika', 'Eskişehir Atölye', 'Gaziantep Metal', 'Manisa Sanayi', 'Adana Parça'];
 const PROJE_PROGRAM_DUZELTME_SAAT = 8;   // büyük kalıpta program hatası deneme kesiminde yakalanır; parça yerine bu kadar saat kaybedilir
 const PROJE_KALITE_CEZA = 0.25;      // şehrin kalite cezası proje parçalarında bu oranda uygulanır
+
+// =====================================================================
+// BÜYÜME KARARI: Sanayi Sitesi ya da Dökümhane
+// =====================================================================
+const BUYUME_PARA = 150000;          // karar ekranı açılma şartı: kasa
+const BUYUME_ITIBAR = 60;            // ve itibar (normal tempoda ~6 oyun ayı)
+const BUYUME_MIN_GUN = 60;
+const BUYUME_IKINCI_PARA = 600000;   // seçilmeyen yolun sonradan açılması
+const BUYUME_IKINCI_ITIBAR = 80;
+// ---- Yol 1: Sanayi Sitesi ----
+const SANAYI_TASINMA_GUN = 3;        // taşınma: üretim bu kadar gün durur
+const SANAYI_TASINMA_UCRET = 20000;
+const SANAYI_KIRA_CARPAN = 3.2;      // mevcut kiranın katı
+const SANAYI_MAX_YER = 8;
+const SANAYI_TRAFO = [{ kw: 60, ucret: 0 }, { kw: 120, ucret: 30000 }, { kw: 220, ucret: 70000 }];   // elektrik kapasitesi (kW) ve yükseltme ücreti
+const SANAYI_KOMPRESOR_UCRET = 18000, SANAYI_KOMPRESOR_ESIK = 4;   // kompresör odası: 4'ten fazla makine için hava hattı
+const SANAYI_VINC_UCRET = 35000;     // tavan vinci: köprülü tezgâh için şart
+const SANAYI_PROJE_PRIM = 1.12;      // sanayi sitesinde kalıp projeleri daha kazançlı
+const DEV_PROJE_ORAN = 0.45;         // köprülü tezgâh varsa dev kalıp projesi çıkma payı
+const KALIPCI_MAAS_CARPAN = 1.45, KALIPCI_HIZ = 1.12, KALIPCI_HATA = -0.03;   // kalıpçı: kalıp işlerinde hızlı ve temiz
+const KALIPCI_ADAY_OLASILIK = 0.45;

@@ -86,7 +86,10 @@ function bosDurum() {
     musteriler: {},           // düzenli müşteriler: ad -> {teslim, memnun, hassas, kayip, kayipGun}
     proje: null,              // aktif büyük proje
     projeTeklif: null,        // bekleyen büyük proje teklifi
-    projeSon: 0               // son proje teklifi/bitişi (gün)
+    projeSon: 0,              // son proje teklifi/bitişi (gün)
+    buyume: { bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false },   // büyüme kararı
+    sanayi: null,             // Yol 1: {tasinmaBitis, trafo, kompresor, vinc}
+    dokum: null               // Yol 2: dökümhane
   };
 }
 
@@ -104,7 +107,8 @@ function yukle() {
     if (!v || v.surum !== SURUM) return false;
     S = Object.assign(bosDurum(), v); // eksik alanlar varsayılanla dolsun
     if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
-    S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);   // yeni kurallar varsayılanla dolsun
+    S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
+    S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş
     return true;
   } catch (e) { return false; }

@@ -171,7 +171,7 @@ const ART = (() => {
   // Makine: üstten görünüş (eski = Anadolu VM-600 tarzı, modern = beyaz-gri)
   // ---------------------------------------------------------------
   function makine(o) {
-    const id = o.id, eski = o.gorsel !== 'modern';
+    const id = o.id, eski = o.gorsel !== 'modern' && o.gorsel !== 'kopru';
     const k = o.k;
     const calis = k === 'calisiyor';
     const kirmizi = k === 'ariza' || k === 'uc';
@@ -221,6 +221,7 @@ const ART = (() => {
       // ışık kulesi
       '<circle cx="147.500" cy="' + (kuleY + 4) + '" r="12" fill="url(#kg' + id + ')" opacity=".75"' + (kirmizi ? ' class="kule-yan" style="' + faz(.8) + '"' : '') + '/>' +
       '<rect x="140" y="0" width="15" height="29" rx="4" fill="#2a2a2a" stroke="#14110f"/>' + kule('#ff4d3d', kirmizi, 2) + kule('#ffc83d', !calis && !kirmizi, 10.5) + kule('#5be37d', calis, 19) +
+      (o.gorsel === 'kopru' ? '<g stroke="#14110f" stroke-width="1.3"><rect x="9" y="20" width="6" height="76" fill="#f5b83d"/><rect x="111" y="20" width="6" height="76" fill="#f5b83d"/><rect x="9" y="52" width="108" height="9" rx="2" fill="#f5b83d"/><rect x="52" y="49" width="22" height="15" rx="2" fill="#e08a1e"/><circle cx="63" cy="56" r="3" fill="#2a2a2a"/></g>' : '') +
       '</svg>';
   }
 
@@ -349,6 +350,80 @@ const ART = (() => {
   };
   function sehir(id) { return (SEHIR_RESIM[id] || (() => ''))(); }
 
+
+  // ---------------------------------------------------------------
+  // Büyüme kararı illüstrasyonları (300x130)
+  // ---------------------------------------------------------------
+  function sanayiResim() {
+    let pencere = '';
+    for (let i = 0; i < 7; i++) pencere += '<rect x="' + (36 + i * 12) + '" y="62" width="7" height="9" rx="1" fill="#ffd98a" opacity="' + (i % 3 ? .9 : .5) + '"/>';
+    return '<svg class="buyume-svg" viewBox="0 0 300 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sz-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd0ee"/><stop offset="1" stop-color="#f6e2b8"/></linearGradient></defs>' +
+      '<rect width="300" height="130" fill="url(#sz-g)"/>' +
+      '<circle cx="262" cy="24" r="13" fill="#fff3c4" opacity=".95"/><path d="M200 22q10-6 22 0t22 0" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>' +
+      // arka bina: testere dişi çatı
+      '<path d="M196 96V56l16 8V56l16 8V56l16 8V56l16 8v32z" fill="#8c9aa6" stroke="#14110f" stroke-width="1.4" stroke-linejoin="round"/><rect x="196" y="72" width="64" height="24" fill="#a9b6c1" stroke="#14110f" stroke-width="1.2"/>' +
+      '<g fill="#4d5a66"><rect x="202" y="78" width="10" height="9"/><rect x="218" y="78" width="10" height="9"/><rect x="234" y="78" width="10" height="9"/></g>' +
+      // ana hol
+      '<path d="M18 98V50l60-18 62 18v48z" fill="#c9d1d8" stroke="#14110f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 50l60-18 62 18" fill="none" stroke="#f5b83d" stroke-width="3" stroke-linejoin="round"/>' +
+      '<rect x="30" y="54" width="94" height="44" fill="#aab4bd"/>' + pencere +
+      // büyük kapı ve içindeki köprülü vinç
+      '<rect x="96" y="60" width="34" height="38" rx="2" fill="#2b2f33" stroke="#14110f" stroke-width="1.2"/><rect x="99" y="63" width="28" height="35" fill="#4a3c2c"/>' +
+      '<path d="M98 66h30" stroke="#f5b83d" stroke-width="3"/><path d="M104 66v8" stroke="#14110f" stroke-width="1.4"/><rect x="100" y="74" width="9" height="6" fill="#f5b83d" stroke="#14110f"/>' +
+      '<rect x="105" y="86" width="22" height="12" fill="#9aa2a8" stroke="#14110f"/>' +
+      // tabela
+      '<rect x="34" y="36" width="64" height="14" rx="2" fill="#1f3a5a" stroke="#14110f" stroke-width="1.2"/><text x="66" y="46.500" text-anchor="middle" font-family="Space Grotesk,Arial" font-weight="700" font-size="8" fill="#ffd98a">SANAYİ SİTESİ</text>' +
+      // zemin, yol, kamyon
+      '<rect y="98" width="300" height="32" fill="#6e6a64"/><path d="M0 114h300" stroke="#f5f1e6" stroke-width="2" stroke-dasharray="14 10" opacity=".7"/>' +
+      '<g transform="translate(176 100)" stroke="#14110f" stroke-width="1.3"><rect x="0" y="-12" width="30" height="16" rx="2" fill="#3f7cc0"/><rect x="30" y="-8" width="14" height="12" rx="2" fill="#e8e4da"/><rect x="33" y="-6" width="8" height="5" fill="#8fd0e8"/><circle cx="8" cy="5" r="4.500" fill="#2a2a2a"/><circle cx="36" cy="5" r="4.500" fill="#2a2a2a"/></g>' +
+      '</svg>';
+  }
+
+  function dokumhaneResim() {
+    let kivilcim = '';
+    [[0, 0], [1, 0.4], [2, 0.9], [3, 1.3], [4, 0.2]].forEach(([i, d]) => {
+      kivilcim += '<circle class="kvc" cx="' + (98 + i * 6) + '" cy="88" r="1.4" fill="#ffd98a" style="animation-duration:' + (1.2 + i * 0.17).toFixed(2) + 's;animation-delay:-' + d + 's;--dx:' + ((i - 2) * 8) + 'px"/>';
+    });
+    let tugla = '';
+    for (let y = 44; y < 100; y += 6) for (let x = 40; x < 180; x += 12) tugla += '<path d="M' + (x + (y / 6 % 2 ? 6 : 0)) + ' ' + y + 'h11v5h-11z" />';
+    return '<svg class="buyume-svg" viewBox="0 0 300 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="dk-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2430"/><stop offset=".65" stop-color="#d4673a"/><stop offset="1" stop-color="#f2a74a"/></linearGradient>' +
+      '<radialGradient id="dk-f"><stop offset="0" stop-color="#ffd98a"/><stop offset=".5" stop-color="#f5792a"/><stop offset="1" stop-color="#f5792a" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect width="300" height="130" fill="url(#dk-g)"/>' +
+      '<circle cx="250" cy="30" r="10" fill="#f6d9a8" opacity=".55"/>' +
+      // baca ve duman
+      '<rect x="190" y="14" width="18" height="84" fill="#7a3f2c" stroke="#14110f" stroke-width="1.4"/><rect x="187" y="10" width="24" height="7" fill="#5a2c1f" stroke="#14110f" stroke-width="1.2"/>' +
+      '<g fill="#cfc8c0">' + [0, 1, 2].map(i => '<circle class="duman" cx="199" cy="8" r="' + (6 + i * 2) + '" style="animation-delay:-' + i * 1.3 + 's"/>').join('') + '</g>' +
+      // tuğla bina
+      '<path d="M30 98V58l75-20 75 20v40z" fill="#a9553a" stroke="#14110f" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<g fill="none" stroke="#7a3f2c" stroke-width=".8" opacity=".7">' + tugla + '</g>' +
+      '<path d="M30 58l75-20 75 20" fill="none" stroke="#3a2a22" stroke-width="3.500" stroke-linejoin="round"/>' +
+      // ocak ağzı: parlayan
+      '<rect x="78" y="62" width="54" height="36" rx="3" fill="#1a1411" stroke="#14110f" stroke-width="1.4"/><ellipse cx="105" cy="84" rx="30" ry="22" fill="url(#dk-f)" class="ocak"/>' +
+      '<rect x="88" y="78" width="34" height="18" rx="2" fill="#ff8a3a" opacity=".85"/><path d="M90 84h30M90 89h30" stroke="#ffd98a" stroke-width="1.2" opacity=".8"/>' +
+      kivilcim +
+      '<rect x="40" y="70" width="24" height="16" rx="2" fill="#2b2f33" stroke="#14110f"/><rect x="43" y="73" width="8" height="8" fill="#ffd98a" opacity=".8"/>' +
+      '<text x="105" y="52" text-anchor="middle" font-family="Space Grotesk,Arial" font-weight="700" font-size="8" fill="#ffd98a">DÖKÜMHANE</text>' +
+      // zemin: pota arabası, kum yığını
+      '<rect y="98" width="300" height="32" fill="#4a3a30"/><path d="M0 100h300" stroke="#2a201a" stroke-width="2"/>' +
+      '<g transform="translate(214 98)" stroke="#14110f" stroke-width="1.3"><path d="M0 0l6-16h22l6 16z" fill="#6f5a4a"/><ellipse cx="17" cy="-16" rx="11" ry="3" fill="#ff8a3a"/><circle cx="6" cy="3" r="4" fill="#2a2a2a"/><circle cx="28" cy="3" r="4" fill="#2a2a2a"/></g>' +
+      '<path d="M236 98q10-18 24-18t24 18z" fill="#c4a574" stroke="#14110f" stroke-width="1.2"/>' +
+      '</svg>';
+  }
+
+  function sanayiDuvar(ay, gun, saat) {
+    let kiris = '';
+    for (let i = 0; i < 6; i++) kiris += '<rect x="' + (14 + i * 60) + '" y="6" width="34" height="14" rx="2" fill="#fff6d6" opacity=".9"/><path d="M' + (14 + i * 60) + ' 20l-14 38h62l-14-38z" fill="#fff6d6" opacity=".12"/>';
+    return '<svg class="duvar-svg" viewBox="0 0 362 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<rect width="362" height="132" fill="#6f7a84"/><rect y="86" width="362" height="46" fill="#58626b"/>' +
+      '<path d="M0 86h362" stroke="#14110f" stroke-width="3"/>' +
+      '<g>' + kiris + '</g>' +
+      '<g stroke="#14110f" stroke-width="1.4"><rect x="0" y="50" width="362" height="7" fill="#f5b83d"/><rect x="150" y="45" width="44" height="17" rx="2" fill="#f5b83d"/><path d="M172 62v22" stroke-width="2"/><path d="M164 84h16l-3 7h-10z" fill="#c23a2b"/></g>' +
+      '<rect x="18" y="70" width="86" height="14" rx="2" fill="#1f3a5a" stroke="#14110f"/><text x="61" y="80.500" text-anchor="middle" font-family="Space Grotesk,Arial" font-weight="700" font-size="8.500" fill="#ffd98a">SANAYİ SİTESİ · 14. SOKAK</text>' +
+      '<g transform="translate(300 74)"><rect width="46" height="30" rx="3" fill="#f4efe4" stroke="#14110f" stroke-width="1.4"/><rect width="46" height="9" rx="3" fill="#c23a2b"/><text x="23" y="7" text-anchor="middle" font-size="6" font-family="Space Grotesk,Arial" font-weight="700" fill="#fff">' + String(ay).toLocaleUpperCase('tr-TR').slice(0, 4) + '</text><text x="23" y="25" text-anchor="middle" font-size="15" font-family="Space Grotesk,Arial" font-weight="700" fill="#2a2420">' + (((gun - 1) % 30) + 1) + '</text></g>' +
+      '</svg>';
+  }
+
   // ---------------------------------------------------------------
   // Aşağıdaki kısa yardımcılar ui.js tarafından kullanılır
   // ---------------------------------------------------------------
@@ -358,5 +433,5 @@ const ART = (() => {
     } catch (e) { /* yoksay */ }
   }
 
-  return { zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, makine, kova, yerTalas, acilis, sehir, kuruluma };
+  return { sanayiResim, dokumhaneResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, makine, kova, yerTalas, acilis, sehir, kuruluma };
 })();
