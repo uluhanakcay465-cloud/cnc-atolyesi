@@ -154,7 +154,7 @@ const CAM_HATA = [0, 0.30, 0.20, 0.12, 0.06, 0.02];             // CAM becerisin
 const CAMCI_MAAS_CARPAN = 1.2;      // CAM programcısı maaşı = SEVIYE_MAAS[CAM becerisi] x bu
 const CAMCI_SURE_CARPAN = 0.85, CAMCI_HATA_CARPAN = 0.7;        // uzman CAM programcısı daha hızlı, daha az hatalı
 const SORUMLU_CAMCILI_BONUS = 0.25, SORUMLU_CAMCILI_HATA = 0.75; // CAM programcısı varsa sorumlu yönetime odaklanır
-const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'pesin', vade: 30, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000, dokumSorumlu: true };
+const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'cek', vade: 60, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000, dokumSorumlu: true };
 // Arızalar: küçük arızayı sorumlu çözer, büyüğü servis gerektirir (ücret = onarım ücreti x çarpan)
 const ARIZALAR = {
   kucuk: ['Alarm hatası', 'Hava basıncı düşüklüğü', 'Kapı sensörü arızası', 'Soğutma sıvısı seviye alarmı'],
@@ -592,6 +592,8 @@ const SANAYI_BOLUM_BASLIK = [[0, 'Ana salon'], [8, 'Yan bölme'], [12, 'Arka hol
 const SANAYI_HASSAS_UCRET = 90000, SANAYI_HASSAS_KW = 18, SANAYI_HASSAS_KIRA = 1.12, SANAYI_HASSAS_KADEME = 1;
 // 5 eksen operatörü: normal operatörden pahalı, nadir
 const UZMAN_GOREV = '5 Eksen Operatörü';
+// 5 eksen kursu: kendi operatörünü yetiştir (hassas işleme bölümü kurulu olmalı)
+const UZMAN_KURS_GUN = 10, UZMAN_KURS_UCRET = 15000, UZMAN_KURS_MIN_SEVIYE = 2;
 const UZMAN_MAAS_CARPAN = 1.75, UZMAN_ADAY_OLASILIK = 0.14, UZMAN_HIZ = 1.08;
 // Hassas işler (3+2 ve 5 eksen) sipariş ağırlığı: şehre göre (Ankara havacılık, İstanbul/Bursa medikal-otomotiv)
 const HASSAS_SEHIR_AGIRLIK = { ankara: 4, istanbul: 2.5, bursa: 2.5, konya: 1.6 };

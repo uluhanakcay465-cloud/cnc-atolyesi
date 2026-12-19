@@ -55,7 +55,7 @@ const patronTemizlikte = () => !!(S.temizlik && S.temizlik.kim === 'patron');
 // Operatör şu an işbaşında mı? (hasta değil, geç kalan geldi mi)
 function operatorHazir(p) {
   if (!p) return false;
-  if (p.durum === 'hasta' || p.durum === 'rapor') return false;
+  if (p.durum === 'hasta' || p.durum === 'rapor' || p.durum === 'kurs') return false;
   if (p.durum === 'gec') return S.saat >= p.gecSaat;
   return true;
 }
@@ -82,7 +82,7 @@ function makineDurum(m) {
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
   const p = personelBul(m.operatorId);
   if (!p) return { k: 'operatoryok', ad: 'Operatör yok', sinif: 'uyari' };
-  if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'hasta' ? 'Operatör hasta' : p.durum === 'rapor' ? 'Operatör raporlu' : 'Operatör geç kaldı', sinif: 'uyari' };
+  if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'kurs' ? 'Operatör kursta' : p.durum === 'hasta' ? 'Operatör hasta' : p.durum === 'rapor' ? 'Operatör raporlu' : 'Operatör geç kaldı', sinif: 'uyari' };
   if (S.temizlik && S.temizlik.kim === p.id) return { k: 'temizlik', ad: 'Operatör temizlikte', sinif: 'bekle' };
   return { k: 'calisiyor', ad: 'Çalışıyor', sinif: 'iyi' };
 }
@@ -544,6 +544,27 @@ function bakimYap(makineId) {
   kaydet();
 }
 
+// 5 eksen kursu: en az seviye 2 operatör, hassas işleme bölümü kurulu, 10 gün çalışamaz, ücret peşin
+function kursEngeli(p) {
+  if (!S.sanayi || !bolumVar('hassas')) return 'Önce hassas işleme bölümünü kur.';
+  if (p.gorev === UZMAN_GOREV) return 'Zaten 5 eksen operatörü.';
+  if (p.kursBitis) return 'Kursta.';
+  if (p.seviye < UZMAN_KURS_MIN_SEVIYE) return 'En az seviye ' + UZMAN_KURS_MIN_SEVIYE + ' olmalı.';
+  if (S.para < UZMAN_KURS_UCRET) return 'Kurs ücreti ' + tl(UZMAN_KURS_UCRET) + '.';
+  return null;
+}
+function kursaGonder(id) {
+  const p = personelBul(id);
+  if (!p) return;
+  const e = kursEngeli(p);
+  if (e) { toast(e, 'uyari'); return; }
+  paraEkle(-UZMAN_KURS_UCRET);
+  p.kursBitis = S.gun + UZMAN_KURS_GUN; p.durum = 'kurs';
+  for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
+  bildir(p.ad + ' 5 eksen kursuna gitti: ' + UZMAN_KURS_GUN + ' gün çalışamaz (' + tl(UZMAN_KURS_UCRET) + ').', 'bilgi');
+  kaydet();
+}
+
 function operatorAta(makineId, personelId) {
   const m = makineBul(makineId);
   if (!m) return;
@@ -765,6 +786,12 @@ function yeniGun() {
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {
+    if (p.kursBitis) {                                      // 5 eksen kursu
+      if (S.gun < p.kursBitis) { p.durum = 'kurs'; continue; }
+      p.kursBitis = 0; p.gorev = UZMAN_GOREV;
+      bildir(p.ad + ' 5 eksen kursunu bitirdi: artık 5 eksen operatörü. Zam istiyor.', 'iyi');
+      S.olaylar.push({ tip: 'zam', id: p.id, kurs: true });
+    }
     if (p.raporBitis && S.gun < p.raporBitis) { p.durum = 'rapor'; continue; }   // iş kazası raporu sürüyor
     p.raporBitis = 0;
     p.durum = 'ok';

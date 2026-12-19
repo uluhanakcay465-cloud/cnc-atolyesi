@@ -384,16 +384,23 @@ function stajAdayKartlari() {
   }).join('');
 }
 
+function kursBolumu(p) {
+  if (!S.sanayi || !bolumVar('hassas') || p.gorev === UZMAN_GOREV || p.kursBitis) return '';
+  const e = kursEngeli(p);
+  return '<div class="butonlar"><button class="btn ' + (e ? 'pasif' : 'birincil') + ' kucuk" style="flex:1" data-act="kurs" data-id="' + p.id + '">5 eksen kursuna gönder · ' + tl(UZMAN_KURS_UCRET) + '</button></div>' +
+    '<div class="alt">' + (e || UZMAN_KURS_GUN + ' gün çalışamaz. Dönünce 5 eksen operatörü olur ve zam ister.') + '</div>';
+}
+
 function personelSayfa() {
   const kartlar = S.personel.map(p => {
     const oz = OZELLIKLER[p.ozellik];
     const m = S.makineler.find(x => x.operatorId === p.id);
-    const durum = p.durum === 'rapor' ? '<span class="et uyari">Raporlu (iş kazası)</span>' : S.temizlik && S.temizlik.kim === p.id ? '<span class="et sari">Temizlikte</span>' : p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
+    const durum = p.durum === 'rapor' ? '<span class="et uyari">Raporlu (iş kazası)</span>' : S.temizlik && S.temizlik.kim === p.id ? '<span class="et sari">Temizlikte</span>' : p.durum === 'kurs' ? '<span class="et sari">5 eksen kursunda (' + Math.max(0, p.kursBitis - S.gun) + ' gün)</span>' : p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
     return '<div class="kart"><div class="kart-ust"><div><h3>' + p.ad + '</h3><div class="alt">' + p.gorev + ' · ' + (m ? m.ad : 'Makinesi yok') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(p.maas) + '/ay</div></div>' +
       '<div class="etiketler"><span class="et sari">Seviye ' + p.seviye + '</span><span class="et">' + oz.ad + '</span><span class="et ' + moralDurum(p).sinif + '">Moral: ' + moralDurum(p).ad + '</span><span class="et ' + (sadakatDeger(p) >= 75 ? 'iyi' : '') + '">Sadakat: ' + sadakatAd(p) + '</span>' + durum + '</div>' +
       '<div class="alt">' + oz.aciklama + (p.ardisikMesai > 0 ? ' Üst üste ' + p.ardisikMesai + ' gün mesai yaptı.' : '') + (biriken(p) ? ' Biriken mesai: ' + tl(biriken(p)) + '.' : '') + '</div>' +
       '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + tecrubeCubugu(p) + '</span></div><div class="cubuk"><i style="width:' + tecrubeCubugu(p) + '%"></i></div></div>' +
-      '<div><div class="enerji-et"><span>Moral</span><span>%' + Math.round(moralDeger(p)) + '</span></div><div class="cubuk ' + (moralDeger(p) < MORAL_YORGUN ? 'dusuk' : moralDeger(p) >= MORAL_IYI ? 'iyi' : '') + '"><i style="width:' + moralDeger(p) + '%"></i></div></div></div>';
+      '<div><div class="enerji-et"><span>Moral</span><span>%' + Math.round(moralDeger(p)) + '</span></div><div class="cubuk ' + (moralDeger(p) < MORAL_YORGUN ? 'dusuk' : moralDeger(p) >= MORAL_IYI ? 'iyi' : '') + '"><i style="width:' + moralDeger(p) + '%"></i></div></div>' + kursBolumu(p) + '</div>';
   }).join('');
   const adaylar = S.adaylar.map(a => {
     const oz = OZELLIKLER[a.ozellik];
@@ -687,7 +694,7 @@ function modalIcerik() {
     const p = personelBul(o.id);
     baslik = 'Zam talebi';
     if (!p) ic = '<div class="bos-mesaj">Çalışan artık yok.</div>';
-    else ic = '<div class="defter-ip"><b>' + p.ad + ' seviye ' + p.seviye + ' oldu</b>' + p.ad + ' seviye ' + p.seviye + ' oldu, %' + Math.round(ZAM_TAM * 100) + ' zam istiyor.</div>' +
+    else ic = '<div class="defter-ip"><b>' + (o.kurs ? p.ad + ' 5 eksen operatörü oldu' : p.ad + ' seviye ' + p.seviye + ' oldu') + '</b>' + (o.kurs ? p.ad + ' kursu bitirdi, daha pahalı bir uzman oldu; ' : p.ad + ' seviye ' + p.seviye + ' oldu, ') + '%' + Math.round(ZAM_TAM * 100) + ' zam istiyor.</div>' +
       '<div class="satir"><span>Şimdiki maaş</span><b>' + tl(p.maas) + '</b></div>' +
       '<button class="secenek" data-act="zamver" data-s="tam"><div><b>Zam ver (%' + Math.round(ZAM_TAM * 100) + ')</b><small>' + tl(Math.round(p.maas * (1 + ZAM_TAM) / 100) * 100) + '/ay · sadakati artar</small></div></button>' +
       '<button class="secenek" data-act="zamver" data-s="az"><div><b>Biraz ver (%' + Math.round(ZAM_AZ * 100) + ')</b><small>' + tl(Math.round(p.maas * (1 + ZAM_AZ) / 100) * 100) + '/ay</small></div></button>' +
@@ -868,6 +875,7 @@ const EYLEMLER = {
   buyumekapat: () => buyumeKapat(),
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
   altyapi: d => altyapiAl(d.t),
+  kurs: d => kursaGonder(+d.id || d.id),
   gorunum: d => { UI.atolyeGorunum = d.g; },
   genislet: () => sanayiGenislet(),
   bolumkur: d => bolumKur(d.b),
