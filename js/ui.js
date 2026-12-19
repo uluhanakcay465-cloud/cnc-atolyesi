@@ -5,7 +5,7 @@
    yakalanır ki çizim sırasında tıklama kaybolmasın.
    ===================================================================== */
 
-const UI = { sekme: 'atolye', secili: null, modal: null, siparisSekme: 'teklif' };
+const UI = { sekme: 'atolye', secili: null, modal: null, siparisSekme: 'teklif', kritik: [], bfiltre: 'tumu' };
 
 // ---------------------------------------------------------------------
 // İkonlar (basit inline SVG)
@@ -34,6 +34,9 @@ const IKONLAR = {
   ay: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
   defter: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   artı: '<path d="M12 5v14M5 12h14"/>',
+  bilgi: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  uyari: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  kritik: '<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
   ayar: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 function ik(ad, ekstra = '') {
@@ -55,18 +58,18 @@ function htmlYaz(el, html) {
   [el, ...el.querySelectorAll('.modal-ic')].forEach((e, i) => { e.scrollTop = kayan[i] || 0; });
 }
 
-function toast(metin, tip = 'bilgi') {
-  const kap = $('toastlar');
-  if (!kap) return;
-  const t = document.createElement('div');
-  t.className = 'toast ' + tip;
-  t.textContent = metin;
-  kap.appendChild(t);
-  while (kap.children.length > 3) kap.removeChild(kap.firstChild);
-  setTimeout(() => t.remove(), 3600);
-}
+// Zildeki sayı: sadece okunmamış uyarı ve kritikler
+const okunmamis = () => S.bildirimler.filter(b => !b.okundu && b.sev >= 1).length;
+const okunmamisKritik = () => S.bildirimler.some(b => !b.okundu && b.sev === 2);
 
-const okunmamis = () => S.bildirimler.filter(b => !b.okundu).length;
+// Kritik (ya da ayardan açıldıysa uyarı) bildirim: ekranın ortasında sırayla gösterilecek
+function kritikEkle(b, git, sev) {
+  if (UI.kritik.some(k => k.metin === b.metin)) return;
+  UI.kritik.push({ id: b.id, metin: b.metin, sev, git });
+  if (UI.kritik.length > 6) UI.kritik.shift();       // kutuda zaten duruyor
+}
+function okunduYap(id) { const b = S.bildirimler.find(x => x.id === id); if (b) b.okundu = true; }
+
 const yildizSayisi = () => (S.itibar / 20);
 
 // ---------------------------------------------------------------------
@@ -83,7 +86,7 @@ function ustCiz() {
       '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
       '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
-      '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say">' + okunmamis() + '</span>' : '') + '</button>' +
+      '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say' + (okunmamisKritik() ? ' kritik' : '') + '">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
     '<div class="ust-satir ust-satir2">' +
       '<div class="enerji"><div class="enerji-et"><span style="display:flex;gap:4px;align-items:center">' + ik('simsek') + 'Patron enerjisi</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div>' +
@@ -561,6 +564,9 @@ function ofisSayfa() {
     '<div class="kart vurgulu"><h3>Dinlen</h3><div class="alt">Günü bitirir, enerjiyi doldurur. Makineler çalışmaya devam eder.</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="evegit">' + ik('ay') + 'Eve git, dinlen</button></div></div>' +
     '<div class="kart"><h3>Ayarlar</h3><div class="alt">Oyun otomatik kaydedilir.</div>' +
+    '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
+    '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
+    '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div></div></div>';
 }
 
@@ -574,9 +580,13 @@ function modalIcerik() {
   let baslik = '', ic = '';
   if (md.tip === 'bildirim') {
     baslik = 'Bildirimler';
-    ic = S.bildirimler.length ? S.bildirimler.slice(0, 40).map(b =>
-      '<div class="bildirim ' + b.tip + (md.yeniler && md.yeniler[b.id] ? ' yeni' : '') + '">' + b.metin + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>').join('')
-      : '<div class="bos-mesaj">Bildirim yok.</div>';
+    const f = UI.bfiltre, liste = S.bildirimler.filter(b => f === 'tumu' || (f === 'uyari' ? b.sev === 1 : b.sev === 2));
+    const sekme = [['tumu', 'Tümü'], ['uyari', 'Uyarılar'], ['kritik', 'Kritik']].map(([k, a]) => '<button data-act="bfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('');
+    ic = '<div class="bfiltre">' + sekme + '</div>' +
+      (okunmamis() ? '<button class="btn" data-act="hepsioku">Hepsini okundu yap</button>' : '') +
+      (liste.length ? liste.map(b =>
+        '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + b.metin + '</b><small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div></div>').join('')
+        : '<div class="bos-mesaj">Bildirim yok.</div>');
   } else if (md.tip === 'defter') {
     baslik = 'Babanın defteri';
     const ipuclari = DEFTER_IPUCLARI.filter(i => i.kosul(S));
@@ -731,6 +741,23 @@ function modalIcerik() {
   return '<div class="modal-kutu" data-act="modalic"><div class="modal-bas"><h3>' + baslik + '</h3><button class="kapat" data-act="modalkapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="modal-ic">' + ic + '</div></div>';
 }
 
+const BILDIRIM_IKON = ['bilgi', 'uyari', 'kritik'];
+
+// Kritik uyarı kutusu: ekranın ortasında, üst barın altında; birden çoksa sırayla
+function kritikCiz() {
+  const el = $('kritik');
+  UI.kritik = UI.kritik.filter(k => S.bildirimler.some(b => b.id === k.id));   // yeni oyunda eskiler düşer
+  const k = UI.kritik[0];
+  const engel = UI.modal || UI.buyume || UI.acilis || UI.sehirSecimi || S.iflas || UI.testMenu;
+  if (!k || engel) { el.className = 'gizli'; son.kritik = ''; el.innerHTML = ''; return; }
+  el.className = '';
+  const gitVar = k.git && (k.git.sekme !== 'atolye' || k.git.makine);
+  htmlYaz(el, '<div class="kritik-kutu s' + k.sev + '"><div class="kritik-bas">' + ik(k.sev === 2 ? 'kritik' : 'uyari') + '<b>' + (k.sev === 2 ? 'Kritik uyarı' : 'Uyarı') + '</b>' +
+    (UI.kritik.length > 1 ? '<span>+' + (UI.kritik.length - 1) + ' bekliyor</span>' : '') + '</div>' +
+    '<p>' + k.metin + '</p><div class="butonlar"><button class="btn" data-act="kritiktamam">Tamam</button>' +
+    '<button class="btn birincil" data-act="kritikgit">Git</button></div></div>');
+}
+
 function modalCiz() {
   const h = modalIcerik();
   const el = $('modal');
@@ -829,6 +856,7 @@ function arayuzCiz() {
   iflasCiz();
   sehirCiz();
   buyumeCiz();
+  kritikCiz();
   testCiz();
   acilisCiz();
 }
@@ -948,10 +976,18 @@ const EYLEMLER = {
   temizle: d => { temizlikBaslat(d.kim === 'patron' ? 'patron' : +d.kim); UI.modal = null; },
   kovayukselt: d => kovaYukselt(+d.sev),
   hurdaci: () => hurdaciDegistir(),
-  zil: () => {
-    const yeniler = {};
-    S.bildirimler.forEach(b => { if (!b.okundu) yeniler[b.id] = true; b.okundu = true; });
-    UI.modal = { tip: 'bildirim', yeniler };
+  zil: () => { UI.bfiltre = 'tumu'; UI.modal = { tip: 'bildirim' }; },
+  bfiltre: d => { UI.bfiltre = d.f; },
+  hepsioku: () => { S.bildirimler.forEach(b => { b.okundu = true; }); },
+  uyariayar: () => { S.ayarlar.uyariEkranda = !S.ayarlar.uyariEkranda; },
+  kritiktamam: () => { const k = UI.kritik.shift(); if (k) okunduYap(k.id); },
+  kritikgit: () => {
+    const k = UI.kritik.shift();
+    if (!k) return;
+    okunduYap(k.id);
+    const g = k.git || { sekme: 'atolye' };
+    UI.sekme = g.sekme; UI.secili = (g.sekme === 'atolye' && g.makine && makineBul(g.makine)) ? g.makine : null;
+    $('ekran').scrollTop = 0;
   },
   defter: () => {
     DEFTER_IPUCLARI.forEach(i => { if (i.kosul(S)) S.defter.gorulen[i.id] = true; });
@@ -1020,6 +1056,9 @@ function baslat() {
   if (!kayitVar) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
   UI.acilis = true; UI.acilisKayit = kayitVar; UI.acilisHiz = S.hiz; S.hiz = 0;   // açılış ekranı: oyun beklemede
   ART.kuruluma();
+  // Üst bar her zaman görünsün: pencereler onun altından başlar (yüksekliği CSS değişkenine yaz)
+  const ustOlc = () => $('telefon').style.setProperty('--ust-yuk', $('ust').offsetHeight + 'px');
+  if (window.ResizeObserver) new ResizeObserver(ustOlc).observe($('ust'));
   dokunmaKur();
   arayuzCiz();
   zamanlamaYap();

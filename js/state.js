@@ -64,7 +64,7 @@ function bosDurum() {
     kurallar: Object.assign({}, SORUMLU_KURAL_VARSAYILAN),
     siparisler: { teklif: [], aktif: [] },
     cekler: [],               // {id, tutar, vade, musteri}
-    bildirimler: [],          // {id, gun, saat, metin, tip, okundu}
+    bildirimler: [],          // {id, gun, saat, metin, tip, sev 0|1|2, okundu, grup?, n?, tutar?}
     stok: { ucuz: 3, pahali: 0 },
     borclar: [],              // {id, tur:'haci'|'kredi', ad, tutar, vade | taksit, kalanTaksit}
     haci: { verildi: false }, // Hacı Usta'nın yardımı oyun boyunca bir kez
@@ -89,7 +89,8 @@ function bosDurum() {
     projeSon: 0,              // son proje teklifi/bitişi (gün)
     buyume: { bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false },   // büyüme kararı
     sanayi: null,             // Yol 1: {tasinmaBitis, trafo, kompresor, vinc}
-    dokum: null               // Yol 2: dökümhane
+    dokum: null,              // Yol 2: dökümhane
+    ayarlar: { uyariEkranda: false }   // oyuncu ayarları
   };
 }
 
@@ -109,6 +110,8 @@ function yukle() {
     if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
+    S.ayarlar = Object.assign({ uyariEkranda: false }, S.ayarlar);
+    for (const b of S.bildirimler) if (b.sev === undefined) { b.sev = b.tip === 'kotu' ? 2 : b.tip === 'uyari' ? 1 : 0; b.okundu = true; }   // eski kayıtlar: yeni seviye sistemi, eskiler okundu
     for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş
     return true;
   } catch (e) { return false; }
@@ -125,10 +128,61 @@ function paraEkle(miktar) {
   if (miktar >= 0) S.bugun.gelir += miktar; else S.bugun.gider += -miktar;
 }
 
-// ---- Bildirim: kayda geçer + (önemliyse) ekranda kısa mesaj olur ----
-// tip: bilgi | iyi | uyari | kotu
-function bildir(metin, tip = 'bilgi', ekranda = true) {
-  S.bildirimler.unshift({ id: yeniId(), gun: S.gun, saat: S.saat, metin, tip, okundu: false });
-  if (S.bildirimler.length > AYAR.bildirimLimit) S.bildirimler.length = AYAR.bildirimLimit;
-  if (ekranda && typeof toast === 'function') toast(metin, tip);
+// ---- Bildirim sistemi ----
+// Üç önem seviyesi:
+//   0 BİLGİ    : sadece bildirim kutusuna düşer.
+//   1 UYARI    : kutuya düşer + zilde turuncu rozet (ayardan açılırsa ekranda da çıkar).
+//   2 KRİTİK   : kutuya düşer + ekranın ortasında uyarı penceresi (sırayla).
+// bildir(metin, tip, seçenek): tip 'bilgi'|'iyi'|'uyari'|'kotu' varsayılan seviyeyi belirler;
+// seçenek: sayı = seviye, ya da {sev, grup, tutar, ad, git:{sekme, makine}, popup:false}.
+const BILDIRIM_SEV = { bilgi: 0, uyari: 1, kritik: 2 };
+// Benzer olaylar günlük tek satırda birleşir: şablon(n, toplam tutar, ad)
+const BILDIRIM_GRUPLAR = {
+  teslim: (n, t) => 'Bugün ' + n + ' sipariş teslim edildi (' + tl(t) + ' kasaya girdi)',
+  teslimcek: (n, t) => 'Bugün ' + n + ' sipariş çekle teslim edildi (' + tl(t) + ' çek)',
+  cek: (n, t) => 'Bugün ' + n + ' çek tahsil edildi (' + tl(t) + ')',
+  srteslim: (n, t, ad) => 'Sorumlu ' + ad + ' bugün ' + n + ' iş teslim etti (' + tl(t) + ')',
+  sraldi: (n, t, ad) => 'Sorumlu ' + ad + ' bugün ' + n + ' iş aldı (' + tl(t) + ')',
+  sruc: (n, t, ad) => 'Sorumlu ' + ad + ' bugün ' + n + ' uç değiştirdi',
+  uc: (n) => 'Bugün ' + n + ' uç değiştirildi'
+};
+const BILDIRIM_LIMIT = 100;
+
+// Kritik uyarıdaki "Git" düğmesinin nereye gideceğini metinden tahmin eder
+function bildirimGit(metin) {
+  const m = metin.toLowerCase();
+  if (/maaş|kasa|kredi|borç/.test(m)) return { sekme: 'ofis' };
+  if (/istifa|bıkıp|rakip|kaza|yaralandı|hasta|ayrıl|işten/.test(m)) return { sekme: 'personel' };
+  if (/sipariş|teslim|proje|iptal|müşteri/.test(m)) return { sekme: 'siparis' };
+  return { sekme: 'atolye' };
+}
+
+function bildir(metin, tip = 'bilgi', secenek) {
+  const sec = (typeof secenek === 'number') ? { sev: secenek } : (secenek && typeof secenek === 'object' ? secenek : {});
+  const sev = sec.sev !== undefined ? sec.sev : (tip === 'kotu' ? 2 : tip === 'uyari' ? 1 : 0);
+  const popup = sec.popup !== false;
+  if (sec.grup && BILDIRIM_GRUPLAR[sec.grup]) {       // aynı günün benzer olayını tek satırda topla
+    const var_ = S.bildirimler.slice(0, 40).find(b => b.grup === sec.grup && b.gun === S.gun && b.ad === sec.ad);
+    if (var_) {
+      var_.n++; var_.tutar += sec.tutar || 0; var_.saat = S.saat;
+      var_.metin = BILDIRIM_GRUPLAR[sec.grup](var_.n, var_.tutar, var_.ad);
+      S.bildirimler.splice(S.bildirimler.indexOf(var_), 1); S.bildirimler.unshift(var_);
+      return;
+    }
+  }
+  const b = { id: yeniId(), gun: S.gun, saat: S.saat, metin, tip, sev, okundu: sev === 0 || !popup };
+  if (sec.grup) { b.grup = sec.grup; b.n = 1; b.tutar = sec.tutar || 0; b.ad = sec.ad; }
+  S.bildirimler.unshift(b);
+  if (S.bildirimler.length > BILDIRIM_LIMIT) S.bildirimler.length = BILDIRIM_LIMIT;
+  const ekranda = popup && (sev === 2 || (sev === 1 && S.ayarlar && S.ayarlar.uyariEkranda));
+  if (ekranda && typeof kritikEkle === 'function') kritikEkle(b, sec.git || bildirimGit(metin), sev);
+}
+
+// Eski "üst bant" mesajı yok: kısa geri bildirimler sessizce bildirim kutusuna yazılır.
+// Başarı mesajları atılır (ekran zaten değişiyor); reddedilen işlemler kutuda kalır.
+function toast(metin, tip = 'bilgi') {
+  if (tip === 'iyi' || tip === 'bilgi') return;
+  const son_ = S.bildirimler[0];
+  if (son_ && son_.metin === metin && son_.gun === S.gun) return;
+  bildir(metin, tip, tip === 'kotu' ? 1 : 0);
 }

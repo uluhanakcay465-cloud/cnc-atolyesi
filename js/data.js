@@ -242,7 +242,7 @@ const AYAR = {
   teslimatGun: 2,         // satın alınan makine kaç günde gelir
   devreyeAlmaGun: 1,      // kurulumdan sonra devreye alma süresi
   adayYenilemeGun: 4,
-  bildirimLimit: 60
+  bildirimLimit: 100
 };
 
 // ---- Malzemeler (omurParca: ucuz ucun o malzemede dayanacağı parça sayısı) ----

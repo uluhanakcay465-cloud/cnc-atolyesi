@@ -277,7 +277,7 @@ function projeGunluk() {
       projeMakineler().length >= PROJE_MIN_MAKINE && sansli(PROJE_GUNLUK_OLASILIK)) {
     S.projeTeklif = projeTeklifUret();
     S.olaylar.push({ tip: 'proje' });
-    bildir(S.projeTeklif.musteri + ' büyük bir kalıp projesi teklif etti: ' + S.projeTeklif.adet + ' adet, ' + tl(S.projeTeklif.fiyat) + '.', 'iyi', false);
+    bildir(S.projeTeklif.musteri + ' büyük bir kalıp projesi teklif etti: ' + S.projeTeklif.adet + ' adet, ' + tl(S.projeTeklif.fiyat) + '.', 'iyi', { sev: 2, popup: false });
     if (S.sorumlu) sLog('Sorumlu ' + S.sorumlu.ad + ': büyük proje teklifini kurallara bakmadan sana bıraktı. Karar senin.', 'bilgi');
   }
   const P = S.proje;
@@ -320,7 +320,7 @@ function projeGunluk() {
         if (kay.memnun < MUSTERI_KAYIP_ESIK) {
           kay.kayip = true; kay.kayipGun = S.gun; kay.uyari = false;
           S.siparisler.teklif = S.siparisler.teklif.filter(t => t.musteri !== c.ad);
-          bildir(c.ad + ' başka atölyeyle çalışmaya başladı.', 'kotu');
+          bildir(c.ad + ' başka atölyeyle çalışmaya başladı.', 'kotu', 1);
         }
       }
     }

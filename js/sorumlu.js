@@ -130,9 +130,9 @@ function kuralaUyar(t) {
 // ---------------------------------------------------------------------
 // Sorumlunun saatlik çalışması
 // ---------------------------------------------------------------------
-function sLog(metin, tip, ekranda) {
+function sLog(metin, tip, secenek) {
   const sr = S.sorumlu;
-  bildir(metin, tip || 'bilgi', !!ekranda);
+  bildir(metin, tip || 'bilgi', secenek);
   sr.log.push({ gun: S.gun, saat: S.saat, metin });
   if (sr.log.length > SORUMLU_LOG_MAX) sr.log.shift();
 }
@@ -176,7 +176,7 @@ function sorumluTeslim(sr) {
     if (!o.bitti) continue;
     const m = makineBul(o.makineId), tutar = o.fiyat;
     teslimEt(o, m);
-    if (sr) { sr.teslim = (sr.teslim || 0) + 1; sLog('Sorumlu ' + sr.ad + ', ' + o.musteri + ' işini teslim etti: ' + tl(tutar), 'iyi'); }
+    if (sr) { sr.teslim = (sr.teslim || 0) + 1; sLog('Sorumlu ' + sr.ad + ', ' + o.musteri + ' işini teslim etti: ' + tl(tutar), 'iyi', { grup: 'srteslim', tutar, ad: sr.ad }); }
   }
 }
 
@@ -189,7 +189,7 @@ function sorumluUc(sr) {
     if (!tur) {
       if (sr.uyari[m.id] !== S.gun) {
         sr.uyari[m.id] = S.gun;
-        sLog('Sorumlu ' + sr.ad + ': ' + m.ad + ' ucu bitti ama stokta uç yok. Mağaza\'dan uç al!', 'kotu', true);
+        sLog('Sorumlu ' + sr.ad + ': ' + m.ad + ' ucu bitti ama stokta uç yok. Mağaza\'dan uç al!', 'kotu', 1);
       }
       continue;
     }
@@ -197,7 +197,7 @@ function sorumluUc(sr) {
     m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null;
     m.durSaat = 1; m.durSebep = 'Uç değişiyor';
     sr.ucDegisim = (sr.ucDegisim || 0) + 1;
-    sLog('Sorumlu ' + sr.ad + ', ' + m.ad + ' ucunu değiştirdi.', 'bilgi');
+    sLog('Sorumlu ' + sr.ad + ', ' + m.ad + ' ucunu değiştirdi.', 'bilgi', { grup: 'sruc', ad: sr.ad });
   }
 }
 
@@ -224,7 +224,7 @@ function sorumluPazarlik(sr, t) {
     sLog('Sorumlu ' + sr.ad + ', ' + t.musteri + ' ile pazarlık yaptı: %' + yuzde + ' fazlasını kopardı.', 'iyi');
   } else if (sansli(0.35)) {
     S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== t.id);
-    sLog('Sorumlu ' + sr.ad + ' pazarlıkta ısrar etti, ' + t.musteri + ' kalkıp gitti.', 'uyari');
+    sLog('Sorumlu ' + sr.ad + ' pazarlıkta ısrar etti, ' + t.musteri + ' kalkıp gitti.', 'uyari', 0);
   }
 }
 
@@ -262,9 +262,9 @@ function sorumluKabul(sr, t, kotu) {
   sr.kabul = (sr.kabul || 0) + 1;
   if (kotu) {
     sr.hata = (sr.hata || 0) + 1;
-    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + '). Kurallara uymuyordu, yanlış karar!', 'uyari', true);
+    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + '). Kurallara uymuyordu, yanlış karar!', 'uyari');
   } else {
-    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + ')', 'iyi');
+    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + ')', 'iyi', { grup: 'sraldi', tutar: t.fiyat, ad: sr.ad });
   }
 }
 
@@ -281,7 +281,7 @@ function sorumluIsAta(sr) {
   else if (S.camci) return;                                // CAM programcısı meşgul: sırada bekler
   else if (S.kurallar.programSorumlu) yazici = sr;
   else {                                                   // patronun onayına bırak
-    if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', true); }
+    if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', 1); }
     return;
   }
   // Gereğinden yetenekli tezgâh (3+2 / 5 eksen) sıradan işe en son verilir; önce en hızlı uygun tezgâh
@@ -292,7 +292,7 @@ function sorumluIsAta(sr) {
     m = musait[musait.length - 1];
     m.durSaat = 2; m.durSebep = 'Yanlış kurulum';
     sr.hata = (sr.hata || 0) + 1;
-    sLog('Sorumlu ' + sr.ad + ' ' + o.parca + ' işini yanlış planladı: ' + m.ad + ' 2 saat boşa kurulum yaptı.', 'uyari', true);
+    sLog('Sorumlu ' + sr.ad + ' ' + o.parca + ' işini yanlış planladı: ' + m.ad + ' 2 saat boşa kurulum yaptı.', 'uyari');
   }
   programAta(m, o, yazici === sr ? { kim: 'sorumlu', sr } : { kim: 'camci' });
 }
@@ -306,11 +306,11 @@ function programAta(m, o, y) {
   const g = { tip: 'program', saat: sure, toplam: sure, makineId: m.id, siparisId: o.id, hata };
   if (y.kim === 'camci') {
     S.camci.gorev = g;
-    bildir('CAM programcısı ' + S.camci.ad + ' ' + o.parca + ' programını yazıyor (' + progYaz(sure) + ').', 'bilgi', false);
+    bildir('CAM programcısı ' + S.camci.ad + ' ' + o.parca + ' programını yazıyor (' + progYaz(sure) + ').', 'bilgi');
     if (S.sorumlu) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' işini ' + m.ad + "'e atadı, CAM programcısı " + S.camci.ad + ' program yazıyor.' });
   } else {
     y.sr.gorev = g;
-    sLog('Sorumlu ' + y.sr.ad + ' programda, atölye kendi başına. (' + o.parca + ', ' + progYaz(sure) + ')', 'bilgi', true);
+    sLog('Sorumlu ' + y.sr.ad + ' programda, atölye kendi başına. (' + o.parca + ', ' + progYaz(sure) + ')', 'bilgi');
   }
 }
 
@@ -344,7 +344,7 @@ function sorumluGunluk() {
     const risk = S.siparisler.aktif.some(o => o.makineId && !o.bitti && o.sonGun - S.gun <= 1);
     if (S.kurallar.mesai && risk && !S.mesai.acik) {
       S.mesai.acik = true; sr.mesaiAcan = true;
-      sLog('Sorumlu ' + sr.ad + ', teslim yaklaştığı için akşam mesaisini açtı.', 'bilgi', true);
+      sLog('Sorumlu ' + sr.ad + ', teslim yaklaştığı için akşam mesaisini açtı.', 'bilgi');
     } else if (sr.mesaiAcan && S.mesai.acik && (!risk || !S.kurallar.mesai)) {
       S.mesai.acik = false; S.mesai.patron = false; sr.mesaiAcan = false;
       sLog('Sorumlu ' + sr.ad + ' akşam mesaisini kapattı: acil iş kalmadı.', 'bilgi');
@@ -400,7 +400,7 @@ function sorumluAriza(sr) {
     if (m.onayGun !== S.gun && !S.olaylar.some(o => o.tip === 'servis' && o.makineId === m.id)) {
       m.onayGun = S.gun;
       S.olaylar.push({ tip: 'servis', makineId: m.id });
-      sLog('Sorumlu ' + sr.ad + ': ' + ilgi(kisa) + ' ' + det.ad + ' için servis ' + tl(det.ucret) + ' istiyor, onayını bekliyor.', 'uyari', true);
+      sLog('Sorumlu ' + sr.ad + ': ' + ilgi(kisa) + ' ' + det.ad + ' için servis ' + tl(det.ucret) + ' istiyor, onayını bekliyor.', 'uyari', { sev: 2, popup: false });
     }
   }
 }
@@ -423,7 +423,7 @@ function arizaCozuldu(sr, m, g) {
     servisCagir(sr, m, det, 'Sorumlu ' + sr.ad + ' ' + ilgi(kisaAd(m)) + ' "' + det.ad + '" arızasını çözemedi, servisi çağırdı');
     m.durSaat = 3;
   } else {
-    sLog('Sorumlu ' + sr.ad + ' ' + ilgi(kisaAd(m)) + ' arızasını çözemedi, servise verecek para yok!', 'kotu', true);
+    sLog('Sorumlu ' + sr.ad + ' ' + ilgi(kisaAd(m)) + ' arızasını çözemedi, servise verecek para yok!', 'kotu', { git: { sekme: 'atolye' } });
   }
 }
 

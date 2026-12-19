@@ -120,7 +120,7 @@ function arizaUret(m) {
   m.arizaDetay = buyuk
     ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
     : { ad: sec(ARIZALAR.kucuk), buyuk: false, ucret: Math.round(d.onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
-  bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu');
+  bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu', { git: { sekme: 'atolye', makine: m.id } });
 }
 const arizaUcret = m => m.arizaDetay ? m.arizaDetay.ucret : makineDef(m).onarimUcret;
 const kisaAd = m => m.ad.split(' ')[0];
@@ -304,9 +304,11 @@ function parcaBitti(m, o, p) {
   if (m.ucOmru <= 0) {                                  // uç kırıldı: parça gider, makine durur
     m.ucOmru = 0; m.arizaTur = 'uc';
     o.hurda++; S.istat.hurda++; kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
-    bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu');
+    bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu', { git: { sekme: 'atolye', makine: m.id } });
     return;
   }
+  if (m.ucOmru < 20) { if (!m.ucUyarildi) { m.ucUyarildi = true; bildir(m.ad + ': uç %20\'nin altına indi, yakında değişmeli.', 'uyari'); } }
+  else m.ucUyarildi = false;
   let programHatasi = o.ilkHurda;                        // hatalı programda ilk parça hurda çıkar
   if (programHatasi && o.projeId) {                       // büyük kalıpta hatayı deneme kesimi yakalar: parça gitmez, zaman kaybedilir
     o.ilkHurda = false; programHatasi = false;
@@ -433,10 +435,10 @@ function teslimEt(o, m) {
   }
   if (o.vade === 0) {
     paraEkle(tutar);
-    bildir('Sipariş teslim edildi: ' + o.musteri + ', ' + o.parca + '. ' + tl(tutar) + ' kasaya girdi.', 'iyi');
+    bildir('Sipariş teslim edildi: ' + o.musteri + ', ' + o.parca + '. ' + tl(tutar) + ' kasaya girdi.', 'iyi', { grup: 'teslim', tutar });
   } else {
     S.cekler.push({ id: yeniId(), tutar, vade: S.gun + o.vade, musteri: o.musteri });
-    bildir('Sipariş teslim edildi: ' + o.musteri + '. ' + tl(tutar) + ' çek aldın (' + o.vade + ' gün).', 'iyi');
+    bildir('Sipariş teslim edildi: ' + o.musteri + '. ' + tl(tutar) + ' çek aldın (' + o.vade + ' gün).', 'iyi', { grup: 'teslimcek', tutar });
   }
   if (o.vade === 0 && tutar > 0) {                      // peşin işte: reklamla ödeme 2 katı teklifi
     const bekleyen = S.olaylar.filter(x => x.tip === 'teslim').length;
@@ -498,7 +500,7 @@ function programBitti(g) {
   if (!o || !m) return;
   if (S.patron.enerji < 20 && sansli(0.4)) {              // yorgun patron hata yapar
     o.makineId = null; m.siparisId = null;
-    bildir('Programda hata çıktı! Yorgunken yazdın, baştan yazman lazım.', 'kotu');
+    bildir('Programda hata çıktı! Yorgunken yazdın, baştan yazman lazım.', 'kotu', 1);
     return;
   }
   o.programli = true;
@@ -826,7 +828,7 @@ function yeniGun() {
   const vadesi = S.cekler.filter(c => c.vade <= S.gun);
   for (const c of vadesi) {
     paraEkle(c.tutar);
-    bildir('Çek tahsil edildi: ' + c.musteri + ' ' + tl(c.tutar), 'iyi');
+    bildir('Çek tahsil edildi: ' + c.musteri + ' ' + tl(c.tutar), 'iyi', { grup: 'cek', tutar: c.tutar });
   }
   S.cekler = S.cekler.filter(c => c.vade > S.gun);
 
@@ -853,7 +855,11 @@ function yeniGun() {
     if (S.maasOdenemedi >= ISLAS_ARDISIK_MAAS) { iflasEt(); kaydet(); return; }
     if (yetmedi) bildir('Maaşı kasadan karşılayamadın! Bir sonraki maaş gününde de yetmezse atölye kapanır.', 'kotu');
   }
-  if (S.para < 0) bildir('Dikkat! Kasa eksiye düştü: ' + tl(S.para), 'kotu', false);
+  if (S.para < 0) { if (!S.eksiUyarildi) { S.eksiUyarildi = true; bildir('Dikkat! Kasa eksiye düştü: ' + tl(S.para), 'kotu'); } }
+  else S.eksiUyarildi = false;
+  for (const m of S.makineler) {                         // bakım zamanı yaklaşıyor
+    if (S.gun >= m.kurulumGunu && bakimKalan(m) === 2) bildir(m.ad + ': bakım zamanı yaklaşıyor (2 gün).', 'uyari');
+  }
 
   // Erken uyarı: maaşa 5 gün kala kasa yetmiyorsa babanın defteri uyarır
   if (maasaKalan() === MAAS_UYARI_GUN && maasYetmiyor()) {
@@ -986,7 +992,7 @@ function iflasEt() {
   S.hiz = 0;
   clearTimeout(zamanlayici);
   S.olaylar = [];
-  bildir('Atölye kapandı. Üst üste ' + ISLAS_ARDISIK_MAAS + ' maaş günü ödeme yapılamadı.', 'kotu', false);
+  bildir('Atölye kapandı. Üst üste ' + ISLAS_ARDISIK_MAAS + ' maaş günü ödeme yapılamadı.', 'kotu', { popup: false });
 }
 
 // ---------------------------------------------------------------------
@@ -1130,18 +1136,18 @@ function stajAcemilik(st) {
   const r = Math.random() * 100;
   if (r < 55) {                                          // yanlış malzeme
     m.durSaat = 1; m.durSebep = 'Yanlış malzeme';
-    bildir(doldur(sec(STAJ_MESAJLARI.malzeme), o) + ' (' + m.ad + ' 1 saat bekledi)', 'uyari');
+    bildir(doldur(sec(STAJ_MESAJLARI.malzeme), o) + ' (' + m.ad + ' 1 saat bekledi)', 'uyari', 0);
   } else if (r < 93) {                                   // parça düştü
     if (o && o.projeId) {                                // dev kalıp düşmez: sadece zaman kaybı
       m.durSaat = 4; m.durSebep = 'Kalıp yeniden hizalanıyor';
-      bildir(st.ad + ' kalıbı yanlış bağladı, ' + m.ad + ' 4 saat bekledi.', 'uyari');
+      bildir(st.ad + ' kalıbı yanlış bağladı, ' + m.ad + ' 4 saat bekledi.', 'uyari', 0);
     } else if (o.iyi > 0) {
       o.iyi--; o.hurda++; S.istat.hurda++; paraEkle(-o.mat); kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
-      bildir(doldur(sec(STAJ_MESAJLARI.dusme), o), 'uyari');
+      bildir(doldur(sec(STAJ_MESAJLARI.dusme), o), 'uyari', 0);
     } else bildir(doldur(sec(STAJ_MESAJLARI.bos), o), 'bilgi');
   } else {                                               // nadiren uç kırdı
     m.arizaTur = 'uc'; m.ucOmru = 0; m.ilerleme = 0;
-    bildir(doldur(sec(STAJ_MESAJLARI.uc), o) + ' (' + m.ad + ' durdu)', 'kotu');
+    bildir(doldur(sec(STAJ_MESAJLARI.uc), o) + ' (' + m.ad + ' durdu)', 'kotu', 0);
   }
 }
 
