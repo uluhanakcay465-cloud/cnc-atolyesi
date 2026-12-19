@@ -227,7 +227,7 @@ function dokumIsBitir(is) {
   const gec = S.gun - is.sonGun;
   if (is.tur === 'dis') {
     const tutar = Math.round(is.fiyat * (gec > 0 ? Math.max(0.5, 1 - 0.1 * gec) : 1) / 10) * 10;
-    paraEkle(tutar); D.stat.gelir += tutar; D.stat.dis++;
+    paraEkle(tutar); D.stat.gelir += tutar; D.stat.dis++; ofisGelir('dokum', tutar);
     S.itibar = sinirla(S.itibar + (gec > 0 ? -3 : 2), 0, 100);
     bildir('Döküm teslim edildi: ' + is.musteri + ', ' + is.adet + ' adet. ' + tl(tutar) + ' kasaya girdi' + (gec > 0 ? ' (' + gec + ' gün gecikmeli)' : '') + '.', gec > 0 ? 'uyari' : 'iyi');
     return;
@@ -302,7 +302,7 @@ function dokumSaat() {
     D.oranlar[x.i] += DOKUM_TEMEL_HIZ * mal.hiz * x.hiz;
     while (D.oranlar[x.i] >= 1 && is.yapilan < is.adet) {
       D.oranlar[x.i] -= 1;
-      paraEkle(-mal.mat); D.stat.malzeme += mal.mat; D.stat.adet++;
+      const hamFiyat = satinAlmaFiyat(mal.mat); paraEkle(-hamFiyat); D.stat.malzeme += hamFiyat; D.stat.adet++;
       if (sansli(hata)) {
         is.hurda++; D.stat.hurda++;
         const r = Math.random(), tur = r < DOKUM_HATA_DAGILIM.bosluk ? 'bosluk' : r < DOKUM_HATA_DAGILIM.bosluk + DOKUM_HATA_DAGILIM.catlak ? 'catlak' : 'eksik';

@@ -17,7 +17,7 @@ function ilgi(ad) {
 
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
 const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
@@ -223,7 +223,7 @@ const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= 
 function sorumluPazarlik(sr, t) {
   t.pazarlik = true;
   const yuzde = rastgeleTam(10, 20);
-  const ihtimal = sinirla(0.45 + S.itibar * 0.004 + sehir().pazarlik - (yuzde - 15) * 0.02 + (sr.seviye - 3) * 0.04 + sorumluKarakter(sr).pazarlik, 0.05, 0.92);
+  const ihtimal = sinirla(0.45 + S.itibar * 0.004 + sehir().pazarlik + satisPazarlikEk() - (yuzde - 15) * 0.02 + (sr.seviye - 3) * 0.04 + sorumluKarakter(sr).pazarlik, 0.05, 0.92);
   if (sansli(ihtimal)) {
     t.fiyat = Math.round(t.fiyat * (1 + yuzde / 100) / 10) * 10;
     sr.pazarlik = (sr.pazarlik || 0) + 1;
@@ -325,6 +325,7 @@ function programTamam(g, kim, bitir) {
   const o = aktifSiparis(g.siparisId), m = makineBul(g.makineId);
   if (!o || !m) return;
   o.programli = true;
+  malzemeGecikme(m, o);
   if (g.hata) o.ilkHurda = true;
   bildir(kim + ' ' + o.parca + ' programını bitirdi. ' + m.ad + ' işe başlıyor.' + (g.hata ? ' (Programda hata olabilir.)' : ''), 'iyi', false);
   if (S.sorumlu && kim.indexOf('Sorumlu') === 0) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' programı bitti, ' + m.ad + ' başladı.' });

@@ -204,7 +204,7 @@ function projeParti(o, m) {
   PROJE_ARA_ODEME.forEach((a, i) => {
     if (!P.araOdendi[i] && P.biten / P.adet >= a.esik) {
       const tutar = Math.round(P.fiyat * a.oran);
-      P.araOdendi[i] = true; P.alinan += tutar; paraEkle(tutar);
+      P.araOdendi[i] = true; P.alinan += tutar; paraEkle(tutar); ofisGelir('cnc', tutar);
       bildir('Proje ara ödemesi: ' + P.musteri + ' %' + Math.round(a.esik * 100) + ' teslimat için ' + tl(tutar) + ' ödedi.', 'iyi');
     }
   });
@@ -217,7 +217,7 @@ function projeBitir() {
   const P = S.proje;
   const kalan = Math.round(P.fiyat * (1 - PROJE_AVANS - PROJE_ARA_ODEME.reduce((x, a) => x + a.oran, 0)));
   const net = Math.max(0, kalan - Math.round(P.ceza));
-  paraEkle(net);
+  paraEkle(net); ofisGelir('cnc', net);
   const gec = S.gun - P.sonGun;
   S.itibar = sinirla(S.itibar + (gec > 0 ? 3 : 10), 0, 100);
   bildir('Proje tamamlandı: ' + P.musteri + ' ' + P.adet + ' adet ' + P.parca + ' teslim aldı. Son ödeme ' + tl(net) + (P.ceza ? ' (gecikme cezası ' + tl(P.ceza) + ' kesildi)' : '') + '. Toplam ' + tl(P.alinan + net) + '.', 'iyi');
@@ -274,7 +274,7 @@ function projeGunluk() {
   }
   // Yeni teklif
   if (!S.proje && !S.projeTeklif && S.gun >= PROJE_ILK_GUN && S.gun - S.projeSon >= PROJE_ARA_GUN &&
-      projeMakineler().length >= PROJE_MIN_MAKINE && sansli(PROJE_GUNLUK_OLASILIK)) {
+      projeMakineler().length >= PROJE_MIN_MAKINE && sansli(PROJE_GUNLUK_OLASILIK * satisProjeCarpan())) {
     S.projeTeklif = projeTeklifUret();
     S.olaylar.push({ tip: 'proje' });
     bildir(S.projeTeklif.musteri + ' büyük bir kalıp projesi teklif etti: ' + S.projeTeklif.adet + ' adet, ' + tl(S.projeTeklif.fiyat) + '.', 'iyi', { sev: 2, popup: false });

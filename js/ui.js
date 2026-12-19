@@ -429,6 +429,7 @@ function bolumOzet(id) {
   if (id === 'cnc') return { kisi: S.personel.length + (S.sorumlu ? 1 : 0) + (S.camci ? 1 : 0), maas: S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) };
   if (id === 'dokum') return { kisi: S.dokum ? S.dokum.ekip.length : 0, maas: dokumMaas() };
   if (id === 'staj') return { kisi: S.stajyerler.length, maas: stajyerMaas() };
+  if (id === 'ofis') return { kisi: ofisUzmanSayisi(), maas: ofisMaas() };
   return { kisi: 0, maas: 0 };
 }
 
@@ -477,8 +478,8 @@ function personelSayfa() {
     ic = '<div class="alt-baslik">Stajyerler (' + S.stajyerler.length + '/' + STAJ_MAX + ')</div>' + stajKartlari() +
       '<div class="alt-baslik">Stajyer al</div>' + stajAdayKartlari();
   } else {
-    ic = '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Ofis</h3><span class="et">Boş</span></div><div class="alt">Şimdilik ofis personeli yok. İleride departmanlar buradan kurulup işe alım yapılacak.</div>' +
-      Object.values(OFIS_DEPARTMANLARI).map(d => '<div class="satir"><span>' + d.ad + '</span><b>' + (d.hazir ? 'Hazır' : 'Yakında') + '</b></div>').join('') + '</div>';
+    ic = ofisPersonelBolumu() + '<div class="alt-baslik">Sonra gelecek departmanlar</div>' +
+      '<div class="kart bolum-ofis">' + Object.values(OFIS_DEPARTMANLARI).filter(d => !d.hazir).map(d => '<div class="satir"><span>' + d.ad + '</span><b>Yakında</b></div>').join('') + '</div>';
   }
   return '<div class="sayfa"><h2>Personel</h2>' + personelSekmeleri(sek) + ic + '</div>';
 }
@@ -527,7 +528,7 @@ function magazaSayfa() {
   const uclar = Object.entries(UCLAR).map(([tur, u]) =>
     '<div class="kart"><div class="kart-ust"><div><h3>' + u.ad + '</h3><div class="alt">' + u.aciklama + '</div></div><div class="fiyat" style="font-size:15px">' + tl(u.fiyat) + '</div></div>' +
     '<div class="etiketler"><span class="et sari">Stok: ' + S.stok[tur] + '</span><span class="et">Ömür x' + u.omur + '</span></div>' +
-    '<div class="butonlar"><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="1">+1 al</button><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="5">+5 al · ' + tl(u.fiyat * 5) + '</button></div></div>').join('');
+    '<div class="butonlar"><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="1">+1 al</button><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="5">+5 al · ' + tl(Math.round(u.fiyat * 5 * (1 - ofisIndirim()) * (ofisTedarikci() ? ofisTedarikci().fiyat : 1))) + '</button></div></div>').join('');
   return '<div class="sayfa"><h2>Mağaza</h2>' +
     '<div class="alt-baslik">Makineler</div>' + makineKartlari + altyapiKartlari() +
     (S.sanayi ? '' : '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + maxYer() + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
@@ -601,8 +602,9 @@ function giderKarti() {
   return '<div class="kart"><h3>Aylık giderler</h3>' +
     bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (S.camci ? s('CAM programcısı', S.camci.maas) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
     (D ? bas('Dökümhane', 'bolum-dokum', dokum) + s('Dökümhane ekibi maaşları', dokumMaas()) + s('Dökümhane kira payı', k.dokum) + s('Bu ay elektrik (tahmini)', Math.round(D.kwhAy * DOKUM_ELEKTRIK)) : '') +
+    (ofisKurulu() ? bas('Ofis', 'bolum-ofis', ofisMaas() + k.ofis) + s('Ofis uzmanları maaşları', ofisMaas()) + s('Ofis kirası', k.ofis) : '') +
     bas('Ortak giderler', 'bolum-ofis', ortak) + s('Atölye kirası', k.cnc) + s('Kredi taksitleri', taksit) +
-    '<div class="satir toplam"><span>Toplam (tahmini)</span><b>' + tl(cnc + dokum + ortak) + '</b></div>' +
+    '<div class="satir toplam"><span>Toplam (tahmini)</span><b>' + tl(cnc + dokum + ortak + (ofisKurulu() ? ofisMaas() + k.ofis : 0)) + '</b></div>' +
     '<div class="satir"><span>Sonraki ödeme</span><b>' + maasaKalan() + ' gün sonra</b></div></div>';
 }
 
@@ -621,7 +623,7 @@ function ofisSayfa() {
   const cekler = S.cekler.slice().sort((a, b) => a.vade - b.vade).map(c => {
     const oran = cekKesintiOrani(c);
     return '<div class="satir" style="flex-wrap:wrap"><span>' + c.musteri + ' · ' + (c.vade - S.gun) + ' gün sonra</span><b>' + tl(c.tutar) + '</b>' +
-      '<button class="btn kucuk" style="flex:1 1 100%" data-act="cekkirdir" data-id="' + c.id + '">Kırdır: ' + tl(c.tutar * (1 - oran)) + ' (kesinti %' + (oran * 100) + ')</button></div>';
+      '<button class="btn kucuk" style="flex:1 1 100%" data-act="cekkirdir" data-id="' + c.id + '">Kırdır: ' + tl(c.tutar * (1 - oran)) + ' (kesinti %' + +(oran * 100).toFixed(1) + ')</button></div>';
   }).join('') || '<div class="alt">Bekleyen çek yok.</div>';
   const borclar = S.borclar.map(b => '<div class="satir"><span>' + b.ad + (b.tur === 'haci' ? ' · gün ' + b.vade + "'de" : ' · ' + b.kalanTaksit + ' taksit kaldı') + '</span><b>' + tl(b.tur === 'haci' ? b.tutar : b.taksit) + (b.tur === 'kredi' ? '/ay' : '') + '</b></div>').join('');
   const krediVar = S.borclar.some(b => b.tur === 'kredi');
@@ -630,7 +632,7 @@ function ofisSayfa() {
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
   return '<div class="sayfa"><h2>Ofis</h2>' +
     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
-    buyumeKartlari() + sorumluOzet() +
+    buyumeKartlari() + sorumluOzet() + ofisKartlari() +
     giderKarti() +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
@@ -1090,6 +1092,15 @@ const EYLEMLER = {
   temizle: d => { temizlikBaslat(d.kim === 'patron' ? 'patron' : +d.kim); UI.modal = null; },
   kovayukselt: d => kovaYukselt(+d.sev),
   hurdaci: () => hurdaciDegistir(),
+  ofiskur: () => ofisKur(),
+  ofisdepac: d => ofisDepAc(d.id),
+  ofisise: d => ofisIseAl(d.dep, +d.id),
+  oficikar: d => ofisCikar(d.id),
+  tedsec: d => tedarikciSec(d.id),
+  otostok: () => otoStokDegistir(),
+  otoayar: d => otoStokAyar(d.tur, d.alan, +d.d),
+  agac: d => agAc(d.id),
+  gitofispers: () => { UI.sekme = 'personel'; UI.personelSekme = 'ofis'; UI.secili = null; },
   zil: () => { UI.bfiltre = 'tumu'; UI.modal = { tip: 'bildirim' }; },
   bfiltre: d => { UI.bfiltre = d.f; },
   hepsioku: () => { S.bildirimler.forEach(b => { b.okundu = true; }); },

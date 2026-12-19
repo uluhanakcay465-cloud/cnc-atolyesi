@@ -625,13 +625,66 @@ const TESIS_BOLUMLERI = {
   montaj:   { ad: 'Montaj hattı',         hazir: false },
   seri:     { ad: 'Seri üretim hattı',    hazir: false }
 };
+// ---- Ofis bölümü ve departmanlar (büyüme kararından sonra) ----
+const OFIS_KURULUM_UCRET = 90000;      // ofis bölümünü kurma yatırımı
+const OFIS_KIRA_EK = 2500;             // ofis alanı: aylık ek kira
+const OFIS_XP_GUN = 8;                 // uzmanın günlük tecrübesi (SEVIYE_XP ile seviye atlar)
+const OFIS_ADAY_SEVIYE = [1, 1, 2, 2, 3];
+const OFIS_ADAY_YENILE_GUN = 10;
+const OFIS_KARAKTERLER = {
+  hirsli:   { ad: 'Hırslı',   etki: 1.12, maas: 1.12, aciklama: 'Etkisi %12 güçlü, maaşını da ona göre ister.' },
+  dengeli:  { ad: 'Dengeli',  etki: 1,    maas: 1,    aciklama: 'Standart etki, standart maaş.' },
+  mutevazi: { ad: 'Mütevazı', etki: 0.92, maas: 0.88, aciklama: 'Etkisi biraz zayıf ama maaşı %12 ucuz.' }
+};
 const OFIS_DEPARTMANLARI = {
+  satinalma: { ad: 'Satın alma', hazir: true, ucret: 35000, maasCarpan: 1.0,  rol: 'Satın alma uzmanı', ozet: 'Uç ve malzeme fiyatları %5-15 ucuzlar. Tedarikçi seçimi ve otomatik uç stoğu.' },
+  satis:     { ad: 'Satış',      hazir: true, ucret: 45000, maasCarpan: 1.3, rol: 'Satış uzmanı',      ozet: 'Daha çok ve büyük teklif, daha iyi pazarlık, yeni sektör müşteri ağları.' },
+  muhasebe:  { ad: 'Muhasebe',   hazir: true, ucret: 40000, maasCarpan: 1.1,  rol: 'Muhasebeci',        ozet: 'Aylık giderde tasarruf, ucuz kredi, ucuz çek bozdurma, nakit akış ve ay sonu raporu.' },
   tasarim:   { ad: 'Proje tasarım',  hazir: false },
   arge:      { ad: 'AR-GE',          hazir: false },
-  muhasebe:  { ad: 'Muhasebe',       hazir: false },
-  satinalma: { ad: 'Satın alma',     hazir: false },
-  satis:     { ad: 'Satış',          hazir: false },
   disticaret:{ ad: 'Dış ticaret',    hazir: false }
+};
+// Departman etkileri (indeks = uzman seviyesi 0-5; karakter etkisiyle çarpılır)
+const OFIS_ETKI = {
+  satinalma: { indirim: [0, 0.05, 0.07, 0.09, 0.12, 0.15], min: 0.05, max: 0.15 },
+  satis:     { teklifEk: [0, 1, 1, 1, 2, 2], adetEk: [0, 0.04, 0.06, 0.09, 0.12, 0.15], pazarlik: [0, 0.03, 0.05, 0.08, 0.10, 0.12], proje: [1, 1.15, 1.3, 1.5, 1.7, 2] },
+  muhasebe:  { tasarruf: [0, 0.03, 0.036, 0.042, 0.05, 0.06], min: 0.03, max: 0.06, faiz: [0, 0.05, 0.08, 0.12, 0.16, 0.20], cek: [0, 0.10, 0.15, 0.20, 0.25, 0.30] }
+};
+// Tedarikçiler: fiyat çarpanı, geç getirme ihtimali (iş programlanınca), bekleme saati, uç siparişi teslim günü
+const TEDARIKCILER = {
+  ucuz:      { ad: 'Ucuz ama geç',      fiyat: 0.92, gecikme: 0.35, saat: [6, 10], teslim: 3, aciklama: 'Fiyat %8 ucuz. Üçte biri geç gelir, işi saatlerce bekletir.' },
+  dengeli:   { ad: 'Dengeli',           fiyat: 1,    gecikme: 0.10, saat: [3, 6],  teslim: 2, aciklama: 'Normal fiyat, nadiren geç gelir.' },
+  guvenilir: { ad: 'Pahalı ama güvenilir', fiyat: 1.06, gecikme: 0,  saat: [0, 0],  teslim: 1, aciklama: 'Fiyat %6 yüksek. Hiç gecikmez, ertesi gün teslim.' }
+};
+const OTO_STOK_VARSAYILAN = { acik: false, ucuz: { alt: 2, adet: 5 }, pahali: { alt: 0, adet: 2 } };
+// Sektör müşteri ağları: Satış uzmanı seviyesi yetince açılır; açılınca tekliflerin bir kısmı bu sektörden gelir
+const SEKTOR_AG_PAYI = 0.18;           // açık ağ başına, teklifin o sektörden gelme payı (toplam en çok %60)
+const SATIS_KAR_ORANI = 0.25;          // satışın getirdiği ek ciroda tahmini net kâr payı (raporda)
+const SEKTOR_AGLARI = {
+  otomotiv: { ad: 'Otomotiv', ucret: 30000, gun: 10, minSeviye: 2, sertifika: false,
+    musteriler: ['Yan Sanayici Oto', 'Tier-2 Tedarik A.Ş.', 'Turgut Otomotiv'],
+    parcalar: [
+      { ad: 'Süspansiyon kolu', kategori: 'otomotiv', malzeme: 'celik',     cycle: 0.55, fiyat: 150, mat: 42, prog: 1.5, adet: [60, 160] },
+      { ad: 'Şanzıman kapağı',  kategori: 'otomotiv', malzeme: 'aluminyum', cycle: 0.45, fiyat: 128, mat: 36, prog: 1.5, adet: [60, 140] }
+    ] },
+  beyazesya: { ad: 'Beyaz eşya', ucret: 25000, gun: 8, minSeviye: 1, sertifika: false,
+    musteriler: ['Arçoba Beyaz Eşya', 'Vestal Yan Sanayi'],
+    parcalar: [
+      { ad: 'Kompresör bloğu', kategori: 'beyazesya', malzeme: 'dokum',     cycle: 0.4,  fiyat: 92,  mat: 26, prog: 1,   adet: [100, 260] },
+      { ad: 'Pompa gövdesi',   kategori: 'beyazesya', malzeme: 'aluminyum', cycle: 0.3,  fiyat: 78,  mat: 22, prog: 1,   adet: [100, 240] }
+    ] },
+  savunma: { ad: 'Savunma', ucret: 60000, gun: 15, minSeviye: 3, sertifika: true,
+    musteriler: ['Savunma Sanayi Alt Yüklenici', 'Aselsun Tedarik'],
+    parcalar: [
+      { ad: 'Güdüm kanatçığı',  kategori: 'savunma', malzeme: 'aluminyum', cycle: 1.0, fiyat: 340, mat: 90,  prog: 3, adet: [10, 36] },
+      { ad: 'Zırh bağlantı plakası', kategori: 'savunma', malzeme: 'paslanmaz', cycle: 1.4, fiyat: 470, mat: 130, prog: 3, adet: [6, 22] }
+    ] },
+  medikal: { ad: 'Medikal', ucret: 55000, gun: 15, minSeviye: 3, sertifika: true,
+    musteriler: ['Ortopedi Medikal', 'Cerrahi Aletler Ltd.'],
+    parcalar: [
+      { ad: 'Cerrahi tutucu',   kategori: 'medikal', malzeme: 'paslanmaz', cycle: 1.1, fiyat: 360, mat: 95,  prog: 3, adet: [8, 28] },
+      { ad: 'Ortopedi implant gövdesi', kategori: 'medikal', malzeme: 'paslanmaz', cycle: 1.5, fiyat: 520, mat: 150, prog: 3.5, adet: [5, 18] }
+    ] }
 };
 const SANAYI_TRAFO = [{ kw: 60, ucret: 0 }, { kw: 120, ucret: 30000 }, { kw: 220, ucret: 70000 }, { kw: 320, ucret: 110000 }, { kw: 440, ucret: 160000 }, { kw: 600, ucret: 230000 }];   // elektrik kapasitesi (kW) ve yükseltme ücreti
 const SANAYI_KOMPRESOR_UCRET = 18000, SANAYI_KOMPRESOR_ESIK = 4;   // kompresör odası: 4'ten fazla makine için hava hattı

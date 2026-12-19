@@ -10,12 +10,12 @@
 const makineDef = m => MAKINELER[m.tip];
 // Seçili şehir ve şehre bağlı değerler (eski kayıtlarda şehir yoksa Konya)
 const sehir = () => SEHIRLER[(S && S.sehir) || VARSAYILAN_SEHIR];
-const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50;
+const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50 + ofisKira();
 // Kira: dökümhane payı ayrı gösterilir (toplam kira() ile aynı)
 function kiraParcalari() {
-  const toplam = kira();
+  const ofis = ofisKira(), toplam = kira() - ofis;
   const cnc = S.dokum ? Math.round(AYAR.kira * sehir().kiraCarpan * (S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) / 50) * 50 : toplam;
-  return { cnc, dokum: toplam - cnc };
+  return { cnc, dokum: toplam - cnc, ofis };
 }
 const aktifLimit = () => (S && S.sanayi) ? SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0] : AYAR.maxAktifSiparis;
 const maxYer = () => (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].yer : AYAR.maxYer;
@@ -366,7 +366,7 @@ function kaliteCezasi(o) {
 
 function parcaBitti(m, o, p) {
   const ham = hamKullan(o); m.hamBu = ham;              // kendi dökümün varsa malzeme ucuz
-  paraEkle(-(ham && !o.paket ? o.mat * DOKUM_HAM_MAT_PAYI : o.mat));   // malzeme her denemede harcanır
+  paraEkle(-satinAlmaFiyat(ham && !o.paket ? o.mat * DOKUM_HAM_MAT_PAYI : o.mat));   // malzeme her denemede harcanır
   const hata = hataOrani(m, p);
   m.ucOmru -= 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (1 - SEVIYE_ASINMA_AZALMA * (p.seviye - 1)) * (o.asinma || 1) * (geceSaatiMi() ? GECE_ASINMA : 1);
   S.istat.parca++;
@@ -420,26 +420,29 @@ function parcaSec(kilitsiz) {
 
 function teklifUret(kilitsiz) {
   const sh = sehir();
-  const p = parcaSec(kilitsiz);
-  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? SANAYI_ADET_CARPAN[S.sanayi.kademe || 0] : 1));
+  const ag = ofisAgSec(kilitsiz);                          // açık sektör ağından gelen teklif
+  const p = ag ? ag.parca : parcaSec(kilitsiz);
+  const adetEk = ag ? 0 : satisAdetEk();                    // Satış uzmanı: sipariş büyüklüğü
+  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? SANAYI_ADET_CARPAN[S.sanayi.kademe || 0] : 1) * (1 + adetEk));
   const odeme = odemeSec();
   const acil = sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
   const fiyat = Math.round(adet * p.fiyat * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * ((sh.kategoriFiyat && sh.kategoriFiyat[p.kategori]) || 1) * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) / 10) * 10;
   const gunSayisi = acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2;
   return {
-    id: yeniId(), musteri: musteriSec((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler), parca: p.ad, malzeme: p.malzeme,
+    id: yeniId(), musteri: musteriSec(ag ? p.musteriler : ((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler)), parca: p.ad, malzeme: p.malzeme,
     kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0,
     adet, fiyat, vade: odeme.gun, sure: gunSayisi, acil,
     cycle: p.cycle, mat: p.mat, prog: p.prog,
-    geldi: S.gun, pazarlik: false
+    geldi: S.gun, pazarlik: false,
+    ag: ag ? ag.id : null, satisPay: ag ? fiyat : (adetEk ? Math.round(fiyat * adetEk / (1 + adetEk)) : 0)
   };
 }
 
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0);
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0) + satisTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());
   if (S.siparisler.teklif.length > AYAR.maxTeklif + ek) S.siparisler.teklif.length = AYAR.maxTeklif + ek;
@@ -477,7 +480,7 @@ function pazarlikYap(id) {
   let yanlis = false;
   if (S.patron.enerji < 20 && sansli(0.5)) { yuzde = rastgeleTam(30, 50); yanlis = true; } // yorgun, yanlış hesap
   enerjiHarca(3);
-  const ihtimal = sinirla(0.45 + S.itibar * 0.004 + sehir().pazarlik - (yuzde - 15) * 0.02, 0.05, 0.9);
+  const ihtimal = sinirla(0.45 + S.itibar * 0.004 + sehir().pazarlik + satisPazarlikEk() - (yuzde - 15) * 0.02, 0.05, 0.9);
   if (sansli(ihtimal)) {
     t.fiyat = Math.round(t.fiyat * (1 + yuzde / 100) / 10) * 10;
     toast(t.musteri + ' %' + yuzde + ' fazlasını kabul etti.', 'iyi');
@@ -503,6 +506,7 @@ function teslimEt(o, m) {
   } else {
     S.itibar = sinirla(S.itibar + (o.sonGun - S.gun >= 2 ? 4 : 3) + sehir().itibarBonus, 0, 100);
   }
+  ofisGelir(o.paket ? 'paket' : 'cnc', tutar, o);
   if (o.vade === 0) {
     paraEkle(tutar);
     bildir('Sipariş teslim edildi: ' + o.musteri + ', ' + o.parca + '. ' + tl(tutar) + ' kasaya girdi.', 'iyi', { grup: 'teslim', tutar });
@@ -574,6 +578,7 @@ function programBitti(g) {
     return;
   }
   o.programli = true;
+  malzemeGecikme(m, o);
   bildir(o.parca + ' programı hazır. ' + m.ad + ' işe başlıyor.', 'iyi');
 }
 
@@ -824,7 +829,7 @@ function yerSatinAl() {
 }
 
 function ucSatinAl(tur, adet) {
-  const u = UCLAR[tur], t = u.fiyat * adet;
+  const u = UCLAR[tur], t = Math.round(satinAlmaFiyat(u.fiyat * adet));
   if (S.para < t) { toast('Yetersiz bakiye.', 'uyari'); return; }
   paraEkle(-t); S.stok[tur] += adet;
   toast(adet + ' adet ' + u.ad.toLowerCase() + ' alındı.', 'iyi');
@@ -883,6 +888,7 @@ function yeniGun() {
   projeGunluk();
   buyumeGunluk();
   dokumGunluk();
+  ofisGunluk();
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {
@@ -942,12 +948,14 @@ function yeniGun() {
     const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
     const taksit = taksitToplami();
-    const gerekli = maas + mesai + kira() + taksit;
+    const gerekliBrut = maas + mesai + kira() + taksit;
+    const gerekli = gerekliBrut - (ofisUzman('muhasebe') ? muhasebeTasarruf(gerekliBrut) : 0);   // muhasebe: vergi/ceza kaybı azalır
     const yetmedi = S.para < gerekli;                    // kasa karşılayamadı mı?
     paraEkle(-gerekli);
     S.personel.forEach(p => { p.mesaiUcret = 0; });
     for (const b of S.borclar.filter(x => x.tur === 'kredi')) { b.kalanTaksit--; }
     S.borclar = S.borclar.filter(x => !(x.tur === 'kredi' && x.kalanTaksit <= 0));
+    ofisAyKapat();
     bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira()) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
     S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;
     if (S.maasOdenemedi >= ISLAS_ARDISIK_MAAS) { iflasEt(); kaydet(); return; }
@@ -1045,21 +1053,22 @@ function maasYetmiyor() {
 // Çeki vadesinden önce bozdurma: vadeye kalan güne göre %10-15 kesinti
 function cekKesintiOrani(c) {
   const kalan = Math.max(0, c.vade - S.gun);
-  return CEK_KESINTI.find(k => kalan <= k.gun).oran;
+  return Math.round(CEK_KESINTI.find(k => kalan <= k.gun).oran * cekKesintiCarpan() * 1000) / 1000;
 }
 function cekKirdir(id) {
   const c = S.cekler.find(x => x.id === id);
   if (!c) return;
   const oran = cekKesintiOrani(c);
   const net = Math.round(c.tutar * (1 - oran));
+  if (S.ofis) S.ofis.ay.cekTasarruf += Math.round(c.tutar * (CEK_KESINTI.find(k => Math.max(0, c.vade - S.gun) <= k.gun).oran - oran));
   S.cekler = S.cekler.filter(x => x.id !== id);
   paraEkle(net);
-  bildir('Çek bozdurdun: ' + c.musteri + ' ' + tl(c.tutar) + ' çekinden %' + (oran * 100) + ' kesintiyle ' + tl(net) + ' aldın.', 'bilgi');
+  bildir('Çek bozdurdun: ' + c.musteri + ' ' + tl(c.tutar) + ' çekinden %' + +(oran * 100).toFixed(1) + ' kesintiyle ' + tl(net) + ' aldın.', 'bilgi');
   kaydet();
 }
 
 // Banka kredisi
-const krediTaksit = k => Math.round(k.tutar * (1 + k.aylikFaiz * k.ay) / k.ay / 10) * 10;
+const krediTaksit = k => Math.round(k.tutar * (1 + k.aylikFaiz * krediFaizCarpan() * k.ay) / k.ay / 10) * 10;
 function krediAl(id) {
   const k = KREDILER.find(x => x.id === id);
   if (!k) return;

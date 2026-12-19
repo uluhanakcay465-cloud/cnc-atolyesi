@@ -322,6 +322,8 @@ body { background: #191715; }
 .defter-sayfa .alt { color: #5a4a38; } .defter-sayfa .alt.kotu { color: #a8321f; font-weight: 600; }
 .buyume-resim { margin: -12px -12px 8px; height: 132px; border-radius: 12px 12px 0 0; overflow: hidden; line-height: 0; }
 .buyume-svg { width: 100%; height: 100%; display: block; }
+.adim { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--yazi2); }
+.adim .btn.kucuk { min-width: 28px; padding: 2px 8px; }
 .usta-soz { font-style: italic; color: var(--yazi2); border-left: 3px solid var(--vurgu); padding: 2px 0 2px 10px; font-size: 13px; line-height: 1.45; }
 .duman { animation: dumanYuk 4s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes dumanYuk { 0% { transform: translateY(0) scale(.7); opacity: .8; } 100% { transform: translateY(-34px) scale(1.7); opacity: 0; } }

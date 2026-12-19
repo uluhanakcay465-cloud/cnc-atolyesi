@@ -412,6 +412,24 @@ const ART = (() => {
       '</svg>';
   }
 
+  // Ofis: masalar, bilgisayarlar, dosya dolapları
+  function ofisResim() {
+    const masa = (x, ekran) => '<g transform="translate(' + x + ' 0)" stroke="#14110f" stroke-width="1.3" stroke-linejoin="round">' +
+      '<rect x="0" y="92" width="62" height="6" rx="1.5" fill="#8a6a45"/><rect x="4" y="98" width="4" height="22" fill="#5c4630"/><rect x="54" y="98" width="4" height="22" fill="#5c4630"/>' +
+      '<rect x="18" y="70" width="28" height="19" rx="2" fill="#2b2f33"/><rect x="21" y="73" width="22" height="13" fill="' + ekran + '"/><rect x="29" y="89" width="6" height="3" fill="#3a3f44"/>' +
+      '<rect x="22" y="94" width="20" height="3" rx="1" fill="#cfc8c0"/></g>';
+    let dosya = '';
+    [0, 1, 2].forEach(i => { dosya += '<rect x="' + (222 + i * 24) + '" y="46" width="20" height="74" rx="2" fill="#6f7a84" stroke="#14110f" stroke-width="1.3"/>'; [0, 1, 2].forEach(j => { dosya += '<rect x="' + (225 + i * 24) + '" y="' + (50 + j * 23) + '" width="14" height="19" rx="1.5" fill="#8b97a1" stroke="#14110f" stroke-width="1"/><rect x="' + (229 + i * 24) + '" y="' + (57 + j * 23) + '" width="6" height="2.5" rx="1" fill="#14110f"/>'; }); });
+    return '<div class="buyume-resim"><svg class="buyume-svg" viewBox="0 0 300 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="of-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3350"/><stop offset="1" stop-color="#554a78"/></linearGradient></defs>' +
+      '<rect width="300" height="130" fill="url(#of-g)"/><rect y="118" width="300" height="12" fill="#2a2433"/>' +
+      '<rect x="14" y="14" width="64" height="36" rx="2" fill="#cfe3f2" stroke="#14110f" stroke-width="1.4"/><path d="M46 14v36M14 32h64" stroke="#14110f" stroke-width="1.2"/>' +
+      '<g transform="translate(110 16)" stroke="#14110f" stroke-width="1.2"><rect width="46" height="30" rx="2" fill="#f4efe4"/><path d="M6 8h34M6 14h26M6 20h30" stroke="#8a8f94" stroke-width="2"/><rect x="34" y="20" width="8" height="6" fill="#7BD88F"/></g>' +
+      '<circle cx="180" cy="26" r="11" fill="#f4efe4" stroke="#14110f" stroke-width="1.4"/><path d="M180 26V19M180 26l5 3" stroke="#14110f" stroke-width="1.5" stroke-linecap="round"/>' +
+      masa(12, '#7fb6d9') + masa(82, '#a58bd6') + masa(152, '#F5B83D') +
+      dosya + '</svg></div>';
+  }
+
   function sanayiDuvar(ay, gun, saat) {
     let kiris = '';
     for (let i = 0; i < 6; i++) kiris += '<rect x="' + (14 + i * 60) + '" y="6" width="34" height="14" rx="2" fill="#fff6d6" opacity=".9"/><path d="M' + (14 + i * 60) + ' 20l-14 38h62l-14-38z" fill="#fff6d6" opacity=".12"/>';
@@ -434,5 +452,5 @@ const ART = (() => {
     } catch (e) { /* yoksay */ }
   }
 
-  return { sanayiResim, dokumhaneResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, makine, kova, yerTalas, acilis, sehir, kuruluma };
+  return { sanayiResim, dokumhaneResim, ofisResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, makine, kova, yerTalas, acilis, sehir, kuruluma };
 })();

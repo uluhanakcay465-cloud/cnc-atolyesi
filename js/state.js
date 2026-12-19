@@ -90,6 +90,7 @@ function bosDurum() {
     buyume: { bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false },   // büyüme kararı
     sanayi: null,             // Yol 1: {tasinmaBitis, trafo, kompresor, vinc}
     dokum: null,              // Yol 2: dökümhane
+    ofis: null,               // Ofis bölümü: {kurulu, dep:{satinalma,satis,muhasebe}, ted, oto, bekleyen, ag, ay, rapor}
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
     ayarlar: { uyariEkranda: false }   // oyuncu ayarları
   };
