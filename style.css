@@ -352,3 +352,11 @@ body { background: #191715; }
 .lr-ad small { color: var(--yazi2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lr-yuzde { width: 52px; flex: none; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; font-size: 12px; }
 .lr-yuzde .cubuk { width: 100%; }
+
+/* Gizli test menüsü */
+#test { position: absolute; inset: 0; z-index: 70; background: #191715; overflow-y: auto; scrollbar-width: none; }
+#test.gizli { display: none; }
+#test::-webkit-scrollbar { display: none; }
+.test-izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.rozet-patron { position: relative; }
+.test-et { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); background: #E0703A; color: #191715; font: 700 8px var(--baslik); letter-spacing: .5px; padding: 1px 5px; border-radius: 6px; cursor: pointer; }

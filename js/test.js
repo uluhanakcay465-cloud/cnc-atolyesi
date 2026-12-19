@@ -1,0 +1,100 @@
+'use strict';
+/* =====================================================================
+   test.js — Gizli test menüsü (geliştirme için).
+   Açılış ekranında oyun adına 5 kez hızlı dokununca açılır. Kapatmak için
+   data.js'deki TEST_MENUSU_ACIK = false yap (bu dosya ve ui.js'deki test parçaları devre dışı kalır).
+   ===================================================================== */
+
+const TEST_SENARYOLAR = {
+  karar:  { ad: 'Büyüme kararından başla', aciklama: '176. gün, ₺150.000, itibar 60, 3 makine, 4 operatör, 1 stajyer, vardiya sorumlusu, düzenli müşteriler. Karar ekranı açılır.' },
+  sanayi: { ad: 'Sanayi sitesinden başla', aciklama: 'Taşınılmış, 8 makine yeri, 4 makine, ₺400.000.' },
+  dokum:  { ad: 'Dökümhaneden başla',      aciklama: 'Dökümhane kurulu, tüm ekipman ve ekip tam, ₺400.000.' }
+};
+
+const testAcik = () => typeof TEST_MENUSU_ACIK !== 'undefined' && TEST_MENUSU_ACIK;
+
+// Test makinesini yerine kur (hazır, bakımlı)
+function testMakine(tip, yer) {
+  const m = makineOlustur(tip, yer.id, false);
+  m.kurulumGunu = 0; m.sonBakim = S.gun - 5;
+  S.makineler.push(m); yer.makineId = m.id;
+  return m;
+}
+function testOperator(m, ad, seviye) {
+  const sh = sehir();
+  const p = personelOlustur(ad, 'Operatör', Math.round(SEVIYE_MAAS[seviye] * sh.maasCarpan / 100) * 100, seviye, sec(['dakik', 'usta', 'dakik']), 70);
+  S.personel.push(p);
+  if (m) m.operatorId = p.id;
+  return p;
+}
+
+function testSenaryoKur(no, sehirId) {
+  yeniOyunKur(sehirId);
+  S.test = true;
+  S.gun = 176; S.saat = AYAR.mesaiBas; S.hiz = 0;
+  const sh = sehir();
+  while (S.yerler.length < 4) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
+  const vm = S.makineler[0];
+  vm.sonBakim = S.gun - 3;
+  let yerNo = 1;
+  const f1 = testMakine('formosa850', S.yerler[yerNo++]);
+  const f2 = testMakine('formosa850', S.yerler[yerNo++]);
+  // 4 operatör (biri makinesiz yedek), seviye 2-3
+  S.personel[0].seviye = 3; S.personel[0].xp = SEVIYE_XP[3];
+  testOperator(f1, 'Selim', 2); testOperator(f2, 'Yusuf', 2); testOperator(null, 'Kemal', 1);
+  // düzenli müşteriler
+  const adlar = [].concat(...Object.values(sh.musteriler)).slice(0, 4);
+  adlar.forEach((ad, i) => { S.musteriler[ad] = { teslim: 4 + i * 2, memnun: 80 + i * 5, hassas: 1, kayip: false, kayipGun: 0 }; });
+  // 1 stajyer
+  if (!S.stajAdaylari.length) stajAdaylariYenile(true);
+  const lise = S.stajAdaylari.find(a => a.tur === 'lise') || S.stajAdaylari[0];
+  if (lise) stajAl(lise.id);
+  // vardiya sorumlusu
+  sorumluAdaylariYenile(true);
+  if (S.sorumluAdaylari.length) sorumluAl(S.sorumluAdaylari[0].id);
+  S.bildirimler = S.bildirimler || [];
+  S.itibar = 60; S.para = 150000;
+  teklifleriYenile(true);
+
+  if (no === 'karar') {
+    S.buyume.bekliyor = true;                          // karar ekranı hemen açılır
+  } else if (no === 'sanayi') {
+    S.para = 150000; sanayiTasin();
+    S.sanayi.tasinmaBitis = S.gun; S.sanayi.trafo = 1;
+    testMakine('formosa850', S.yerler[yerNo++]);       // 4 makine
+    testOperator(S.makineler[3], 'Murat', 2);
+    S.buyume.bekliyor = false; S.buyume.secim = 'sanayi'; S.buyume.yapilan = ['sanayi'];
+    S.para = 400000; S.itibar = 65;
+  } else if (no === 'dokum') {
+    S.para = 150000; dokumKur();
+    const D = S.dokum;
+    for (const id in DOKUM_EKIPMAN) D.ekipman[id] = 1;
+    D.guvenlik = 1;
+    const kadro = { usta: 1, dokumcu: 2, modelci: 1, macaci: 1 };
+    for (const rol in kadro) for (let i = 0; i < kadro[rol]; i++) {
+      const a = dokumAdayUret(rol);
+      D.ekip.push({ id: a.id, ad: a.ad, rol, maas: a.maas, xp: DOKUM_SEVIYE_XP[a.seviye], rapor: 0, sv: a.seviye });
+    }
+    S.buyume.bekliyor = false; S.buyume.secim = 'dokum'; S.buyume.yapilan = ['dokum'];
+    S.para = 400000; S.itibar = 65;
+  }
+  adaylariYenile();
+  S.hiz = 1;
+  bildir('TEST: "' + TEST_SENARYOLAR[no].ad + '" senaryosu hazır.', 'bilgi', false);
+  kaydet();
+}
+
+// Hileler (sadece test kaydında)
+function testHile(tur) {
+  if (!S.test) return;
+  if (tur === 'para') { paraEkle(100000); toast('+₺100.000', 'iyi'); }
+  else if (tur === 'itibar') { S.itibar = sinirla(S.itibar + 10, 0, 100); toast('+10 itibar', 'iyi'); }
+  else if (tur === 'gun1' || tur === 'gun7') {
+    const n = tur === 'gun7' ? 7 : 1, hedef = S.gun + n, hiz = S.hiz;
+    S.hiz = 0;
+    for (let guard = 0; S.gun < hedef && guard < 400 && !S.iflas; guard++) saatIlerlet();
+    S.hiz = hiz;
+    toast(n + ' gün ilerlendi: gün ' + S.gun, 'bilgi');
+  }
+  kaydet();
+}

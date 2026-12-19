@@ -80,7 +80,7 @@ function ustCiz() {
   const kalan = maasaKalan();
   return '' +
     '<div class="ust-satir">' +
-      '<div class="rozet-patron">UA</div>' +
+      '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
       '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say">' + okunmamis() + '</span>' : '') + '</button>' +
@@ -773,6 +773,31 @@ function sehirCiz() {
     '</div>');
 }
 
+// Gizli test menüsü: senaryo seç > şehir seç > (kayıt varsa) onay > başla. Oyun içinde: hile düğmeleri.
+function testCiz() {
+  const el = $('test');
+  const t = testAcik() ? UI.testMenu : null;
+  if (!t) { el.className = 'gizli'; son.test = ''; el.innerHTML = ''; return; }
+  el.className = '';
+  let ic;
+  if (t.adim === 'hile') {
+    ic = '<h1>Test menüsü</h1><p>Hileler (sadece test kaydında).</p><div class="test-izgara">' +
+      [['para', '+₺100.000'], ['itibar', '+10 itibar'], ['gun1', '1 gün ileri'], ['gun7', '7 gün ileri']].map(([k, a]) => '<button class="btn birincil" data-act="testhilevur" data-h="' + k + '">' + a + '</button>').join('') +
+      '</div><div class="butonlar"><button class="btn" data-act="testkapat">Kapat</button></div>';
+  } else if (t.adim === 'onay') {
+    ic = '<h1>Mevcut kayıt silinecek</h1><p>"' + TEST_SENARYOLAR[t.senaryo].ad + '" için kayıtlı oyunun silinir. Emin misin?</p><div class="butonlar"><button class="btn" data-act="testgeri">Vazgeç</button><button class="btn tehlike" data-act="testbasla">Evet, sil ve başla</button></div>';
+  } else if (t.adim === 'sehir') {
+    ic = '<h1>' + TEST_SENARYOLAR[t.senaryo].ad + '</h1><p>Şehir seç:</p><div class="test-izgara">' +
+      Object.entries(SEHIRLER).filter(([, c]) => c.secilebilir).map(([id, c]) => '<button class="btn birincil" data-act="testsehir" data-id="' + id + '">' + c.ad + '</button>').join('') +
+      '</div><div class="butonlar"><button class="btn" data-act="testgeri">Geri</button></div>';
+  } else {
+    ic = '<h1>Test menüsü</h1><p>Seçilen senaryo yeni bir oyun başlatır.</p>' +
+      Object.entries(TEST_SENARYOLAR).map(([id, s]) => '<div class="kart"><h3>' + s.ad + '</h3><div class="alt">' + s.aciklama + '</div><div class="butonlar"><button class="btn birincil" data-act="testsenaryo" data-id="' + id + '">Seç</button></div></div>').join('') +
+      '<div class="butonlar"><button class="btn" data-act="testkapat">Kapat</button></div>';
+  }
+  htmlYaz(el, '<div class="sehir-ic">' + ic + '</div>');
+}
+
 function acilisCiz() {
   const el = $('acilis');
   if (!UI.acilis) { el.className = 'gizli'; son.acilis = ''; el.innerHTML = ''; return; }
@@ -781,7 +806,7 @@ function acilisCiz() {
   const dugmeler = UI.acilisOnay
     ? '<p class="acilis-not">Kayıtlı oyunun silinecek. Emin misin?</p><button class="btn" data-act="acilisvazgec">Vazgeç</button><button class="btn tehlike" data-act="acilisonay">Evet, yeni oyun</button>'
     : (kayit ? '<button class="btn birincil" data-act="acilisdevam">Devam et</button><button class="btn" data-act="acilisyeni">Yeni oyun</button>' : '<button class="btn birincil" data-act="acilisyeni">Yeni oyun</button>');
-  htmlYaz(el, '<div class="acilis-ic"><div class="acilis-resim">' + ART.acilis() + '<div class="acilis-baslik"><h1>CNC Atölyesi</h1><span>Babadan kalma atölye</span></div></div>' +
+  htmlYaz(el, '<div class="acilis-ic"><div class="acilis-resim">' + ART.acilis() + '<div class="acilis-baslik"><h1' + (testAcik() ? ' data-act="testdokun"' : '') + '>CNC Atölyesi</h1><span>Babadan kalma atölye</span></div></div>' +
     '<div class="acilis-alt"><p>' + (kayit ? 'Atölyeye geri hoş geldin patron.' : 'Babandan kalan eski tezgâhla işe başla.') + '</p><div class="acilis-dugme">' + dugmeler + '</div></div></div>');
 }
 
@@ -804,6 +829,7 @@ function arayuzCiz() {
   iflasCiz();
   sehirCiz();
   buyumeCiz();
+  testCiz();
   acilisCiz();
 }
 
@@ -876,6 +902,29 @@ const EYLEMLER = {
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
   altyapi: d => altyapiAl(d.t),
   kurs: d => kursaGonder(+d.id || d.id),
+  testdokun: () => {
+    const t = Date.now();
+    UI.testDokunma = (UI.testDokunma || []).filter(x => t - x < 2500); UI.testDokunma.push(t);
+    if (UI.testDokunma.length >= 5) { UI.testDokunma = []; UI.testMenu = { adim: 'ana' }; }
+  },
+  testhile: () => { UI.testMenu = { adim: 'hile' }; },
+  testhilevur: d => testHile(d.h),
+  testkapat: () => { UI.testMenu = null; },
+  testsenaryo: d => { UI.testMenu = { adim: 'sehir', senaryo: d.id }; },
+  testgeri: () => { UI.testMenu = UI.testMenu && UI.testMenu.adim === 'onay' ? { adim: 'sehir', senaryo: UI.testMenu.senaryo } : { adim: 'ana' }; },
+  testsehir: d => {
+    UI.testMenu.sehir = d.id;
+    if (UI.acilisKayit) UI.testMenu.adim = 'onay'; else EYLEMLER.testbasla();
+  },
+  testbasla: () => {
+    const t = UI.testMenu;
+    if (!t || !t.sehir) return;
+    zamanDurdur(); kayitSil();
+    testSenaryoKur(t.senaryo, t.sehir);
+    UI.testMenu = null; UI.acilis = false; UI.acilisOnay = false; UI.acilisKayit = false; UI.sehirSecimi = false;
+    UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; UI.buyume = false; UI.buyumeOnay = null;
+    hizAyarla(1);
+  },
   gorunum: d => { UI.atolyeGorunum = d.g; },
   genislet: () => sanayiGenislet(),
   bolumkur: d => bolumKur(d.b),
