@@ -274,12 +274,20 @@ function magazaSayfa() {
     '<div class="alt-baslik">Makineler</div>' + makineKartlari +
     '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + AYAR.maxYer + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.yerler.length >= AYAR.maxYer ? 'pasif' : '') + '" data-act="yeral">Yer aç</button></div></div>' +
-    '<div class="alt-baslik">Freze uçları</div>' + uclar + '</div>';
+    '<div class="alt-baslik">Freze uçları</div>' + uclar +
+    '<div class="kart"><h3>Bedava uç</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('uc') + '/' + REKLAM_LIMIT.uc + '</b></div>' +
+    '<div class="butonlar"><button class="btn ' + (reklamKalan('uc') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="uc">Reklam izle: 1 bedava uç</button></div></div></div>';
 }
 
 function ofisSayfa() {
-  const cekler = S.cekler.slice().sort((a, b) => a.vade - b.vade).map(c =>
-    '<div class="satir"><span>' + c.musteri + ' · ' + (c.vade - S.gun) + ' gün sonra</span><b>' + tl(c.tutar) + '</b></div>').join('') || '<div class="alt">Bekleyen çek yok.</div>';
+  const cekler = S.cekler.slice().sort((a, b) => a.vade - b.vade).map(c => {
+    const oran = cekKesintiOrani(c);
+    return '<div class="satir" style="flex-wrap:wrap"><span>' + c.musteri + ' · ' + (c.vade - S.gun) + ' gün sonra</span><b>' + tl(c.tutar) + '</b>' +
+      '<button class="btn kucuk" style="flex:1 1 100%" data-act="cekkirdir" data-id="' + c.id + '">Kırdır: ' + tl(c.tutar * (1 - oran)) + ' (kesinti %' + (oran * 100) + ')</button></div>';
+  }).join('') || '<div class="alt">Bekleyen çek yok.</div>';
+  const borclar = S.borclar.map(b => '<div class="satir"><span>' + b.ad + (b.tur === 'haci' ? ' · gün ' + b.vade + "'de" : ' · ' + b.kalanTaksit + ' taksit kaldı') + '</span><b>' + tl(b.tur === 'haci' ? b.tutar : b.taksit) + (b.tur === 'kredi' ? '/ay' : '') + '</b></div>').join('');
+  const krediVar = S.borclar.some(b => b.tur === 'kredi');
+  const krediler = KREDILER.map(k => '<button class="secenek ' + (krediVar ? 'pasif' : '') + '" data-act="kredial" data-id="' + k.id + '"><div><b>' + tl(k.tutar) + ' kredi</b><small>' + k.ay + ' ay · aylık ' + tl(krediTaksit(k)) + ' · toplam ' + tl(krediTaksit(k) * k.ay) + '</small></div><b>Al</b></button>').join('');
   const toplamCek = S.cekler.reduce((t, c) => t + c.tutar, 0);
   const maas = S.personel.reduce((t, p) => t + p.maas, 0);
   return '<div class="sayfa"><h2>Ofis</h2>' +
@@ -287,7 +295,12 @@ function ofisSayfa() {
     '<div class="kart"><h3>Aylık giderler</h3><div class="satir"><span>Maaşlar</span><b>' + tl(maas) + '</b></div><div class="satir"><span>Kira</span><b>' + tl(AYAR.kira) + '</b></div>' +
     '<div class="satir"><span>Biriken mesai ücreti</span><b>' + tl(S.personel.reduce((t, p) => t + biriken(p), 0)) + '</b></div>' +
     '<div class="satir"><span>Sonraki ödeme</span><b>' + maasaKalan() + ' gün sonra</b></div></div>' +
+    (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
+    '<div class="kart"><h3>Banka kredisi</h3><div class="alt">Faizli, aylık taksitle maaş gününde ödenir. Aynı anda tek kredi.</div>' + krediler + '</div>' +
+    '<div class="kart"><h3>Reklam ödülü</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('para') + '/' + REKLAM_LIMIT.para + '</b></div>' +
+    '<div class="butonlar"><button class="btn ' + (reklamKalan('para') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="para">Reklam izle: ' + tl(reklamPara('para')) + ' kazan</button></div>' +
+    '<div class="alt">İsteğe bağlı. Reklam izlemeden de oyun oynanır.</div></div>' +
     '<div class="kart ' + (S.mesai.acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Akşam mesaisi</h3><span class="et ' + (S.mesai.acik ? 'sari' : '') + '">' + (S.mesai.acik ? 'AÇIK · ' + saatYaz(MESAI_BITIS) + '\'ye kadar' : 'Kapalı') + '</span></div>' +
     '<div class="alt">18:00-' + saatYaz(MESAI_BITIS) + ' arası makineler çalışır. Mesai ücreti saatlik maaşın ' + MESAI_UCRET_CARPANI + ' katı, ay sonu maaşa eklenir. Mesaide hata ihtimali biraz artar. ' + MORAL_ASIRI_MESAI_GUN + ' günden fazla üst üste mesai moral bozar, geç kalma ve hastalık artar; ' + MORAL_TOPARLANMA_GUN + ' gün mesaisiz geçince moral toparlanır.</div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? 'tehlike' : 'birincil') + '" data-act="mesai">' + ik('ay') + (S.mesai.acik ? 'Mesaiyi kapat' : 'Mesaiyi aç') + '</button></div>' +
@@ -336,6 +349,25 @@ function modalIcerik() {
     else ic = (bekleyen.length ? bekleyen.map(o => '<button class="secenek" data-act="progsec" data-id="' + o.id + '"><div><b>' + o.parca + ' × ' + o.adet + '</b><small>' + o.musteri + ' · ' + (o.sonGun - S.gun) + ' gün kaldı · yazma ' + progYaz(o.prog) + '</small></div><b>' + programEnerji(o) + ' enerji</b></button>').join('')
       : '<div class="bos-mesaj">Programı bekleyen sipariş yok. Önce Siparişler\'den bir iş kabul et.</div>') +
       '<div class="alt">Program yazmak zaman ve patron enerjisi harcar. Enerji %20\'nin altındayken hata çıkabilir.</div>';
+  } else if (md.tip === 'haci') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Hacı Usta uğradı';
+    ic = '<div class="defter-ip"><b>Babanın eski dostu</b>"Oğlum, kasanın durumunu duydum. Baban bana hep yardım etti, hakkını ödemek bana düşer." Hacı Usta <b style="display:inline;text-transform:none">' + tl(HACI_TUTAR) + '</b> faizsiz borç bıraktı. Gün ' + (o.vade || S.gun + HACI_GUN) + "'de geri ödeyeceksin. Bu yardım bir daha gelmez.</div>" +
+      '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Sağ ol Hacı Usta</button></div>';
+  } else if (md.tip === 'eksi') {
+    baslik = 'Kasa eksiye düştü';
+    ic = '<div class="alt">Kasada ' + tl(S.para) + ' var. Maaş gününde ödeyemezsen işler sarpa sarar.</div>' +
+      '<div class="hak">Günlük hak: <b>' + reklamKalan('acil') + '/' + REKLAM_LIMIT.acil + '</b></div>' +
+      '<button class="btn ' + (reklamKalan('acil') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="acil">Reklam izle: acil ' + tl(reklamPara('acil')) + '</button>' +
+      '<button class="btn" data-act="gitofis">Ofis: çek kırdır / kredi al</button>' +
+      '<button class="btn" data-act="modalkapat">Kapat</button>';
+  } else if (md.tip === 'teslim') {
+    const o = S.olaylar[0] || { tutar: 0 };
+    baslik = 'Sipariş teslim edildi';
+    ic = '<div class="alt">' + (o.musteri || '') + ' siparişinin ' + tl(o.tutar) + ' ödemesi kasaya girdi. Reklam izlersen ödeme 2 katına çıkar.</div>' +
+      '<div class="hak">Günlük hak: <b>' + reklamKalan('cift') + '/' + REKLAM_LIMIT.cift + '</b></div>' +
+      '<button class="btn ' + (reklamKalan('cift') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="cift" data-tutar="' + o.tutar + '">Reklam izle: +' + tl(o.tutar) + ' ekstra</button>' +
+      '<button class="btn" data-act="modalkapat">Hayır, teşekkürler</button>';
   } else if (md.tip === 'yenioyun') {
     baslik = 'Yeni oyun';
     ic = '<div class="alt">Kayıtlı oyun silinir ve baştan başlarsın. Emin misin?</div>' +
@@ -355,7 +387,25 @@ function modalCiz() {
 // ---------------------------------------------------------------------
 // Ana çizim
 // ---------------------------------------------------------------------
+function iflasCiz() {
+  const el = $('iflas'), f = S.iflas;
+  if (!f) { el.className = 'gizli'; son.iflas = ''; el.innerHTML = ''; return; }
+  el.className = '';
+  htmlYaz(el, '<div class="iflas-ic"><h1>Atölye kapandı</h1>' +
+    '<p>Üst üste ' + ISLAS_ARDISIK_MAAS + ' maaş gününde ödeme yapılamadı. Kapıya kilit vuruldu. Baban görseydi üzülürdü, ama bu sanayide herkesin başına gelir.</p>' +
+    '<div class="kart"><div class="satir"><span>Dayandığın gün</span><b>' + f.gun + '</b></div>' +
+    '<div class="satir"><span>Teslim edilen sipariş</span><b>' + f.teslim + '</b></div>' +
+    '<div class="satir"><span>İşlenen parça</span><b>' + f.parca + '</b></div>' +
+    '<div class="satir"><span>Hurda</span><b>' + f.hurda + '</b></div>' +
+    '<div class="satir"><span>Geç teslim</span><b>' + f.gecikme + '</b></div>' +
+    '<div class="satir"><span>İtibar</span><b>' + (f.itibar / 20).toFixed(1) + ' yıldız</b></div>' +
+    '<div class="satir"><span>En yüksek kasa</span><b>' + tl(f.enYuksek) + '</b></div>' +
+    '<div class="satir"><span>Makine / personel</span><b>' + f.makine + ' / ' + f.personel + '</b></div></div>' +
+    '<button class="btn birincil" data-act="yenidenbasla">Yeniden başla</button></div>');
+}
+
 function arayuzCiz() {
+  if (!UI.modal && S.olaylar.length && !S.iflas) UI.modal = { tip: S.olaylar[0].tip, olay: true };
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
   const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa }[UI.sekme];
@@ -369,11 +419,31 @@ function arayuzCiz() {
     return '<button data-act="sekme" data-s="' + s.id + '" class="' + (UI.sekme === s.id ? 'secili' : '') + '">' + rozet + ik(s.ikon) + s.ad + '</button>';
   }).join(''));
   modalCiz();
+  iflasCiz();
 }
 
 // ---------------------------------------------------------------------
 // Dokunma olayları
 // ---------------------------------------------------------------------
+// Modalı kapat; olay penceresiyse kuyruktan düş
+function modalKapat() {
+  if (UI.modal && UI.modal.olay) S.olaylar.shift();
+  UI.modal = null;
+}
+
+// Ödüllü reklam: oyunu duraklat, reklamı göster, ödülü ver, hızı geri yükle
+function reklamIzle(tip, ekstra) {
+  if (reklamKalan(tip) <= 0) { toast('Bugünkü reklam hakkın bitti.', 'uyari'); return; }
+  const eskiHiz = S.hiz;
+  const olay = UI.modal && UI.modal.olay;
+  modalKapat();
+  hizAyarla(0);
+  showRewardedAd(
+    () => reklamOdulVer(tip, ekstra),
+    () => { if (!S.iflas && eskiHiz) hizAyarla(eskiHiz); else arayuzCiz(); }
+  );
+}
+
 const EYLEMLER = {
   hiz: d => hizAyarla(+d.h),
   sekme: d => { UI.sekme = d.s; if (d.s !== 'atolye') UI.secili = null; $('ekran').scrollTop = 0; },
@@ -412,7 +482,12 @@ const EYLEMLER = {
   patronmesai: () => patronMesaiDegistir(),
   yenioyun: () => { UI.modal = { tip: 'yenioyun' }; },
   yenioyunonay: () => { kayitSil(); yeniOyunKur(); UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); toast('Yeni oyun başladı.', 'iyi'); },
-  modalkapat: () => { UI.modal = null; },
+  modalkapat: () => { modalKapat(); },
+  cekkirdir: d => cekKirdir(+d.id),
+  kredial: d => krediAl(d.id),
+  gitofis: () => { modalKapat(); UI.sekme = 'ofis'; UI.secili = null; },
+  yenidenbasla: () => { kayitSil(); yeniOyunKur(); UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); },
+  reklam: d => reklamIzle(d.tip, +d.tutar || 0),
   modalic: () => {}
 };
 
@@ -435,7 +510,7 @@ function dokunmaKur() {
   });
   // Modal boşluğuna dokununca kapat
   $('modal').addEventListener('pointerup', e => {
-    if (e.target === $('modal') && UI.modal) { UI.modal = null; arayuzCiz(); }
+    if (e.target === $('modal') && UI.modal) { modalKapat(); arayuzCiz(); }
   });
 }
 

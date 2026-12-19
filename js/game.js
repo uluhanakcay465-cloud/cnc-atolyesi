@@ -160,10 +160,12 @@ function zamanAdimi() {
 
 // Oyunda 1 saat ilerler
 function saatIlerlet() {
+  if (S.iflas) return;                                  // atölye kapandı
   if (S.saat >= mesaiBitisSaati()) { yeniGun(); return; }   // geceyi atla
   mesaiSaati();
   S.saat++;
   if (S.saat === mesaiBitisSaati()) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);
+  eksiKontrol();
   kaydet();
 }
 
@@ -246,11 +248,18 @@ function parcaBitti(m, o, p) {
 // ---------------------------------------------------------------------
 // Siparişler
 // ---------------------------------------------------------------------
+// Ödeme şekli seçimi: ilk 30 gün çoğu peşin, sonra çekli işler yavaşça artar
+function odemeSec() {
+  const k = sinirla((S.gun - ERKEN_ODEME_GUN) / ODEME_GECIS_GUN, 0, 1);   // 0 = erken, 1 = normal
+  const agirliklar = ODEMELER.map((o, i) => ({ o, agirlik: ODEME_AGIRLIK_ERKEN[i] * (1 - k) + o.agirlik * k }));
+  return agirlikliSec(agirliklar).o;
+}
+
 function teklifUret() {
   const uygun = PARCALAR.filter(p => p.minItibar <= S.itibar + 10);
   const p = sec(uygun);
   const adet = rastgeleTam(p.adet[0], p.adet[1]);
-  const odeme = agirlikliSec(ODEMELER);
+  const odeme = odemeSec();
   const acil = sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
   const fiyat = Math.round(adet * p.fiyat * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) / 10) * 10;
@@ -323,6 +332,10 @@ function teslimEt(o, m) {
   } else {
     S.cekler.push({ id: yeniId(), tutar, vade: S.gun + o.vade, musteri: o.musteri });
     bildir('Sipariş teslim edildi: ' + o.musteri + '. ' + tl(tutar) + ' çek aldın (' + o.vade + ' gün).', 'iyi');
+  }
+  if (o.vade === 0 && tutar > 0) {                      // peşin işte: reklamla ödeme 2 katı teklifi
+    const bekleyen = S.olaylar.filter(x => x.tip === 'teslim').length;
+    if (reklamKalan('cift') > bekleyen) S.olaylar.push({ tip: 'teslim', tutar, musteri: o.musteri });
   }
   S.istat.teslim++;
   S.siparisler.aktif = S.siparisler.aktif.filter(x => x.id !== o.id);
@@ -552,15 +565,36 @@ function yeniGun() {
   }
   S.cekler = S.cekler.filter(c => c.vade > S.gun);
 
-  // Maaş ve kira (her ayın 1'i)
+  // Hacı Usta'nın borcu vadesi gelince geri ödenir
+  for (const b of S.borclar.filter(x => x.tur === 'haci' && S.gun >= x.vade)) {
+    paraEkle(-b.tutar);
+    bildir("Hacı Usta'nın borcu ödendi: " + tl(b.tutar) + '. Hakkını helal et dedi.', 'bilgi');
+    S.borclar = S.borclar.filter(x => x.id !== b.id);
+  }
+
+  // Maaş, kira ve kredi taksiti (her ayın 1'i)
   if ((S.gun - 1) % AYAR.odemeDongusu === 0 && S.gun > 1) {
     const maas = S.personel.reduce((t, p) => t + p.maas, 0);
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
-    paraEkle(-(maas + mesai + AYAR.kira));
+    const taksit = taksitToplami();
+    const gerekli = maas + mesai + AYAR.kira + taksit;
+    const yetmedi = S.para < gerekli;                    // kasa karşılayamadı mı?
+    paraEkle(-gerekli);
     S.personel.forEach(p => { p.mesaiUcret = 0; });
-    bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(AYAR.kira) + ' ödendi.', 'bilgi');
+    for (const b of S.borclar.filter(x => x.tur === 'kredi')) { b.kalanTaksit--; }
+    S.borclar = S.borclar.filter(x => !(x.tur === 'kredi' && x.kalanTaksit <= 0));
+    bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(AYAR.kira) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
+    S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;
+    if (S.maasOdenemedi >= ISLAS_ARDISIK_MAAS) { iflasEt(); kaydet(); return; }
+    if (yetmedi) bildir('Maaşı kasadan karşılayamadın! Bir sonraki maaş gününde de yetmezse atölye kapanır.', 'kotu');
   }
-  if (S.para < 0) bildir('Dikkat! Kasa eksiye düştü: ' + tl(S.para), 'kotu');
+  if (S.para < 0) bildir('Dikkat! Kasa eksiye düştü: ' + tl(S.para), 'kotu', false);
+
+  // Erken uyarı: maaşa 5 gün kala kasa yetmiyorsa babanın defteri uyarır
+  if (maasaKalan() === MAAS_UYARI_GUN && maasYetmiyor()) {
+    delete S.defter.gorulen.maasuyari;
+    bildir("Babanın defteri: Maaşa para yetmeyecek, peşin iş al ya da çek kırdır.", 'kotu');
+  }
 
   // Teslimatlar ve devreye alma
   for (const y of S.yerler) {
@@ -586,6 +620,7 @@ function yeniGun() {
     S.defter.notSayisi = acik;
     bildir("Babanın defterine yeni bir not düştü. CAM masasına bak.", 'bilgi', false);
   }
+  eksiKontrol();
   kaydet();
 }
 
@@ -615,5 +650,94 @@ function patronMesaiDegistir() {
   if (!S.mesai.acik) { toast('Önce akşam mesaisini aç.', 'uyari'); return; }
   S.mesai.patron = !S.mesai.patron;
   toast(S.mesai.patron ? 'Patron da atölyede kalacak. Enerjin hızlı düşer.' : 'Patron akşam eve gidecek.', 'bilgi');
+  kaydet();
+}
+
+// ---------------------------------------------------------------------
+// Para sıkışıklığı: çek kırdırma, kredi, Hacı Usta, iflas
+// ---------------------------------------------------------------------
+const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + b.taksit, 0);
+const odenecekToplam = () => S.personel.reduce((t, p) => t + p.maas + biriken(p), 0) + AYAR.kira + taksitToplami();
+
+// Maaş gününe kadar vadesi gelecek çekler dahil, kasa maaşı karşılamıyor mu?
+function maasYetmiyor() {
+  const odemeGunu = S.gun + maasaKalan();
+  const gelecek = S.cekler.filter(c => c.vade <= odemeGunu).reduce((t, c) => t + c.tutar, 0);
+  return S.para + gelecek < odenecekToplam();
+}
+
+// Çeki vadesinden önce bozdurma: vadeye kalan güne göre %10-15 kesinti
+function cekKesintiOrani(c) {
+  const kalan = Math.max(0, c.vade - S.gun);
+  return CEK_KESINTI.find(k => kalan <= k.gun).oran;
+}
+function cekKirdir(id) {
+  const c = S.cekler.find(x => x.id === id);
+  if (!c) return;
+  const oran = cekKesintiOrani(c);
+  const net = Math.round(c.tutar * (1 - oran));
+  S.cekler = S.cekler.filter(x => x.id !== id);
+  paraEkle(net);
+  bildir('Çek bozdurdun: ' + c.musteri + ' ' + tl(c.tutar) + ' çekinden %' + (oran * 100) + ' kesintiyle ' + tl(net) + ' aldın.', 'bilgi');
+  kaydet();
+}
+
+// Banka kredisi
+const krediTaksit = k => Math.round(k.tutar * (1 + k.aylikFaiz * k.ay) / k.ay / 10) * 10;
+function krediAl(id) {
+  const k = KREDILER.find(x => x.id === id);
+  if (!k) return;
+  if (S.borclar.some(b => b.tur === 'kredi')) { toast('Önce mevcut krediyi bitir. Aynı anda tek kredi.', 'uyari'); return; }
+  S.para += k.tutar;                                     // gelir sayılmaz
+  S.borclar.push({ id: yeniId(), tur: 'kredi', ad: 'Banka kredisi', tutar: k.tutar, taksit: krediTaksit(k), kalanTaksit: k.ay });
+  bildir('Banka kredisi alındı: ' + tl(k.tutar) + '. ' + k.ay + ' ay boyunca aylık ' + tl(krediTaksit(k)) + ' taksit.', 'iyi');
+  kaydet();
+}
+
+// Kasa eksiye düşünce: ilk kez Hacı Usta, sonra günde bir uyarı penceresi
+function eksiKontrol() {
+  if (S.para >= 0 || S.iflas) return;
+  if (!S.haci.verildi) {
+    S.haci.verildi = true;                               // oyun boyunca sadece bir kez
+    S.para += HACI_TUTAR;
+    S.borclar.push({ id: yeniId(), tur: 'haci', ad: 'Hacı Usta (faizsiz)', tutar: HACI_TUTAR, vade: S.gun + HACI_GUN });
+    S.olaylar.push({ tip: 'haci', vade: S.gun + HACI_GUN });
+    bildir("Babanın eski dostu Hacı Usta uğradı: " + tl(HACI_TUTAR) + ' faizsiz borç verdi. ' + HACI_GUN + ' gün sonra geri ödeyeceksin.', 'iyi', false);
+  } else if (S.eksiUyariGunu !== S.gun) {
+    S.eksiUyariGunu = S.gun;
+    S.olaylar.push({ tip: 'eksi' });
+  }
+}
+
+function iflasEt() {
+  S.iflas = { gun: S.gun, teslim: S.istat.teslim, parca: S.istat.parca, hurda: S.istat.hurda, gecikme: S.istat.gecikme, itibar: S.itibar, enYuksek: Math.round(S.istat.maxPara || 0), makine: S.makineler.length, personel: S.personel.length };
+  S.hiz = 0;
+  clearTimeout(zamanlayici);
+  S.olaylar = [];
+  bildir('Atölye kapandı. Üst üste ' + ISLAS_ARDISIK_MAAS + ' maaş günü ödeme yapılamadı.', 'kotu', false);
+}
+
+// ---------------------------------------------------------------------
+// Ödüllü reklam: haklar, ödüller (reklamın kendisi js/ads.js içinde)
+// ---------------------------------------------------------------------
+function bugunTarih() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function reklamKontrol() {                               // gerçek takvim günü değişince haklar sıfırlanır
+  if (!S.reklam || S.reklam.tarih !== bugunTarih()) S.reklam = { tarih: bugunTarih(), sayac: {} };
+}
+function reklamKalan(tip) { reklamKontrol(); return Math.max(0, REKLAM_LIMIT[tip] - (S.reklam.sayac[tip] || 0)); }
+// Atölye büyüdükçe (makine, personel) ödüller artar
+const reklamOlcek = () => 1 + 0.5 * (S.makineler.length - 1) + 0.25 * (S.personel.length - 1);
+const reklamPara = tip => Math.round((tip === 'acil' ? REKLAM_ACIL_PARA : REKLAM_PARA) * reklamOlcek() / 100) * 100;
+
+// Reklam izlendi: hakkı düş, ödülü ver
+function reklamOdulVer(tip, ekstra) {
+  if (reklamKalan(tip) <= 0) return;
+  S.reklam.sayac[tip] = (S.reklam.sayac[tip] || 0) + 1;
+  if (tip === 'uc') { S.stok.ucuz++; bildir('Reklam ödülü: 1 bedava ucuz freze ucu.', 'iyi'); }
+  else if (tip === 'cift') { paraEkle(ekstra); bildir('Reklam ödülü: ödeme 2 katına çıktı, ekstra ' + tl(ekstra) + '.', 'iyi'); }
+  else { const t = reklamPara(tip); paraEkle(t); bildir('Reklam ödülü: ' + tl(t) + ' kasaya girdi.', 'iyi'); }
   kaydet();
 }

@@ -61,6 +61,31 @@ const MORAL_IYI = 60;               // bu değer ve üstü: "İyi"
 const MORAL_YORGUN = 30;            // bu değer ve üstü: "Yorgun", altı: "Bıkkın"
 const MORAL_OLAY_ESIK = 70;         // bunun altında geç kalma/hastalık ihtimali artmaya başlar
 const MORAL_OLAY_MAX_CARPAN = 3;    // moral 0 iken geç kalma/hastalık ihtimali çarpanı
+
+// ---- Affedici başlangıç: ödeme şekli, erken uyarı, çek kırdırma, borç, kredi, iflas ----
+// Peşin / 30 / 60 / 90 gün çek ağırlıkları (ilk günlerde). Normal ağırlıklar ODEMELER içinde.
+const ODEME_AGIRLIK_ERKEN = [75, 18, 6, 1];
+const ERKEN_ODEME_GUN = 30;          // bu güne kadar erken ağırlıklar geçerli
+const ODEME_GECIS_GUN = 60;          // sonraki bu kadar günde normale doğru yavaşça geçilir
+const MAAS_UYARI_GUN = 5;            // maaşa bu kadar gün kala kasa yetmiyorsa defter uyarır
+// Çek kırdırma kesintisi: vadeye kalan güne göre (gun: bu güne kadar, oran: kesinti)
+const CEK_KESINTI = [{ gun: 30, oran: 0.10 }, { gun: 60, oran: 0.125 }, { gun: 9999, oran: 0.15 }];
+// Hacı Usta (eski dost): kasa ilk kez eksiye düşünce BİR KEZ faizsiz borç verir
+const HACI_TUTAR = 10000;
+const HACI_GUN = 60;                 // kaç gün sonra geri ödenir
+// Banka kredisi (aynı anda tek kredi). Taksit = tutar x (1 + aylıkFaiz x ay) / ay, her maaş gününde ödenir
+const KREDILER = [
+  { id: 'k10', tutar: 10000, ay: 6,  aylikFaiz: 0.025 },
+  { id: 'k25', tutar: 25000, ay: 12, aylikFaiz: 0.025 }
+];
+// İflas: üst üste bu kadar maaş gününde ödeme karşılanamazsa atölye kapanır
+const ISLAS_ARDISIK_MAAS = 2;
+
+// ---- Ödüllü reklam (sahte). Haklar GERÇEK takvim gününde sıfırlanır ----
+const REKLAM_LIMIT = { uc: 3, para: 2, acil: 1, cift: 2 };   // günlük hak
+const REKLAM_PARA = 1500;            // Ofis ödülü (atölye büyüdükçe artar)
+const REKLAM_ACIL_PARA = 3000;       // kasa eksideyken acil ödül
+const REKLAM_SURE = 5;               // sahte reklam geri sayımı (sn)
 // =====================================================================
 
 const SURUM = 1;
@@ -201,6 +226,8 @@ const DEFTER_IPUCLARI = [
     kosul: S => S.patron.enerji < 45 },
   { id: 'bosyer', ad: 'Boş yer', metin: "Zemindeki boş yeri gördün mü? Mağaza'dan makine alırsan oraya kurulur. İşler büyüyünce lazım olur.",
     kosul: S => S.gun >= 3 && S.makineler.length < 2 },
+  { id: 'maasuyari', ad: 'Maaş uyarısı', metin: "Maaşa para yetmeyecek, peşin iş al ya da çek kırdır.",
+    kosul: S => typeof maasYetmiyor === 'function' && maasaKalan() <= MAAS_UYARI_GUN && S.gun > 1 && maasYetmiyor() },
   { id: 'mesai', ad: 'Akşam mesaisi', metin: "Teslim günü yaklaşıp iş yetişmiyorsa Ofis'ten akşam mesaisini aç. Ama çocukları üst üste yorma, bıkarlar.",
     kosul: S => S.siparisler.aktif.some(o => o.sonGun - S.gun <= 1) && !S.mesai.acik },
   { id: 'kova', ad: 'Talaş kovası', metin: "Talaş kovası dolunca tezgâhlar durur. Hurdacıya sat, hem yer aç hem harçlık çıksın.",

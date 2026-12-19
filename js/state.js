@@ -50,6 +50,13 @@ function bosDurum() {
     cekler: [],               // {id, tutar, vade, musteri}
     bildirimler: [],          // {id, gun, saat, metin, tip, okundu}
     stok: { ucuz: 3, pahali: 0 },
+    borclar: [],              // {id, tur:'haci'|'kredi', ad, tutar, vade | taksit, kalanTaksit}
+    haci: { verildi: false }, // Hacı Usta'nın yardımı oyun boyunca bir kez
+    maasOdenemedi: 0,         // üst üste karşılanamayan maaş günü sayısı
+    iflas: null,              // {gun, ...} doluysa atölye kapandı
+    olaylar: [],              // ekranda açılacak olay pencereleri (sıra)
+    eksiUyariGunu: 0,
+    reklam: { tarih: '', sayac: {} },
     kova: 0,                  // talaş kovası doluluk %
     bugun: { gelir: 0, gider: 0 },
     istat: { kabul: 0, teslim: 0, hurda: 0, parca: 0, gecikme: 0 },
@@ -80,6 +87,7 @@ function kayitSil() {
 // ---- Para ----
 function paraEkle(miktar) {
   S.para += miktar;
+  if (S.para > (S.istat.maxPara || 0)) S.istat.maxPara = S.para;
   if (miktar >= 0) S.bugun.gelir += miktar; else S.bugun.gider += -miktar;
 }
 
