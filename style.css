@@ -387,3 +387,45 @@ body { background: #191715; }
 .kritik-kutu p { margin: 10px 0 12px; font-size: 15px; line-height: 1.4; }
 .kritik-kutu .butonlar { display: flex; gap: 8px; }
 .kritik-kutu .butonlar .btn { flex: 1; }
+
+/* ---- Bölümler: Talaşlı İmalat / Dökümhane / Stajyer / Ofis ---- */
+:root { --b-cnc: #F5B83D; --b-dokum: #E0703A; --b-staj: #6FA8DC; --b-ofis: #A58BD6; }
+.bolum-sekme { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px calc(14px + var(--g-sag)) 8px calc(14px + var(--g-sol)); position: sticky; top: 0; z-index: 4; background: var(--bg); }
+.bolum-sekme.p4 { padding: 0; position: static; background: none; gap: 6px; }
+.bs { position: relative; min-height: 58px; border-radius: 12px; border: 1.5px solid var(--kenar); background: var(--panel2); padding: 6px 8px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; text-align: left; color: var(--yazi2); }
+.bs b { font: 700 14px var(--baslik); color: var(--yazi); }
+.bs small { font-size: 11px; color: var(--yazi2); }
+.bolum-sekme.p4 .bs { min-height: 62px; align-items: center; text-align: center; padding: 5px 2px; }
+.bolum-sekme.p4 .bs b { font-size: 12px; }
+.bolum-sekme.p4 .bs small { font-size: 10.5px; }
+.bs.bolum-cnc.secili { background: var(--b-cnc); border-color: var(--b-cnc); } .bs.bolum-dokum.secili { background: var(--b-dokum); border-color: var(--b-dokum); }
+.bs.bolum-staj.secili { background: var(--b-staj); border-color: var(--b-staj); } .bs.bolum-ofis.secili { background: var(--b-ofis); border-color: var(--b-ofis); }
+.bs.secili b, .bs.secili small { color: #191715; }
+.kirmizi-nokta { position: absolute; top: 7px; right: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--kritik); box-shadow: 0 0 0 2px var(--panel2); }
+.bs.secili .kirmizi-nokta { box-shadow: 0 0 0 2px #191715; }
+.kart.bolum-cnc { border-left: 4px solid var(--b-cnc); } .kart.bolum-dokum { border-left: 4px solid var(--b-dokum); }
+.kart.bolum-staj { border-left: 4px solid var(--b-staj); } .kart.bolum-ofis { border-left: 4px solid var(--b-ofis); }
+.et.bolum-et { font-weight: 600; color: #191715; border-color: transparent; }
+.et.bolum-et.cnc { background: var(--b-cnc); } .et.bolum-et.dokum { background: var(--b-dokum); } .et.bolum-et.staj { background: var(--b-staj); } .et.bolum-et.ofis { background: var(--b-ofis); }
+.sfiltre button { min-height: 38px; font-size: 12.5px; }
+.asama { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.asama span { flex: 1; text-align: center; padding: 5px 4px; border-radius: 8px; border: 1px dashed var(--kenar); color: var(--yazi2); }
+.asama span.acik { background: var(--b-dokum); border: 1px solid var(--b-dokum); color: #191715; font-weight: 700; }
+.asama span:last-child.acik { background: var(--b-cnc); border-color: var(--b-cnc); }
+.asama span.bitti { border-style: solid; color: var(--iyi); border-color: var(--iyi); }
+.asama i { font-style: normal; color: var(--yazi2); }
+/* Dökümhane zemini */
+.zemin.dokum { background-color: #2a2420; }
+.zemin.dokum { min-height: 0; }
+.dokum-resim { border-radius: 12px; overflow: hidden; height: 132px; line-height: 0; }
+.dokum-resim svg { display: block; width: 100%; height: 100%; }
+.dk { grid-column: span 3; min-height: 92px; border-radius: 12px; border: 1.5px solid var(--kenar); background: rgba(38,35,31,.9); padding: 10px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; text-align: left; }
+.dk .ik { width: 26px; height: 26px; color: var(--b-dokum); }
+.dk b { font: 600 13px var(--baslik); }
+.dk small { font-size: 11.5px; color: var(--yazi2); } .dk small.iyi { color: var(--iyi); } .dk small.uyari { color: var(--uyari); }
+.dk.yok { opacity: .75; } .dk.yok .ik { color: var(--yazi2); }
+.dk.secili { border-color: var(--b-dokum); box-shadow: 0 0 0 1px var(--b-dokum) inset; }
+.dk-ekip { cursor: pointer; }
+.gider-bas { display: flex; justify-content: space-between; margin-top: 8px; padding: 5px 8px; border-radius: 6px; background: var(--panel2); border-left: 4px solid var(--kenar); font-size: 13px; }
+.gider-bas.bolum-cnc { border-left-color: var(--b-cnc); } .gider-bas.bolum-dokum { border-left-color: var(--b-dokum); } .gider-bas.bolum-ofis { border-left-color: var(--b-ofis); }
+.satir.toplam { border-top: 1px solid var(--kenar); margin-top: 6px; font-weight: 700; }

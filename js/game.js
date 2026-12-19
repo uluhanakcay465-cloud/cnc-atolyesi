@@ -11,6 +11,12 @@ const makineDef = m => MAKINELER[m.tip];
 // Seçili şehir ve şehre bağlı değerler (eski kayıtlarda şehir yoksa Konya)
 const sehir = () => SEHIRLER[(S && S.sehir) || VARSAYILAN_SEHIR];
 const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50;
+// Kira: dökümhane payı ayrı gösterilir (toplam kira() ile aynı)
+function kiraParcalari() {
+  const toplam = kira();
+  const cnc = S.dokum ? Math.round(AYAR.kira * sehir().kiraCarpan * (S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) / 50) * 50 : toplam;
+  return { cnc, dokum: toplam - cnc };
+}
 const aktifLimit = () => (S && S.sanayi) ? SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0] : AYAR.maxAktifSiparis;
 const maxYer = () => (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].yer : AYAR.maxYer;
 // İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
