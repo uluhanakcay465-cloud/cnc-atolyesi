@@ -288,8 +288,8 @@ const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span
 
 function cncTeklifKarti(o) {
   return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
-    '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + tl(o.fiyat) + '</div></div>' +
-    '<div class="etiketler">' + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · sertifika gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
+    '<div class="etiketler">' + ofisEtiketleri(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · sertifika gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : 'Kabul et') + '</button>' +
@@ -301,10 +301,10 @@ function cncAktifKarti(o) {
   const m = o.makineId ? makineBul(o.makineId) : null;
   const durum = !o.makineId ? (o.onayBekler ? 'Sorumlu patronun onayını bekliyor: makineyi seç, "Program yükle"' : S.sorumlu ? 'Sorumlu boş makine arıyor' : 'Program bekliyor: makineyi seç, "Program yükle"') : (o.bitti ? 'Bitti, teslim bekliyor' : !o.programli ? 'Program yazılıyor…' : 'Üretimde: ' + m.ad);
   return '<div class="kart bolum-cnc">' +
-    '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + tl(o.fiyat) + '</div></div>' +
+    '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
     (o.paket ? paketAsama(2) : '') +
     '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
-    '<div class="etiketler">' + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
+    '<div class="etiketler">' + ofisEtiketleri(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
     '<span class="et">' + odemeYaz(o.vade) + '</span>' + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
     '<div class="alt">' + durum + '</div></div>';
 }
@@ -596,14 +596,14 @@ function giderKarti() {
   const k = kiraParcalari(), mesai = S.personel.reduce((t, p) => t + biriken(p), 0), taksit = taksitToplami();
   const cnc = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + stajyerMaas() + mesai;
   const D = S.dokum, dokum = D ? dokumMaas() + k.dokum + Math.round(D.kwhAy * DOKUM_ELEKTRIK) : 0;
-  const ortak = k.cnc + taksit;
+  const ortak = k.cnc + taksit + disHizmetUcret();
   const s = (a, b) => '<div class="satir"><span>' + a + '</span><b>' + tl(b) + '</b></div>';
   const bas = (ad, sinif, t) => '<div class="gider-bas ' + sinif + '"><b>' + ad + '</b><span>' + tl(t) + '</span></div>';
   return '<div class="kart"><h3>Aylık giderler</h3>' +
     bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (S.camci ? s('CAM programcısı', S.camci.maas) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
     (D ? bas('Dökümhane', 'bolum-dokum', dokum) + s('Dökümhane ekibi maaşları', dokumMaas()) + s('Dökümhane kira payı', k.dokum) + s('Bu ay elektrik (tahmini)', Math.round(D.kwhAy * DOKUM_ELEKTRIK)) : '') +
     (ofisKurulu() ? bas('Ofis', 'bolum-ofis', ofisMaas() + k.ofis) + s('Ofis uzmanları maaşları', ofisMaas()) + s('Ofis kirası', k.ofis) : '') +
-    bas('Ortak giderler', 'bolum-ofis', ortak) + s('Atölye kirası', k.cnc) + s('Kredi taksitleri', taksit) +
+    bas('Ortak giderler', 'bolum-ofis', ortak) + s('Atölye kirası', k.cnc) + s('Kredi taksitleri', taksit) + (S.dis.musavir ? s('Mali müşavir', disHizmetUcret()) : '') +
     '<div class="satir toplam"><span>Toplam (tahmini)</span><b>' + tl(cnc + dokum + ortak + (ofisKurulu() ? ofisMaas() + k.ofis : 0)) + '</b></div>' +
     '<div class="satir"><span>Sonraki ödeme</span><b>' + maasaKalan() + ' gün sonra</b></div></div>';
 }
@@ -613,8 +613,8 @@ function geceKarti() {
   const sart = (ok, m) => '<div class="satir"><span>' + m + '</span><b class="' + (ok ? 'iyi' : 'kotu') + '">' + (ok ? 'Tamam' : 'Eksik') + '</b></div>';
   return '<div class="kart ' + (acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Gece vardiyası</h3><span class="et ' + (acik ? 'sari' : '') + '">' + (acik ? 'AÇIK · 22:00-06:00' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Gece operatörlerinin makineleri 22:00-06:00 arası çalışır. Gece çalışanın maaşı %25 fazla; geceleri hata ve uç kırılma ihtimali biraz artar. Gece uç kırılırsa ve gece nöbetçi sorumlu yoksa makine sabaha kadar durur. Gece çalışan gündüz çalışmaz. Aynı vardiyada ' + GECE_ROTASYON_GUN + ' günden uzun kalan gece çalışanının morali düşer: haftalık vardiya değişimi yap (Personel ekranı).</div>' +
-    sart(sorumlu, 'Vardiya sorumlusu') + sart(gop > 0, 'Gece vardiyasına atanmış operatör (' + gop + ')') +
-    '<div class="butonlar"><button class="btn ' + (acik || (sorumlu && gop) ? (acik ? 'tehlike' : 'birincil') : 'pasif') + '" data-act="gece">' + ik('ay') + (acik ? 'Gece vardiyasını kapat' : 'Gece vardiyasını aç') + '</button></div>' +
+    sart(sorumlu || argeVar('isikkapali'), 'Vardiya sorumlusu' + (!sorumlu && argeVar('isikkapali') ? ' (ışıkları kapalı üretim: gerekmez)' : '')) + sart(gop > 0, 'Gece vardiyasına atanmış operatör (' + gop + ')') +
+    '<div class="butonlar"><button class="btn ' + (acik || ((sorumlu || argeVar('isikkapali')) && gop) ? (acik ? 'tehlike' : 'birincil') : 'pasif') + '" data-act="gece">' + ik('ay') + (acik ? 'Gece vardiyasını kapat' : 'Gece vardiyasını aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn ' + (acik ? '' : 'pasif') + '" data-act="gecesorumlu">' + (S.mesai.geceSorumlu ? 'Sorumlu geceleri de nöbette (maaşı +%25)' : 'Gece nöbetçi sorumlu yok') + '</button></div>' +
     '<div class="alt">Nöbetçi sorumlu geceleri uç değiştirir ve küçük arızalara bakar; sorumlunun maaşı %25 artar.</div></div>';
 }
@@ -632,7 +632,7 @@ function ofisSayfa() {
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
   return '<div class="sayfa"><h2>Ofis</h2>' +
     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
-    buyumeKartlari() + sorumluOzet() + ofisKartlari() +
+    buyumeKartlari() + sorumluOzet() + disHizmetKarti() + ofisKartlari() +
     giderKarti() +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
@@ -1095,7 +1095,11 @@ const EYLEMLER = {
   ofiskur: () => ofisKur(),
   ofisdepac: d => ofisDepAc(d.id),
   ofisise: d => ofisIseAl(d.dep, +d.id),
-  oficikar: d => ofisCikar(d.id),
+  oficikar: d => ofisCikar(d.id, +d.uid),
+  argebas: d => argeBaslat(d.id),
+  dishiz: d => disHizmetDegistir(d.id),
+  topluAl: d => topluAl(+d.n),
+  depoyuk: () => depoYukselt(),
   tedsec: d => tedarikciSec(d.id),
   otostok: () => otoStokDegistir(),
   otoayar: d => otoStokAyar(d.tur, d.alan, +d.d),

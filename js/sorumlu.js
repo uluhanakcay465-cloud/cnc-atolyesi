@@ -17,7 +17,7 @@ function ilgi(ad) {
 
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
 const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas() + disHizmetUcret();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
@@ -325,7 +325,7 @@ function programTamam(g, kim, bitir) {
   const o = aktifSiparis(g.siparisId), m = makineBul(g.makineId);
   if (!o || !m) return;
   o.programli = true;
-  malzemeGecikme(m, o);
+  malzemeGecikme(m, o); tasarimRevizyon(m, o);
   if (g.hata) o.ilkHurda = true;
   bildir(kim + ' ' + o.parca + ' programını bitirdi. ' + m.ad + ' işe başlıyor.' + (g.hata ? ' (Programda hata olabilir.)' : ''), 'iyi', false);
   if (S.sorumlu && kim.indexOf('Sorumlu') === 0) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' programı bitti, ' + m.ad + ' başladı.' });

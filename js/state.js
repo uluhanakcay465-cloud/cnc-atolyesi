@@ -90,6 +90,9 @@ function bosDurum() {
     buyume: { bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false },   // büyüme kararı
     sanayi: null,             // Yol 1: {tasinmaBitis, trafo, kompresor, vinc}
     dokum: null,              // Yol 2: dökümhane
+    dis: { musavir: false, temsilci: false },   // dış hizmetler (ofis kurmadan)
+    say: { malzeme: [0, 0], ciro: [0, 0], cek: [0, 0] },   // [geçen ay, bu ay]: tahmini fayda hesabı için
+    kur: KUR_BAZ, kurGecmis: [], kotuMusteri: {},
     ofis: null,               // Ofis bölümü: {kurulu, dep:{satinalma,satis,muhasebe}, ted, oto, bekleyen, ag, ay, rapor}
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
     ayarlar: { uyariEkranda: false }   // oyuncu ayarları
@@ -114,6 +117,9 @@ function yukle() {
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false }, S.ayarlar);
+    S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
+    S.say = Object.assign({ malzeme: [0, 0], ciro: [0, 0], cek: [0, 0] }, S.say);
+    if (S.ofis) ofisGuncelle();
     S.mesai = Object.assign({ acik: false, patron: false, gece: false, geceSorumlu: false }, S.mesai);
     for (const b of S.bildirimler) if (b.sev === undefined) { b.sev = b.tip === 'kotu' ? 2 : b.tip === 'uyari' ? 1 : 0; b.okundu = true; }   // eski kayıtlar: yeni seviye sistemi, eskiler okundu
     for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş

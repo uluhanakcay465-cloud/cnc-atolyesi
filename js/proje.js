@@ -162,6 +162,7 @@ function projeBaslat(t) {
   S.projeTeklif = null;
   paraEkle(avans);
   bildir(t.musteri + ' projesi başladı: ' + t.adet + ' adet ' + t.parca + ', ' + t.sure + ' gün. Avans ' + tl(avans) + ' kasaya girdi.', 'iyi');
+  S.proje.tasarimBitis = S.gun + tasarimSure(); S.proje.revKontrol = false;   // tasarım aşaması
   projePartiUret();
   kaydet();
 }
@@ -180,6 +181,7 @@ function projeKalanHavuz() {
 function projePartiUret() {
   const P = S.proje;
   if (!P) return;
+  if (P.tasarimBitis && S.gun < P.tasarimBitis) return;                  // tasarım sürüyor
   const hedef = projeMakineler(P.kopru, P.eksen).length + 1;
   while (projePartileri().length < hedef && projeKalanHavuz() > 0) {
     const adet = Math.min(P.partiBoyu, projeKalanHavuz());
@@ -299,6 +301,7 @@ function projeGunluk() {
     }
     if (P.biten >= P.adet) { projeBitir(); }
     else {
+      projeTasarimKontrol(P);
       projePartiUret();
       // Gecikme cezası
       if (S.gun > P.sonGun) {

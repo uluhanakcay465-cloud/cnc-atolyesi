@@ -6,35 +6,54 @@
 
 const ofisAcilabilir = () => !!(S.sanayi || S.dokum);
 const ofisKurulu = () => !!(S && S.ofis && S.ofis.kurulu);
-const ofisKira = () => ofisKurulu() ? OFIS_KIRA_EK : 0;
-const OFIS_DEP_SIRA = ['satinalma', 'satis', 'muhasebe'];
+const ofisKira = () => ofisKurulu() ? OFIS_KIRA_EK + DEPO_SEVIYELERI[S.ofis.depo || 0].kira : 0;
+const OFIS_DEP_SIRA = ['satinalma', 'satis', 'muhasebe', 'arge', 'tasarim', 'disticaret', 'ik'];
 
 function ayBos() {
-  return { cnc: 0, dokum: 0, paket: 0, satisEk: 0, sTasarruf: 0, mTasarruf: 0, cekTasarruf: 0, otoAlim: 0 };
+  return { cnc: 0, dokum: 0, paket: 0, satisEk: 0, sTasarruf: 0, mTasarruf: 0, cekTasarruf: 0, otoAlim: 0, tasarimEk: 0, ihr: 0, ihrEk: 0, komisyon: 0, cekRisk: 0 };
 }
 
 function ofisDurumBos() {
   const dep = {};
-  for (const id of OFIS_DEP_SIRA) dep[id] = { acik: false, uzman: null, adaylar: [], adayGun: 0 };
+  for (const id of OFIS_DEP_SIRA) dep[id] = { acik: false, uzman: null, ekip: [], adaylar: [], adayGun: 0 };
   return {
     kurulu: true, kurGun: S.gun, dep,
     ted: 'dengeli',                                  // tedarikçi seçimi (Satın alma uzmanı varken geçerli)
     oto: JSON.parse(JSON.stringify(OTO_STOK_VARSAYILAN)),
     bekleyen: [],                                    // otomatik stok siparişleri: {gun, tur, n}
     ag: {},                                          // sektör ağları: {id: {bitis, acik}}
+    mstok: 0, depo: 0,                               // toplu alım malzeme stoğu (nominal TL) ve depo seviyesi
+    arge: { biten: {}, aktif: null },
     ay: ayBos(), rapor: null
   };
 }
 
+// Eski kayıtlar: sonradan eklenen alanları tamamla
+function ofisGuncelle() {
+  const O = S.ofis;
+  if (!O) return;
+  for (const id of OFIS_DEP_SIRA) { if (!O.dep[id]) O.dep[id] = { acik: false, uzman: null, ekip: [], adaylar: [], adayGun: 0 }; if (!O.dep[id].ekip) O.dep[id].ekip = []; }
+  if (!O.arge) O.arge = { biten: {}, aktif: null };
+  O.mstok = O.mstok || 0; O.depo = O.depo || 0;
+  O.ay = Object.assign(ayBos(), O.ay);
+}
+
 // Aktif uzman (departman açık ve içinde biri var) → uzman nesnesi, yoksa null
-function ofisUzman(id) {
+// Departmandaki tüm uzmanlar (AR-GE'de ekip, diğerlerinde tek kişi)
+function depUzmanlar(id) {
   const d = S && S.ofis && S.ofis.dep && S.ofis.dep[id];
-  return d && d.acik && d.uzman ? d.uzman : null;
+  if (!d || !d.acik) return [];
+  return id === 'arge' ? d.ekip : (d.uzman ? [d.uzman] : []);
+}
+// Aktif uzman (AR-GE'de en kıdemlisi)
+function ofisUzman(id) {
+  const l = depUzmanlar(id);
+  return l.length ? l.reduce((a, b) => b.seviye > a.seviye ? b : a) : null;
 }
 const ofisSeviye = id => { const u = ofisUzman(id); return u ? u.seviye : 0; };
 const ofisEtkiCarpan = id => { const u = ofisUzman(id); return u ? OFIS_KARAKTERLER[u.karakter].etki : 0; };
-const ofisMaas = () => !(S && S.ofis) ? 0 : OFIS_DEP_SIRA.reduce((t, id) => t + (ofisUzman(id) ? ofisUzman(id).maas : 0), 0);
-const ofisUzmanSayisi = () => OFIS_DEP_SIRA.filter(id => ofisUzman(id)).length;
+const ofisMaas = () => !(S && S.ofis) ? 0 : OFIS_DEP_SIRA.reduce((t, id) => t + depUzmanlar(id).reduce((x, u) => x + u.maas, 0), 0);
+const ofisUzmanSayisi = () => OFIS_DEP_SIRA.reduce((t, id) => t + depUzmanlar(id).length, 0);
 
 function ofisUzmanMaas(depId, seviye, karakter) {
   return Math.round(SEVIYE_MAAS[seviye] * OFIS_DEPARTMANLARI[depId].maasCarpan * OFIS_KARAKTERLER[karakter].maas * sehir().maasCarpan / 100) * 100;
@@ -76,20 +95,24 @@ function ofisAdaylariYenile(id) {
 
 function ofisIseAl(depId, adayId) {
   const d = ofisKurulu() && S.ofis.dep[depId];
-  if (!d || !d.acik || d.uzman) return;
+  if (!d || !d.acik || (depId !== 'arge' && d.uzman) || (depId === 'arge' && d.ekip.length >= ARGE_MAX_UZMAN)) return;
   const a = d.adaylar.find(x => x.id === adayId);
   if (!a) return;
-  d.uzman = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, maas: a.maas, basGun: S.gun };
-  d.adaylar = [];
+  const u = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, maas: a.maas, basGun: S.gun };
+  if (depId === 'arge') { d.ekip.push(u); d.adaylar = d.adaylar.filter(x => x.id !== a.id); }
+  else { d.uzman = u; d.adaylar = []; }
+  if (depId === 'muhasebe' && S.dis.musavir) { S.dis.musavir = false; bildir('Muhasebe uzmanı geldi: mali müşavir ile çalışma sona erdi.', 'bilgi'); }
+  if (depId === 'satis' && S.dis.temsilci) { S.dis.temsilci = false; bildir('Satış uzmanı geldi: serbest satış temsilcisi ile çalışma sona erdi.', 'bilgi'); }
   bildir(a.ad + ' ' + OFIS_DEPARTMANLARI[depId].ad + ' departmanında işe başladı (' + OFIS_KARAKTERLER[a.karakter].ad + ', seviye ' + a.seviye + '). Aylık ' + tl(a.maas) + '.', 'iyi');
   kaydet();
 }
 
-function ofisCikar(depId) {
+function ofisCikar(depId, uid) {
   const d = ofisKurulu() && S.ofis.dep[depId];
-  if (!d || !d.uzman) return;
-  bildir(d.uzman.ad + ' ' + OFIS_DEPARTMANLARI[depId].ad + ' departmanından ayrıldı.', 'bilgi');
-  d.uzman = null;
+  const u = d && (depId === 'arge' ? d.ekip.find(x => x.id === uid) : d.uzman);
+  if (!u) return;
+  bildir(u.ad + ' ' + OFIS_DEPARTMANLARI[depId].ad + ' departmanından ayrıldı.', 'bilgi');
+  if (depId === 'arge') d.ekip = d.ekip.filter(x => x.id !== uid); else d.uzman = null;
   ofisAdaylariYenile(depId);
   kaydet();
 }
@@ -107,6 +130,7 @@ const ofisTedarikci = () => ofisUzman('satinalma') ? TEDARIKCILER[S.ofis.ted] ||
 
 // Uç, parça malzemesi ve döküm hammaddesinin net fiyatı (uzman yoksa değişmez)
 function satinAlmaFiyat(taban) {
+  if (S && S.say) S.say.malzeme[1] += taban;
   const t = ofisTedarikci();
   if (!t) return taban;
   const net = taban * (1 - ofisIndirim()) * t.fiyat;
@@ -159,9 +183,10 @@ function ofisSatisDeger(alan) {
   const sv = ofisSeviye('satis');
   return sv ? OFIS_ETKI.satis[alan][sv] : (alan === 'proje' ? 1 : 0);
 }
-const satisTeklifEk = () => { const sv = ofisSeviye('satis'); return sv ? Math.round(OFIS_ETKI.satis.teklifEk[sv] * ofisEtkiCarpan('satis')) : 0; };
-const satisAdetEk = () => ofisSatisDeger('adetEk') * (ofisEtkiCarpan('satis') || 0);
-const satisPazarlikEk = () => ofisSatisDeger('pazarlik') * (ofisEtkiCarpan('satis') || 0);
+const temsilciVar = () => !!(S && S.dis && S.dis.temsilci) && !ofisUzman('satis');
+const satisTeklifEk = () => { const sv = ofisSeviye('satis'); return sv ? Math.round(OFIS_ETKI.satis.teklifEk[sv] * ofisEtkiCarpan('satis')) : (temsilciVar() ? DIS_HIZMET.temsilci.teklifEk : 0); };
+const satisAdetEk = () => ofisSeviye('satis') ? ofisSatisDeger('adetEk') * ofisEtkiCarpan('satis') : (temsilciVar() ? DIS_HIZMET.temsilci.adetEk : 0);
+const satisPazarlikEk = () => ofisSeviye('satis') ? ofisSatisDeger('pazarlik') * ofisEtkiCarpan('satis') : (temsilciVar() ? DIS_HIZMET.temsilci.pazarlik : 0);
 const satisProjeCarpan = () => { const c = ofisSatisDeger('proje'); return 1 + (c - 1) * (ofisEtkiCarpan('satis') || 0); };
 
 const agAcik = id => !!(S.ofis && S.ofis.ag[id] && S.ofis.ag[id].acik);
@@ -169,6 +194,7 @@ function agEngeli(id) {
   const a = SEKTOR_AGLARI[id];
   if (!ofisUzman('satis')) return 'Satış departmanında uzman olmalı.';
   if (S.ofis.ag[id]) return S.ofis.ag[id].acik ? 'Zaten açık.' : 'Kuruluyor.';
+  if (a.sertifika && !sertifikaAcik(id === 'savunma' ? 'savunma' : 'medikal')) return 'Havacılık sertifikası gerekli (AR-GE > Kalite).';
   if (ofisSeviye('satis') < a.minSeviye) return 'Satış uzmanı en az seviye ' + a.minSeviye + ' olmalı.';
   if (S.para < a.ucret) return 'Açılış ücreti ' + tl(a.ucret) + '.';
   return null;
@@ -195,15 +221,18 @@ function ofisAgSec(kilitsiz) {
 // MUHASEBE
 // ---------------------------------------------------------------------
 function muhasebeOran(alan) {
-  const sv = ofisSeviye('muhasebe');
-  if (!sv) return 0;
-  const e = OFIS_ETKI.muhasebe, k = ofisEtkiCarpan('muhasebe');
-  const v = e[alan][sv] * k;
-  return alan === 'tasarruf' ? sinirla(v, e.min, e.max) : Math.min(v, 0.4);
+  const e = OFIS_ETKI.muhasebe, sv = ofisSeviye('muhasebe');
+  if (sv) {
+    const v = e[alan][sv] * ofisEtkiCarpan('muhasebe');
+    return alan === 'tasarruf' ? sinirla(v, e.min, e.max) : Math.min(v, 0.7);
+  }
+  if (S && S.dis && S.dis.musavir) return e[alan][DIS_HIZMET.musavir.seviye] * DIS_HIZMET.musavir.carpan;   // dış hizmet: yarı etki
+  return 0;
 }
+const muhasebeUyarir = () => !!(ofisUzman('muhasebe') || (S && S.dis && S.dis.musavir));
 function muhasebeTasarruf(gerekli) {
   const t = Math.round(gerekli * muhasebeOran('tasarruf') / 10) * 10;
-  if (t > 0) S.ofis.ay.mTasarruf += t;
+  if (t > 0 && S.ofis) S.ofis.ay.mTasarruf += t;
   return t;
 }
 const krediFaizCarpan = () => 1 - muhasebeOran('faiz');
@@ -213,41 +242,55 @@ const cekKesintiCarpan = () => 1 - muhasebeOran('cek');
 // Gelir kaydı ve ay sonu raporu
 // ---------------------------------------------------------------------
 function ofisGelir(tur, tutar, o) {
+  if (S.say) { S.say.ciro[1] += tutar; if (o && o.vade > 0) S.say.cek[1] += tutar; }
+  if (o && o.temsil) { const k = Math.round(tutar * DIS_HIZMET.temsilci.komisyon); paraEkle(-k); if (S.ofis) S.ofis.ay.komisyon += k; }
   if (!S.ofis) return;
-  const ay = S.ofis.ay;
+  const ay = S.ofis.ay, oran = o ? tutar / Math.max(1, o.fiyat) : 0;
   ay[tur] += tutar;
-  if (o && o.satisPay) ay.satisEk += Math.round(o.satisPay * (tutar / Math.max(1, o.fiyat)));
+  if (o && o.satisPay) ay.satisEk += Math.round(o.satisPay * oran);
+  if (o && o.tasarimPay) ay.tasarimEk += Math.round(o.tasarimPay * oran);
+  if (o && o.ihr) { ay.ihr += tutar; ay.ihrEk += Math.round(tutar * IHRACAT_KAR_ORANI + (o.kurFarki || 0)); }
 }
 
-function ofisAyKapat(maasToplam) {
+function sayDonem() {
+  if (!S.say) return;
+  for (const k in S.say) S.say[k] = [S.say[k][1], 0];
+}
+
+function ofisAyKapat() {
+  sayDonem();
   const O = S.ofis;
   if (!O) return;
-  const ay = O.ay, ofisMaliyet = ofisMaas() + OFIS_KIRA_EK;
-  const satisKar = Math.round(ay.satisEk * SATIS_KAR_ORANI);
-  const net = Math.round(ay.sTasarruf) + ay.mTasarruf + ay.cekTasarruf + satisKar - ofisMaliyet;
-  O.rapor = { gun: S.gun, cnc: Math.round(ay.cnc), dokum: Math.round(ay.dokum), paket: Math.round(ay.paket), satisEk: ay.satisEk, satisKar,
+  const ay = O.ay, ofisMaliyet = ofisMaas() + ofisKira();
+  const satisKar = Math.round(ay.satisEk * SATIS_KAR_ORANI), tasarimKar = Math.round(ay.tasarimEk * TASARIM_KAR_ORANI);
+  const net = Math.round(ay.sTasarruf) + ay.mTasarruf + ay.cekTasarruf + ay.cekRisk + satisKar + tasarimKar + ay.ihrEk - ay.komisyon - ofisMaliyet;
+  O.rapor = { gun: S.gun, cnc: Math.round(ay.cnc), dokum: Math.round(ay.dokum), paket: Math.round(ay.paket), satisEk: ay.satisEk, satisKar, tasarimEk: ay.tasarimEk, tasarimKar, ihr: ay.ihr, ihrEk: ay.ihrEk, komisyon: ay.komisyon, cekRisk: ay.cekRisk,
     sTasarruf: Math.round(ay.sTasarruf), mTasarruf: ay.mTasarruf, cekTasarruf: ay.cekTasarruf, ofisMaliyet, net, uzman: ofisUzmanSayisi() };
   O.ay = ayBos();
-  if (ofisUzman('muhasebe')) bildir('Ay sonu raporu hazır: ofis bu ay ' + (net >= 0 ? tl(net) + ' kazandırdı' : tl(-net) + ' zarar ettirdi') + '.', net >= 0 ? 'bilgi' : 'uyari', { git: { sekme: 'ofis' } });
+  if (muhasebeUyarir()) bildir('Ay sonu raporu hazır: ofis bu ay ' + (net >= 0 ? tl(net) + ' kazandırdı' : tl(-net) + ' zarar ettirdi') + '.', net >= 0 ? 'bilgi' : 'uyari', { git: { sekme: 'ofis' } });
 }
 
 // ---------------------------------------------------------------------
 // Günlük işler (yeniGun içinden)
 // ---------------------------------------------------------------------
 function ofisGunluk() {
+  kurGunluk();
   const O = S.ofis;
   if (!O || !O.kurulu) return;
+  argeGunluk(); ikGunluk();
   for (const id of OFIS_DEP_SIRA) {
     const d = O.dep[id];
     if (!d.acik) continue;
-    const u = d.uzman;
-    if (u) {                                          // tecrübe kazanır, seviye atlayınca maaşı artar
+    const liste = depUzmanlar(id);
+    for (const u of liste) {                          // tecrübe kazanır, seviye atlayınca maaşı artar
       u.xp += OFIS_XP_GUN;
       if (u.seviye < MAX_SEVIYE && u.xp >= SEVIYE_XP[u.seviye + 1]) {
         u.seviye++; u.maas = ofisUzmanMaas(id, u.seviye, u.karakter);
         bildir(u.ad + ' (' + OFIS_DEPARTMANLARI[id].ad + ') seviye ' + u.seviye + ' oldu. Maaşı ' + tl(u.maas) + '.', 'iyi');
       }
-    } else if (!d.adaylar.length || S.gun - d.adayGun >= OFIS_ADAY_YENILE_GUN) ofisAdaylariYenile(id);
+    }
+    const dolu = id === 'arge' ? liste.length >= ARGE_MAX_UZMAN : liste.length > 0;
+    if (!dolu && (!d.adaylar.length || S.gun - d.adayGun >= OFIS_ADAY_YENILE_GUN)) ofisAdaylariYenile(id);
   }
   for (const id of Object.keys(O.ag)) {              // ağ kurulumu bitti mi
     const a = O.ag[id];
@@ -292,7 +335,7 @@ function ofisUzmanKarti(id, uzman) {
     '<div class="etiketler">' + bolumEt('ofis', d.ad) + '<span class="et sari">Seviye ' + uzman.seviye + '</span><span class="et">' + k.ad + '</span></div>' +
     '<div class="alt">' + k.aciklama + '</div>' +
     '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + pct + '</span></div><div class="cubuk"><i style="width:' + pct + '%"></i></div></div>' +
-    '<div class="butonlar"><button class="btn tehlike" data-act="oficikar" data-id="' + id + '">İşten çıkar</button></div></div>';
+    '<div class="butonlar"><button class="btn tehlike" data-act="oficikar" data-id="' + id + '" data-uid="' + uzman.id + '">İşten çıkar</button></div></div>';
 }
 
 // Personel > Ofis sekmesi
@@ -307,7 +350,9 @@ function ofisPersonelBolumu() {
     const d = S.ofis.dep[id], def = OFIS_DEPARTMANLARI[id];
     h += '<div class="alt-baslik">' + def.ad + '</div>';
     if (!d.acik) { h += '<div class="bos-mesaj">Departman kapalı. Ofis ekranından aç (' + tl(def.ucret) + ').</div>'; continue; }
-    if (d.uzman) { h += ofisUzmanKarti(id, d.uzman); continue; }
+    const lst = depUzmanlar(id);
+    h += lst.map(u => ofisUzmanKarti(id, u)).join('');
+    if (id === 'arge' ? lst.length >= ARGE_MAX_UZMAN : lst.length) continue;
     h += d.adaylar.map(a => {
       const k = OFIS_KARAKTERLER[a.karakter];
       return '<div class="kart"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">' + def.rol + ' adayı</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
@@ -361,7 +406,9 @@ function ofisRaporKarti() {
     s('Talaşlı İmalat', tl(r.cnc)) + (S.dokum ? s('Dökümhane', tl(r.dokum)) + s('Paket işler (döküm + işleme)', tl(r.paket)) : '') +
     '<div class="alt-baslik">Ofisin katkısı</div>' +
     s('Satın alma tasarrufu', tl(r.sTasarruf), r.sTasarruf < 0 ? 'kotu' : '') + s('Muhasebe tasarrufu', tl(r.mTasarruf)) + s('Çek bozdurma tasarrufu', tl(r.cekTasarruf)) +
+    s('Çek riski: önlenen beklenen kayıp', tl(r.cekRisk)) +
     s('Satışın ek cirosu', tl(r.satisEk)) + s('Satışın tahmini kârı (%' + Math.round(SATIS_KAR_ORANI * 100) + ')', tl(r.satisKar)) +
+    (r.tasarimEk ? s('Tasarımlı işlerin ek kârı', tl(r.tasarimKar)) : '') + (r.ihr ? s('İhracat cirosu', tl(r.ihr)) + s('İhracat ek kârı (kur farkı dahil)', tl(r.ihrEk), r.ihrEk < 0 ? 'kotu' : '') : '') + (r.komisyon ? s('Temsilci komisyonu', '-' + tl(r.komisyon), 'kotu') : '') +
     s('Ofis maliyeti (maaş + kira)', '-' + tl(r.ofisMaliyet), 'kotu') +
     '<div class="satir toplam"><span>Ofisin net katkısı</span><b class="' + (r.net >= 0 ? 'iyi' : 'kotu') + '">' + (r.net >= 0 ? '+' : '-') + tl(Math.abs(r.net)) + '</b></div>' +
     '<div class="alt">Tasarruflar ve satış kârı tahminidir; asıl kâr üretimde olur.</div></div>';
@@ -377,10 +424,15 @@ function ofisKartlari() {
   const s = (a, b, sinif) => '<div class="satir"><span>' + a + '</span><b class="' + (sinif || '') + '">' + b + '</b></div>';
   let h = '<div class="kart bolum-ofis">' + ART.ofisResim() + '<div class="kart-ust"><div><h3>Ofis bölümü</h3><div class="alt">' + ofisUzmanSayisi() + ' uzman · aylık ' + tl(ofisMaas() + OFIS_KIRA_EK) + ' (maaş + ofis kirası)</div></div><span class="et iyi">Kurulu</span></div></div>';
   for (const id of OFIS_DEP_SIRA) {
-    const d = O.dep[id], def = OFIS_DEPARTMANLARI[id], u = d.uzman;
-    h += '<div class="kart bolum-ofis ' + (u ? 'vurgulu' : '') + '"><div class="kart-ust"><div><h3>' + def.ad + '</h3><div class="alt">' + OFIS_TEMA[id] + '</div></div><span class="et ' + (u ? 'iyi' : '') + '">' + (!d.acik ? 'Kapalı' : u ? u.ad + ' · sev. ' + u.seviye : 'Uzman yok') + '</span></div>' +
+    const d = O.dep[id], def = OFIS_DEPARTMANLARI[id], u = ofisUzman(id);
+    h += '<div class="kart bolum-ofis ' + (u ? 'vurgulu' : '') + '"><div class="kart-ust"><div><h3>' + def.ad + '</h3><div class="alt">' + OFIS_TEMA[id] + '</div></div><span class="et ' + (u ? 'iyi' : '') + '">' + (!d.acik ? 'Kapalı' : u ? (id === 'arge' ? d.ekip.length + ' uzman · sev. ' + u.seviye : u.ad + ' · sev. ' + u.seviye) : 'Uzman yok') + '</span></div>' +
       '<div class="alt">' + def.ozet + '</div>';
-    if (!d.acik) h += '<div class="butonlar"><button class="btn ' + (S.para >= def.ucret ? 'birincil' : 'pasif') + '" data-act="ofisdepac" data-id="' + id + '">Departmanı aç · ' + tl(def.ucret) + '</button></div>';
+    if (!d.acik) {
+      const ft = ofisFaydaTahmin(id);
+      h += s('Tahmini aylık fayda', tl(ft.fayda), 'iyi') + s('Aylık maliyet (uzman maaşı)', tl(ft.maliyet), 'kotu') +
+        (ft.erken ? '<div class="alt kotu">Şu an işletmen için erken olabilir: tahmini fayda maaşı çıkarmıyor.' + (id === 'muhasebe' ? ' Mali müşavir (dış hizmet) daha ucuz.' : id === 'satis' ? ' Serbest satış temsilcisi daha ucuz.' : '') + '</div>' : '') +
+        '<div class="butonlar"><button class="btn ' + (S.para >= def.ucret ? (ft.erken ? '' : 'birincil') : 'pasif') + '" data-act="ofisdepac" data-id="' + id + '">Departmanı aç · ' + tl(def.ucret) + '</button></div>';
+    }
     else if (!u) h += '<div class="butonlar"><button class="btn birincil" data-act="gitofispers">Uzman işe al (Personel)</button></div>';
     else if (id === 'satinalma') {
       h += s('Fiyat indirimi', yuzdeYaz(ofisIndirim())) + s('Bu ay net tasarruf', tl(O.ay.sTasarruf), O.ay.sTasarruf < 0 ? 'kotu' : 'iyi') +
@@ -406,8 +458,267 @@ function ofisKartlari() {
       h += s('Aylık gider tasarrufu', yuzdeYaz(muhasebeOran('tasarruf'))) + s('Kredi faizi indirimi', yuzdeYaz(muhasebeOran('faiz'))) + s('Çek bozdurma kesintisi indirimi', yuzdeYaz(muhasebeOran('cek'))) +
         s('Bu ay tasarruf', tl(O.ay.mTasarruf + O.ay.cekTasarruf));
     }
+    if (u) h += ofisEkBolum(id);
     h += '</div>';
   }
   if (ofisUzman('muhasebe')) h += nakitAkisKarti() + ofisRaporKarti();
   return h;
+}
+
+
+// =====================================================================
+// 2. parça: dış hizmet, toplu alım, çek riski, AR-GE, tasarım, dış ticaret, İK
+// =====================================================================
+
+// ---- Dış hizmet (departmansız, küçük işletmeler için) ----
+const disHizmetUcret = () => (S && S.dis && S.dis.musavir) ? DIS_HIZMET.musavir.ucret : 0;
+function disHizmetDegistir(tur) {
+  if (!DIS_HIZMET[tur]) return;
+  if ((tur === 'musavir' && ofisUzman('muhasebe')) || (tur === 'temsilci' && ofisUzman('satis'))) return;
+  S.dis[tur] = !S.dis[tur];
+  bildir(DIS_HIZMET[tur].ad + (S.dis[tur] ? ' ile anlaşıldı.' : ' ile çalışma bitti.'), 'bilgi');
+  kaydet();
+}
+
+// ---- Toplu alım: malzeme stoğu ve depo ----
+const depoKap = () => S.ofis ? DEPO_SEVIYELERI[S.ofis.depo || 0].kap : 0;
+function depoYukselt() {
+  const O = S.ofis, sonraki = O && DEPO_SEVIYELERI[(O.depo || 0) + 1];
+  if (!sonraki || !ofisUzman('satinalma')) return;
+  if (S.para < sonraki.ucret) { toast('Depo ' + tl(sonraki.ucret) + '.', 'uyari'); return; }
+  paraEkle(-sonraki.ucret); O.depo++;
+  bildir('Depo genişletildi: ' + tl(sonraki.kap) + ' malzeme stoklanabilir. Kira +' + tl(sonraki.kira) + '/ay.', 'iyi');
+  kaydet();
+}
+function topluMaliyet(n) { const t = ofisTedarikci(); return t ? Math.round(n * (1 - ofisIndirim()) * t.fiyat * (1 - TOPLU_ALIM_EK)) : 0; }
+function topluAl(n) {
+  const O = S.ofis;
+  if (!ofisUzman('satinalma')) return;
+  if (O.mstok + n > depoKap()) { toast('Depo dolu. Önce depoyu büyüt ya da stoğu kullan.', 'uyari'); return; }
+  const c = topluMaliyet(n);
+  if (S.para < c + 2000) { toast('Kasa yetmiyor: ' + tl(c), 'uyari'); return; }
+  paraEkle(-c); O.mstok += n; O.ay.sTasarruf += n - c;
+  bildir(tl(n) + ' değerinde malzeme toplu alındı (' + tl(c) + ' ödendi).', 'bilgi');
+  kaydet();
+}
+// Parça/döküm malzeme gideri: önce toplu stoktan düşer (parası zaten ödendi), kalan için normal fiyat
+function malzemeMaliyeti(taban) {
+  const O = S.ofis;
+  let kalan = taban;
+  if (O && O.mstok > 0) {
+    const kul = Math.min(O.mstok, taban);
+    O.mstok -= kul; kalan -= kul;
+    if (S.say) S.say.malzeme[1] += kul;
+  }
+  return kalan > 0 ? satinAlmaFiyat(kalan) : 0;
+}
+
+// ---- Çek riski (karşılıksız çek) ----
+function musteriRiskli(ad) {
+  if (S.kotuMusteri && S.kotuMusteri[ad]) return true;
+  let h = 0; for (const ch of ad) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  return h % 100 < CEK_RISK.riskliPay * 100;
+}
+const cekTabanRisk = ad => musteriRiskli(ad) ? CEK_RISK.riskli : CEK_RISK.normal;
+const cekRiskOrani = ad => cekTabanRisk(ad) * (1 - muhasebeOran('cekRisk'));
+// Vadesi gelen çek: karşılıksız çıkabilir
+function cekTahsil(c) {
+  const risk = c.ihr ? 0 : cekRiskOrani(c.musteri);
+  if (risk > 0 && sansli(risk)) {
+    if (!S.kotuMusteri) S.kotuMusteri = {};
+    S.kotuMusteri[c.musteri] = true;
+    bildir('Karşılıksız çek! ' + c.musteri + ' ' + tl(c.tutar) + ' ödemedi. Bu müşteri artık riskli.', 'kotu', { sev: 2 });
+    return;
+  }
+  if (S.ofis && !c.ihr) S.ofis.ay.cekRisk += Math.round(c.tutar * (cekTabanRisk(c.musteri) - risk));
+  paraEkle(c.tutar);
+  bildir('Çek tahsil edildi: ' + c.musteri + ' ' + tl(c.tutar), 'iyi', { grup: 'cek', tutar: c.tutar });
+}
+
+// ---- Sertifikalar ----
+const argeVar = id => !!(S && S.ofis && S.ofis.arge && S.ofis.arge.biten[id]);
+function sertifikaAcik(kat) { return Object.keys(SERTIFIKALAR).some(id => argeVar(id) && SERTIFIKALAR[id].kategoriler.indexOf(kat) >= 0); }
+function sertifikaFiyat(kat) { let f = 1; for (const id in SERTIFIKALAR) if (argeVar(id) && SERTIFIKALAR[id].kategoriler.indexOf(kat) >= 0) f *= SERTIFIKALAR[id].fiyat; return f; }
+
+// ---- AR-GE ----
+const argeHiz = () => depUzmanlar('arge').reduce((t, u) => t + ARGE_UZMAN_HIZ[u.seviye] * OFIS_KARAKTERLER[u.karakter].etki, 0);
+function argeEngeli(id) {
+  const a = ARGE_ARASTIRMALAR[id], A = S.ofis && S.ofis.arge;
+  if (!A || !a) return 'Yok';
+  if (A.biten[id]) return 'Tamamlandı';
+  if (a.kilitli) return 'Kilitli';
+  if (a.dokum && !S.dokum) return 'Dökümhane gerekir';
+  if (!ofisUzman('arge')) return 'AR-GE uzmanı gerekir';
+  if (A.aktif) return A.aktif.id === id ? 'Sürüyor' : 'Başka araştırma sürüyor';
+  const eksik = a.on.filter(x => !A.biten[x]);
+  if (eksik.length) return 'Önce: ' + eksik.map(x => ARGE_ARASTIRMALAR[x].ad).join(', ');
+  if (S.para < a.ucret) return 'Kasa yetmiyor (' + tl(a.ucret) + ')';
+  return null;
+}
+function argeBaslat(id) {
+  const e = argeEngeli(id);
+  if (e) { toast(e, 'uyari'); return; }
+  const a = ARGE_ARASTIRMALAR[id];
+  paraEkle(-a.ucret);
+  S.ofis.arge.aktif = { id, kalan: a.sure, toplam: a.sure };
+  bildir(a.ad + ' araştırması başladı (' + tl(a.ucret) + ').', 'bilgi');
+  kaydet();
+}
+function argeGunluk() {
+  const A = S.ofis.arge;
+  if (!A.aktif) return;
+  A.aktif.kalan -= argeHiz();
+  if (A.aktif.kalan <= 0) {
+    const a = ARGE_ARASTIRMALAR[A.aktif.id];
+    A.biten[A.aktif.id] = S.gun; A.aktif = null;
+    bildir('AR-GE: ' + a.ad + ' tamamlandı. ' + a.etki, 'iyi', { sev: 1, git: { sekme: 'ofis' } });
+  }
+}
+
+// ---- Proje tasarım ----
+const tasarimEtki = alan => { const sv = ofisSeviye('tasarim'); return sv ? OFIS_ETKI.tasarim[alan][sv] * ofisEtkiCarpan('tasarim') : 0; };
+const tasarimSure = () => Math.max(2, Math.round(PROJE_TASARIM_GUN * (1 - tasarimEtki('hiz'))));
+const tasarimRevOlasilik = () => Math.max(0.04, PROJE_REVIZYON_OLASILIK - tasarimEtki('rev'));
+function tasarimliSec() { const sv = ofisSeviye('tasarim'); return !!sv && sansli(TASARIMLI_IS.olasilik[sv] * ofisEtkiCarpan('tasarim')); }
+// Program hazır olunca tasarımlı işte revizyon çıkabilir
+function tasarimRevizyon(m, o) {
+  if (!o || !o.tasarimli || !m || !sansli(Math.max(0.04, TASARIMLI_IS.revizyon - tasarimEtki('rev')))) return;
+  m.durSaat = Math.max(m.durSaat || 0, 6); m.durSebep = 'Tasarım revizyonu';
+  bildir(o.parca + ': müşteri tasarımda revizyon istedi, ' + m.ad + ' 6 saat bekleyecek.', 'uyari', { git: { sekme: 'atolye', makine: m.id } });
+}
+// Kalıp projesinde tasarım aşaması bitince revizyon çıkabilir
+function projeTasarimKontrol(P) {
+  if (!P.tasarimBitis || P.revKontrol || S.gun < P.tasarimBitis) return;
+  P.revKontrol = true;
+  if (sansli(tasarimRevOlasilik())) {
+    const g = Math.max(1, Math.round(PROJE_REVIZYON_GUN * (1 - tasarimEtki('hiz'))));
+    P.tasarimBitis += g;
+    bildir(P.musteri + ' projesinde tasarım revizyonu çıktı: üretim ' + g + ' gün gecikti.', 'uyari');
+  } else bildir(P.musteri + ' projesinin tasarımı onaylandı, parti üretimi başlıyor.', 'bilgi');
+}
+
+// ---- Dış ticaret ----
+function kurGunluk() {
+  if (!S.kur) S.kur = KUR_BAZ;
+  if (!S.kurGecmis) S.kurGecmis = [];
+  S.kur = sinirla(S.kur * (1 + 0.0002 + (Math.random() - 0.5) * 0.014), KUR_MIN, KUR_MAX);
+  S.kurGecmis.push(Math.round(S.kur * 100) / 100);
+  if (S.kurGecmis.length > 30) S.kurGecmis.shift();
+}
+const ihracatNakliye = ulke => Math.max(2, ulke.nakliye - (ofisSeviye('disticaret') ? OFIS_ETKI.disticaret.nakliye[ofisSeviye('disticaret')] : 0));
+const disUlkeAcik = id => ofisSeviye('disticaret') >= DIS_ULKELER[id].minSeviye;
+function ihracatSec() {
+  const sv = ofisSeviye('disticaret');
+  if (!sv || !sansli(OFIS_ETKI.disticaret.ihracat[sv] * ofisEtkiCarpan('disticaret'))) return null;
+  const id = sec(Object.keys(DIS_ULKELER).filter(disUlkeAcik));
+  return { id, def: DIS_ULKELER[id] };
+}
+// Sipariş üzerindeki ofis etiketleri (kartlar için)
+function ofisEtiketleri(o) {
+  let h = '';
+  if (o.ihr) h += '<span class="et sari">İHRACAT · ' + DIS_ULKELER[o.ihr].ad + ' · nakliye ' + o.nakliye + ' gün</span>';
+  if (o.tasarimli) h += '<span class="et iyi">TASARIM + ÜRETİM</span>';
+  if (o.ag) h += '<span class="et iyi">' + SEKTOR_AGLARI[o.ag].ad + ' ağı</span>';
+  if (o.temsil) h += '<span class="et">Temsilci %' + Math.round(DIS_HIZMET.temsilci.komisyon * 100) + '</span>';
+  if (o.vade > 0 && !o.ihr && muhasebeUyarir() && musteriRiskli(o.musteri)) h += '<span class="et uyari">RİSKLİ ÖDEME · karşılıksız çek ihtimali</span>';
+  return h;
+}
+const fiyatYaz = o => o.ihr ? tl(o.fiyat) + '<br><small style="font-size:11px;color:var(--yazi2)">€' + Math.round(o.fiyat / o.kur0).toLocaleString('tr-TR') + '</small>' : tl(o.fiyat);
+
+// ---- İnsan kaynakları ----
+const ikEtki = alan => { const sv = ofisSeviye('ik'); return sv ? OFIS_ETKI.ik[alan][sv] * (alan === 'aday' ? 1 : ofisEtkiCarpan('ik')) : 0; };   // alan: aday | seviye | moral | sadakat | istifa | maas
+const ikAdayEk = () => ikEtki('aday');
+const ikSeviyeEk = () => ikEtki('seviye');
+const ikIstifaCarpan = () => 1 - ikEtki('istifa');
+function ikGunluk() {
+  if (!ofisSeviye('ik')) return;
+  for (const p of S.personel) {
+    p.moral = Math.min(100, moralDeger(p) + ikEtki('moral'));
+    p.sadakat = Math.min(95, sadakatDeger(p) + ikEtki('sadakat'));
+  }
+}
+
+// ---- Tahmini fayda (açılış ekranı) ----
+function sayTahmin(alan) {
+  const s = S.say && S.say[alan];
+  if (!s) return 0;
+  const idx = (S.gun - 1) % AYAR.odemeDongusu + 1;
+  const bu = s[1] * AYAR.odemeDongusu / idx;
+  return s[0] > 0 ? (idx < 8 ? s[0] : (s[0] + bu) / 2) : bu;
+}
+function ofisFaydaTahmin(id) {
+  const f = sinirla((S.makineler.length - 3) / 9, 0, 1) + (S.dokum ? 0.08 * dokumHatSayisi() : 0);   // işletme büyüklüğü (kapasite)
+  const ciro = sayTahmin('ciro'), maliyet = ofisUzmanMaas(id, 2, 'dengeli') + (id === 'arge' ? 1500 : 0) + Math.round(OFIS_DEPARTMANLARI[id].ucret / 12);   // açılış ücreti 1 yıla yayılır
+  let fayda = 0;
+  if (id === 'satinalma') fayda = sayTahmin('malzeme') * 0.085;
+  else if (id === 'satis') fayda = ciro * 0.12 * SATIS_KAR_ORANI * f;
+  else if (id === 'muhasebe') fayda = aylikGider() * 0.036 + sayTahmin('cek') * 0.02 * 0.4;
+  else if (id === 'arge') fayda = ciro * 0.015 * f;
+  else if (id === 'tasarim') fayda = ciro * 0.015 * f;
+  else if (id === 'disticaret') fayda = ciro * 0.02 * f;
+  else if (id === 'ik') fayda = S.personel.reduce((t, p) => t + p.maas, 0) * 0.045 + S.personel.length * 150;
+  fayda = Math.round(fayda / 100) * 100;
+  return { fayda, maliyet, erken: fayda < maliyet };
+}
+
+// ---- 2. parça arayüzü ----
+function disHizmetKarti() {
+  const m = S.dis.musavir, t = S.dis.temsilci, mu = ofisUzman('muhasebe'), su = ofisUzman('satis');
+  const d = DIS_HIZMET;
+  const satir = (ad, ac, ucret, aciklama, id, kilit) =>
+    '<div class="satir" style="flex-wrap:wrap"><span><b>' + ad + '</b> · ' + ucret + '</span><b class="' + (ac ? 'iyi' : '') + '">' + (kilit ? 'Departman var' : ac ? 'Aktif' : '') + '</b>' +
+    '<div class="alt" style="flex:1 1 100%">' + aciklama + '</div>' +
+    (kilit ? '' : '<button class="btn kucuk ' + (ac ? 'tehlike' : 'birincil') + '" style="flex:1 1 100%" data-act="dishiz" data-id="' + id + '">' + (ac ? 'Anlaşmayı bitir' : 'Anlaş') + '</button>') + '</div>';
+  return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Dış hizmetler</h3><span class="et">Ofis gerekmez</span></div>' +
+    '<div class="alt">Küçük işletme için departman açmadan ucuz çözüm. Departman uzmanı işe alınınca ilgili dış hizmet otomatik biter.</div>' +
+    satir(d.musavir.ad, m, tl(d.musavir.ucret) + '/ay', 'Muhasebe uzmanının yaklaşık yarısı kadar: gider tasarrufu ~%' + +(muhasebeOranDeger('tasarruf') * 100).toFixed(1) + ', kredi faizi ve çek kesintisi biraz düşer, karşılıksız çek riski azalır, riskli müşteri uyarısı verir.', 'musavir', !!mu) +
+    satir(d.temsilci.ad, t, 'maaş yok · %' + d.temsilci.komisyon * 100 + ' komisyon', 'Günlük +1 teklif ve getirdiği işlerde (teklifin ~üçte biri) %4 büyük sipariş, daha iyi pazarlık. Teslim edilen işlerin %5\'i komisyon olarak ödenir.', 'temsilci', !!su) + '</div>';
+}
+const muhasebeOranDeger = alan => { const e = OFIS_ETKI.muhasebe; return e[alan][DIS_HIZMET.musavir.seviye] * DIS_HIZMET.musavir.carpan; };
+
+function argeAgaci() {
+  const A = S.ofis.arge, hiz = argeHiz();
+  let h = '<div class="satir"><span>Araştırma gücü</span><b>' + hiz.toFixed(1) + ' uzman-gün/gün</b></div>';
+  if (A.aktif) {
+    const a = ARGE_ARASTIRMALAR[A.aktif.id], pct = Math.round((1 - A.aktif.kalan / A.aktif.toplam) * 100);
+    h += '<div class="enerji-et"><span>Sürüyor: ' + a.ad + '</span><span>%' + pct + ' · ~' + Math.ceil(Math.max(0, A.aktif.kalan) / Math.max(0.1, hiz)) + ' gün</span></div><div class="cubuk"><i style="width:' + pct + '%"></i></div>';
+  }
+  for (const [dal, dalAd] of ARGE_DALLAR) {
+    const liste = Object.keys(ARGE_ARASTIRMALAR).filter(id => ARGE_ARASTIRMALAR[id].dal === dal);
+    h += '<div class="alt-baslik">' + dalAd + (dal === 'dokum' && !S.dokum ? ' · dökümhane gerekir' : '') + '</div>';
+    liste.forEach((id, i) => {
+      const a = ARGE_ARASTIRMALAR[id], e = argeEngeli(id), bitti = !!A.biten[id];
+      const durum = bitti ? '<b class="iyi">✓ Bitti</b>' : a.kilitli ? '<b>Kilitli</b>' : e === null ? '<button class="btn kucuk birincil" data-act="argebas" data-id="' + id + '">' + tl(a.ucret) + ' · ~' + Math.ceil(a.sure / Math.max(0.5, hiz)) + ' gün</button>' : '<b>' + (e.indexOf('Sürüyor') === 0 ? 'Sürüyor' : '') + '</b>';
+      h += '<div class="satir" style="flex-wrap:wrap;' + (i ? 'padding-left:' + (i * 10) + 'px' : '') + '"><span>' + (i ? '└ ' : '') + a.ad + '</span>' + durum +
+        '<div class="alt" style="flex:1 1 100%">' + a.etki + (!bitti && e && e.indexOf('Sürüyor') !== 0 && !a.kilitli ? ' <i>(' + e + ')</i>' : '') + (a.kilitli ? ' <i>(Anadolu Tezgâh · ileride)</i>' : '') + '</div></div>';
+    });
+  }
+  return h;
+}
+
+function ofisEkBolum(id) {
+  const O = S.ofis, s = (a, b, sinif) => '<div class="satir"><span>' + a + '</span><b class="' + (sinif || '') + '">' + b + '</b></div>';
+  if (id === 'satinalma') {
+    const dp = DEPO_SEVIYELERI, sonraki = dp[(O.depo || 0) + 1];
+    return '<div class="alt-baslik">Toplu alım · malzeme stoğu</div>' +
+      '<div class="alt">Malzemeyi büyük partilerle al: ek %' + TOPLU_ALIM_EK * 100 + ' indirim. Parası peşin çıkar ve depoda bağlanır; parça üretimi ve döküm hammaddesi (külçe, hurda) önce stoktan düşer.</div>' +
+      s('Depo', tl(O.mstok) + ' / ' + tl(depoKap())) + (O.depo ? '' : '<div class="alt kotu">Depo yok: önce depo kur.</div>') +
+      (sonraki ? '<div class="butonlar"><button class="btn ' + (S.para >= sonraki.ucret ? '' : 'pasif') + '" data-act="depoyuk">' + (O.depo ? 'Depoyu büyüt' : 'Depo kur') + ' · ' + tl(sonraki.ucret) + ' (kapasite ' + tl(sonraki.kap) + ', kira +' + tl(sonraki.kira) + ')</button></div>' : '') +
+      '<div class="butonlar" style="flex-wrap:wrap">' + TOPLU_PARTILER.map(n => '<button class="btn kucuk ' + (O.mstok + n <= depoKap() ? '' : 'pasif') + '" style="flex:1 1 100%" data-act="topluAl" data-n="' + n + '">' + tl(n) + ' · öde ' + tl(topluMaliyet(n)) + '</button>').join('') + '</div>';
+  }
+  if (id === 'muhasebe') return s('Karşılıksız çek riski azalması', yuzdeYaz(muhasebeOran('cekRisk'))) + s('Bu ay önlenen beklenen kayıp', tl(O.ay.cekRisk)) + '<div class="alt">Müşterinin ödeme geçmişine bakar: riskli müşterilerin çekli işlerinde Siparişler ekranında uyarı çıkar.</div>';
+  if (id === 'arge') return argeAgaci();
+  if (id === 'tasarim') return s('Kalıp projesi tasarım süresi', tasarimSure() + ' gün (normalde ' + PROJE_TASARIM_GUN + ')') + s('Tasarım revizyonu ihtimali', yuzdeYaz(tasarimRevOlasilik())) +
+    s('Tasarım + üretim işi sıklığı', yuzdeYaz(TASARIMLI_IS.olasilik[ofisSeviye('tasarim')] * ofisEtkiCarpan('tasarim')) + ' (tekliflerin)') + s('Bu ay tasarımlı işlerin ek kârı', tl(O.ay.tasarimEk * TASARIM_KAR_ORANI)) +
+    '<div class="alt">Fikir getiren müşteriler: fiyat %' + Math.round((TASARIMLI_IS.fiyat - 1) * 100) + ' yüksek, tasarım için +' + TASARIMLI_IS.prog + ' saat program ve +' + TASARIMLI_IS.sure + ' gün süre ister; revizyon çıkabilir.</div>';
+  if (id === 'disticaret') {
+    const g = S.kurGecmis.length ? S.kurGecmis : [S.kur];
+    return s('Kur (1 € =)', '₺' + S.kur.toFixed(2)) + s('Son 30 gün', '₺' + Math.min(...g).toFixed(2) + ' – ₺' + Math.max(...g).toFixed(2)) + s('İhracat sıklığı', yuzdeYaz(OFIS_ETKI.disticaret.ihracat[ofisSeviye('disticaret')] * ofisEtkiCarpan('disticaret')) + ' (tekliflerin)') + s('Bu ay ihracat cirosu', tl(O.ay.ihr)) +
+      '<div class="alt-baslik">Ülkeler</div>' +
+      Object.entries(DIS_ULKELER).map(([k, u]) => '<div class="satir"><span>' + u.ad + ' · nakliye+gümrük ' + ihracatNakliye(u) + ' gün · ödeme ' + u.vade + ' gün</span><b class="' + (disUlkeAcik(k) ? 'iyi' : '') + '">' + (disUlkeAcik(k) ? 'Açık' : 'Sev. ' + u.minSeviye) + '</b></div>').join('') +
+      '<div class="alt">Ödeme euro ile, teslim günkü kurla TL\'ye çevrilir; kur düşerse kazanç azalır. Teslimat gecikirse ceza yüksek: günde %' + IHRACAT_CEZA_GUNLUK * 100 + ' (en çok %' + Math.round((1 - IHRACAT_CEZA_MIN) * 100) + ') ve itibar -' + IHRACAT_ITIBAR + '.</div>';
+  }
+  if (id === 'ik') return s('Aday sayısı', '+' + ikAdayEk()) + s('Daha kıdemli aday şansı', yuzdeYaz(ikSeviyeEk())) + s('Moral artışı', '+' + ikEtki('moral').toFixed(2) + '/gün') + s('Sadakat artışı', '+' + ikEtki('sadakat').toFixed(2) + '/gün') + s('İstifa / rakip teklif ihtimali', '-' + yuzdeYaz(ikEtki('istifa'))) + s('Düşük zamla razı etme şansı', yuzdeYaz(OFIS_ETKI.ik.zam[ofisSeviye('ik')] * ofisEtkiCarpan('ik'))) +
+    '<div class="alt">Zam talebinde "az zam" seçersen İK uzmanı çalışanı ikna etmeye çalışır.</div>';
+  return '';
 }

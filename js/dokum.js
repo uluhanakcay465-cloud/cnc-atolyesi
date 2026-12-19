@@ -44,6 +44,7 @@ function dokumHataOrani() {
   if (ma) h -= DOKUM_HATA_MACACI * (0.7 + 0.1 * dokumRolSeviye(ma.xp));
   for (const id in D.ekipman) if (D.ekipman[id] >= 2) h -= DOKUM_YUKSELT_HATA;
   if (dokumKurulu('otokalip')) h -= DOKUM_OTOKALIP_HATA;
+  if (argeVar('dokumsim')) h *= 0.8;
   return Math.max(DOKUM_HATA_MIN, h);
 }
 
@@ -134,7 +135,9 @@ function dokumTeklifUret() {
   const musteri = sec(DOKUM_MUSTERILER);
   const buyuk = dokumHatSayisi() > 1;
   let adet = Math.round(rastgeleTam(mal.adet[0], mal.adet[1]) * (buyuk ? DOKUM_BUYUK_ADET : 1)), sure = rastgeleTam(mal.gun[0], mal.gun[1]);
-  const t = { id: yeniId(), tur: 'dis', musteri, malzeme: key, adet, birim: Math.round(birim * (buyuk ? DOKUM_BUYUK_PRIM : 1)), geldi: S.gun, buyuk };
+  const adetEk = satisAdetEk();                                   // Satış: döküm siparişleri de büyür
+  adet = Math.round(adet * (1 + adetEk));
+  const t = { id: yeniId(), tur: 'dis', musteri, malzeme: key, adet, birim: Math.round(birim * (buyuk ? DOKUM_BUYUK_PRIM : 1) * (argeVar('alasim') ? 1.08 : 1)), geldi: S.gun, buyuk, satisPay: 0 };
   if (buyuk) sure = Math.ceil(sure * 1.35);
   if (sansli(0.4)) {                                             // döküm + işleme paketi
     const adaylar = PARCALAR.filter(p => p.malzeme === mal.ham && !p.sertifika);
@@ -150,7 +153,8 @@ function dokumTeklifUret() {
     }
   }
   t.sure = sure;
-  t.fiyat = t.tur === 'paket' ? Math.round(adet * (t.cncBirim + birim * 0.9) * DOKUM_PAKET_PRIM / 10) * 10 : Math.round(adet * birim / 10) * 10;
+  t.fiyat = t.tur === 'paket' ? Math.round(adet * (t.cncBirim + birim * 0.9) * DOKUM_PAKET_PRIM * (argeVar('alasim') ? 1.04 : 1) / 10) * 10 : Math.round(adet * birim * (argeVar('alasim') ? 1.08 : 1) / 10) * 10;
+  t.satisPay = adetEk ? Math.round(t.fiyat * adetEk / (1 + adetEk)) : 0;
   return t;
 }
 
@@ -158,7 +162,7 @@ function dokumTeklifYenile(ilk) {
   const D = S.dokum;
   D.teklif = D.teklif.filter(t => t.geldi + DOKUM_TEKLIF_OMRU >= S.gun);
   const ts = dokumHatSayisi() > 1 ? DOKUM_TEKLIF_SAYISI_BUYUK : DOKUM_TEKLIF_SAYISI;
-  const hedef = rastgeleTam(ts[0], ts[1]);
+  const hedef = rastgeleTam(ts[0], ts[1]) + satisTeklifEk();        // Satış: daha çok döküm teklifi
   while (D.teklif.length < hedef) D.teklif.push(dokumTeklifUret());
 }
 
@@ -227,7 +231,7 @@ function dokumIsBitir(is) {
   const gec = S.gun - is.sonGun;
   if (is.tur === 'dis') {
     const tutar = Math.round(is.fiyat * (gec > 0 ? Math.max(0.5, 1 - 0.1 * gec) : 1) / 10) * 10;
-    paraEkle(tutar); D.stat.gelir += tutar; D.stat.dis++; ofisGelir('dokum', tutar);
+    paraEkle(tutar); D.stat.gelir += tutar; D.stat.dis++; ofisGelir('dokum', tutar, is);
     S.itibar = sinirla(S.itibar + (gec > 0 ? -3 : 2), 0, 100);
     bildir('Döküm teslim edildi: ' + is.musteri + ', ' + is.adet + ' adet. ' + tl(tutar) + ' kasaya girdi' + (gec > 0 ? ' (' + gec + ' gün gecikmeli)' : '') + '.', gec > 0 ? 'uyari' : 'iyi');
     return;
@@ -302,7 +306,7 @@ function dokumSaat() {
     D.oranlar[x.i] += DOKUM_TEMEL_HIZ * mal.hiz * x.hiz;
     while (D.oranlar[x.i] >= 1 && is.yapilan < is.adet) {
       D.oranlar[x.i] -= 1;
-      const hamFiyat = satinAlmaFiyat(mal.mat); paraEkle(-hamFiyat); D.stat.malzeme += hamFiyat; D.stat.adet++;
+      const hamFiyat = malzemeMaliyeti(mal.mat); paraEkle(-hamFiyat); D.stat.malzeme += hamFiyat; D.stat.adet++;
       if (sansli(hata)) {
         is.hurda++; D.stat.hurda++;
         const r = Math.random(), tur = r < DOKUM_HATA_DAGILIM.bosluk ? 'bosluk' : r < DOKUM_HATA_DAGILIM.bosluk + DOKUM_HATA_DAGILIM.catlak ? 'catlak' : 'eksik';

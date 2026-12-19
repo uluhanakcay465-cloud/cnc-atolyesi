@@ -640,9 +640,10 @@ const OFIS_DEPARTMANLARI = {
   satinalma: { ad: 'Satın alma', hazir: true, ucret: 35000, maasCarpan: 1.0,  rol: 'Satın alma uzmanı', ozet: 'Uç ve malzeme fiyatları %5-15 ucuzlar. Tedarikçi seçimi ve otomatik uç stoğu.' },
   satis:     { ad: 'Satış',      hazir: true, ucret: 45000, maasCarpan: 1.3, rol: 'Satış uzmanı',      ozet: 'Daha çok ve büyük teklif, daha iyi pazarlık, yeni sektör müşteri ağları.' },
   muhasebe:  { ad: 'Muhasebe',   hazir: true, ucret: 40000, maasCarpan: 1.1,  rol: 'Muhasebeci',        ozet: 'Aylık giderde tasarruf, ucuz kredi, ucuz çek bozdurma, nakit akış ve ay sonu raporu.' },
-  tasarim:   { ad: 'Proje tasarım',  hazir: false },
-  arge:      { ad: 'AR-GE',          hazir: false },
-  disticaret:{ ad: 'Dış ticaret',    hazir: false }
+  arge:      { ad: 'AR-GE',          hazir: true, ucret: 25000, maasCarpan: 1.1, rol: 'AR-GE uzmanı',  ozet: 'Araştırma ağacı: hız, uç ömrü, kalite, sertifika, otomasyon, döküm. En çok 3 uzman; çok ve kıdemli uzman araştırmayı hızlandırır.' },
+  tasarim:   { ad: 'Proje tasarım',  hazir: true, ucret: 18000, maasCarpan: 1.0,  rol: 'Tasarım mühendisi', ozet: 'Kalıp projelerinde tasarım aşaması kısalır, revizyon ihtimali düşer; fikir getiren müşterilerin kârlı tasarım + üretim işleri açılır.' },
+  disticaret:{ ad: 'Dış ticaret',    hazir: true, ucret: 28000, maasCarpan: 1.1,  rol: 'Dış ticaret uzmanı', ozet: 'Euro ile ödenen ihracat siparişleri. Nakliye, gümrük ve kur riski var; seviye arttıkça yeni ülkeler açılır.' },
+  ik:        { ad: 'İnsan kaynakları', hazir: true, ucret: 15000, maasCarpan: 0.9, rol: 'İK uzmanı',      ozet: 'Daha çok ve kaliteli aday, moral ve sadakat yavaşça artar, istifa azalır, zam pazarlığında yardımcı olur.' }
 };
 // Departman etkileri (indeks = uzman seviyesi 0-5; karakter etkisiyle çarpılır)
 const OFIS_ETKI = {
@@ -650,6 +651,62 @@ const OFIS_ETKI = {
   satis:     { teklifEk: [0, 1, 1, 1, 2, 2], adetEk: [0, 0.04, 0.06, 0.09, 0.12, 0.15], pazarlik: [0, 0.03, 0.05, 0.08, 0.10, 0.12], proje: [1, 1.15, 1.3, 1.5, 1.7, 2] },
   muhasebe:  { tasarruf: [0, 0.03, 0.036, 0.042, 0.05, 0.06], min: 0.03, max: 0.06, faiz: [0, 0.05, 0.08, 0.12, 0.16, 0.20], cek: [0, 0.10, 0.15, 0.20, 0.25, 0.30] }
 };
+// ---- Ofis 2. parça: AR-GE, Proje tasarım, Dış ticaret, İnsan kaynakları ----
+const ARGE_MAX_UZMAN = 3;
+const ARGE_DALLAR = [['isleme', 'İşleme'], ['otomasyon', 'Otomasyon'], ['kalite', 'Kalite'], ['dokum', 'Döküm'], ['kendi', 'Kendi ürün']];
+// ucret: başlangıçta ödenir, sure: uzman-günü (uzman seviye 3 = günde 1,2 uzman-günü), on: ön koşul
+const ARGE_ARASTIRMALAR = {
+  yhi:        { dal: 'isleme',    ad: 'Yüksek hızlı işleme',     ucret: 45000,  sure: 30, on: [],            etki: 'Tüm tezgâhlar %10 hızlı çalışır.' },
+  kaplama:    { dal: 'isleme',    ad: 'Kaplamalı uçlar',          ucret: 40000,  sure: 25, on: [],            etki: 'Uç ömrü %30 uzar.' },
+  titresim:   { dal: 'isleme',    ad: 'Titreşim azaltma',         ucret: 55000,  sure: 35, on: ['kaplama'],   etki: 'Yüzey kalitesi artar: hata %15, kalite cezası %30 azalır.' },
+  robot:      { dal: 'otomasyon', ad: 'Robot kol yükleme',        ucret: 80000,  sure: 45, on: ['yhi'],       etki: 'Parça yükleme otomatikleşir: %6 hız, hata %3 azalır.' },
+  isikkapali: { dal: 'otomasyon', ad: 'Işıkları kapalı üretim',   ucret: 150000, sure: 70, on: ['robot'],     etki: 'Gece vardiyası vardiya sorumlusu olmadan da çalışır.' },
+  cmm:        { dal: 'kalite',    ad: 'Ölçüm odası (CMM)',        ucret: 60000,  sure: 35, on: [],            etki: 'Hurda oranı %12 azalır.' },
+  iso9001:    { dal: 'kalite',    ad: 'ISO 9001 sertifikası',     ucret: 35000,  sure: 25, on: ['cmm'],       etki: 'Genel, hidrolik ve tarım sertifikalı işleri açar; bu işlerde fiyat %10 yüksek.' },
+  otosert:    { dal: 'kalite',    ad: 'Otomotiv sertifikası',     ucret: 50000,  sure: 35, on: ['iso9001'],   etki: 'Otomotiv sertifikalı işleri açar; otomotiv fiyatı %12 yüksek.' },
+  havasert:   { dal: 'kalite',    ad: 'Havacılık sertifikası',    ucret: 90000,  sure: 55, on: ['otosert'],   etki: 'Savunma ve medikal işlerini açar (itibar şartı kalkar); fiyat %18 yüksek.' },
+  dokumsim:   { dal: 'dokum',     ad: 'Döküm simülasyon yazılımı',ucret: 70000,  sure: 40, on: [], dokum: true, etki: 'Döküm hatası %20 azalır.' },
+  alasim:     { dal: 'dokum',     ad: 'Yeni alaşımlar',           ucret: 90000,  sure: 50, on: ['dokumsim'], dokum: true, etki: 'Döküm satış fiyatı %8 yükselir.' },
+  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 0,      sure: 0,  on: ['robot', 'havasert'], kilitli: true, etki: 'Anadolu Tezgâh hedefi. İleride açılacak.' }
+};
+const ARGE_UZMAN_HIZ = [0, 0.8, 1.0, 1.2, 1.4, 1.6];   // uzmanın günlük araştırma gücü (seviyeye göre)
+const SERTIFIKALAR = {   // araştırma id → açtığı kategoriler ve fiyat çarpanı
+  iso9001: { kategoriler: ['genel', 'hidrolik', 'tarim'], fiyat: 1.10 },
+  otosert: { kategoriler: ['otomotiv'], fiyat: 1.12 },
+  havasert: { kategoriler: ['savunma', 'medikal'], fiyat: 1.18 }
+};
+const PROJE_TASARIM_GUN = 5, PROJE_REVIZYON_OLASILIK = 0.30, PROJE_REVIZYON_GUN = 3;   // kalıp projesi tasarım aşaması
+const TASARIMLI_IS = { fiyat: 1.5, prog: 6, sure: 3, olasilik: [0, 0.12, 0.16, 0.20, 0.24, 0.28], revizyon: 0.30 };   // müşterinin sadece fikir getirdiği işler
+const TASARIM_KAR_ORANI = 0.6;      // tasarımlı işin fiyat primindeki net kâr payı (raporda)
+// Dış ticaret
+const KUR_BAZ = 36, KUR_MIN = 28, KUR_MAX = 48;         // TL / EUR
+const IHRACAT_CEZA_GUNLUK = 0.2, IHRACAT_CEZA_MIN = 0.3, IHRACAT_ITIBAR = 8;   // gecikmede yüksek ceza
+const IHRACAT_KAR_ORANI = 0.15;
+const DIS_ULKELER = {
+  almanya: { ad: 'Almanya', minSeviye: 1, nakliye: 5, vade: 20, fiyat: 1.28, musteriler: ['Müller Maschinenbau', 'Schwarz Technik GmbH'] },
+  italya:  { ad: 'İtalya',  minSeviye: 2, nakliye: 6, vade: 20, fiyat: 1.25, musteriler: ['Rossi Meccanica', 'Bianchi Srl'] },
+  fransa:  { ad: 'Fransa',  minSeviye: 3, nakliye: 7, vade: 30, fiyat: 1.30, musteriler: ['Dupont Industrie', 'Atelier Moreau'] },
+  hollanda:{ ad: 'Hollanda',minSeviye: 4, nakliye: 6, vade: 20, fiyat: 1.33, musteriler: ['Van Dijk Techniek'] },
+  isvec:   { ad: 'İsveç',   minSeviye: 5, nakliye: 8, vade: 30, fiyat: 1.38, musteriler: ['Lindqvist Verkstad'] }
+};
+// Müşteri ödeme riski (karşılıksız çek): riskli müşteri ve normal müşteri; muhasebe azaltır
+const CEK_RISK = { riskli: 0.10, normal: 0.008, riskliPay: 0.14 };
+// Departman etkileri (devam)
+Object.assign(OFIS_ETKI, {
+  tasarim:    { hiz: [0, 0.15, 0.25, 0.35, 0.45, 0.55], rev: [0, 0.08, 0.14, 0.20, 0.26, 0.32] },
+  disticaret: { ihracat: [0, 0.14, 0.20, 0.26, 0.32, 0.38], nakliye: [0, 0, 1, 1, 2, 2] },
+  ik:         { aday: [0, 0, 1, 1, 2, 2], seviye: [0, 0.10, 0.15, 0.20, 0.28, 0.35], moral: [0, 0.06, 0.09, 0.12, 0.16, 0.20], sadakat: [0, 0.05, 0.08, 0.11, 0.15, 0.20], istifa: [0, 0.15, 0.25, 0.35, 0.45, 0.55], maas: [0, 0.02, 0.03, 0.04, 0.05, 0.06], zam: [0, 0.35, 0.45, 0.55, 0.65, 0.75] }
+});
+Object.assign(OFIS_ETKI.muhasebe, { cekRisk: [0, 0.2, 0.3, 0.4, 0.5, 0.6] });
+// Dış hizmet: küçük işletmeler için departmansız seçenek
+const DIS_HIZMET = {
+  musavir:  { ad: 'Mali müşavir', ucret: 2500, seviye: 3, carpan: 0.5 },     // muhasebe etkisinin yarısı
+  temsilci: { ad: 'Serbest satış temsilcisi', komisyon: 0.05, pay: 0.35, teklifEk: 1, adetEk: 0.04, pazarlik: 0.03 }
+};
+// Toplu alım ve depo
+const TOPLU_ALIM_EK = 0.10;
+const TOPLU_PARTILER = [10000, 25000, 60000];
+const DEPO_SEVIYELERI = [{ kap: 0, ucret: 0, kira: 0 }, { kap: 30000, ucret: 15000, kira: 800 }, { kap: 80000, ucret: 35000, kira: 1800 }, { kap: 200000, ucret: 80000, kira: 3500 }];
 // Tedarikçiler: fiyat çarpanı, geç getirme ihtimali (iş programlanınca), bekleme saati, uç siparişi teslim günü
 const TEDARIKCILER = {
   ucuz:      { ad: 'Ucuz ama geç',      fiyat: 0.92, gecikme: 0.35, saat: [6, 10], teslim: 3, aciklama: 'Fiyat %8 ucuz. Üçte biri geç gelir, işi saatlerce bekletir.' },
