@@ -59,7 +59,7 @@ function maasaKalan() {
   const sonraki = Math.floor((S.gun - 1) / AYAR.odemeDongusu) * AYAR.odemeDongusu + 1 + AYAR.odemeDongusu;
   return sonraki - S.gun;
 }
-const aylikGider = () => kira() + S.personel.reduce((t, p) => t + p.maas, 0) + stajyerMaas();
+const aylikGider = () => kira() + S.personel.reduce((t, p) => t + p.maas, 0) + ekMaas();
 
 // Makinenin anlık durumu (kayıtlı değil, hesaplanır)
 function makineDurum(m) {
@@ -71,6 +71,7 @@ function makineDurum(m) {
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (!o) return { k: 'bos', ad: 'Boşta', sinif: 'bekle' };
+  if (o.bitti) return { k: 'teslim', ad: 'Teslim bekliyor', sinif: 'bekle' };
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
   const p = personelBul(m.operatorId);
   if (!p) return { k: 'operatoryok', ad: 'Operatör yok', sinif: 'uyari' };
@@ -109,7 +110,7 @@ function hassasiyet(m) {
   return d.hassasiyet * m.carp.hass * asinma * (1 - 0.12 * m.yukselt);
 }
 
-function enerjiHarca(n) { S.patron.enerji = sinirla(S.patron.enerji - n, 0, 100); }
+function enerjiHarca(n) { S.patron.enerji = sinirla(S.patron.enerji - n * (S.sorumlu ? SORUMLU_ENERJI_CARPAN : 1), 0, 100); }   // sorumlu varken patron %40 daha yavaş yorulur
 
 // ---------------------------------------------------------------------
 // Oyun kurulumu
@@ -132,7 +133,7 @@ function makineOlustur(tip, yerId, ikinciEl) {
 }
 
 function personelOlustur(ad, gorev, maas, seviye, ozellik, sadakat) {
-  return { id: yeniId(), ad, gorev, maas, seviye, xp: 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
+  return { id: yeniId(), ad, gorev, maas, seviye, xp: SEVIYE_XP[seviye] || 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
 }
 
 function yeniOyunKur(sehirId) {
@@ -204,6 +205,7 @@ function mesaiSaati() {
   const temiz = S.temizlik;
   for (const m of S.makineler) makineSaat(m);
   stajyerSaat();
+  if (!fazla) { sorumluSaat(); camciSaat(); }          // sorumlu ve CAM programcısı normal mesai saatlerinde çalışır
   if (temiz) {                                           // temizlik bu saat sürdü
     temiz.saat--;
     if (temiz.saat <= 0) {
@@ -223,7 +225,7 @@ function makineSaat(m) {
   if (m.durSaat > 0) { m.durSaat--; return; }
   if (m.durdu) return;
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
-  if (!o || !o.programli) return;
+  if (!o || !o.programli || o.bitti) return;
   const p = personelBul(m.operatorId);
   if (!operatorHazir(p)) return;
   if (S.temizlik && S.temizlik.kim === p.id) return;      // operatör temizlikte, makine bu saat durur
@@ -250,14 +252,14 @@ function makineSaat(m) {
   while (m.ilerleme >= o.cycle) {
     m.ilerleme -= o.cycle;
     parcaBitti(m, o, p);
-    if (m.arizaTur || !m.siparisId) { m.ilerleme = 0; break; }
+    if (m.arizaTur || !m.siparisId || o.bitti) { m.ilerleme = 0; break; }
   }
-  // Operatör tecrübe kazanır
-  p.xp += 5;
-  const gerek = 50 + 50 * p.seviye;
-  if (p.xp >= gerek && p.seviye < MAX_SEVIYE) {
-    p.xp -= gerek; p.seviye++;
+  // Operatör tecrübe kazanır (çalıştığı her saat 1)
+  p.xp += 1;
+  if (p.seviye < MAX_SEVIYE && p.xp >= SEVIYE_XP[p.seviye + 1]) {
+    p.seviye++;
     bildir(p.ad + ' seviye atladı! (Seviye ' + p.seviye + ')', 'iyi');
+    S.olaylar.push({ tip: 'zam', id: p.id });
   }
 }
 
@@ -281,13 +283,18 @@ function parcaBitti(m, o, p) {
     bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu');
     return;
   }
-  if (sansli(hata)) {
+  const programHatasi = o.ilkHurda;                      // hatalı programda ilk parça hurda çıkar
+  if (programHatasi) { o.ilkHurda = false; bildir(o.parca + ': programda hata çıktı, ilk parça hurda oldu.', 'uyari'); }
+  if (programHatasi || sansli(hata)) {
     o.hurda++; S.istat.hurda++; kaliteCezasi(o);
     talasEkle(KOVA_HURDA_PARCA);
   } else {
     o.iyi++;
     talasEkle(KOVA_IYI_PARCA);
-    if (o.iyi >= o.adet) teslimEt(o, m);
+    if (o.iyi >= o.adet) {
+      if (!S.sorumlu) teslimEt(o, m);
+      else { o.bitti = true; m.ilerleme = 0; if (!sorumluMesgul()) sorumluTeslim(S.sorumlu); }   // sorumlu programdaysa teslimat bekler
+    }
   }
 }
 
@@ -317,7 +324,7 @@ function teklifUret(kilitsiz) {
   const odeme = odemeSec();
   const acil = sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
-  const fiyat = Math.round(adet * p.fiyat * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) / 10) * 10;
+  const fiyat = Math.round(adet * p.fiyat * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * ((sh.kategoriFiyat && sh.kategoriFiyat[p.kategori]) || 1) * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) / 10) * 10;
   const gunSayisi = acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2;
   return {
     id: yeniId(), musteri: sec((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler), parca: p.ad, malzeme: p.malzeme,
@@ -343,7 +350,7 @@ function teklifleriYenile(ilk) {
   }
 }
 
-function siparisKabul(id) {
+function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
   if (sertifikaKilitli(t)) { toast('Bu iş sertifika ister. İtibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + ' yıldıza ulaşınca açılır.', 'uyari'); return; }
@@ -353,8 +360,10 @@ function siparisKabul(id) {
     sonGun: S.gun + t.sure, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
   }));
   S.istat.kabul++;
-  bildir(t.musteri + ' siparişi kabul edildi. Teslim: ' + t.sure + ' gün.', 'iyi', false);
-  toast('Sipariş kabul edildi. Şimdi program yükle.', 'iyi');
+  if (!sessiz) {
+    bildir(t.musteri + ' siparişi kabul edildi. Teslim: ' + t.sure + ' gün.', 'iyi', false);
+    toast('Sipariş kabul edildi. Şimdi program yükle.', 'iyi');
+  }
   kaydet();
 }
 
@@ -434,10 +443,12 @@ function gecikmeKontrol() {
 function programBaslat(makineId, siparisId) {
   const m = makineBul(makineId), o = aktifSiparis(siparisId);
   if (!m || !o) return;
-  if (S.patron.gorev) { toast('Patron zaten CAM masasında meşgul.', 'uyari'); return; }
-  if (patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
+  const camci = camciBos();                                // CAM programcısı boştaysa programı o yazar
+  if (!camci && S.patron.gorev) { toast('Patron zaten CAM masasında meşgul.', 'uyari'); return; }
+  if (!camci && patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   if (m.siparisId) { toast('Bu makinede zaten bir iş var.', 'uyari'); return; }
   if (m.arizaTur || S.gun < m.kurulumGunu) { toast('Makine şu an hazır değil.', 'uyari'); return; }
+  if (camci) { programAta(m, o, { kim: 'camci' }); toast('CAM programcısı programı yazıyor.', 'bilgi'); kaydet(); return; }
   const maliyet = programEnerji(o);
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
   enerjiHarca(maliyet);
@@ -685,7 +696,20 @@ function yeniGun() {
     }
   }
 
+  // Sadakatı düşük çalışana rakip atölye teklif eder; moralli çalışanın sadakati yavaşça toparlanır
+  for (const p of S.personel.slice()) {
+    const sd = sadakatDeger(p);
+    if (sd < SADAKAT_RAKIP_ESIK && S.personel.length > 1 && sansli((SADAKAT_RAKIP_ESIK - sd) / SADAKAT_RAKIP_ESIK * SADAKAT_RAKIP_OLASILIK)) {
+      S.personel = S.personel.filter(x => x.id !== p.id);
+      for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
+      for (const st of S.stajyerler) if (st.ustaId === p.id) st.ustaId = null;
+      S.olaylar = S.olaylar.filter(o => !(o.tip === 'zam' && o.id === p.id));
+      bildir('Rakip atölye ' + p.ad + "'e teklif yaptı, " + p.ad + ' ayrıldı. Sadakati düşüktü.', 'kotu');
+    } else if (moralDeger(p) >= MORAL_IYI && sd < 90) p.sadakat = Math.min(90, sd + SADAKAT_TOPARLANMA);
+  }
+
   stajGunluk();
+  sorumluGunluk();
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {
@@ -736,7 +760,7 @@ function yeniGun() {
 
   // Maaş, kira ve kredi taksiti (her ayın 1'i)
   if ((S.gun - 1) % AYAR.odemeDongusu === 0 && S.gun > 1) {
-    const maas = S.personel.reduce((t, p) => t + p.maas, 0) + stajyerMaas();
+    const maas = S.personel.reduce((t, p) => t + p.maas, 0) + ekMaas();
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
     const taksit = taksitToplami();
     const gerekli = maas + mesai + kira() + taksit;
@@ -819,7 +843,7 @@ function patronMesaiDegistir() {
 // Para sıkışıklığı: çek kırdırma, kredi, Hacı Usta, iflas
 // ---------------------------------------------------------------------
 const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + b.taksit, 0);
-const odenecekToplam = () => S.personel.reduce((t, p) => t + p.maas + biriken(p), 0) + stajyerMaas() + kira() + taksitToplami();
+const odenecekToplam = () => S.personel.reduce((t, p) => t + p.maas + biriken(p), 0) + ekMaas() + kira() + taksitToplami();
 
 // Maaş gününe kadar vadesi gelecek çekler dahil, kasa maaşı karşılamıyor mu?
 function maasYetmiyor() {
@@ -916,7 +940,7 @@ const sadakatAd = p => { const v = sadakatDeger(p); return v >= 75 ? 'Yüksek' :
 const stajyerMaas = () => (S.stajyerler || []).reduce((t, s) => t + s.maas, 0);
 const stajOkulda = st => st.tur === 'lise' && ((S.gun - 1) % STAJ_HAFTA) >= (STAJ_HAFTA - STAJ_OKUL_GUN);   // haftada 2 gün okul
 const stajIsbasi = st => !st.mezun && !stajOkulda(st) && S.saat >= AYAR.mesaiBas && S.saat < AYAR.mesaiBit;
-const stajSeviye = st => sinirla(1 + Math.floor(st.xp / STAJ_XP_SEVIYE), 1, 4);
+const stajSeviye = st => { let s = 1; while (s < 4 && st.xp >= SEVIYE_XP[s + 1]) s++; return s; };
 const stajOz = st => STAJYER_OZELLIKLERI[st.ozellik];
 const stajKalanGun = st => Math.max(0, st.bitis - S.gun);
 
@@ -993,7 +1017,7 @@ function stajyerSaat() {
     const oz = stajOz(st);
     // tecrübe: saat başına (gün başına ~10 saat)
     const usta = st.gorev === 'usta' && st.ustaId && personelBul(st.ustaId);
-    st.xp += (usta ? STAJ_XP_USTA : STAJ_XP_NORMAL) * oz.ogren / (AYAR.mesaiBit - AYAR.mesaiBas);
+    st.xp += (usta ? STAJ_XP_USTA : STAJ_XP_NORMAL) * oz.ogren;
     if (st.gorev === 'temizlik') {
       S.yer = Math.max(0, (S.yer || 0) - STAJ_TEMIZLIK_HIZ * oz.etki);
       if (S.kova >= STAJ_KOVA_ESIK * kovaKapasite()) {                    // kovayı boşaltıp hurdacıya satar
@@ -1056,9 +1080,28 @@ function mezunKarar(id, ise) {
   const seviye = stajSeviye(st);
   const maas = Math.round(SEVIYE_MAAS[seviye] * sehir().maasCarpan / 100) * 100;
   const p = personelOlustur(st.ad, 'Operatör', maas, seviye, stajOz(st).personel, SADAKAT_MEZUN);
-  p.xp = Math.floor(st.xp % STAJ_XP_SEVIYE);
+  p.xp = Math.max(Math.floor(st.xp), SEVIYE_XP[seviye]);          // staj tecrübesi korunur
   S.personel.push(p);
   S.istat.mezun = (S.istat.mezun || 0) + 1;
   bildir(st.ad + ' operatör olarak işe alındı (Seviye ' + seviye + ', ' + tl(maas) + '/ay). Sadakati yüksek.', 'iyi');
+  kaydet();
+}
+
+// ---------------------------------------------------------------------
+// Zam talebi: seviye atlayan çalışan zam ister
+// ---------------------------------------------------------------------
+function zamKarar(id, secim) {                                   // secim: 'tam' | 'az' | 'red'
+  const p = personelBul(id);
+  if (!p) return;
+  if (secim === 'red') {
+    p.moral = sinirla(moralDeger(p) - ZAM_RED_MORAL, 0, 100);
+    p.sadakat = Math.max(0, sadakatDeger(p) - ZAM_RED_SADAKAT);
+    bildir(p.ad + ' zam talebin reddedilince küstü: moral ve sadakat düştü.' + (p.sadakat < SADAKAT_RAKIP_ESIK ? ' Rakip atölyeler göz koyabilir.' : ''), 'uyari');
+  } else {
+    const oran = secim === 'tam' ? ZAM_TAM : ZAM_AZ;
+    p.maas = Math.round(p.maas * (1 + oran) / 100) * 100;
+    p.sadakat = Math.min(100, sadakatDeger(p) + (secim === 'tam' ? ZAM_VER_SADAKAT : ZAM_AZ_SADAKAT));
+    bildir(p.ad + ' %' + Math.round(oran * 100) + ' zam aldı. Yeni maaşı ' + tl(p.maas) + '.', 'iyi');
+  }
   kaydet();
 }

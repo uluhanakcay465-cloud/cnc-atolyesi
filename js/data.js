@@ -127,12 +127,41 @@ const STAJ_TEMIZLIK_HIZ = 40;       // temizlik görevinde saatte süpürülen t
 const STAJ_KOVA_ESIK = 0.8;         // temizlik görevi: kova bu doluluğa gelince boşaltıp satar
 const STAJ_MALZEME_HIZ = 1.05;      // malzeme/çapak görevi: operatör üretimi +%5
 const STAJ_USTA_YAVASLAMA = 0.9;    // usta yanında: ustanın üretimi -%10
-const STAJ_XP_NORMAL = 0.4;         // çalışılan gün başına tecrübe (usta yanında: STAJ_XP_USTA)
-const STAJ_XP_USTA = 1.2;
-const STAJ_XP_SEVIYE = 50;          // tecrübe / 50 = mezuniyette operatör seviyesi eklemesi
+const STAJ_XP_NORMAL = 0.5;         // çalışılan saat başına tecrübe (operatör saatte 1 kazanır; usta yanında: STAJ_XP_USTA)
+const STAJ_XP_USTA = 1.5;
 const STAJ_ACEMILIK = 0.02;         // saatlik acemilik ihtimali (özellik çarpanıyla)
 const STAJ_UNI_CAM = 0.85;          // üniversite stajyeri: CAM programlama süresi -%15
 const STAJ_UNI_OLASILIK = 0.15;     // yaz aylarında günlük başvuru ihtimali
+// Seviye ve tecrübe: operatör çalıştığı her saat 1 tecrübe kazanır. Tempo yüksekse seviye 2 ~2 ay, 3 ~6 ay, 5 ~2 yıl.
+const SEVIYE_XP = [0, 0, 480, 1440, 3200, 5760];   // seviyeye ulaşmak için toplam tecrübe (indeks = seviye)
+// Zam talebi (seviye atlayınca)
+const ZAM_TAM = 0.15, ZAM_AZ = 0.07;
+const ZAM_RED_MORAL = 15, ZAM_RED_SADAKAT = 20;   // reddedilince düşüş
+const ZAM_VER_SADAKAT = 8, ZAM_AZ_SADAKAT = 0;
+const SADAKAT_RAKIP_ESIK = 40;      // sadakat bunun altındaysa rakip atölye teklif edebilir
+const SADAKAT_RAKIP_OLASILIK = 0.02;// günlük ihtimal = (eşik - sadakat)/eşik x bu
+const SADAKAT_TOPARLANMA = 0.15;    // moralli çalışanın sadakati günde bu kadar yükselir
+// Vardiya sorumlusu ve CAM programcısı
+const SORUMLU_MIN_MAKINE = 2, SORUMLU_MIN_PERSONEL = 3;   // "Vardiya sorumlusu al" bu kadar makine ve personelle (stajyer hariç) açılır
+const SORUMLU_MAAS_CARPAN = 1.5;    // operatör maaşının ~1,5 katı
+const SORUMLU_ADAY_GUN = 20;        // adaylar bu kadar günde bir yenilenir
+const SORUMLU_UC_ESIK = 20;         // uç bu yüzdenin altına inince sorumlu değiştirir
+const SORUMLU_ENERJI_CARPAN = 0.6;  // sorumlu varken patron enerjisi %40 daha yavaş düşer
+const SORUMLU_LOG_MAX = 40;
+const SORUMLU_HATA = [0, 0.22, 0.14, 0.08, 0.04, 0.015];       // seviyeye göre kötü karar ihtimali (tur başına)
+const CAM_SURE = [0, 1.8, 1.45, 1.2, 1.0, 0.85];                // CAM becerisine göre program süresi çarpanı
+const CAM_HATA = [0, 0.30, 0.20, 0.12, 0.06, 0.02];             // CAM becerisine göre program hatası (ilk parça hurda)
+const CAMCI_MAAS_CARPAN = 1.2;      // CAM programcısı maaşı = SEVIYE_MAAS[CAM becerisi] x bu
+const CAMCI_SURE_CARPAN = 0.85, CAMCI_HATA_CARPAN = 0.7;        // uzman CAM programcısı daha hızlı, daha az hatalı
+const SORUMLU_CAMCILI_BONUS = 0.25, SORUMLU_CAMCILI_HATA = 0.75; // CAM programcısı varsa sorumlu yönetime odaklanır
+const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'pesin', vade: 30, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true };
+// hata: kötü karar çarpanı, tur: saatte karar turu ihtimali (hız), islem: tur başına kaç kez karar verir
+const SORUMLU_KARAKTERLER = {
+  titiz:      { ad: 'Titiz',      aciklama: 'Yavaş ama neredeyse hiç hata yapmaz.',         hata: 0.35, tur: 0.5, islem: 1, pazarlik: 0 },
+  pazarlikci: { ad: 'Pazarlıkçı', aciklama: 'Müşteriden fiyat koparır, pazarlıkta başarılı.', hata: 1,    tur: 0.7, islem: 1, pazarlik: 0.25 },
+  aceleci:    { ad: 'Aceleci',    aciklama: 'Çok hızlı, ama sık yanlış karar verir.',        hata: 1.6,  tur: 1,   islem: 2, pazarlik: 0 },
+  gevsek:     { ad: 'Gevşek',     aciklama: 'Ağır davranır, ara sıra işi savsaklar.',        hata: 1.2,  tur: 0.4, islem: 1, pazarlik: 0 }
+};
 const SADAKAT_ILK = 80;             // Mehmet
 const SADAKAT_MEZUN = 92;           // mezun stajyer
 const SADAKAT_AYRILMA = 0.03;       // bıkkın çalışan günlük ayrılma ihtimali = (1 - sadakat/100) x bu
@@ -300,11 +329,11 @@ const MIN_KILITSIZ_TEKLIF = 2;   // her zaman en az bu kadar kilitsiz teklif gö
 const SEHIRLER = {
   istanbul: {
     ad: 'İstanbul', semt: 'İkitelli', secilebilir: true,
-    artilar: ['Sipariş çok ve çeşitli (günde 5-7 teklif)', 'Büyük şehir: fiyatlar %12 yüksek'],
-    eksiler: ['Kira ve maaşlar %40 pahalı', 'Rakip çok: pazarlık zor'],
-    kiraCarpan: 1.4, maasCarpan: 1.4, fiyatCarpan: 1.12, teklifEk: 2, pazarlik: -0.2, itibarBonus: 0,
+    artilar: ['Sipariş çok ve çeşitli (günde 5-7 teklif)', 'Büyük şehir: fiyatlar %5 yüksek'],
+    eksiler: ['Kira %40, maaşlar %20 pahalı', 'Rakip çok: pazarlık zor'],
+    kiraCarpan: 1.4, maasCarpan: 1.2, fiyatCarpan: 1.05, teklifEk: 2, pazarlik: -0.2, itibarBonus: 0,
     baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: {},
-    parcaAgirlik: { genel: 3, hidrolik: 2, tarim: 1, otomotiv: 2, kalip: 1.5, savunma: 0 },
+    parcaAgirlik: { genel: 2, hidrolik: 2.5, tarim: 0.5, otomotiv: 3, kalip: 3, savunma: 0 },
     musteriler: {
       genel: ['Bağcılar Makine', 'İkitelli Yedek Parça', 'Esenyurt Pompa', 'Tamirci Ali'],
       hidrolik: ['Tuzla Hidrolik', 'Pendik Otomasyon'],
@@ -316,9 +345,9 @@ const SEHIRLER = {
   bursa: {
     ad: 'Bursa', semt: 'Nilüfer', secilebilir: true,
     artilar: ['Otomotiv ve kalıp işleri bol ve kazançlı', 'Kira ve maaşlar normal'],
-    eksiler: ['Otomotiv müşterisi kalitede sıkı: hatalı parçada yüksek ceza (parça fiyatının %60\'ı)'],
+    eksiler: ['Otomotiv müşterisi kalitede sıkı: hatalı parçada yüksek ceza (parça fiyatının %70\'i)'],
     kiraCarpan: 1, maasCarpan: 1, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
-    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: { otomotiv: 0.6, kalip: 0.6 },
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: { otomotiv: 0.7, kalip: 0.7 },
     parcaAgirlik: { otomotiv: 4, kalip: 3, genel: 1, hidrolik: 1, tarim: 0.5, savunma: 0 },
     musteriler: {
       otomotiv: ['Nilüfer Oto Yan Sanayi', 'Osmangazi Fren Sistemleri', 'Mudanya Aks Sanayi', 'Organize Tedarikçi Murat'],
@@ -331,8 +360,8 @@ const SEHIRLER = {
   konya: {
     ad: 'Konya', semt: 'Karatay', secilebilir: true,
     artilar: ['Kira ve maaşlar %25 ucuz', 'Esnaf sadık: pazarlık kolay, itibar çabuk artar', 'Tarım makinesi parçaları çok'],
-    eksiler: ['İşler düşük kârlı (fiyatlar %10 düşük)', 'Döküm parçalarda boşluk çıkma ihtimali yüksek'],
-    kiraCarpan: 0.75, maasCarpan: 0.75, fiyatCarpan: 0.9, teklifEk: 0, pazarlik: 0.1, itibarBonus: 1,
+    eksiler: ['İşler biraz düşük kârlı (fiyatlar %4 düşük)', 'Döküm parçalarda boşluk çıkma ihtimali yüksek'],
+    kiraCarpan: 0.75, maasCarpan: 0.75, fiyatCarpan: 0.96, teklifEk: 0, pazarlik: 0.1, itibarBonus: 1,
     baslangicParaCarpan: 1, baslangicItibar: 55, malzemeHata: { dokum: 0.10 }, kaliteCeza: {},
     parcaAgirlik: { tarim: 4, genel: 1.5, hidrolik: 0.3, otomotiv: 0, kalip: 0, savunma: 0 },
     musteriler: {
@@ -347,7 +376,8 @@ const SEHIRLER = {
     eksiler: ['Başta çoğu iş sertifika ister: kilitli görünür (itibar yükselince açılır)', 'Başlangıç en zor: az para, düşük itibar'],
     kiraCarpan: 1.1, maasCarpan: 1.1, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
     baslangicParaCarpan: 0.85, baslangicItibar: 45, malzemeHata: {}, kaliteCeza: {},
-    parcaAgirlik: { savunma: 10, genel: 1.5, hidrolik: 1, kalip: 0.5, otomotiv: 0.5, tarim: 0.2 },
+    kategoriFiyat: { savunma: 0.85 },
+    parcaAgirlik: { savunma: 4, genel: 2, hidrolik: 1, kalip: 0.5, otomotiv: 0.5, tarim: 0.2 },
     musteriler: {
       savunma: ['Ostim Savunma Sistemleri', 'Havacılık Alt Yüklenicisi', 'Elektro-Optik Ostim'],
       genel: ['Ostim Makine Ali', 'Fabrikatör Nuri'],

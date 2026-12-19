@@ -1,0 +1,343 @@
+/* =====================================================================
+   sorumlu.js — Vardiya sorumlusu ve CAM programcısı.
+   Sorumlu, oyuncunun koyduğu kurallara göre sipariş alır, işi makineye
+   atar, uç değiştirir, teslim eder ve (CAM programcısı yoksa) programı yazar.
+   game.js içinden: sorumluSaat(), camciSaat(), sorumluGunluk() çağrılır.
+   ===================================================================== */
+
+// Türkçe tamlayan eki: Ali -> Ali'nin, Hasan -> Hasan'ın, Fikret -> Fikret'in, Orhan -> Orhan'ın
+function ilgi(ad) {
+  const sesli = 'aıoueiöü';
+  let son = -1;
+  for (let i = ad.length - 1; i >= 0; i--) if (sesli.includes(ad[i].toLowerCase())) { son = i; break; }
+  const v = son < 0 ? 'i' : ad[son].toLowerCase();
+  const ek = 'aı'.includes(v) ? 'ın' : 'ei'.includes(v) ? 'in' : 'ou'.includes(v) ? 'un' : 'ün';
+  return ad + "'" + (sesli.includes(ad[ad.length - 1].toLowerCase()) ? 'n' + ek : ek);
+}
+
+const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
+const camciBos = () => !!(S.camci && !S.camci.gorev);
+const ekMaas = () => stajyerMaas() + (S.sorumlu ? S.sorumlu.maas : 0) + (S.camci ? S.camci.maas : 0);
+const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
+const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
+const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
+const sorumluTurOlasiligi = sr => Math.min(1, sorumluKarakter(sr).tur + (S.camci ? SORUMLU_CAMCILI_BONUS : 0));
+
+// ---------------------------------------------------------------------
+// Adaylar, işe alma
+// ---------------------------------------------------------------------
+function sorumluAdayUret() {
+  const seviye = sec([1, 2, 2, 3, 3, 4]);
+  const cam = sec([1, 2, 3, 3, 4, 5]);
+  const maas = Math.round(SEVIYE_MAAS[seviye] * SORUMLU_MAAS_CARPAN * (1 + 0.06 * (cam - 3)) * sehir().maasCarpan / 100) * 100;
+  return { id: yeniId(), ad: sec(ISIMLER), seviye, cam, karakter: sec(Object.keys(SORUMLU_KARAKTERLER)), maas };
+}
+
+function camciAdayUret() {
+  const cam = sec([2, 3, 3, 4, 4, 5]);
+  const maas = Math.round(SEVIYE_MAAS[cam] * CAMCI_MAAS_CARPAN * sehir().maasCarpan / 100) * 100;
+  return { id: yeniId(), ad: sec(ISIMLER), cam, maas };
+}
+
+// Kadro şartı sağlanınca adaylar çıkar; sorumlu/CAM programcısı varsa o liste boşalır
+function sorumluAdaylariYenile(zorla) {
+  if (!kadroAcik()) { S.sorumluAdaylari = []; S.camciAdaylari = []; return; }
+  const sure = S.gun - S.sorumluAdayGunu >= SORUMLU_ADAY_GUN;
+  if (!zorla && !sure && (S.sorumluAdaylari.length || S.sorumlu) && (S.camciAdaylari.length || S.camci)) return;
+  if (S.sorumlu) S.sorumluAdaylari = [];
+  else if (zorla || sure || !S.sorumluAdaylari.length) S.sorumluAdaylari = Array.from({ length: rastgeleTam(1, 2) }, sorumluAdayUret);
+  if (S.camci) S.camciAdaylari = [];
+  else if (zorla || sure || !S.camciAdaylari.length) S.camciAdaylari = Array.from({ length: rastgeleTam(1, 2) }, camciAdayUret);
+  if (zorla || sure) S.sorumluAdayGunu = S.gun;
+}
+
+function sorumluAl(id) {
+  const a = S.sorumluAdaylari.find(x => x.id === id);
+  if (!a || S.sorumlu) return;
+  if (!kadroAcik()) { toast('Önce ' + SORUMLU_MIN_MAKINE + ' makine ve ' + SORUMLU_MIN_PERSONEL + ' personel lazım.', 'uyari'); return; }
+  S.sorumlu = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, cam: a.cam, maas: a.maas, gorev: null, log: [], dun: [], uyari: {}, mesaiAcan: false };
+  S.sorumluAdaylari = [];
+  bildir('Vardiya sorumlusu ' + a.ad + ' işe başladı (' + SORUMLU_KARAKTERLER[a.karakter].ad + ', CAM ' + a.cam + '/5). Aylık ' + tl(a.maas) + '. Kurallarını Personel ekranından ayarla.', 'iyi');
+  kaydet();
+}
+
+function sorumluCikar() {
+  const sr = S.sorumlu;
+  if (!sr) return;
+  if (sr.gorev) bosYazici(sr.gorev);
+  S.sorumlu = null;
+  bildir(sr.ad + ' vardiya sorumluluğundan ayrıldı.', 'bilgi');
+  sorumluAdaylariYenile(true);
+  kaydet();
+}
+
+function camciAl(id) {
+  const a = S.camciAdaylari.find(x => x.id === id);
+  if (!a || S.camci) return;
+  S.camci = { id: a.id, ad: a.ad, cam: a.cam, maas: a.maas, gorev: null };
+  S.camciAdaylari = [];
+  bildir('CAM programcısı ' + a.ad + ' işe başladı (CAM ' + a.cam + '/5). Aylık ' + tl(a.maas) + '. Programları o yazacak.', 'iyi');
+  kaydet();
+}
+
+function camciCikar() {
+  const c = S.camci;
+  if (!c) return;
+  if (c.gorev) bosYazici(c.gorev);
+  S.camci = null;
+  bildir('CAM programcısı ' + c.ad + ' ayrıldı.', 'bilgi');
+  sorumluAdaylariYenile(true);
+  kaydet();
+}
+
+// Yarım kalan program görevini iptal et: iş yeniden program bekler
+function bosYazici(g) {
+  const o = aktifSiparis(g.siparisId), m = makineBul(g.makineId);
+  if (o && !o.programli) o.makineId = null;
+  if (m && o && m.siparisId === o.id && !o.programli) m.siparisId = null;
+}
+
+function kuralDegistir(alan, deger) {
+  const k = S.kurallar;
+  if (alan === 'minKar') k.minKar = sinirla(k.minKar + deger, 0, 60);
+  else if (alan === 'odeme') k.odeme = deger;
+  else if (alan === 'vade') k.vade = deger;
+  else k[alan] = !k[alan];
+  kaydet();
+}
+
+// ---------------------------------------------------------------------
+// Kurallar: kâr hesabı ve uygunluk
+// ---------------------------------------------------------------------
+// Tahmini kâr oranı (%): fiyat - malzeme - uç aşınması - işçilik
+function teklifKar(t) {
+  const mat = t.adet * t.mat * 1.04;
+  const ucParca = MATERYALLER[t.malzeme].omurParca * UCLAR.ucuz.omur;
+  const uc = t.adet / ucParca * UCLAR.ucuz.fiyat;
+  const ortMaas = S.personel.length ? S.personel.reduce((x, p) => x + p.maas, 0) / S.personel.length : SEVIYE_MAAS[1];
+  const iscilik = t.adet * t.cycle / REFERANS_HIZ * ortMaas / AYLIK_CALISMA_SAATI;
+  return (t.fiyat - mat - uc - iscilik) / t.fiyat * 100;
+}
+
+function kuralaUyar(t) {
+  const k = S.kurallar;
+  if (t.acil && !k.acil) return false;
+  if (k.odeme === 'pesin' ? t.vade !== 0 : t.vade > k.vade) return false;
+  return teklifKar(t) >= k.minKar;
+}
+
+// ---------------------------------------------------------------------
+// Sorumlunun saatlik çalışması
+// ---------------------------------------------------------------------
+function sLog(metin, tip, ekranda) {
+  const sr = S.sorumlu;
+  bildir(metin, tip || 'bilgi', !!ekranda);
+  sr.log.push({ gun: S.gun, saat: S.saat, metin });
+  if (sr.log.length > SORUMLU_LOG_MAX) sr.log.shift();
+}
+
+function sorumluSaat() {
+  const sr = S.sorumlu;
+  if (!sr) return;
+  sr.xp += 1;
+  if (sr.seviye < MAX_SEVIYE && sr.xp >= SEVIYE_XP[sr.seviye + 1]) {
+    sr.seviye++;
+    bildir('Sorumlu ' + sr.ad + ' seviye atladı (Seviye ' + sr.seviye + '): daha az hata yapacak.', 'iyi');
+  }
+  if (sr.gorev) {                                         // programda: atölye kendi başına
+    const g = sr.gorev;
+    if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { sr.gorev = null; return; }
+    if (--g.saat <= 0) programTamam(g, 'Sorumlu ' + sr.ad, () => { sr.gorev = null; sr.programSayisi = (sr.programSayisi || 0) + 1; });
+    return;
+  }
+  sorumluTeslim(sr);
+  if (!sansli(sorumluTurOlasiligi(sr))) return;
+  for (let i = 0; i < sorumluKarakter(sr).islem && !sr.gorev; i++) {
+    sorumluUc(sr);
+    sorumluKova(sr);
+    sorumluSiparis(sr);
+    sorumluIsAta(sr);
+  }
+}
+
+// Biten (teslim bekleyen) işleri teslim et
+function sorumluTeslim(sr) {
+  for (const o of S.siparisler.aktif.slice()) {
+    if (!o.bitti) continue;
+    const m = makineBul(o.makineId), tutar = o.fiyat;
+    teslimEt(o, m);
+    if (sr) { sr.teslim = (sr.teslim || 0) + 1; sLog('Sorumlu ' + sr.ad + ', ' + o.musteri + ' işini teslim etti: ' + tl(tutar), 'iyi'); }
+  }
+}
+
+function sorumluUc(sr) {
+  for (const m of S.makineler) {
+    if (m.arizaTur === 'ariza' || m.durSaat > 0 || S.gun < m.kurulumGunu) continue;
+    const gerek = m.arizaTur === 'uc' || (m.siparisId && m.ucOmru < SORUMLU_UC_ESIK);
+    if (!gerek) continue;
+    const tur = S.stok[m.ucTur] > 0 ? m.ucTur : Object.keys(UCLAR).find(t => S.stok[t] > 0);
+    if (!tur) {
+      if (sr.uyari[m.id] !== S.gun) {
+        sr.uyari[m.id] = S.gun;
+        sLog('Sorumlu ' + sr.ad + ': ' + m.ad + ' ucu bitti ama stokta uç yok. Mağaza\'dan uç al!', 'kotu', true);
+      }
+      continue;
+    }
+    S.stok[tur]--;
+    m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null;
+    m.durSaat = 1; m.durSebep = 'Uç değişiyor';
+    sr.ucDegisim = (sr.ucDegisim || 0) + 1;
+    sLog('Sorumlu ' + sr.ad + ', ' + m.ad + ' ucunu değiştirdi.', 'bilgi');
+  }
+}
+
+function sorumluKova(sr) {
+  if (!S.kurallar.kovaStajyer || S.kova < STAJ_KOVA_ESIK * kovaKapasite()) return;
+  const st = S.stajyerler.find(x => x.tur === 'lise' && stajIsbasi(x));
+  if (!st) return;
+  const kazanc = Math.round(S.kova * AYAR.kovaKgFiyat);
+  paraEkle(kazanc); S.kova = 0;
+  sr.kova = (sr.kova || 0) + 1;
+  sLog('Sorumlu ' + sr.ad + ' kovayı stajyer ' + st.ad + "'e boşalttırdı: " + tl(kazanc) + ' hurda geliri.', 'bilgi');
+}
+
+const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && !!personelBul(m.operatorId);
+
+// Müşteri ile pazarlık: sorumlunun seviyesi ve karakteri başarıyı etkiler
+function sorumluPazarlik(sr, t) {
+  t.pazarlik = true;
+  const yuzde = rastgeleTam(10, 20);
+  const ihtimal = sinirla(0.45 + S.itibar * 0.004 + sehir().pazarlik - (yuzde - 15) * 0.02 + (sr.seviye - 3) * 0.04 + sorumluKarakter(sr).pazarlik, 0.05, 0.92);
+  if (sansli(ihtimal)) {
+    t.fiyat = Math.round(t.fiyat * (1 + yuzde / 100) / 10) * 10;
+    sr.pazarlik = (sr.pazarlik || 0) + 1;
+    sLog('Sorumlu ' + sr.ad + ', ' + t.musteri + ' ile pazarlık yaptı: %' + yuzde + ' fazlasını kopardı.', 'iyi');
+  } else if (sansli(0.35)) {
+    S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== t.id);
+    sLog('Sorumlu ' + sr.ad + ' pazarlıkta ısrar etti, ' + t.musteri + ' kalkıp gitti.', 'uyari');
+  }
+}
+
+function sorumluSiparis(sr) {
+  const bosMakine = S.makineler.filter(makineMusait).length;
+  const bekleyen = S.siparisler.aktif.filter(o => !o.makineId).length;
+  if (bekleyen >= bosMakine || S.siparisler.aktif.length >= AYAR.maxAktifSiparis) return;
+  const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t));
+
+  // Tecrübesiz sorumlu arada kurala uymayan iş alır
+  if (sansli(sorumluHata(sr))) {
+    const kotu = kilitsiz().filter(t => !kuralaUyar(t));
+    if (kotu.length) {
+      const t = sec(kotu);
+      sorumluKabul(sr, t, true);
+      return;
+    }
+  }
+  // Pazarlık: kâr kuralının biraz altında kalan ya da kuralı zor geçen teklif için (pazarlıkçı daha sık dener)
+  const k = S.kurallar;
+  const digerUyar = t => !(t.acil && !k.acil) && (k.odeme === 'pesin' ? t.vade === 0 : t.vade <= k.vade);
+  const uyanlar = () => kilitsiz().filter(kuralaUyar);
+  const hedef = kilitsiz().filter(t => !t.pazarlik && digerUyar(t) && teklifKar(t) >= k.minKar - 12).sort((a, b) => teklifKar(b) - teklifKar(a))[0];
+  if (hedef && (teklifKar(hedef) < k.minKar + 8 || sansli(0.12 + sorumluKarakter(sr).pazarlik))) sorumluPazarlik(sr, hedef);
+  const en = uyanlar().sort((a, b) => teklifKar(b) - teklifKar(a))[0];
+  if (en) sorumluKabul(sr, en, false);
+}
+
+function sorumluKabul(sr, t, kotu) {
+  const kar = Math.round(teklifKar(t));
+  const adSonu = (t.vade === 0 ? 'peşin' : t.vade + ' gün çek') + ', tahmini kâr %' + kar;
+  const onceki = S.siparisler.aktif.length;
+  siparisKabul(t.id, true);
+  if (S.siparisler.aktif.length === onceki) return;       // alınamadı
+  sr.kabul = (sr.kabul || 0) + 1;
+  if (kotu) {
+    sr.hata = (sr.hata || 0) + 1;
+    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + '). Kurallara uymuyordu, yanlış karar!', 'uyari', true);
+  } else {
+    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + ')', 'iyi');
+  }
+}
+
+// Boş makineye iş ata ve programı başlat
+function sorumluIsAta(sr) {
+  const musait = S.makineler.filter(makineMusait);
+  const isler = S.siparisler.aktif.filter(o => !o.makineId).sort((a, b) => a.sonGun - b.sonGun);
+  if (!musait.length || !isler.length) return;
+  const o = isler[0];
+  // Programı kim yazacak?
+  let yazici = null;
+  if (camciBos()) yazici = S.camci;
+  else if (S.camci) return;                                // CAM programcısı meşgul: sırada bekler
+  else if (S.kurallar.programSorumlu) yazici = sr;
+  else {                                                   // patronun onayına bırak
+    if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', true); }
+    return;
+  }
+  musait.sort((a, b) => makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz);
+  let m = musait[0];
+  if (sansli(sorumluHata(sr))) {                           // yanlış planlama: iş yavaş makineye gider, kurulum zaman kaybettirir
+    m = musait[musait.length - 1];
+    m.durSaat = 2; m.durSebep = 'Yanlış kurulum';
+    sr.hata = (sr.hata || 0) + 1;
+    sLog('Sorumlu ' + sr.ad + ' ' + o.parca + ' işini yanlış planladı: ' + m.ad + ' 2 saat boşa kurulum yaptı.', 'uyari', true);
+  }
+  programAta(m, o, yazici === sr ? { kim: 'sorumlu', sr } : { kim: 'camci' });
+}
+
+// Ortak: programı (sorumlu ya da CAM programcısı) yazmaya başlat
+function programAta(m, o, y) {
+  m.siparisId = o.id; o.makineId = m.id; o.programli = false; o.onayBekler = false;
+  const camSeviye = y.kim === 'camci' ? S.camci.cam : S.sorumlu.cam;
+  const sure = Math.max(1, Math.round(o.prog * camCarpani() * CAM_SURE[camSeviye] * (y.kim === 'camci' ? CAMCI_SURE_CARPAN : 1)));
+  const hata = sansli(CAM_HATA[camSeviye] * (y.kim === 'camci' ? CAMCI_HATA_CARPAN : 1));
+  const g = { tip: 'program', saat: sure, toplam: sure, makineId: m.id, siparisId: o.id, hata };
+  if (y.kim === 'camci') {
+    S.camci.gorev = g;
+    bildir('CAM programcısı ' + S.camci.ad + ' ' + o.parca + ' programını yazıyor (' + progYaz(sure) + ').', 'bilgi', false);
+    if (S.sorumlu) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' işini ' + m.ad + "'e atadı, CAM programcısı " + S.camci.ad + ' program yazıyor.' });
+  } else {
+    y.sr.gorev = g;
+    sLog('Sorumlu ' + y.sr.ad + ' programda, atölye kendi başına. (' + o.parca + ', ' + progYaz(sure) + ')', 'bilgi', true);
+  }
+}
+
+function programTamam(g, kim, bitir) {
+  bitir();
+  const o = aktifSiparis(g.siparisId), m = makineBul(g.makineId);
+  if (!o || !m) return;
+  o.programli = true;
+  if (g.hata) o.ilkHurda = true;
+  bildir(kim + ' ' + o.parca + ' programını bitirdi. ' + m.ad + ' işe başlıyor.' + (g.hata ? ' (Programda hata olabilir.)' : ''), 'iyi', false);
+  if (S.sorumlu && kim.indexOf('Sorumlu') === 0) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' programı bitti, ' + m.ad + ' başladı.' });
+}
+
+// CAM programcısı saatlik çalışması
+function camciSaat() {
+  const c = S.camci;
+  if (!c || !c.gorev) return;
+  const g = c.gorev;
+  if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { c.gorev = null; return; }
+  if (--g.saat <= 0) programTamam(g, 'CAM programcısı ' + c.ad, () => { c.gorev = null; });
+}
+
+// ---------------------------------------------------------------------
+// Günlük işler (yeniGun içinden)
+// ---------------------------------------------------------------------
+function sorumluGunluk() {
+  const sr = S.sorumlu;
+  if (sr) {
+    sr.dun = sr.log; sr.log = []; sr.dunGun = S.gun - 1;
+    // teslim tarihi yaklaşınca (izinliyse) akşam mesaisi
+    const risk = S.siparisler.aktif.some(o => o.makineId && !o.bitti && o.sonGun - S.gun <= 1);
+    if (S.kurallar.mesai && risk && !S.mesai.acik) {
+      S.mesai.acik = true; sr.mesaiAcan = true;
+      sLog('Sorumlu ' + sr.ad + ', teslim yaklaştığı için akşam mesaisini açtı.', 'bilgi', true);
+    } else if (sr.mesaiAcan && S.mesai.acik && (!risk || !S.kurallar.mesai)) {
+      S.mesai.acik = false; S.mesai.patron = false; sr.mesaiAcan = false;
+      sLog('Sorumlu ' + sr.ad + ' akşam mesaisini kapattı: acil iş kalmadı.', 'bilgi');
+    }
+  } else {
+    sorumluTeslim(null);                                    // sorumlu yoksa bekleyen teslimler gün başında çıkar
+  }
+  sorumluAdaylariYenile(false);
+}

@@ -49,6 +49,11 @@ function bosDurum() {
     adaylar: [], adayGunu: 0,
     stajyerler: [],           // aktif stajyerler
     stajAdaylari: [], stajAdayGunu: 0,
+    sorumlu: null,            // vardiya sorumlusu: {id, ad, seviye, xp, karakter, cam, maas, gorev, log, dun}
+    sorumluAdaylari: [], sorumluAdayGunu: 0,
+    camci: null,              // CAM programcısı: {id, ad, cam, maas, gorev}
+    camciAdaylari: [],
+    kurallar: Object.assign({}, SORUMLU_KURAL_VARSAYILAN),
     siparisler: { teklif: [], aktif: [] },
     cekler: [],               // {id, tutar, vade, musteri}
     bildirimler: [],          // {id, gun, saat, metin, tip, okundu}
@@ -87,6 +92,7 @@ function yukle() {
     if (!v || v.surum !== SURUM) return false;
     S = Object.assign(bosDurum(), v); // eksik alanlar varsayılanla dolsun
     if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
+    for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş
     return true;
   } catch (e) { return false; }
 }
