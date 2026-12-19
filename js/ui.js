@@ -158,7 +158,7 @@ function atolyeCiz() {
     S.yerler.map(yerKarti).join('') +
     '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
-    (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? 'Programda (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
+    (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
     (S.camci ? '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!S.camci.gorev, 40) + '<b>CAM: ' + S.camci.ad + '</b><span>' + (S.camci.gorev ? 'Program yazıyor (' + progYaz(S.camci.gorev.saat) + ')' : 'Boşta') + '</span></div>' : '') +
     (stajyerler ? '<div class="obje span6 ekip">' + stajyerler + '</div>' : '') +
     '<div class="kose span6">' + ART.kose() + '</div>' +
@@ -189,7 +189,7 @@ function sheetCiz() {
     '</div>' +
     '<div class="islem6">' +
       '<button class="islem ' + (ucAcil ? 'turuncu' : '') + '" data-act="ucmodal">' + ik('anahtar') + 'Uç değiştir<small>' + (S.stok.ucuz + S.stok.pahali) + ' uç stokta</small></button>' +
-      '<button class="islem ' + (kal < 0 || m.arizaTur === 'ariza' ? 'turuncu' : '') + '" data-act="bakim">' + ik('anahtar') + (m.arizaTur === 'ariza' ? 'Arızayı gider' : 'Bakım yap') + '<small>' + tl(m.arizaTur === 'ariza' ? d.onarimUcret : d.bakimUcret) + '</small></button>' +
+      '<button class="islem ' + (kal < 0 || m.arizaTur === 'ariza' ? 'turuncu' : '') + '" data-act="bakim">' + ik('anahtar') + (m.arizaTur === 'ariza' ? 'Arızayı gider' : 'Bakım yap') + '<small>' + tl(m.arizaTur === 'ariza' ? arizaUcret(m) : d.bakimUcret) + '</small></button>' +
       '<button class="islem" data-act="opmodal">' + ik('kisi') + 'Operatör ata<small>' + (p ? p.ad : 'Yok') + '</small></button>' +
       '<button class="islem" data-act="progmodal">' + ik('program') + 'Program yükle<small>' + (o ? (o.programli ? 'Yüklü' : 'Yazılıyor') : 'Boş') + '</small></button>' +
       '<button class="islem" data-act="durdur">' + ik(m.durdu ? 'oynat' : 'guc') + (m.durdu ? 'Başlat' : 'Durdur') + '<small>' + (m.durdu ? 'Durduruldu' : 'Çalışır') + '</small></button>' +
@@ -244,8 +244,8 @@ function sorumluBolumu() {
   const sr = S.sorumlu;
   if (sr) {
     const kr = SORUMLU_KARAKTERLER[sr.karakter], k = S.kurallar;
-    const durum = sr.gorev ? '<span class="et sari">Programda (' + progYaz(sr.gorev.saat) + ')</span>' : '<span class="et iyi">Atölyede</span>';
-    const kuralOzet = 'Kâr ≥ %' + k.minKar + ' · ' + (k.odeme === 'pesin' ? 'sadece peşin' : 'çek en çok ' + k.vade + ' gün') + (k.acil ? ' · acil işler açık' : '') + (k.kovaStajyer ? ' · kovayı stajyer boşaltır' : '') + (k.mesai ? ' · mesai açabilir' : '') + ' · programı ' + (k.programSorumlu ? 'sorumlu yazar' : 'sen onaylarsın');
+    const durum = sr.gorev ? '<span class="et sari">' + gorevAdi(sr) + ' (' + progYaz(sr.gorev.saat) + ')</span>' : '<span class="et iyi">Atölyede</span>';
+    const kuralOzet = 'Kâr ≥ %' + k.minKar + ' · ' + (k.odeme === 'pesin' ? 'sadece peşin' : 'çek en çok ' + k.vade + ' gün') + (k.acil ? ' · acil işler açık' : '') + (k.kovaStajyer ? ' · kovayı stajyer boşaltır' : '') + (k.mesai ? ' · mesai açabilir' : '') + ' · programı ' + (k.programSorumlu ? 'sorumlu yazar' : 'sen onaylarsın') + (k.bakimSorumlu ? ' · bakım/arıza sorumluda (sınır ' + tl(k.harcamaLimit) + ')' : '');
     return '<div class="kart vurgulu"><div class="kart-ust"><div><h3>' + sr.ad + '</h3><div class="alt">Vardiya sorumlusu</div></div><div class="fiyat" style="font-size:15px">' + tl(sr.maas) + '/ay</div></div>' +
       '<div class="etiketler"><span class="et sari">Seviye ' + sr.seviye + '</span><span class="et">' + kr.ad + '</span><span class="et">CAM ' + yildizYaz(sr.cam) + '</span>' + durum + '</div>' +
       '<div class="alt">' + kr.aciklama + ' Patron enerjisi %40 daha yavaş düşer.</div>' +
@@ -382,8 +382,8 @@ function sorumluOzet() {
   if (!sr) return '';
   const satirlar = sr.log.slice().reverse().slice(0, 12).map(l => '<div class="satir" style="align-items:flex-start"><span style="flex:1">' + l.metin + '</span><b style="font-size:12px;color:var(--yazi2)">' + saatYaz(l.saat) + '</b></div>').join('');
   const dun = sr.dun.length ? '<div class="alt">Dün: ' + sr.dun.length + ' işlem yaptı.</div>' : '';
-  return '<div class="kart"><div class="kart-ust"><h3>Bugün sorumlu ne yaptı</h3><span class="et ' + (sr.gorev ? 'sari' : 'iyi') + '">' + (sr.gorev ? 'Programda' : 'Atölyede') + '</span></div>' +
-    '<div class="alt">Toplam: ' + (sr.kabul || 0) + ' iş aldı · ' + (sr.pazarlik || 0) + ' pazarlık · ' + (sr.teslim || 0) + ' teslim · ' + (sr.ucDegisim || 0) + ' uç değişimi · ' + (sr.hata || 0) + ' kötü karar</div>' +
+  return '<div class="kart"><div class="kart-ust"><h3>Bugün sorumlu ne yaptı</h3><span class="et ' + (sr.gorev ? 'sari' : 'iyi') + '">' + gorevAdi(sr) + '</span></div>' +
+    '<div class="alt">Toplam: ' + (sr.kabul || 0) + ' iş aldı · ' + (sr.pazarlik || 0) + ' pazarlık · ' + (sr.teslim || 0) + ' teslim · ' + (sr.ucDegisim || 0) + ' uç değişimi · ' + (sr.bakim || 0) + ' bakım · ' + (sr.ariza || 0) + ' arıza · ' + (sr.hata || 0) + ' kötü karar</div>' +
     (satirlar || '<div class="alt">Bugün henüz bir şey yapmadı.</div>') + dun + '</div>';
 }
 
@@ -504,8 +504,24 @@ function modalIcerik() {
       ac('acil', 'Acil işler alınsın', k.acil, 'Acil işler %25 fazla öder ama zaman kısıtlıdır') +
       ac('kovaStajyer', 'Kova dolunca stajyer boşaltsın', k.kovaStajyer, 'Atölyede stajyer varsa kovayı satar') +
       ac('mesai', 'Gerekirse akşam mesaisi açsın', k.mesai, 'Teslim yaklaşınca mesaiyi o açar') +
+      ac('bakimSorumlu', 'Bakımları sorumlu planlasın', k.bakimSorumlu, 'Bakımı boş ana denk getirir, küçük arızaları kendisi çözer') +
+      (k.bakimSorumlu ? '<div class="satir"><span>Onaysız harcama sınırı</span><b>' + tl(k.harcamaLimit) + '</b></div><div class="segment"><button data-act="kural" data-a="harcamaLimit" data-d="-' + HARCAMA_LIMIT_ADIM + '">-' + HARCAMA_LIMIT_ADIM + '</button><button data-act="kural" data-a="harcamaLimit" data-d="' + HARCAMA_LIMIT_ADIM + '">+' + HARCAMA_LIMIT_ADIM + '</button></div><div class="alt">Bundan pahalı servis için sana onay sorar.</div>' : '') +
       ac('programSorumlu', 'Programları sorumlu yazsın', k.programSorumlu, k.programSorumlu ? 'Sen karışmazsın; CAM becerisi ' + sr.cam + '/5' : 'Programı sen yüklersin (bana bırak)') +
       '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
+  } else if (md.tip === 'servis') {
+    const o = S.olaylar[0] || {};
+    const mk = makineBul(o.makineId);
+    baslik = 'Servis onayı';
+    if (!mk || mk.arizaTur !== 'ariza' || !mk.arizaDetay) ic = '<div class="bos-mesaj">Makine artık arızalı değil.</div>';
+    else {
+      const det = mk.arizaDetay, ucuz = Math.round(det.ucret * UCUZ_SERVIS_UCRET / 50) * 50;
+      ic = '<div class="defter-ip"><b>' + mk.ad + ' durdu</b>' + ilgi(kisaAd(mk)) + ' ' + det.ad + ' gitti. Servis ' + tl(det.ucret) + ' istiyor. Onaylıyor musun?</div>' +
+        '<div class="satir"><span>Kasa</span><b>' + tl(S.para) + '</b></div>' +
+        '<button class="secenek" data-act="servis" data-s="onay"><div><b>Onayla · ' + tl(det.ucret) + '</b><small>Servis hemen gelir, makine birkaç saatte çalışır</small></div></button>' +
+        '<button class="secenek" data-act="servis" data-s="ucuz"><div><b>Ucuz servis ara · ' + tl(ucuz) + '</b><small>' + UCUZ_SERVIS_GUN + ' gün sürer ve %' + Math.round(UCUZ_SERVIS_BASARISIZ * 100) + ' ihtimalle işi tam yapamaz</small></div></button>' +
+        '<button class="secenek" data-act="servis" data-s="bekle"><div><b>Bekle</b><small>Makine durur; yarın yine sorulur</small></div></button>' +
+        '<div class="alt">Pencereyi kapatmak beklemek sayılır.</div>';
+    }
   } else if (md.tip === 'zam') {
     const o = S.olaylar[0] || {};
     const p = personelBul(o.id);
@@ -672,7 +688,8 @@ const EYLEMLER = {
   camcial: d => camciAl(+d.id),
   camcicikar: () => camciCikar(),
   kurallar: () => { UI.modal = { tip: 'kurallar' }; },
-  kural: d => kuralDegistir(d.a, d.a === 'minKar' || d.a === 'vade' ? +d.d : d.d),
+  kural: d => kuralDegistir(d.a, d.a === 'minKar' || d.a === 'vade' || d.a === 'harcamaLimit' ? +d.d : d.d),
+  servis: d => { const o = S.olaylar[0]; if (o && o.tip === 'servis') servisKarar(o.makineId, d.s); S.olaylar.shift(); UI.modal = null; },
   acilisdevam: () => { UI.acilis = false; hizAyarla(UI.acilisHiz || 1); },
   acilisyeni: () => { if (UI.acilisKayit) UI.acilisOnay = true; else UI.acilis = false; },
   acilisvazgec: () => { UI.acilisOnay = false; },

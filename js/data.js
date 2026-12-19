@@ -154,13 +154,27 @@ const CAM_HATA = [0, 0.30, 0.20, 0.12, 0.06, 0.02];             // CAM becerisin
 const CAMCI_MAAS_CARPAN = 1.2;      // CAM programcısı maaşı = SEVIYE_MAAS[CAM becerisi] x bu
 const CAMCI_SURE_CARPAN = 0.85, CAMCI_HATA_CARPAN = 0.7;        // uzman CAM programcısı daha hızlı, daha az hatalı
 const SORUMLU_CAMCILI_BONUS = 0.25, SORUMLU_CAMCILI_HATA = 0.75; // CAM programcısı varsa sorumlu yönetime odaklanır
-const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'pesin', vade: 30, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true };
+const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'pesin', vade: 30, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000 };
+// Arızalar: küçük arızayı sorumlu çözer, büyüğü servis gerektirir (ücret = onarım ücreti x çarpan)
+const ARIZALAR = {
+  kucuk: ['Alarm hatası', 'Hava basıncı düşüklüğü', 'Kapı sensörü arızası', 'Soğutma sıvısı seviye alarmı'],
+  buyuk: ['fener mili rulmanı', 'soğutma pompası', 'eksen motoru sürücüsü', 'hidrolik ünite']
+};
+const ARIZA_BUYUK_OLASILIK = 0.15;
+const ARIZA_KUCUK_UCRET = 0.4;             // küçük arıza servis ücreti = onarım ücreti x bu
+const ARIZA_BUYUK_UCRET = [3, 6];          // büyük arıza servis ücreti = onarım ücreti x (bu aralık)
+const ARIZA_COZME_SAAT = [0, 2, 2, 1.5, 1, 0.5];            // sorumlunun küçük arızayı çözme süresi (seviyeye göre)
+const ARIZA_COZEMEME = [0, 0.35, 0.25, 0.15, 0.08, 0.03];  // çözemeyip servisi çağırma ihtimali
+const UCUZ_SERVIS_UCRET = 0.55, UCUZ_SERVIS_GUN = 2, UCUZ_SERVIS_BASARISIZ = 0.3;
+const BAKIM_ONCE_GUN = 2;                  // bakım gününe bu kadar kala sorumlu uygun anı kollar
+const BAKIM_ZORLA_GUN = -1;                // bu kadar gecikirse makine doluyken bile bakıma alır
+const HARCAMA_LIMIT_ADIM = 500, HARCAMA_LIMIT_MAX = 10000;
 // hata: kötü karar çarpanı, tur: saatte karar turu ihtimali (hız), islem: tur başına kaç kez karar verir
 const SORUMLU_KARAKTERLER = {
-  titiz:      { ad: 'Titiz',      aciklama: 'Yavaş ama neredeyse hiç hata yapmaz.',         hata: 0.35, tur: 0.5, islem: 1, pazarlik: 0 },
-  pazarlikci: { ad: 'Pazarlıkçı', aciklama: 'Müşteriden fiyat koparır, pazarlıkta başarılı.', hata: 1,    tur: 0.7, islem: 1, pazarlik: 0.25 },
-  aceleci:    { ad: 'Aceleci',    aciklama: 'Çok hızlı, ama sık yanlış karar verir.',        hata: 1.6,  tur: 1,   islem: 2, pazarlik: 0 },
-  gevsek:     { ad: 'Gevşek',     aciklama: 'Ağır davranır, ara sıra işi savsaklar.',        hata: 1.2,  tur: 0.4, islem: 1, pazarlik: 0 }
+  titiz:      { ad: 'Titiz',      aciklama: 'Yavaş ama neredeyse hiç hata yapmaz.',         hata: 0.35, tur: 0.5, islem: 1, pazarlik: 0, ariza: 0.9, fark: 0 },
+  pazarlikci: { ad: 'Pazarlıkçı', aciklama: 'Müşteriden fiyat koparır, pazarlıkta başarılı.', hata: 1,    tur: 0.7, islem: 1, pazarlik: 0.25, ariza: 1, fark: 1 },
+  aceleci:    { ad: 'Aceleci',    aciklama: 'Çok hızlı, ama sık yanlış karar verir.',        hata: 1.6,  tur: 1,   islem: 2, pazarlik: 0, ariza: 1, fark: 0 },
+  gevsek:     { ad: 'Gevşek',     aciklama: 'Ağır davranır, ara sıra işi savsaklar.',        hata: 1.2,  tur: 0.4, islem: 1, pazarlik: 0, ariza: 1.08, fark: 3 }
 };
 const SADAKAT_ILK = 80;             // Mehmet
 const SADAKAT_MEZUN = 92;           // mezun stajyer

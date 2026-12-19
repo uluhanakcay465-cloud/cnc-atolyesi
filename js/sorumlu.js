@@ -99,6 +99,7 @@ function bosYazici(g) {
 
 function kuralDegistir(alan, deger) {
   const k = S.kurallar;
+  if (alan === 'harcamaLimit') { k.harcamaLimit = sinirla(k.harcamaLimit + deger, 0, HARCAMA_LIMIT_MAX); kaydet(); return; }
   if (alan === 'minKar') k.minKar = sinirla(k.minKar + deger, 0, 60);
   else if (alan === 'odeme') k.odeme = deger;
   else if (alan === 'vade') k.vade = deger;
@@ -144,6 +145,12 @@ function sorumluSaat() {
     sr.seviye++;
     bildir('Sorumlu ' + sr.ad + ' seviye atladı (Seviye ' + sr.seviye + '): daha az hata yapacak.', 'iyi');
   }
+  if (sr.gorev && sr.gorev.tip === 'ariza') {              // küçük arızayla uğraşıyor
+    const g = sr.gorev, m = makineBul(g.makineId);
+    if (!m || m.arizaTur !== 'ariza') { sr.gorev = null; return; }
+    if (--g.saat <= 0) arizaCozuldu(sr, m, g);
+    return;
+  }
   if (sr.gorev) {                                         // programda: atölye kendi başına
     const g = sr.gorev;
     if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { sr.gorev = null; return; }
@@ -151,9 +158,11 @@ function sorumluSaat() {
     return;
   }
   sorumluTeslim(sr);
+  if (S.kurallar.bakimSorumlu) { sorumluAriza(sr); if (sr.gorev) return; }
   if (!sansli(sorumluTurOlasiligi(sr))) return;
   for (let i = 0; i < sorumluKarakter(sr).islem && !sr.gorev; i++) {
     sorumluUc(sr);
+    if (S.kurallar.bakimSorumlu) sorumluBakim(sr);
     sorumluKova(sr);
     sorumluSiparis(sr);
     sorumluIsAta(sr);
@@ -340,4 +349,96 @@ function sorumluGunluk() {
     sorumluTeslim(null);                                    // sorumlu yoksa bekleyen teslimler gün başında çıkar
   }
   sorumluAdaylariYenile(false);
+}
+
+// ---------------------------------------------------------------------
+// Bakım ve arıza yönetimi
+// ---------------------------------------------------------------------
+const gorevAdi = sr => sr.gorev ? (sr.gorev.tip === 'ariza' ? 'Arıza gideriyor' : 'Programda') : 'Atölyede';
+
+// Bakım gününe yaklaşan makineyi boş anında (iş bitince ya da makine boşken) bakıma alır
+function sorumluBakim(sr) {
+  for (const m of S.makineler) {
+    if (m.arizaTur || m.durSaat > 0 || S.gun < m.kurulumGunu) continue;
+    const kalan = bakimKalan(m);
+    if (kalan > BAKIM_ONCE_GUN) continue;
+    const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
+    const musait = !o || o.bitti;
+    if (!musait && kalan >= BAKIM_ZORLA_GUN) continue;      // iş sürüyor: boş anı bekle
+    const ucret = makineDef(m).bakimUcret;
+    if (S.para < ucret) continue;
+    paraEkle(-ucret);
+    m.sonBakim = S.gun; m.ekAsinma = 0; m.durSaat = 2; m.durSebep = 'Bakımda';
+    sr.bakim = (sr.bakim || 0) + 1;
+    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(kisaAd(m)) + ' bakımını ' + (musait ? 'boş anına denk getirip' : 'gecikince işi durdurup') + ' yaptırdı: ' + tl(ucret), 'bilgi');
+  }
+}
+
+// Arızalı makineye bakar: küçükse kendisi çözer, büyükse harcama sınırına göre servisi çağırır ya da onay ister
+function sorumluAriza(sr) {
+  const kr = sorumluKarakter(sr);
+  for (const m of S.makineler) {
+    if (m.arizaTur !== 'ariza' || m.servisBitis || m.durSaat > 0) continue;
+    m.farkSaat = (m.farkSaat || 0) + 1;
+    if (m.farkSaat <= kr.fark) continue;                    // gevşek sorumlu arızayı geç fark eder
+    const det = m.arizaDetay || { ad: 'Arıza', buyuk: false, ucret: Math.round(makineDef(m).onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
+    const kisa = kisaAd(m);
+    if (!det.buyuk) {
+      const cozer = !sansli(ARIZA_COZEMEME[sr.seviye] * kr.hata);
+      sr.gorev = { tip: 'ariza', makineId: m.id, saat: ARIZA_COZME_SAAT[sr.seviye], coz: cozer };
+      sLog('Sorumlu ' + sr.ad + ', ' + ilgi(kisa) + ' "' + det.ad + '" arızasına bakıyor, atölye kendi başına.', 'bilgi');
+      return;
+    }
+    if (det.ucret <= S.kurallar.harcamaLimit && S.para >= det.ucret) {
+      servisCagir(sr, m, det, 'Sorumlu ' + sr.ad + ', ' + ilgi(kisa) + ' ' + det.ad + ' için servisi çağırdı');
+      continue;
+    }
+    if (m.onayGun !== S.gun && !S.olaylar.some(o => o.tip === 'servis' && o.makineId === m.id)) {
+      m.onayGun = S.gun;
+      S.olaylar.push({ tip: 'servis', makineId: m.id });
+      sLog('Sorumlu ' + sr.ad + ': ' + ilgi(kisa) + ' ' + det.ad + ' için servis ' + tl(det.ucret) + ' istiyor, onayını bekliyor.', 'uyari', true);
+    }
+  }
+}
+
+function servisCagir(sr, m, det, mesaj) {
+  paraEkle(-det.ucret);
+  m.arizaTur = null; m.arizaDetay = null; m.durSaat = 4; m.durSebep = 'Servis çalışıyor';
+  if (sr) { sr.ariza = (sr.ariza || 0) + 1; sLog(mesaj + ': ' + tl(det.ucret), 'bilgi'); }
+  else bildir(mesaj + ': ' + tl(det.ucret), 'bilgi');
+}
+
+function arizaCozuldu(sr, m, g) {
+  sr.gorev = null;
+  const det = m.arizaDetay || { ad: 'Arıza', ucret: Math.round(makineDef(m).onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
+  if (g.coz) {
+    m.arizaTur = null; m.arizaDetay = null; m.durSaat = 0;
+    sr.ariza = (sr.ariza || 0) + 1;
+    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(kisaAd(m)) + ' "' + det.ad + '" arızasını kendisi çözdü.', 'iyi');
+  } else if (S.para >= det.ucret) {
+    servisCagir(sr, m, det, 'Sorumlu ' + sr.ad + ' ' + ilgi(kisaAd(m)) + ' "' + det.ad + '" arızasını çözemedi, servisi çağırdı');
+    m.durSaat = 3;
+  } else {
+    sLog('Sorumlu ' + sr.ad + ' ' + ilgi(kisaAd(m)) + ' arızasını çözemedi, servise verecek para yok!', 'kotu', true);
+  }
+}
+
+// Onay penceresinin kararı: 'onay' | 'ucuz' | 'bekle'
+function servisKarar(makineId, secim) {
+  const m = makineBul(makineId);
+  if (!m || m.arizaTur !== 'ariza' || !m.arizaDetay) return;
+  const det = m.arizaDetay, sr = S.sorumlu, kisa = kisaAd(m);
+  if (secim === 'onay') {
+    if (S.para < det.ucret) { toast('Kasada ' + tl(det.ucret) + ' yok.', 'uyari'); return; }
+    servisCagir(sr, m, det, 'Servis onaylandı: ' + ilgi(kisa) + ' ' + det.ad);
+  } else if (secim === 'ucuz') {
+    const ucret = Math.round(det.ucret * UCUZ_SERVIS_UCRET / 50) * 50;
+    if (S.para < ucret) { toast('Kasada ' + tl(ucret) + ' yok.', 'uyari'); return; }
+    paraEkle(-ucret);
+    m.servisBitis = S.gun + UCUZ_SERVIS_GUN;
+    bildir('Ucuz servis arandı: ' + ilgi(kisa) + ' ' + det.ad + ' için ' + tl(ucret) + ', ' + UCUZ_SERVIS_GUN + ' gün sonra gelecek.', 'bilgi');
+  } else {
+    bildir(ilgi(kisa) + ' ' + det.ad + ' için karar bekleniyor, makine duruyor.', 'uyari', false);
+  }
+  kaydet();
 }

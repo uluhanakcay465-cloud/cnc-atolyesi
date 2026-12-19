@@ -65,7 +65,7 @@ const aylikGider = () => kira() + S.personel.reduce((t, p) => t + p.maas, 0) + e
 function makineDurum(m) {
   if (S.gun < m.kurulumGunu) return { k: 'kurulum', ad: 'Devreye alınıyor', sinif: 'bekle' };
   if (m.arizaTur === 'uc') return { k: 'uc', ad: 'Uç kırıldı', sinif: 'kotu' };
-  if (m.arizaTur === 'ariza') return { k: 'ariza', ad: 'Arızalı', sinif: 'kotu' };
+  if (m.arizaTur === 'ariza') return { k: 'ariza', ad: m.servisBitis ? 'Ucuz servis yolda' : 'Arızalı', sinif: 'kotu' };
   if (m.durSaat > 0) return { k: 'servis', ad: m.durSebep || 'Serviste', sinif: 'bekle' };
   if (!mesaiMi()) return { k: 'gece', ad: 'Mesai dışı', sinif: 'bekle' };
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
@@ -100,8 +100,21 @@ function hataOrani(m, p) {
 
 // Saatlik arıza ihtimali
 function arizaOrani(m) {
-  return makineDef(m).arizaTaban * m.carp.ariza + Math.max(0, -bakimKalan(m)) * ARIZA_GUNLUK_ARTIS;
+  const o = makineDef(m).arizaTaban * m.carp.ariza + Math.max(0, -bakimKalan(m)) * ARIZA_GUNLUK_ARTIS;
+  return (S.sorumlu && S.kurallar.bakimSorumlu) ? o * sorumluKarakter(S.sorumlu).ariza : o;   // titiz sorumlu belirtileri erken görür
 }
+
+// Arıza çıkınca türünü ve servis ücretini belirle (küçük: sorumlu çözebilir, büyük: servis ister)
+function arizaUret(m) {
+  const d = makineDef(m), buyuk = sansli(ARIZA_BUYUK_OLASILIK);
+  m.arizaTur = 'ariza'; m.ilerleme = 0; m.farkSaat = 0; m.servisBitis = 0; m.onayGun = 0;
+  m.arizaDetay = buyuk
+    ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
+    : { ad: sec(ARIZALAR.kucuk), buyuk: false, ucret: Math.round(d.onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
+  bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu');
+}
+const arizaUcret = m => m.arizaDetay ? m.arizaDetay.ucret : makineDef(m).onarimUcret;
+const kisaAd = m => m.ad.split(' ')[0];
 
 // Anlık hassasiyet (mm)
 function hassasiyet(m) {
@@ -238,8 +251,7 @@ function makineSaat(m) {
   }
 
   if (sansli(arizaOrani(m))) {
-    m.arizaTur = 'ariza'; m.ilerleme = 0;
-    bildir(m.ad + ' arıza yaptı! Bakım yapman lazım.', 'kotu');
+    arizaUret(m);
     return;
   }
 
@@ -499,9 +511,11 @@ function bakimYap(makineId) {
   if (m.arizaTur === 'uc') { toast('Önce kırık ucu değiştir.', 'uyari'); return; }
   if (m.durSaat > 0) { toast('Makine zaten serviste.', 'uyari'); return; }
   if (S.patron.enerji < 3) { toast('Patron çok yorgun, dinlen.', 'uyari'); return; }
-  const ucret = ariza ? d.onarimUcret : d.bakimUcret;
+  if (ariza && m.servisBitis) { toast('Ucuz servis yolda, bekle.', 'uyari'); return; }
+  const ucret = ariza ? arizaUcret(m) : d.bakimUcret;
   paraEkle(-ucret);
-  m.arizaTur = null; m.sonBakim = S.gun; m.ekAsinma = 0;
+  if (ariza) m.arizaDetay = null; else { m.sonBakim = S.gun; m.ekAsinma = 0; }
+  m.arizaTur = null;
   m.durSaat = ariza ? 3 : 2; m.durSebep = ariza ? 'Onarılıyor' : 'Bakımda';
   enerjiHarca(ariza ? 10 : 8);
   toast((ariza ? 'Arıza giderildi: ' : 'Bakım yapıldı: ') + tl(ucret), 'iyi');
@@ -789,6 +803,13 @@ function yeniGun() {
       m.kurulumGunu = S.gun + AYAR.devreyeAlmaGun;
       S.makineler.push(m); y.makineId = m.id; y.gelen = null;
       bildir(m.ad + ' teslim edildi ve kuruldu. 1 gün devreye alma sürecek.', 'iyi');
+    }
+  }
+  for (const m of S.makineler) {                         // ucuz servis geldi mi?
+    if (m.servisBitis && S.gun >= m.servisBitis) {
+      m.servisBitis = 0;
+      if (sansli(UCUZ_SERVIS_BASARISIZ)) bildir(kisaAd(m) + ': ucuz servis işi düzgün yapamadı, makine hâlâ arızalı.', 'kotu');
+      else { m.arizaTur = null; m.arizaDetay = null; m.durSaat = 0; bildir(kisaAd(m) + ': ucuz servis arızayı giderdi.', 'iyi'); }
     }
   }
   for (const m of S.makineler) {

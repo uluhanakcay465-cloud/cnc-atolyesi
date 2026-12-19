@@ -92,6 +92,7 @@ function yukle() {
     if (!v || v.surum !== SURUM) return false;
     S = Object.assign(bosDurum(), v); // eksik alanlar varsayılanla dolsun
     if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
+    S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);   // yeni kurallar varsayılanla dolsun
     for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş
     return true;
   } catch (e) { return false; }
