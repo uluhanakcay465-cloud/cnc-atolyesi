@@ -86,8 +86,7 @@ function kaydirCapa(ekran) {
 }
 function kaydirDuzelt(ekran, c) {
   KD.duzeltme = 0;
-  if (!c || kayiyor() || UI.kaydirIste !== undefined) return;
-  if (ekran.scrollHeight - ekran.clientHeight - ekran.scrollTop < 300) return;   // sayfanın sonuna yakınsa düzeltme yapma
+  if (!c || UI.kaydirIste !== undefined) return;
   const kok = ekran.firstElementChild;
   if (!kok) return;
   const anahtar = x => (x.textContent || '').slice(0, 16);
@@ -95,7 +94,10 @@ function kaydirDuzelt(ekran, c) {
   if (!el || anahtar(el) !== c.k) el = Array.prototype.find.call(kok.children, x => anahtar(x) === c.k);
   if (!el) return;
   const d = el.getBoundingClientRect().top - ekran.getBoundingClientRect().top - c.y;
-  if (Math.abs(d) >= 1) { KD.duzeltme = Math.round(d); KD.yazdiZaman = kdSimdi(); KD.yazdiNeden = 'yükseklik düzeltmesi ' + KD.duzeltme + 'px'; ekran.scrollTop += d; }
+  let kalan = d;
+  const duzelt = !kayiyor() && ekran.scrollHeight - ekran.clientHeight - ekran.scrollTop >= 300;   // sayfa sonuna yakınsa düzeltme yok
+  if (duzelt && Math.abs(d) >= 1) { KD.duzeltme = Math.round(d); KD.yazdiZaman = kdSimdi(); KD.yazdiNeden = 'yükseklik düzeltmesi ' + KD.duzeltme + 'px'; ekran.scrollTop += d; kalan = 0; }
+  if (Math.abs(kalan) > 50) KD.gorunur = { d: Math.round(kalan), t: kdSimdi(), sekme: UI.sekme, neden: KD.neden };   // gördüğün kart ekranda yer değiştirdi
 }
 function htmlYaz(el, html) {
   const anahtar = el.id;
@@ -115,11 +117,12 @@ function kdYaz() {
   const el = $('kaydebug');
   if (!el) return;
   if (!(S && S.ayarlar && S.ayarlar.kayDebug)) { if (el.className !== 'gizli') el.className = 'gizli'; return; }
-  const e = $('ekran'), simdi = kdSimdi(), a = KD.atlama, kirmizi = a && simdi - a.t < 8000;
+  const e = $('ekran'), simdi = kdSimdi(), a = KD.atlama, g = KD.gorunur, kirmizi = g && simdi - g.t < 8000;
   const yama = Math.round(simdi - KD.yamaZaman);
   const metin = 'v' + OYUN_SURUM.no + ' · ' + UI.sekme + ' · top ' + Math.round(e.scrollTop) + '/' + Math.max(0, Math.round(e.scrollHeight - e.clientHeight)) +
     '\nson güncelleme: ' + KD.yamaNeden + ' · ' + (yama > 99999 ? '-' : yama + ' ms önce') + (KD.duzeltme ? ' · düzeltme ' + KD.duzeltme + 'px' : '') +
-    (a ? '\natlama: ' + a.a + '→' + a.b + ' (' + a.d + ') ' + a.sekme + ' · ' + a.neden : '');
+    (g ? '\nGÖRÜNÜR KAYMA: ' + g.d + 'px · ' + g.sekme + ' · ' + g.neden : '\ngörünür kayma: yok') +
+    (a ? '\nscrollTop değişimi: ' + a.a + '→' + a.b + ' (' + a.d + ') · ' + a.neden : '');
   const sinif = kirmizi ? 'kirmizi' : '';
   if (el.className !== sinif) el.className = sinif;
   if (el.textContent !== metin) el.textContent = metin;
@@ -373,6 +376,22 @@ function cncTeklifKarti(o) {
     '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>';
 }
 
+// Biten/iptal edilen iş kartı hemen silinmez: gün sonuna kadar soluk "Tamamlandı" kartı olarak yerinde kalır (liste kayıp atlamasın)
+function aktifKartlari(ac, anahtar) {
+  if (UI.kartAnahtar !== anahtar) { UI.kartAnahtar = anahtar; UI.kartSira = []; }
+  const L = UI.kartSira, tum = new Set(S.siparisler.aktif.map(o => o.id)), simdi = new Map(ac.map(o => [o.id, o]));
+  for (let i = L.length - 1; i >= 0; i--) {
+    const e = L[i];
+    if (simdi.has(e.id)) { e.html = cncAktifKarti(simdi.get(e.id)); e.gitti = undefined; }
+    else if (tum.has(e.id)) L.splice(i, 1);                                  // yalnızca filtre dışı kaldı
+    else if (e.gitti === undefined) e.gitti = S.gun;                          // gerçekten bitti/iptal
+    else if (e.gitti !== S.gun) L.splice(i, 1);                               // gün değişti: toplu temizlik
+  }
+  for (const o of ac) if (!L.some(e => e.id === o.id)) L.push({ id: o.id, html: cncAktifKarti(o) });
+  if (!L.some(e => e.gitti !== undefined)) { L.length = 0; ac.forEach(o => L.push({ id: o.id, html: cncAktifKarti(o) })); }   // hayalet yoksa gerçek sıra
+  return L.map(e => e.gitti === undefined ? e.html : '<div class="hayalet" data-et="Tamamlandı">' + e.html + '</div>').join('');
+}
+
 function cncAktifKarti(o) {
   const kalan = o.sonGun - S.gun, yuzde = Math.round(o.iyi / o.adet * 100);
   const m = o.makineId ? makineBul(o.makineId) : null;
@@ -401,7 +420,7 @@ function siparisSayfa() {
     const kartlar = (goster('isleme') ? projeTeklifKarti() : '') + tc.map(cncTeklifKarti).join('') + dt.map(dokumTeklifKarti).join('');
     ic = kartlar || (S.projeTeklif && goster('isleme') ? '' : '<div class="bos-mesaj">Bu başlıkta şu an teklif yok. Yarın yenileri gelir.</div>');
   } else {
-    const kartlar = (goster('isleme') ? projeKarti() : '') + ac.map(cncAktifKarti).join('') + di.map((x, i) => dokumIsKarti(x, i)).join('');
+    const kartlar = (goster('isleme') ? projeKarti() : '') + aktifKartlari(ac, (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : '') + '|' + f) + di.map((x, i) => dokumIsKarti(x, i)).join('');
     ic = kartlar || (S.proje && goster('isleme') ? '' : '<div class="bos-mesaj">Bu başlıkta aktif iş yok. Teklifler sekmesinden sipariş kabul et.</div>');
   }
   const filtre = dk ? '<div class="segment sfiltre">' + [['tumu', 'Tümü'], ['isleme', 'İşleme'], ['dokum', 'Döküm'], ['paket', 'Paket']].map(([k, a]) => '<button data-act="sfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>' +
@@ -496,10 +515,15 @@ function stajAdayKartlari() {
 }
 
 function kursBolumu(p) {
-  if (!S.sanayi || !bolumVar('hassas') || p.gorev === UZMAN_GOREV || p.kursBitis) return '';
-  const e = kursEngeli(p);
-  return '<div class="butonlar"><button class="btn ' + (e ? 'pasif' : 'birincil') + ' kucuk" style="flex:1" data-act="kurs" data-id="' + p.id + '">5 eksen kursuna gönder · ' + tl(UZMAN_KURS_UCRET) + '</button></div>' +
-    '<div class="alt">' + (e || UZMAN_KURS_GUN + ' gün çalışamaz. Dönünce 5 eksen operatörü olur ve zam ister.') + '</div>';
+  if (!S.sanayi || !bolumVar('hassas')) return '';
+  const uzman = p.gorev === UZMAN_GOREV, kursta = !!p.kursBitis;
+  const e = (uzman || kursta) ? null : kursEngeli(p);
+  const pasif = uzman || kursta || e;
+  const ad = uzman ? '5 eksen operatörü' : kursta ? 'Kursta · ' + Math.max(0, p.kursBitis - S.gun) + ' gün' : '5 eksen kursuna gönder · ' + tl(UZMAN_KURS_UCRET);
+  const alt = uzman ? 'Kursu tamamladı.' : kursta ? 'Dönünce 5 eksen operatörü olur ve zam ister.' : (e || UZMAN_KURS_GUN + ' gün çalışamaz. Dönünce 5 eksen operatörü olur ve zam ister.');
+  // Her durumda aynı yapı: düğme + 2 satırlık açıklama alanı (yer her zaman ayrılır)
+  return '<div class="butonlar"><button class="btn ' + (pasif ? 'pasif' : 'birincil') + ' kucuk" style="flex:1"' + (uzman || kursta ? '' : ' data-act="kurs" data-id="' + p.id + '"') + '>' + ad + '</button></div>' +
+    '<div class="alt sabit2">' + alt + '</div>';
 }
 
 const PERSONEL_BOLUMLER = [['cnc', 'Talaşlı İmalat'], ['dokum', 'Dökümhane'], ['staj', 'Stajyerler'], ['ofis', 'Ofis']];
@@ -527,9 +551,9 @@ function personelSayfa() {
     const m = S.makineler.find(x => x.operatorId === p.id || x.geceOperatorId === p.id);
     const durum = p.durum === 'rapor' ? '<span class="et uyari">Raporlu (iş kazası)</span>' : S.temizlik && S.temizlik.kim === p.id ? '<span class="et sari">Temizlikte</span>' : p.durum === 'kurs' ? '<span class="et sari">5 eksen kursunda (' + Math.max(0, p.kursBitis - S.gun) + ' gün)</span>' : p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
     return '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + p.ad + '</h3><div class="alt">' + (!m && p.gorev === 'Operatör' ? 'Yedek operatör' : p.gorev) + ' · ' + (m ? m.ad : 'yardımcı işler') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(maasEf(p)) + '/ay</div></div>' +
-      '<div class="etiketler">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et ' + (p.vardiya === 'gece' ? 'sari' : '') + '">' + (p.vardiya === 'gece' ? 'Gece vardiyası' : 'Gündüz vardiyası') + '</span>' + (geceCalisan(p) ? '<span class="et uyari">Gece zammı +%25</span>' : '') + (p.vardiya === 'gece' && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN ? '<span class="et uyari">Vardiya değişimi lazım</span>' : '') + (!m && p.gorev === 'Operatör' ? '<span class="et iyi">Yedek: vardiya %3-5 hızlanır</span>' : '') + '</div>' +
-      '<div class="etiketler"><span class="et sari">Seviye ' + p.seviye + '</span><span class="et">' + oz.ad + '</span><span class="et ' + moralDurum(p).sinif + '">Moral: ' + moralDurum(p).ad + '</span><span class="et ' + (sadakatDeger(p) >= 75 ? 'iyi' : '') + '">Sadakat: ' + sadakatAd(p) + '</span>' + durum + '</div>' +
-      '<div class="alt">' + oz.aciklama + (p.ardisikMesai > 0 ? ' Üst üste ' + p.ardisikMesai + ' gün mesai yaptı.' : '') + (biriken(p) ? ' Biriken mesai: ' + tl(biriken(p)) + '.' : '') + '</div>' +
+      '<div class="etiketler sabit">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et ' + (p.vardiya === 'gece' ? 'sari' : '') + '">' + (p.vardiya === 'gece' ? 'Gece vardiyası' : 'Gündüz vardiyası') + '</span>' + (geceCalisan(p) ? '<span class="et uyari">Gece zammı +%25</span>' : '') + (p.vardiya === 'gece' && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN ? '<span class="et uyari">Vardiya değişimi lazım</span>' : '') + (!m && p.gorev === 'Operatör' ? '<span class="et iyi">Yedek: vardiya %3-5 hızlanır</span>' : '') + '</div>' +
+      '<div class="etiketler sabit">' + '<span class="et sari">Seviye ' + p.seviye + '</span><span class="et">' + oz.ad + '</span><span class="et ' + moralDurum(p).sinif + '">Moral: ' + moralDurum(p).ad + '</span><span class="et ' + (sadakatDeger(p) >= 75 ? 'iyi' : '') + '">Sadakat: ' + sadakatAd(p) + '</span>' + durum + '</div>' +
+      '<div class="alt sabit3">' + oz.aciklama + (p.ardisikMesai > 0 ? ' Üst üste ' + p.ardisikMesai + ' gün mesai yaptı.' : '') + (biriken(p) ? ' Biriken mesai: ' + tl(biriken(p)) + '.' : '') + '</div>' +
       '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + tecrubeCubugu(p) + '</span></div><div class="cubuk"><i style="width:' + tecrubeCubugu(p) + '%"></i></div></div>' +
       '<div><div class="enerji-et"><span>Moral</span><span>%' + Math.round(moralDeger(p)) + '</span></div><div class="cubuk ' + (moralDeger(p) < MORAL_YORGUN ? 'dusuk' : moralDeger(p) >= MORAL_IYI ? 'iyi' : '') + '"><i style="width:' + moralDeger(p) + '%"></i></div></div>' +
       '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="vardiya" data-id="' + p.id + '">' + (p.vardiya === 'gece' ? 'Gündüze al' : 'Geceye al') + '</button></div>' + kursBolumu(p) + '</div>';
@@ -1368,7 +1392,7 @@ function dokunmaKur() {
   ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', () => { UI.sonKaydirma = kdSimdi(); dok(); }, { passive: true }); });
   $('ekran').addEventListener('scroll', () => {          // ani atlama (>100px) tespiti
     const e = $('ekran'), top = e.scrollTop, d = top - KD.onceki, simdi = kdSimdi();
-    if (Math.abs(d) > 100) {
+    if (Math.abs(d) > 100 && !(kdSimdi() - KD.yazdiZaman < 120 && KD.yazdiNeden === 'sekme değişimi')) {
       const yama = simdi - KD.yamaZaman, yazdi = simdi - KD.yazdiZaman;
       const neden = yazdi < 120 ? 'kod yazdı: ' + KD.yazdiNeden : yama < 120 ? 'ekran güncellemesi (' + KD.yamaNeden + ', ' + Math.round(yama) + ' ms önce)' : 'parmak/momentum (güncelleme ' + Math.round(yama) + ' ms önce)';
       KD.atlama = { d: Math.round(d), a: Math.round(KD.onceki), b: Math.round(top), neden, t: simdi, sekme: UI.sekme };

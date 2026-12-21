@@ -117,3 +117,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Çapa düzeltmesi sayfa sonuna 300 px kala hiç çalışmaz.
 - Ofis akordiyon: Kasa ve nakit, Vardiyalar, Departmanlar, Kalite ve belgeler, Şubeler (tesis varsa), Raporlar, Ayarlar. Varsayılan kapalı, durum `S.ayarlar.akor` içinde kayıtlı. Başlık 52 px sabit; içerik yalnızca açıkken çizilir. Sağ üstte dişli → Ayarlar penceresi. `akordiyon(sayfa, id, ...)` başka sayfalarda da kullanılabilir.
 - Siparişler/Personel/Mağaza/Atölye 48 saatlik ölçüm: Personel/Mağaza/Atölye'de saatlik boy değişimi 0; Siparişler'de yalnızca yeni teklif/teslim olaylarında kart sayısı değişir.
+
+## v38 iPhone geri bildirimi düzeltmeleri
+- Hata ayıklama kutusu: sekme değişimi atlama sayılmaz. Kırmızı yalnızca **görünür kayma** (görünen ilk kart güncellemeden sonra ekranda >50 px yer değiştirdi, düzeltme sonrası kalan). scrollTop değişimi ayrı satırda, kırmızı yakmaz.
+- Personel kartı sabit yapı: etiket satırları `min-height`, açıklama 3 satır yer ayrılmış, kurs bölümü her durumda düğme + 2 satırlık açıklama (durum yazısı değişir, boy değişmez). Ölçüm: kurs/hasta/rapor/gece/mesai/5 eksen durumlarında kart boyu 371 px sabit.
+- Siparişler: kaydırma ve sonrası 2 sn kart ekleme/çıkarma zaten çizim durdurularak ertelenir (yalnızca üst bar). Biten/iptal iş kartı silinmez, gün sonuna kadar soluk "Tamamlandı" kartı (`aktifKartlari`, `.hayalet`); gün değişince toplu temizlenir. Teklifler listesi gün değişiminde yenilenir.

@@ -460,3 +460,10 @@ body { background: #191715; }
 .log-satir span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .log-satir b { flex: none; font-size: 12px; color: var(--yazi2); }
 .liste-sabit { height: 260px; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 6px; }
+
+.etiketler.sabit { min-height: 62px; align-content: flex-start; }
+.alt.sabit3 { min-height: 4.4em; line-height: 1.4; }
+.alt.sabit2 { min-height: 2.9em; line-height: 1.4; }
+.btn.kucuk { min-height: 40px; }
+.hayalet { position: relative; opacity: .5; pointer-events: none; }
+.hayalet::after { content: attr(data-et); position: absolute; top: 8px; right: 10px; padding: 2px 8px; border-radius: 10px; background: var(--iyi); color: #111; font: 700 11px var(--baslik); }
