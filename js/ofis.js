@@ -584,7 +584,7 @@ function argeGunluk() {
 
 // ---- Proje tasarım ----
 const tasarimEtki = alan => { const sv = ofisSeviye('tasarim'); return sv ? OFIS_ETKI.tasarim[alan][sv] * ofisEtkiCarpan('tasarim') : 0; };
-const tasarimSure = () => Math.max(2, Math.round(PROJE_TASARIM_GUN * (1 - tasarimEtki('hiz'))));
+const tasarimSure = () => Math.max(2, Math.round(PROJE_TASARIM_GUN * (1 - tasarimEtki('hiz')) * (1 - kalipSorEtki('gecikme'))));
 const tasarimRevOlasilik = () => Math.max(0.04, PROJE_REVIZYON_OLASILIK - tasarimEtki('rev'));
 function tasarimliSec() { const sv = ofisSeviye('tasarim'); return !!sv && sansli(TASARIMLI_IS.olasilik[sv] * ofisEtkiCarpan('tasarim')); }
 // Program hazır olunca tasarımlı işte revizyon çıkabilir
@@ -597,7 +597,7 @@ function tasarimRevizyon(m, o) {
 function projeTasarimKontrol(P) {
   if (!P.tasarimBitis || P.revKontrol || S.gun < P.tasarimBitis) return;
   P.revKontrol = true;
-  if (sansli(tasarimRevOlasilik())) {
+  if (sansli(tasarimRevOlasilik() * (1 - kalipSorEtki('rev')))) {
     const g = Math.max(1, Math.round(PROJE_REVIZYON_GUN * (1 - tasarimEtki('hiz'))));
     P.tasarimBitis += g;
     bildir(P.musteri + ' projesinde tasarım revizyonu çıktı: üretim ' + g + ' gün gecikti.', 'uyari');

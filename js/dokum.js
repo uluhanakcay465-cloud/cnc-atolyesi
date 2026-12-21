@@ -347,7 +347,7 @@ function sorumluDokum(sr) {
     const uyan = D.teklif.filter(t => dokumTeklifKar(t) >= K().minKar).sort((a, b) => dokumTeklifKar(b) - dokumTeklifKar(a));
     if (uyan.length) {
       const t = uyan[0];
-      if (dokumTeklifKabul(t.id, true)) { sr.dokum = (sr.dokum || 0) + 1; sLog('Sorumlu ' + sr.ad + ', ' + t.musteri + ' döküm işini aldı: ' + tl(t.fiyat) + ' (tahmini kâr %' + Math.round(dokumTeklifKar(t)) + ')', 'iyi'); }
+      if (dokumTeklifKabul(t.id, true)) { sr.dokum = (sr.dokum || 0) + 1; sLog((sr.unvan || 'Sorumlu') + ' ' + sr.ad + ', ' + t.musteri + ' döküm işini aldı: ' + tl(t.fiyat) + ' (tahmini kâr %' + Math.round(dokumTeklifKar(t)) + ')', 'iyi'); }
       return;
     }
   }
@@ -355,7 +355,7 @@ function sorumluDokum(sr) {
     const bekleyen = S.siparisler.aktif.filter(o => !o.makineId && !o.paket).map(o => o.malzeme);
     const aday = Object.keys(DOKUM_MALZEME).map(k => ({ k, stok: D.ham[DOKUM_MALZEME[k].ham] || 0, talep: bekleyen.filter(m => m === DOKUM_MALZEME[k].ham).length }));
     const hedef = aday.filter(a => a.stok < 25).sort((a, b) => (b.talep - a.talep) || (a.stok - b.stok))[0];
-    if (hedef && dokumIcIs(hedef.k)) { sr.dokum = (sr.dokum || 0) + 1; sLog('Sorumlu ' + sr.ad + ' ' + DOKUM_MALZEME[hedef.k].ad.toLowerCase() + ' ham parça dökümü başlattı.', 'bilgi'); }
+    if (hedef && dokumIcIs(hedef.k)) { sr.dokum = (sr.dokum || 0) + 1; sLog((sr.unvan || 'Sorumlu') + ' ' + sr.ad + ' ' + DOKUM_MALZEME[hedef.k].ad.toLowerCase() + ' ham parça dökümü başlattı.', 'bilgi'); }
   }
 }
 
@@ -395,7 +395,7 @@ function dokumEkipBolumu() {
     Object.entries(DOKUM_ROLLER).map(([rol, r]) => {
       const kadro = dokumEkip(rol);
       const uyeler = kadro.map(e => '<div class="satir" style="flex-wrap:wrap"><span>' + e.ad + ' · seviye ' + dokumRolSeviye(e.xp) + (e.rapor && S.gun < e.rapor ? ' · raporlu' : '') + '</span><b>' + tl(e.maas) + '/ay</b>' +
-        '<button class="btn kucuk" style="flex:1 1 100%" data-act="dokumcikar" data-id="' + e.id + '">İşten çıkar</button></div>').join('');
+        (D.sorumluId === e.id ? '<button class="btn kucuk birincil" style="flex:1 1 100%" data-act="dokumsorbirak">Dökümhane sorumlusu · görevden al</button>' : (e.rol === 'usta' && !D.sorumluId ? '<button class="btn kucuk" style="flex:1 1 100%" data-act="dokumsor" data-id="' + e.id + '">Dökümhane sorumlusu yap · maaş +%25</button>' : '')) + '<button class="btn kucuk" style="flex:1 1 100%" data-act="dokumcikar" data-id="' + e.id + '">İşten çıkar</button></div>').join('');
       const adaylar = kadro.length < dokumRolMax(rol) ? (D.adaylar[rol] || []).map(a => '<button class="secenek" data-act="dokumise" data-rol="' + rol + '" data-id="' + a.id + '"><div><b>' + a.ad + '</b><small>Seviye ' + a.seviye + ' · ' + tl(a.maas) + '/ay</small></div><b>İşe al</b></button>').join('') : '';
       return '<div class="kart bolum-dokum"><div class="kart-ust"><h3>' + r.ad + '</h3><span class="et ' + (kadro.length ? 'iyi' : r.zorunlu ? 'uyari' : '') + '">' + kadro.length + '/' + dokumRolMax(rol) + (r.zorunlu ? ' · şart' : '') + '</span></div>' + uyeler + adaylar + '</div>';
     }).join('');

@@ -302,6 +302,7 @@ function projeGunluk() {
     if (P.biten >= P.adet) { projeBitir(); }
     else {
       projeTasarimKontrol(P);
+      projeDenemeKontrol(P);
       projePartiUret();
       // Gecikme cezası
       if (S.gun > P.sonGun) {

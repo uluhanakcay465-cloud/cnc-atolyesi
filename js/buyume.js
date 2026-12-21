@@ -186,4 +186,4 @@ function bolumKur(id) {
 }
 
 // Kalıpçı: kalıp işlerinde daha hızlı
-const kalipciHiz = (p, o) => (p && o && p.gorev === 'Kalıpçı' && o.kategori === 'kalip') ? KALIPCI_HIZ : 1;
+const kalipciHiz = (p, o) => (p && o && p.gorev === 'Kalıpçı' && o.kategori === 'kalip') ? KALIPCI_HIZ * (1 + kalipSorEtki('hiz')) : 1;

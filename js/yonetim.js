@@ -135,10 +135,12 @@ function kuralKopyala(kimden) {
 function yonetimGunluk() {
   if (!S.vard) S.vard = vardVarsayilan();
   if (haftaGunu() === 0 && S.gun > 1) haftaBasi();
+  kalipSorGunluk();
 }
-function yonetimSaat(sr) { /* sonraki bölümlerde dolar */ }
-function yonetimMaas() { return 0; }
-function yonetimAdaylari(zorla) { /* kalıphane sorumlusu adayları (sonraki bölüm) */ }
+function yonetimSaat(sr) {
+  dokumSorumluSaat();
+}
+const yonetimMaas = () => (S && S.kalipSor ? S.kalipSor.maas : 0);
 
 // ---- Arayüz: vardiya çizelgesi ----
 function vardiyaCizelgeKarti() {
@@ -165,4 +167,186 @@ function vardiyaCizelgeKarti() {
     h += v ? '<div class="alt">Geçen hafta ' + (v === 'gece' ? 'gece' : 'gündüz') + ' vardiyası daha iyiydi' + (V.prim ? ' (prim verildi).' : '.') + '</div><div class="butonlar"><button class="btn ' + (V.prim ? 'pasif' : 'birincil') + '" data-act="vardprim">' + (V.prim ? 'Prim verildi' : 'İyi vardiyaya prim ver · ' + tl(VARD_PRIM)) + '</button></div>' : '<div class="alt">İki vardiya başa baş.</div>';
   } else h += '<div class="alt">İlk hafta bitince karşılaştırma ve prim seçeneği çıkar.</div>';
   return h + '</div>';
+}
+
+// =====================================================================
+// 1b. Kalıphane sorumlusu (sadece Sanayi Sitesi, en az 2 kalıpçı)
+// =====================================================================
+const KALIPHANE_MIN_KALIPCI = 2;
+const KALIPSOR_MAAS_CARPAN = 1.7;
+const KALIPSOR_ETKI = { rev: [0, 0.25, 0.40, 0.55, 0.70], gecikme: [0, 0.15, 0.25, 0.35, 0.45], hiz: [0, 0.02, 0.04, 0.06, 0.08] };
+const DENEME_REV = 0.25, DENEME_ESIK = 0.85;     // tesviye ve deneme aşaması: %85 üretimden sonra
+const KALIPSOR_UYARI_ARA = 5;                    // gecikme uyarıları arası gün
+
+const kalipciler = () => S.personel.filter(p => p.gorev === 'Kalıpçı');
+const kalipSorAcik = () => !!(S.sanayi && kalipciler().length >= KALIPHANE_MIN_KALIPCI);
+function kalipSorEtki(alan) {
+  const ks = S && S.kalipSor;
+  if (!ks) return 0;
+  return KALIPSOR_ETKI[alan][ks.seviye] * (ks.karakter === 'titiz' ? 1.1 : ks.karakter === 'gevsek' ? 0.8 : 1);
+}
+
+function kalipSorAdayUret() {
+  const seviye = sec([1, 2, 2, 3, 3, 4]);
+  const maas = Math.round(SEVIYE_MAAS[seviye] * KALIPSOR_MAAS_CARPAN * sehir().maasCarpan / 100) * 100;
+  return { id: yeniId(), ad: sec(ISIMLER), seviye, karakter: sec(Object.keys(SORUMLU_KARAKTERLER)), maas };
+}
+
+function yonetimAdaylari(zorla) {
+  if (S.kalipSor || !kalipSorAcik()) { S.kalipSorAdaylari = []; return; }
+  if (zorla || !S.kalipSorAdaylari.length || S.gun - (S.kadro.kAdayGun || 0) >= SORUMLU_ADAY_GUN) {
+    S.kalipSorAdaylari = Array.from({ length: rastgeleTam(1, 2) }, kalipSorAdayUret);
+    S.kadro.kAdayGun = S.gun;
+  }
+}
+
+function kalipSorAl(id) {
+  const a = S.kalipSorAdaylari.find(x => x.id === id);
+  if (!a || S.kalipSor) return;
+  if (!kalipSorAcik()) { toast('Kalıphane sorumlusu için Sanayi Sitesi ve en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı lazım.', 'uyari'); return; }
+  S.kalipSor = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, maas: a.maas, log: [], dun: [], tanim: 'Kalıphane sorumlusu', prim: 0 };
+  S.kalipSorAdaylari = [];
+  bildir('Kalıphane sorumlusu ' + a.ad + ' işe başladı (' + SORUMLU_KARAKTERLER[a.karakter].ad + ', seviye ' + a.seviye + '). Aylık ' + tl(a.maas) + '. Kalıp projelerini o takip eder.', 'iyi');
+  kaydet();
+}
+
+function kalipSorCikar() {
+  const ks = S.kalipSor;
+  if (!ks) return;
+  S.kalipSor = null;
+  bildir(ks.ad + ' kalıphane sorumluluğundan ayrıldı.', 'bilgi');
+  yonetimAdaylari(true);
+  kaydet();
+}
+
+function kalipLog(metin, tip, secenek) {
+  const ks = S.kalipSor;
+  if (!ks) return;
+  bildir(metin, tip || 'bilgi', secenek);
+  ks.log.push({ gun: S.gun, saat: S.saat, metin });
+  if (ks.log.length > SORUMLU_LOG_MAX) ks.log.shift();
+}
+
+// Projenin bitiş tahmini: kaç gün gecikir (>0 ise gecikir)
+function projeGecikmeTahmin() {
+  const P = S.proje;
+  if (!P) return 0;
+  const H = projeMakineler(P.kopru, P.eksen).reduce((t, m) => t + makineHizi(m), 0) || 1;
+  const fason = P.fason.reduce((t, f) => t + f.adet, 0);
+  const kalanAdet = Math.max(0, P.adet - P.biten - fason);
+  const gun = kalanAdet * P.cycle / (H * projeGunSaat() * PROJE_VERIM * 0.85);   // diğer işlerle paylaşım payı
+  const tasarim = P.tasarimBitis && S.gun < P.tasarimBitis ? P.tasarimBitis - S.gun : 0;
+  return Math.ceil(S.gun + tasarim + gun - P.sonGun);
+}
+
+function projeAsama(P) {
+  if (P.tasarimBitis && S.gun < P.tasarimBitis) return 'Tasarım';
+  return P.biten / P.adet >= DENEME_ESIK ? 'Tesviye ve deneme' : 'İmalat';
+}
+
+// Tesviye ve deneme: kalıphane sorumlusu planlarsa uyumsuzluk ihtimali düşer
+function projeDenemeKontrol(P) {
+  if (P.deneme || P.biten / P.adet < DENEME_ESIK) return;
+  P.deneme = true;
+  const olas = Math.max(0.03, DENEME_REV - tasarimEtki('rev') * 0.5) * (1 - kalipSorEtki('rev'));
+  if (sansli(olas)) {
+    const g = Math.min(P.partiBoyu, P.biten);
+    P.biten -= g;
+    bildir(P.musteri + ' projesinin tesviye ve deneme aşamasında uyumsuzluk çıktı: ' + g + ' adet yeniden işlenecek.', 'uyari');
+    if (S.kalipSor) kalipLog('Kalıphane sorumlusu ' + S.kalipSor.ad + ': deneme aşamasında uyumsuzluk çıktı, düzeltme planladı.', 'bilgi', { sev: 0, popup: false });
+  } else if (S.kalipSor) kalipLog('Kalıphane sorumlusu ' + S.kalipSor.ad + ': ' + P.parca + ' tesviye ve deneme aşamasını sorunsuz geçti.', 'iyi', { sev: 0, popup: false });
+}
+
+function kalipSorGunluk() {
+  const ks = S.kalipSor;
+  if (!ks) return;
+  ks.dun = ks.log; ks.log = [];
+  ks.xp += 10;
+  if (ks.seviye < MAX_SEVIYE && ks.xp >= SEVIYE_XP[ks.seviye + 1]) { ks.seviye++; bildir('Kalıphane sorumlusu ' + ks.ad + ' seviye atladı (Seviye ' + ks.seviye + ').', 'iyi'); }
+  const P = S.proje;
+  if (!P) return;
+  const gec = projeGecikmeTahmin();
+  if (gec >= 2 && S.gun - (P.uyariGun || -99) >= KALIPSOR_UYARI_ARA) {
+    P.uyariGun = S.gun;
+    const metin = 'Kalıphane sorumlusu ' + ks.ad + ': ' + P.parca + ' ' + gec + ' gün gecikebilir' + (S.mesai.acik ? ' (mesai zaten açık).' : ', mesai açalım mı?');
+    if (S.mesai.acik) kalipLog(metin, 'uyari', { sev: 1, popup: false });
+    else { kalipLog(metin, 'uyari', { sev: 1, popup: false }); S.olaylar.push({ tip: 'kalipuyari', gec, parca: P.parca }); }
+  }
+}
+
+function kalipUyariKarar(secim) {
+  const o = S.olaylar[0];
+  if (o && o.tip === 'kalipuyari' && secim === 'mesai' && !S.mesai.acik) {
+    S.mesai.acik = true;
+    bildir('Akşam mesaisi açıldı: ' + o.parca + ' projesine yetişmek için.', 'bilgi');
+  }
+  S.olaylar.shift();
+}
+
+// =====================================================================
+// 1c. Dökümhane sorumlusu (döküm ustası yükseltilir)
+// =====================================================================
+const DOKUM_SOR_MAAS = 1.25;
+function dokumSorumlusu() {
+  const D = S && S.dokum;
+  return D && D.sorumluId ? (D.ekip.find(e => e.id === D.sorumluId) || null) : null;
+}
+function dokumSorumluYap(id) {
+  const D = S.dokum, e = D && D.ekip.find(x => x.id === id);
+  if (!e || e.rol !== 'usta' || D.sorumluId) return;
+  e.maas = Math.round(e.maas * DOKUM_SOR_MAAS / 100) * 100;
+  D.sorumluId = id; D.sorumluLog = [];
+  bildir(e.ad + ' dökümhane sorumlusu oldu (maaş ' + tl(e.maas) + '). Döküm işlerini o planlayacak.', 'iyi');
+  kaydet();
+}
+function dokumSorumluBirak() {
+  const D = S.dokum, e = dokumSorumlusu();
+  if (!e) return;
+  e.maas = Math.round(e.maas / DOKUM_SOR_MAAS / 100) * 100;
+  D.sorumluId = null;
+  bildir(e.ad + ' dökümhane sorumluluğunu bıraktı, yine döküm ustası.', 'bilgi');
+  kaydet();
+}
+function dokumSorumluSaat() {
+  const D = S.dokum, e = dokumSorumlusu();
+  if (!D || !e || (e.rapor && S.gun < e.rapor) || !dokumHazir().ok) return;
+  if (!D.sorumluLog) D.sorumluLog = [];
+  const sr = { ad: e.ad, unvan: 'Dökümhane sorumlusu', seviye: dokumRolSeviye(e.xp), karakter: 'dengeli', log: D.sorumluLog, kurallar: Object.assign({}, S.kurallar, { dokumSorumlu: true }) };
+  const once = SR_CUR; SR_CUR = sr;
+  try { if (sansli(0.7)) sorumluDokum(sr); } finally { SR_CUR = once; }
+}
+
+// ---- Arayüz: kalıphane ----
+function kalipSorKarti() {
+  const ks = S.kalipSor;
+  if (ks) {
+    const kr = SORUMLU_KARAKTERLER[ks.karakter], P = S.proje, gec = P ? projeGecikmeTahmin() : 0;
+    return '<div class="kart vurgulu bolum-cnc"><div class="kart-ust"><div><h3>' + ks.ad + '</h3><div class="alt">Kalıphane sorumlusu</div></div><div class="fiyat" style="font-size:15px">' + tl(ks.maas) + '/ay</div></div>' +
+      '<div class="etiketler">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et sari">Seviye ' + ks.seviye + '</span><span class="et">' + kr.ad + '</span>' +
+      (P ? '<span class="et ' + (gec > 0 ? 'uyari' : 'iyi') + '">' + (gec > 0 ? 'Proje ~' + gec + ' gün gecikebilir' : 'Proje zamanında') + '</span>' : '<span class="et">Proje yok</span>') + '</div>' +
+      '<div class="alt">Kalıpçılara iş dağıtır, tesviye ve denemeyi planlar, gecikmeyi önceden uyarır. Revizyon ihtimali %' + Math.round(kalipSorEtki('rev') * 100) + ' azalır, kalıpçılar %' + Math.round(kalipSorEtki('hiz') * 100) + ' hızlanır. Yeni proje kabulü ve büyük harcamalar yine sana sorulur.</div>' +
+      '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + tecrubeCubugu(ks) + '</span></div><div class="cubuk"><i style="width:' + tecrubeCubugu(ks) + '%"></i></div></div>' +
+      '<div class="butonlar"><button class="btn tehlike" data-act="kalipsorcikar">İşten çıkar</button></div></div>';
+  }
+  if (!S.sanayi) return '';
+  if (!kalipSorAcik()) return '<div class="bos-mesaj">Kalıphane sorumlusu için en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı lazım (şu an ' + kalipciler().length + ').</div>';
+  if (!S.kalipSorAdaylari.length) return '<div class="bos-mesaj">Şu an kalıphane sorumlusu adayı yok.</div>';
+  return S.kalipSorAdaylari.map(a => '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">Kalıphane sorumlusu adayı</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
+    '<div class="etiketler"><span class="et sari">Seviye ' + a.seviye + '</span><span class="et">' + SORUMLU_KARAKTERLER[a.karakter].ad + '</span></div>' +
+    '<div class="alt">Kalıp projelerini yönetir: gecikmeyi önceden uyarır, revizyon hatalarını azaltır.</div>' +
+    '<div class="butonlar"><button class="btn birincil" data-act="kalipsoral" data-id="' + a.id + '">Kalıphane sorumlusu al</button></div></div>').join('');
+}
+
+function dokumSorOzet() {
+  const e = dokumSorumlusu();
+  if (!e) return '';
+  const log = (S.dokum.sorumluLog || []).slice().reverse().slice(0, 6).map(l => '<div class="satir" style="align-items:flex-start"><span style="flex:1">' + l.metin + '</span><b style="font-size:12px;color:var(--yazi2)">' + saatYaz(l.saat) + '</b></div>').join('');
+  return '<div class="kart bolum-dokum"><div class="kart-ust"><h3>Dökümhane sorumlusu ' + e.ad + '</h3><span class="et iyi">Planlıyor</span></div>' + (log || '<div class="alt">Henüz bir şey planlamadı.</div>') + '</div>';
+}
+
+function kalipSorOzet() {
+  const ks = S.kalipSor;
+  if (!ks) return '';
+  const log = ks.log.slice().reverse().slice(0, 8).map(l => '<div class="satir" style="align-items:flex-start"><span style="flex:1">' + l.metin + '</span><b style="font-size:12px;color:var(--yazi2)">' + saatYaz(l.saat) + '</b></div>').join('');
+  return '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Bugün ' + ks.ad + ' ne yaptı</h3><span class="et iyi">Kalıphane</span></div>' + (log || '<div class="alt">Bugün henüz bir şey yapmadı.</div>') + '</div>';
 }
