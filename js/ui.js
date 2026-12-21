@@ -69,17 +69,60 @@ function yamaCocuk(a, b) {
   while (a.childNodes.length > n) a.removeChild(a.lastChild);
 }
 const YAMA = { sayi: 0 };
+// Kaydırma hata ayıklama kaydı (Ayarlar > Kaydırma hata ayıklama)
+const KD = { neden: '-', yamaZaman: 0, yamaNeden: '-', yazdiZaman: 0, yazdiNeden: '', onceki: 0, atlama: null, duzeltme: 0 };
+const kdSimdi = () => performance.now();
+// iOS Safari overflow-anchor desteklemez: yükseklik değişince görünen kartı elle sabitle
+const kayiyor = () => kdSimdi() - (UI.sonKaydirma || -1e9) < 400;   // momentum bitene kadar scrollTop'a dokunulmaz
+function kaydirCapa(ekran) {
+  const kok = ekran.firstElementChild;
+  if (!kok || ekran.scrollTop <= 0) return null;
+  const ust = ekran.getBoundingClientRect().top, ch = kok.children;
+  for (let i = 0; i < ch.length; i++) {
+    const r = ch[i].getBoundingClientRect();
+    if (r.bottom > ust + 1) return { i, k: (ch[i].textContent || '').slice(0, 16), y: r.top - ust };
+  }
+  return null;
+}
+function kaydirDuzelt(ekran, c) {
+  KD.duzeltme = 0;
+  if (!c || kayiyor() || UI.kaydirIste !== undefined) return;
+  const kok = ekran.firstElementChild;
+  if (!kok) return;
+  const anahtar = x => (x.textContent || '').slice(0, 16);
+  let el = kok.children[c.i];
+  if (!el || anahtar(el) !== c.k) el = Array.prototype.find.call(kok.children, x => anahtar(x) === c.k);
+  if (!el) return;
+  const d = el.getBoundingClientRect().top - ekran.getBoundingClientRect().top - c.y;
+  if (Math.abs(d) >= 1) { KD.duzeltme = Math.round(d); KD.yazdiZaman = kdSimdi(); KD.yazdiNeden = 'yükseklik düzeltmesi ' + KD.duzeltme + 'px'; ekran.scrollTop += d; }
+}
 function htmlYaz(el, html) {
   const anahtar = el.id;
   if (son[anahtar] === html) return;
   son[anahtar] = html;
   YAMA.sayi++;
+  const ekranMi = anahtar === 'ekran';
+  const capa = ekranMi ? kaydirCapa(el) : null;
   const t = document.createElement('template');
   t.innerHTML = html;
   yamaCocuk(el, t.content);
+  if (ekranMi) { KD.yamaZaman = kdSimdi(); KD.yamaNeden = KD.neden; kaydirDuzelt(el, capa); }
 }
 // Oyuncu ekrana dokunuyor / kaydırıyor mu? Son dokunuştan 2 sn sonrasına kadar ekran içeriği yeniden çizilmez
 const DOKUNMA_BEKLEME = 2000;
+function kdYaz() {
+  const el = $('kaydebug');
+  if (!el) return;
+  if (!(S && S.ayarlar && S.ayarlar.kayDebug)) { if (el.className !== 'gizli') el.className = 'gizli'; return; }
+  const e = $('ekran'), simdi = kdSimdi(), a = KD.atlama, kirmizi = a && simdi - a.t < 8000;
+  const yama = Math.round(simdi - KD.yamaZaman);
+  const metin = 'v' + OYUN_SURUM.no + ' · ' + UI.sekme + ' · top ' + Math.round(e.scrollTop) + '/' + Math.max(0, Math.round(e.scrollHeight - e.clientHeight)) +
+    '\nson güncelleme: ' + KD.yamaNeden + ' · ' + (yama > 99999 ? '-' : yama + ' ms önce') + (KD.duzeltme ? ' · düzeltme ' + KD.duzeltme + 'px' : '') +
+    (a ? '\natlama: ' + a.a + '→' + a.b + ' (' + a.d + ') ' + a.sekme + ' · ' + a.neden : '');
+  const sinif = kirmizi ? 'kirmizi' : '';
+  if (el.className !== sinif) el.className = sinif;
+  if (el.textContent !== metin) el.textContent = metin;
+}
 const dokunuyor = () => performance.now() - (UI.sonDokunma || -1e9) < DOKUNMA_BEKLEME;
 const kaydirAnahtar = () => UI.sekme + '/' + (UI.sekme === 'personel' ? UI.personelSekme || '' : UI.sekme === 'atolye' ? UI.atolyeSekme || '' : '');
 function kaydirGec(eski) {            // sekme değişince eski konumu sakla, yenisinin son konumunu geri ver
@@ -698,7 +741,11 @@ function ofisSayfa() {
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
-    '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div></div></div>';
+    '<div class="kart-ust" style="margin-top:10px"><b>Kaydırma hata ayıklama</b><span class="et ' + (S.ayarlar.kayDebug ? 'sari' : '') + '">' + (S.ayarlar.kayDebug ? 'Açık' : 'Kapalı') + '</span></div>' +
+    '<div class="alt">Açıkken ekranın köşesinde sekme, kaydırma konumu ve son ekran güncellemesinin sebebi görünür; 100 px üstü ani atlama kırmızı yanar.</div>' +
+    '<div class="butonlar"><button class="btn" data-act="kaydebug">' + (S.ayarlar.kayDebug ? 'Kapat' : 'Aç') + '</button></div>' +
+    '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div>' +
+    '<div class="surum"><span>Sürüm ' + OYUN_SURUM.no + ' · ' + OYUN_SURUM.tarih + '</span><button class="btn" data-act="surumdenetle">Güncellemeyi denetle</button></div></div></div>';
 }
 
 // ---------------------------------------------------------------------
@@ -1027,6 +1074,7 @@ function reklamTeslimKartlari() {
 }
 
 function arayuzCiz(zorla) {
+  KD.neden = zorla ? (UI.sonEylem || 'eylem/hız') : 'zaman'; UI.sonEylem = '';
   if (!zorla && dokunuyor()) { htmlYaz($('ust'), ustCiz()); return; }   // dokunurken yalnızca üst bar (sayılar) güncellenir
   buyumeEkraniKontrol();
   olayAyikla();
@@ -1054,7 +1102,8 @@ function arayuzCiz(zorla) {
   kritikCiz();
   testCiz();
   acilisCiz();
-  if (UI.kaydirIste !== undefined) { ekran.scrollTop = UI.kaydirIste; UI.kaydirIste = undefined; }
+  if (UI.kaydirIste !== undefined) { KD.yazdiZaman = kdSimdi(); KD.yazdiNeden = 'sekme değişimi'; ekran.scrollTop = UI.kaydirIste; UI.kaydirIste = undefined; }
+  kdYaz();
 }
 
 // ---------------------------------------------------------------------
@@ -1272,6 +1321,8 @@ const EYLEMLER = {
   yenidenbasla: () => { yeniOyunBaslat(); },
   reklam: d => reklamIzle(d.tip, +d.tutar || 0),
   reklam2x: d => { const r = reklamTeslimGecerli(d.id); if (r) reklamIzle('cift', r.tutar, () => { S.reklamTeslim = S.reklamTeslim.filter(x => x.id !== r.id); }); },
+  kaydebug: () => { S.ayarlar.kayDebug = !S.ayarlar.kayDebug; },
+  surumdenetle: () => { location.href = location.pathname + '?yenile=' + Date.now(); },
   sessizayar: () => { S.ayarlar.sessiz = !S.ayarlar.sessiz; },
   modalic: () => {}
 };
@@ -1280,7 +1331,18 @@ function dokunmaKur() {
   let bx = 0, by = 0, aktif = false;
   const dok = () => { UI.sonDokunma = performance.now(); };
   ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(t => document.addEventListener(t, dok, { passive: true, capture: true }));
-  ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', dok, { passive: true }); });
+  ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', () => { UI.sonKaydirma = kdSimdi(); dok(); }, { passive: true }); });
+  $('ekran').addEventListener('scroll', () => {          // ani atlama (>100px) tespiti
+    const e = $('ekran'), top = e.scrollTop, d = top - KD.onceki, simdi = kdSimdi();
+    if (Math.abs(d) > 100) {
+      const yama = simdi - KD.yamaZaman, yazdi = simdi - KD.yazdiZaman;
+      const neden = yazdi < 120 ? 'kod yazdı: ' + KD.yazdiNeden : yama < 120 ? 'ekran güncellemesi (' + KD.yamaNeden + ', ' + Math.round(yama) + ' ms önce)' : 'parmak/momentum (güncelleme ' + Math.round(yama) + ' ms önce)';
+      KD.atlama = { d: Math.round(d), a: Math.round(KD.onceki), b: Math.round(top), neden, t: simdi, sekme: UI.sekme };
+    }
+    KD.onceki = top;
+    kdYaz();
+  }, { passive: true });
+  { const k = document.createElement('div'); k.id = 'kaydebug'; k.className = 'gizli'; $('telefon').appendChild(k); setInterval(kdYaz, 300); }
   document.addEventListener('pointerdown', e => { bx = e.clientX; by = e.clientY; aktif = true; });
   document.addEventListener('pointercancel', () => { aktif = false; });
   document.addEventListener('pointerup', e => {
@@ -1292,6 +1354,7 @@ function dokunmaKur() {
     // Modal arka planına dokunma: sadece boşluğa basılırsa kapansın
     const eylem = hedef.dataset.act;
     if (eylem === 'modalic') return;
+    UI.sonEylem = eylem;
     EYLEMLER[eylem] && EYLEMLER[eylem](hedef.dataset);
     kaydet();
     arayuzCiz(true);
@@ -1305,8 +1368,10 @@ function dokunmaKur() {
 function baslat() {
   // iOS Safari: çimdikle yakınlaştırma ve çift dokunma zoom'unu engelle
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(o => document.addEventListener(o, e => e.preventDefault()));
-  let sonDokunma = 0;
-  document.addEventListener('touchend', e => { const t = Date.now(); if (t - sonDokunma < 350) e.preventDefault(); sonDokunma = t; }, { passive: false });
+  let sonDokunma = 0, tx = 0, ty = 0, kaydi = false;
+  document.addEventListener('touchstart', e => { const p = e.touches[0]; if (p) { tx = p.clientX; ty = p.clientY; kaydi = false; } }, { passive: true });
+  document.addEventListener('touchmove', e => { const p = e.touches[0]; if (p && (Math.abs(p.clientX - tx) > 8 || Math.abs(p.clientY - ty) > 8)) kaydi = true; }, { passive: true });
+  document.addEventListener('touchend', e => { const t = Date.now(); if (!kaydi && t - sonDokunma < 350) e.preventDefault(); if (!kaydi) sonDokunma = t; }, { passive: false });   // kaydırmalara asla karışma
   const kayitVar = yukle();
   if (!kayitVar) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
   UI.acilis = true; UI.acilisKayit = kayitVar; UI.acilisHiz = S.hiz; S.hiz = 0;   // açılış ekranı: oyun beklemede
