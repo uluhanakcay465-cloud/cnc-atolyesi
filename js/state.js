@@ -62,6 +62,7 @@ function bosDurum() {
     sorumlu2: null,           // ikinci vardiya sorumlusu (gece vardiyası açıkken): sorumlu ile aynı alanlar + kurallar
     vard: vardVarsayilan(),   // vardiya rotasyonu, haftalık sayaçlar, devir notu sayaçları
     kalipSor: null, kalipSorAdaylari: [], pYetki: pYetkiVarsayilan(), kadro: { sonOneri: 0 },
+    kalite: kaliteVarsayilan(),   // belgeler, denetimler, kalite kadrosu (js/kalite.js)
     camci: null,              // CAM programcısı: {id, ad, cam, maas, gorev}
     camciAdaylari: [],
     kurallar: Object.assign({}, SORUMLU_KURAL_VARSAYILAN),
@@ -125,6 +126,7 @@ function yukle() {
     S.vard = Object.assign(vardVarsayilan(), S.vard);
     S.pYetki = Object.assign(pYetkiVarsayilan(), S.pYetki);
     S.kadro = Object.assign({ sonOneri: 0 }, S.kadro);
+    kaliteYukle();
     S.dag = Object.assign({ teklif: 0, israf: 0, gecikme: 0 }, S.dag);
     S.say = Object.assign({ malzeme: [0, 0], ciro: [0, 0], cek: [0, 0] }, S.say);
     if (S.ofis) ofisGuncelle();

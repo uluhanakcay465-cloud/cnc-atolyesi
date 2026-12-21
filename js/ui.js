@@ -214,6 +214,7 @@ function atolyeIc() {
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
     (S.camci ? '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!S.camci.gorev, 40) + '<b>CAM: ' + S.camci.ad + '</b><span>' + (S.camci.gorev ? 'Program yazıyor (' + progYaz(S.camci.gorev.saat) + ')' : 'Boşta') + '</span></div>' : '') +
     (stajyerler ? '<div class="obje span6 ekip">' + stajyerler + '</div>' : '') +
+    denetciObje() +
     '<div class="kose span6">' + ART.kose() + '</div>' +
     '</div>';
 }
@@ -290,7 +291,7 @@ const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span
 function cncTeklifKarti(o) {
   return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
-    '<div class="etiketler">' + ofisEtiketleri(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · sertifika gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="etiketler">' + ofisEtiketleri(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') +
@@ -653,7 +654,7 @@ function ofisSayfa() {
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
   return '<div class="sayfa"><h2>Ofis</h2>' +
     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
-    buyumeKartlari() + sorumluOzet() + vardiyaCizelgeKarti() + daginiklikKarti() + disHizmetKarti() + ofisKartlari() +
+    buyumeKartlari() + sorumluOzet() + vardiyaCizelgeKarti() + kaliteSayfaKarti() + daginiklikKarti() + disHizmetKarti() + ofisKartlari() +
     giderKarti() +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
@@ -802,6 +803,10 @@ function modalIcerik() {
       '<div class="satir"><span>Sınır aşımı</span><b>' + o.sebep + '</b></div><div class="satir"><span>Maliyet</span><b>' + tl(o.k.maliyet) + '</b></div><div class="satir"><span>Kasa</span><b>' + tl(S.para) + '</b></div>' +
       '<button class="secenek" data-act="personelonay" data-s="evet"><div><b>Onayla</b><small>Sorumlu kararı uygular</small></div></button>' +
       '<button class="secenek" data-act="personelonay" data-s="hayir"><div><b>Reddet</b><small>Birkaç gün aynı öneriyi sormaz</small></div></button>';
+  } else if (md.tip === 'denetimsonuc') {
+    const o = S.olaylar[0];
+    baslik = !o ? 'Denetim' : o.tur === 'musteri' ? 'Müşteri denetimi' : o.tur === 'gozetim' ? 'Gözetim denetimi' : 'Denetim sonucu';
+    ic = o ? denetimSonucIcerik(o) : '<div class="bos-mesaj">Sonuç yok.</div>';
   } else if (md.tip === 'kalipuyari') {
     const o = S.olaylar[0] || {};
     baslik = 'Proje gecikme uyarısı';
@@ -1067,6 +1072,9 @@ const EYLEMLER = {
   dokumsorbirak: () => dokumSorumluBirak(),
   yetkiayar: d => yetkiAyar(d.a, +d.d || 0),
   personelcikar: d => personelCikar(+d.id),
+  kalite: d => { kaliteEylem(d.i, d.b); },
+  belgeac: d => { UI.belgeAcik = UI.belgeAcik === d.b ? null : d.b; },
+  kalitekadro: d => { if (d.s === 'al') kaliteKadroAl(d.k); else kaliteKadroCikar(d.k); },
   personelonay: d => { personelOnayKarar(d.s === 'evet'); UI.modal = null; },
   sorumlucikar: d => sorumluCikar(+d.id || 0),
   kuralkopya: d => kuralKopyala(d.k),

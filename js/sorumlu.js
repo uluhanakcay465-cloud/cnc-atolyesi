@@ -20,7 +20,7 @@ let SR_CUR = null;
 const K = () => (SR_CUR && SR_CUR.kurallar) || (typeof gunduzSorumlu === 'function' && gunduzSorumlu() && gunduzSorumlu().kurallar) || S.kurallar;
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
 const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);

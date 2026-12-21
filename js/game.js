@@ -23,7 +23,7 @@ const maxYer = () => (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].ye
 const makineUygunIs = (m, o) => (!o.kopru || !!makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (o.eksenGerek || 0);
 const eksenMakineVar = sev => S.makineler.some(m => S.gun >= m.kurulumGunu && (makineDef(m).eksenSeviye || 0) >= sev);
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
-const sertifikaKilitli = o => !!o.sertifika && S.itibar < SERTIFIKA_ITIBAR && !sertifikaAcik(o.kategori);
+const sertifikaKilitli = o => !!o.sertifika && !sertifikaAcik(o.kategori);
 const makineBul = id => S.makineler.find(m => m.id === id) || null;
 const personelBul = id => S.personel.find(p => p.id === id) || null;
 const aktifSiparis = id => S.siparisler.aktif.find(o => o.id === id) || null;
@@ -126,7 +126,7 @@ function hataOrani(m, p) {
   if (geceSaatiMi()) h += GECE_EK_HATA;                   // gece vardiyası
   h -= m.yukselt * 0.005;
   if (argeVar('titresim')) h *= 0.85;
-  if (argeVar('cmm')) h *= 0.88;
+  h *= (argeVar('cmm') ? 0.88 : 1) * kaliteHurdaCarpan();
   if (argeVar('robot')) h *= 0.97;
   return sinirla(h, 0.005, 0.85);
 }
@@ -236,6 +236,7 @@ function saatIlerlet() {
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
   S.saat++;
+  kaliteSaat();
   if (S.saat === mesaiBitisSaati()) vardiyaDevir('gunduz');
   if (S.saat === mesaiBitisSaati() && !gece) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);
   eksiKontrol();
@@ -339,7 +340,7 @@ function makineSaat(m, gece) {
   if (!p.sorumluOp && sansli(kazaOrani())) {                             // kirli zeminde iş kazası
     const gun = rastgeleTam(RAPOR_GUN[0], RAPOR_GUN[1]);
     p.durum = 'rapor'; p.raporBitis = S.gun + 1 + gun;
-    bildir(p.ad + ' kaygan talaşta iş kazası geçirdi, ' + gun + ' gün rapor aldı.', 'kotu');
+    kazaKaydi(); bildir(p.ad + ' kaygan talaşta iş kazası geçirdi, ' + gun + ' gün rapor aldı.', 'kotu');
     return;
   }
 
@@ -352,7 +353,7 @@ function makineSaat(m, gece) {
     p.mesaiBugun = true;
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
   }
-  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece);
+  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
   m.ilerleme += hiz;
   m.yerEk = yer ? yer.hata : 0;
   while (m.ilerleme >= o.cycle) {
@@ -372,7 +373,7 @@ function makineSaat(m, gece) {
 
 // Şehre bağlı kalite cezası (örn. Bursa'da otomotiv): hatalı parça başına parça fiyatının oranı
 function kaliteCezasi(o) {
-  const oran = (sehir().kaliteCeza[o.kategori] || 0) * (o.projeId ? PROJE_KALITE_CEZA : 1) * (argeVar('titresim') ? 0.7 : 1);
+  const oran = (sehir().kaliteCeza[o.kategori] || 0) * (o.projeId ? PROJE_KALITE_CEZA : 1) * (argeVar('titresim') ? 0.7 : 1) * kaliteCezaCarpan();
   if (!oran) return;
   const ceza = Math.round(o.fiyat / o.adet * oran);
   paraEkle(-ceza);
@@ -428,7 +429,7 @@ function odemeSec() {
 function parcaSec(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
-    .filter(p => p.minItibar <= S.itibar + 10 && !(kilitsiz && p.sertifika) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
+    .filter(p => p.minItibar <= S.itibar + 10 && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
     .map(p => ({ p, agirlik: (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) * turAgirlik(p) }));
   return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
 }
@@ -476,8 +477,9 @@ function teklifleriYenile(ilk) {
 function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
-  if (sertifikaKilitli(t)) { toast('Bu iş sertifika ister. İtibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + ' yıldıza ulaşınca açılır.', 'uyari'); return; }
+  if (sertifikaKilitli(t)) { toast('Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }
   if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
+  if (!musteriDenetimi(t)) { kaydet(); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
     sonGun: S.gun + t.sure, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
@@ -493,7 +495,7 @@ function siparisKabul(id, sessiz) {
 function pazarlikYap(id) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t || t.pazarlik) return;
-  if (sertifikaKilitli(t)) { toast('Kilitli iş: önce sertifika gerekli.', 'uyari'); return; }
+  if (sertifikaKilitli(t)) { toast('Kilitli iş: önce belge gerekli (Ofis > Kalite).', 'uyari'); return; }
   t.pazarlik = true;
   let yuzde = rastgeleTam(10, 20);
   let yanlis = false;
@@ -911,6 +913,7 @@ function yeniGun() {
   buyumeGunluk();
   dokumGunluk();
   ofisGunluk();
+  kaliteGunluk();
 
   // Personel olayları (moral düştükçe geç kalma/hastalık artar)
   for (const p of S.personel) {

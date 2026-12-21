@@ -199,7 +199,7 @@ function agEngeli(id) {
   const a = SEKTOR_AGLARI[id];
   if (!ofisUzman('satis')) return 'Satış departmanında uzman olmalı.';
   if (S.ofis.ag[id]) return S.ofis.ag[id].acik ? 'Zaten açık.' : 'Kuruluyor.';
-  if (a.sertifika && !sertifikaAcik(id === 'savunma' ? 'savunma' : 'medikal')) return 'Havacılık sertifikası gerekli (AR-GE > Kalite).';
+  if (a.sertifika && !sertifikaAcik(id === 'savunma' ? 'savunma' : 'medikal')) return (id === 'savunma' ? 'Savunma belgesi gerekli (Ofis > Kalite ve belgeler).' : 'AS9100 belgesi gerekli (Ofis > Kalite ve belgeler).');
   if (ofisSeviye('satis') < a.minSeviye) return 'Satış uzmanı en az seviye ' + a.minSeviye + ' olmalı.';
   if (S.para < a.ucret) return 'Açılış ücreti ' + tl(a.ucret) + '.';
   return null;
@@ -216,7 +216,7 @@ function agAc(id) {
 // teklifUret için: açık ağlardan birini (olasılıkla) seç, o ağın bir parçasını döndür
 function ofisAgSec(kilitsiz) {
   if (!S.ofis) return null;
-  const aciklar = Object.keys(S.ofis.ag).filter(id => S.ofis.ag[id].acik && !(kilitsiz && SEKTOR_AGLARI[id].sertifika));
+  const aciklar = Object.keys(S.ofis.ag).filter(id => S.ofis.ag[id].acik && !(kilitsiz && SEKTOR_AGLARI[id].sertifika) && !kaliteAskida(id === 'savunma' ? 'savunma' : (SEKTOR_AGLARI[id].sertifika ? 'medikal' : id)));
   if (!aciklar.length || !sansli(Math.min(0.6, aciklar.length * SEKTOR_AG_PAYI))) return null;
   const id = sec(aciklar), a = SEKTOR_AGLARI[id];
   return { id, def: a, parca: Object.assign({ minItibar: 0, sertifika: a.sertifika, musteriler: a.musteriler }, sec(a.parcalar)) };
@@ -344,7 +344,8 @@ function ofisUzmanKarti(id, uzman) {
 }
 
 // Personel > Ofis sekmesi
-function ofisPersonelBolumu() {
+function ofisPersonelBolumu() { return kaliteKadroKarti() + ofisPersonelBolumuIc(); }
+function ofisPersonelBolumuIc() {
   if (!ofisKurulu()) {
     return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Ofis</h3><span class="et">Kurulu değil</span></div>' +
       '<div class="alt">' + (ofisAcilabilir() ? 'Ofis bölümünü Ofis ekranından kur (' + tl(OFIS_KURULUM_UCRET) + '). Ardından departmanları açıp uzman işe alabilirsin.' : 'Ofis bölümü büyüme kararından sonra (Sanayi sitesi ya da dökümhane) açılır.') + '</div>' +
@@ -544,8 +545,6 @@ function cekTahsil(c) {
 
 // ---- Sertifikalar ----
 const argeVar = id => !!(S && S.ofis && S.ofis.arge && S.ofis.arge.biten[id]);
-function sertifikaAcik(kat) { return Object.keys(SERTIFIKALAR).some(id => argeVar(id) && SERTIFIKALAR[id].kategoriler.indexOf(kat) >= 0); }
-function sertifikaFiyat(kat) { let f = 1; for (const id in SERTIFIKALAR) if (argeVar(id) && SERTIFIKALAR[id].kategoriler.indexOf(kat) >= 0) f *= SERTIFIKALAR[id].fiyat; return f; }
 
 // ---- AR-GE ----
 const argeHiz = () => depUzmanlar('arge').reduce((t, u) => t + ARGE_UZMAN_HIZ[u.seviye] * OFIS_KARAKTERLER[u.karakter].etki, 0);

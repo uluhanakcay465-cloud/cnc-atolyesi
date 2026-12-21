@@ -385,7 +385,7 @@ const PARCALAR = [
   { ad: 'Havacılık yapısal bağlantı', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 2.2, fiyat: 1600, mat: 420, prog: 6, adet: [6, 16], minItibar: 0, eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] }
 ];
 
-// Sertifikalı (savunma/havacılık) işlerin kilidi bu itibarda açılır (gerçek sertifika sistemi sonraki sürümde)
+// (Artık kullanılmıyor: sertifikalı işler Kalite bölümündeki belgelerle açılır)
 const SERTIFIKA_ITIBAR = 65;
 const MIN_KILITSIZ_TEKLIF = 2;   // her zaman en az bu kadar kilitsiz teklif görünür
 
@@ -443,7 +443,7 @@ const SEHIRLER = {
   ankara: {
     ad: 'Ankara', semt: 'Ostim', secilebilir: true,
     artilar: ['Savunma ve havacılık işleri en kazançlı'],
-    eksiler: ['Başta çoğu iş sertifika ister: kilitli görünür (itibar yükselince açılır)', 'Başlangıç en zor: az para, düşük itibar'],
+    eksiler: ['Başta çoğu iş sertifika ister: kilitli görünür (Kalite bölümünden belge alınca açılır)', 'Başlangıç en zor: az para, düşük itibar'],
     kiraCarpan: 1.1, maasCarpan: 1.1, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
     baslangicParaCarpan: 0.85, baslangicItibar: 45, malzemeHata: {}, kaliteCeza: {},
     kategoriFiyat: { savunma: 0.85 },
@@ -640,7 +640,7 @@ const OFIS_DEPARTMANLARI = {
   satinalma: { ad: 'Satın alma', hazir: true, ucret: 35000, maasCarpan: 1.0,  rol: 'Satın alma uzmanı', ozet: 'Uç ve malzeme fiyatları %5-15 ucuzlar. Tedarikçi seçimi ve otomatik uç stoğu.' },
   satis:     { ad: 'Satış',      hazir: true, ucret: 45000, maasCarpan: 1.3, rol: 'Satış uzmanı',      ozet: 'Daha çok ve büyük teklif, daha iyi pazarlık, yeni sektör müşteri ağları.' },
   muhasebe:  { ad: 'Muhasebe',   hazir: true, ucret: 40000, maasCarpan: 1.1,  rol: 'Muhasebeci',        ozet: 'Aylık giderde tasarruf, ucuz kredi, ucuz çek bozdurma, nakit akış ve ay sonu raporu.' },
-  arge:      { ad: 'AR-GE',          hazir: true, ucret: 25000, maasCarpan: 1.1, rol: 'AR-GE uzmanı',  ozet: 'Araştırma ağacı: hız, uç ömrü, kalite, sertifika, otomasyon, döküm. En çok 3 uzman; çok ve kıdemli uzman araştırmayı hızlandırır.' },
+  arge:      { ad: 'AR-GE',          hazir: true, ucret: 25000, maasCarpan: 1.1, rol: 'AR-GE uzmanı',  ozet: 'Araştırma ağacı: hız, uç ömrü, ölçüm, otomasyon, döküm. En çok 3 uzman; çok ve kıdemli uzman araştırmayı hızlandırır.' },
   tasarim:   { ad: 'Proje tasarım',  hazir: true, ucret: 18000, maasCarpan: 1.0,  rol: 'Tasarım mühendisi', ozet: 'Kalıp projelerinde tasarım aşaması kısalır, revizyon ihtimali düşer; fikir getiren müşterilerin kârlı tasarım + üretim işleri açılır.' },
   disticaret:{ ad: 'Dış ticaret',    hazir: true, ucret: 28000, maasCarpan: 1.1,  rol: 'Dış ticaret uzmanı', ozet: 'Euro ile ödenen ihracat siparişleri. Nakliye, gümrük ve kur riski var; seviye arttıkça yeni ülkeler açılır.' },
   ik:        { ad: 'İnsan kaynakları', hazir: true, ucret: 15000, maasCarpan: 0.9, rol: 'İK uzmanı',      ozet: 'Daha çok ve kaliteli aday, moral ve sadakat yavaşça artar, istifa azalır, zam pazarlığında yardımcı olur.' }
@@ -662,19 +662,13 @@ const ARGE_ARASTIRMALAR = {
   robot:      { dal: 'otomasyon', ad: 'Robot kol yükleme',        ucret: 80000,  sure: 45, on: ['yhi'],       etki: 'Parça yükleme otomatikleşir: %6 hız, hata %3 azalır.' },
   isikkapali: { dal: 'otomasyon', ad: 'Işıkları kapalı üretim',   ucret: 150000, sure: 70, on: ['robot'],     etki: 'Gece vardiyası vardiya sorumlusu olmadan da çalışır.' },
   cmm:        { dal: 'kalite',    ad: 'Ölçüm odası (CMM)',        ucret: 60000,  sure: 35, on: [],            etki: 'Hurda oranı %12 azalır.' },
-  iso9001:    { dal: 'kalite',    ad: 'ISO 9001 sertifikası',     ucret: 35000,  sure: 25, on: ['cmm'],       etki: 'Genel, hidrolik ve tarım sertifikalı işleri açar; bu işlerde fiyat %10 yüksek.' },
-  otosert:    { dal: 'kalite',    ad: 'Otomotiv sertifikası',     ucret: 50000,  sure: 35, on: ['iso9001'],   etki: 'Otomotiv sertifikalı işleri açar; otomotiv fiyatı %12 yüksek.' },
-  havasert:   { dal: 'kalite',    ad: 'Havacılık sertifikası',    ucret: 90000,  sure: 55, on: ['otosert'],   etki: 'Savunma ve medikal işlerini açar (itibar şartı kalkar); fiyat %18 yüksek.' },
+  kaliteyon:  { dal: 'kalite',    ad: 'Kalite yönetim yazılımı', ucret: 40000, sure: 30, on: ['cmm'],  etki: 'Belge hazırlığı kolaylaşır: kalite el kitabı %30 kısa sürer, hazırlık +5 puan.' },
+  izlenebilir:{ dal: 'kalite',    ad: 'Barkodlu izlenebilirlik', ucret: 35000, sure: 25, on: [],       etki: 'Parça izlenebilirlik sistemi %60 ucuz kurulur.' },
   dokumsim:   { dal: 'dokum',     ad: 'Döküm simülasyon yazılımı',ucret: 70000,  sure: 40, on: [], dokum: true, etki: 'Döküm hatası %20 azalır.' },
   alasim:     { dal: 'dokum',     ad: 'Yeni alaşımlar',           ucret: 90000,  sure: 50, on: ['dokumsim'], dokum: true, etki: 'Döküm satış fiyatı %8 yükselir.' },
-  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 0,      sure: 0,  on: ['robot', 'havasert'], kilitli: true, etki: 'Anadolu Tezgâh hedefi. İleride açılacak.' }
+  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 0,      sure: 0,  on: ['robot', 'kaliteyon'], kilitli: true, etki: 'Anadolu Tezgâh hedefi. İleride açılacak.' }
 };
 const ARGE_UZMAN_HIZ = [0, 0.8, 1.0, 1.2, 1.4, 1.6];   // uzmanın günlük araştırma gücü (seviyeye göre)
-const SERTIFIKALAR = {   // araştırma id → açtığı kategoriler ve fiyat çarpanı
-  iso9001: { kategoriler: ['genel', 'hidrolik', 'tarim'], fiyat: 1.10 },
-  otosert: { kategoriler: ['otomotiv'], fiyat: 1.12 },
-  havasert: { kategoriler: ['savunma', 'medikal'], fiyat: 1.18 }
-};
 const PROJE_TASARIM_GUN = 5, PROJE_REVIZYON_OLASILIK = 0.30, PROJE_REVIZYON_GUN = 3;   // kalıp projesi tasarım aşaması
 const TASARIMLI_IS = { fiyat: 1.5, prog: 6, sure: 3, olasilik: [0, 0.12, 0.16, 0.20, 0.24, 0.28], revizyon: 0.30 };   // müşterinin sadece fikir getirdiği işler
 const TASARIM_KAR_ORANI = 0.6;      // tasarımlı işin fiyat primindeki net kâr payı (raporda)
@@ -818,3 +812,46 @@ const DOKUM_KAZA_TAZMINAT = 5000;
 const DOKUM_YANGIN_OLASILIK = 0.0004; // güvenlik yokken saatlik: ocak yanar
 const DOKUM_YANGIN_ONARIM = 14000, DOKUM_YANGIN_GUN = 4;
 const DOKUM_ADAY_YENILE_GUN = 20;
+
+// =====================================================================
+// KALİTE: belgeler, şartlar, denetim (js/kalite.js)
+// =====================================================================
+// agirlik: şartın hazırlık puanındaki payı (toplam 100). hurda: izin verilen hurda oranı.
+const BELGELER = {
+  iso9001: { ad: 'ISO 9001', kisa: 'ISO', kategoriler: ['genel', 'hidrolik', 'tarim'], fiyat: 1.10, basvuru: 12000, kitap: [8000, 10], hurda: 0.08, on: [],
+    ozet: 'Genel, hidrolik ve tarım işlerinde fiyat %10 yüksek. Büyük müşteriler ister.',
+    agirlik: { kitap: 20, olcum: 15, izle: 15, egitim: 15, guv: 10, duzen: 10, hurda: 15 } },
+  iatf: { ad: 'IATF 16949', kisa: 'IATF', kategoriler: ['otomotiv'], fiyat: 1.12, basvuru: 20000, kitap: [12000, 14], hurda: 0.05, on: ['iso9001'],
+    ozet: 'Otomotiv işlerinde fiyat %12 yüksek; büyük otomotiv müşterileri ister.',
+    agirlik: { kitap: 20, olcum: 15, izle: 15, egitim: 15, guv: 10, duzen: 10, hurda: 15 } },
+  as9100: { ad: 'AS9100', kisa: 'AS', kategoriler: ['medikal', 'hassas'], fiyat: 1.18, basvuru: 30000, kitap: [18000, 18], hurda: 0.04, on: ['iso9001'],
+    ozet: 'Havacılık ve medikal işlerini açar; bu işlerde fiyat %18 yüksek.',
+    agirlik: { kitap: 20, olcum: 15, izle: 15, egitim: 15, guv: 10, duzen: 10, hurda: 15 } },
+  savunma: { ad: 'Savunma Tesis Güvenlik Belgesi', kisa: 'Savunma', kategoriler: ['savunma'], fiyat: 1.18, basvuru: 40000, kitap: [20000, 20], hurda: 0.04, on: ['iso9001', 'as9100'],
+    ozet: 'Savunma işlerini açar; fiyat %18 yüksek. ISO 9001 ve AS9100 şart.',
+    agirlik: { kitap: 12, olcum: 10, izle: 10, egitim: 10, guv: 8, duzen: 5, hurda: 10, arsiv: 15, kamera: 10, sorus: 10 } }
+};
+const KALITE_SARTLAR = {   // ad, nasıl düzeltilir (kısa), bulgu cümlesi
+  kitap:  { ad: 'Kalite el kitabı ve prosedürler', bulgu: 'Kalite el kitabı ve prosedürler eksik' },
+  olcum:  { ad: 'Kalibrasyonlu ölçüm aletleri', bulgu: 'Kumpasların kalibrasyon kaydı yok' },
+  izle:   { ad: 'Parça izlenebilirliği', bulgu: 'Parça izlenebilirlik kaydı tutulmuyor' },
+  egitim: { ad: 'Personel kalite eğitimi', bulgu: 'Personelin kalite eğitimi eksik' },
+  guv:    { ad: 'İş güvenliği', bulgu: 'İş güvenliği önlemleri yetersiz ya da yakın zamanda kaza var' },
+  duzen:  { ad: 'Atölye düzeni ve temizlik', bulgu: 'Zeminde talaş birikintisi var' },
+  hurda:  { ad: 'Hurda / reklamasyon oranı', bulgu: 'Hurda oranı belge için fazla yüksek' },
+  arsiv:  { ad: 'Güvenlikli arşiv', bulgu: 'Çizim ve dokümanlar için kilitli arşiv yok' },
+  kamera: { ad: 'Kamera ve giriş kontrolü', bulgu: 'Kamera ve giriş kontrol sistemi yok' },
+  sorus:  { ad: 'Personel güvenlik soruşturması', bulgu: 'Personelin güvenlik soruşturması tamamlanmamış' }
+};
+const KALITE_FIYAT = { olcum: 18000, kalibre: 4000, izle: 22000, izleArge: 9000, guv: 12000, egitimKisi: 1500, arsiv: 30000, kamera: 20000, sorusKisi: 2500, temizlik: 0 };
+const KALITE_KALIBRASYON_GUN = 180, KALITE_KAZA_GUN = 180, KALITE_SORUS_GUN = 7;
+const KALITE_DENETIM_BEKLE = [7, 14], KALITE_DUZELTME_GUN = 30, KALITE_TEKRAR_GUN = 90, KALITE_GOZETIM_GUN = 365;
+const KALITE_GECER = 80, KALITE_KUCUK = 60, KALITE_GOZETIM_GECER = 65, KALITE_GOZETIM_ASKI = 45;
+const KALITE_MUSTERI_ESIK = 60000, KALITE_MUSTERI_GECER = 65;
+const KALITE_DENETIM_HIZ = 0.9;     // denetçi atölyedeyken üretim hızı
+const KALITE_KADRO = {
+  sorumlu:  { ad: 'Kalite sorumlusu', maas: 14000, on: 0, hazir: 3, denetim: 2, hurda: 0.97, kitap: 0.85, aciklama: 'Belge hazırlığını yürütür; el kitabı daha kısa sürer, hurda azalır. Ofis kurulmadan da alınır.' },
+  muhendis: { ad: 'Kalite mühendisi', maas: 26000, on: 4, hazir: 5, denetim: 4, hurda: 0.96, kitap: 0.9, aciklama: 'Hazırlık puanını ve denetim başarısını artırır. En az 4 makine ve kalite sorumlusu gerekir.' },
+  teknisyen:{ ad: 'Kalite kontrol teknisyeni', maas: 12000, on: 8, hazir: 2, denetim: 2, hurda: 0.95, kitap: 1, aciklama: 'Ölçüm odasında çalışır; hatalı parçanın müşteriye gitmesini engeller (reklamasyon yarıya iner). En az 8 makine gerekir.' }
+};
+const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = belgenin başvuru ücreti × oran
