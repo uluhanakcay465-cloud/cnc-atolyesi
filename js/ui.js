@@ -49,13 +49,43 @@ function ik(ad, ekstra = '') {
 // ---------------------------------------------------------------------
 const $ = id => document.getElementById(id);
 const son = {};   // son çizilen HTML'ler (değişmediyse DOM'a dokunma)
+// DOM yaması: mevcut düğümleri yerinde günceller; değişmeyen satıra, kaydırma konumuna ve dokunuşa hiç dokunmaz
+function yamaCocuk(a, b) {
+  const ak = a.childNodes, bk = b.childNodes, n = bk.length;
+  for (let i = 0; i < n; i++) {
+    const y = bk[i], e = ak[i];
+    if (!e) { a.appendChild(y.cloneNode(true)); continue; }
+    if (e.nodeType !== y.nodeType || e.nodeName !== y.nodeName || e.namespaceURI !== y.namespaceURI) { a.replaceChild(y.cloneNode(true), e); continue; }
+    if (e.nodeType !== 1) { if (e.nodeValue !== y.nodeValue) e.nodeValue = y.nodeValue; continue; }
+    const ya = y.attributes, ea = e.attributes;
+    for (let k = 0; k < ya.length; k++) if (e.getAttribute(ya[k].name) !== ya[k].value) e.setAttribute(ya[k].name, ya[k].value);
+    for (let k = ea.length - 1; k >= 0; k--) if (!y.hasAttribute(ea[k].name)) e.removeAttribute(ea[k].name);
+    if ((e.nodeName === 'INPUT' || e.nodeName === 'SELECT' || e.nodeName === 'TEXTAREA') && document.activeElement !== e) {
+      if (e.value !== y.getAttribute('value') && e.nodeName === 'INPUT' && y.hasAttribute('value')) e.value = y.getAttribute('value');
+      if (e.nodeName === 'INPUT' && e.checked !== y.hasAttribute('checked')) e.checked = y.hasAttribute('checked');
+    }
+    yamaCocuk(e, y);
+  }
+  while (a.childNodes.length > n) a.removeChild(a.lastChild);
+}
+const YAMA = { sayi: 0 };
 function htmlYaz(el, html) {
   const anahtar = el.id;
   if (son[anahtar] === html) return;
   son[anahtar] = html;
-  const kayan = [el, ...el.querySelectorAll('.modal-ic')].map(e => e.scrollTop);
-  el.innerHTML = html;
-  [el, ...el.querySelectorAll('.modal-ic')].forEach((e, i) => { e.scrollTop = kayan[i] || 0; });
+  YAMA.sayi++;
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  yamaCocuk(el, t.content);
+}
+// Oyuncu ekrana dokunuyor / kaydırıyor mu? Son dokunuştan 2 sn sonrasına kadar ekran içeriği yeniden çizilmez
+const DOKUNMA_BEKLEME = 2000;
+const dokunuyor = () => performance.now() - (UI.sonDokunma || -1e9) < DOKUNMA_BEKLEME;
+const kaydirAnahtar = () => UI.sekme + '/' + (UI.sekme === 'personel' ? UI.personelSekme || '' : UI.sekme === 'atolye' ? UI.atolyeSekme || '' : '');
+function kaydirGec(eski) {            // sekme değişince eski konumu sakla, yenisinin son konumunu geri ver
+  UI.kay = UI.kay || {};
+  UI.kay[eski] = $('ekran').scrollTop;
+  UI.kaydirIste = UI.kay[kaydirAnahtar()] || 0;
 }
 
 // Zildeki sayı: sadece okunmamış uyarı ve kritikler
@@ -332,7 +362,7 @@ function siparisSayfa() {
   }
   const filtre = dk ? '<div class="segment sfiltre">' + [['tumu', 'Tümü'], ['isleme', 'İşleme'], ['dokum', 'Döküm'], ['paket', 'Paket']].map(([k, a]) => '<button data-act="sfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>' +
     (f === 'paket' || f === 'tumu' ? '<div class="alt">Paket: önce dökümhane döker (1. Döküm), sonra parçalar CNC\'de işlenir (2. İşleme).</div>' : '') : '';
-  return '<div class="sayfa"><h2>Siparişler</h2>' + filtre + turDolulukKarti() +
+  return '<div class="sayfa"><h2>Siparişler</h2>' + reklamTeslimKartlari() + filtre + turDolulukKarti() +
     '<div class="segment"><button data-act="ssekme" data-s="teklif" class="' + (UI.siparisSekme === 'teklif' ? 'secili' : '') + '">Teklifler (' + nTeklif + ')</button>' +
     '<button data-act="ssekme" data-s="aktif" class="' + (UI.siparisSekme === 'aktif' ? 'secili' : '') + '">Aktif işler (' + nAktif + ')</button></div>' + ic + '</div>';
 }
@@ -665,6 +695,9 @@ function ofisSayfa() {
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
+    '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
+    '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
+    '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div></div></div>';
 }
 
@@ -683,7 +716,7 @@ function modalIcerik() {
     ic = '<div class="bfiltre">' + sekme + '</div>' +
       (okunmamis() ? '<button class="btn" data-act="hepsioku">Hepsini okundu yap</button>' : '') +
       (liste.length ? liste.map(b =>
-        '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + b.metin + '</b><small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div></div>').join('')
+        '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + b.metin + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
   } else if (md.tip === 'defter') {
     baslik = 'Babanın defteri';
@@ -976,8 +1009,27 @@ function acilisCiz() {
     '<div class="acilis-alt"><p>' + (kayit ? 'Atölyeye geri hoş geldin patron.' : 'Babandan kalan eski tezgâhla işe başla.') + '</p><div class="acilis-dugme">' + dugmeler + '</div></div></div>');
 }
 
-function arayuzCiz() {
+// Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
+const SESSIZ_OLAY = ['eksi', 'haci', 'proje', 'servis', 'personelonay'];
+function olayAyikla() {
+  if (!S.olaylar.length) return;
+  const eski = S.olaylar.length;
+  S.olaylar = S.olaylar.filter((o, i) => o.tip !== 'teslim' && (!(S.ayarlar && S.ayarlar.sessiz) || SESSIZ_OLAY.includes(o.tip) || (i === 0 && UI.modal && UI.modal.olay)));
+  if (S.olaylar.length < eski && S.ayarlar && S.ayarlar.sessiz) bildir('Sessiz mod: ' + (eski - S.olaylar.length) + ' karar penceresi açılmadan geçildi (öneriler reddedildi).', 'bilgi', { sev: 0 });
+}
+
+// "▶ 2x": teslimden sonra 1 oyun günü geçerli, günlük hak (2) bitince hiç görünmez
+const reklamTeslimGecerli = id => (S.reklamTeslim || []).find(r => r.id === id && S.gun - r.gun <= 1 && reklamKalan('cift') > 0);
+const reklam2xDugme = id => '<button class="btn-2x" data-act="reklam2x" data-id="' + id + '">▶ 2x</button>';
+function reklamTeslimKartlari() {
+  const l = (S.reklamTeslim || []).filter(r => reklamTeslimGecerli(r.id));
+  return l.map(r => '<div class="kart teslim-2x"><div class="kart-ust"><b>' + r.musteri + ' teslim edildi</b>' + reklam2xDugme(r.id) + '</div><div class="alt">' + (r.parca ? r.parca + ' · ' : '') + tl(r.tutar) + ' kasaya girdi. Reklamla ödeme 2 katı (' + reklamKalan('cift') + '/' + REKLAM_LIMIT.cift + ' hak).</div></div>').join('');
+}
+
+function arayuzCiz(zorla) {
+  if (!zorla && dokunuyor()) { htmlYaz($('ust'), ustCiz()); return; }   // dokunurken yalnızca üst bar (sayılar) güncellenir
   buyumeEkraniKontrol();
+  olayAyikla();
   if (!UI.modal && S.olaylar.length && !S.iflas) { subeOlayaGec(S.olaylar[0]); UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
@@ -1002,6 +1054,7 @@ function arayuzCiz() {
   kritikCiz();
   testCiz();
   acilisCiz();
+  if (UI.kaydirIste !== undefined) { ekran.scrollTop = UI.kaydirIste; UI.kaydirIste = undefined; }
 }
 
 // ---------------------------------------------------------------------
@@ -1029,25 +1082,24 @@ function modalKapat() {
 }
 
 // Ödüllü reklam: oyunu duraklat, reklamı göster, ödülü ver, hızı geri yükle
-function reklamIzle(tip, ekstra) {
+function reklamIzle(tip, ekstra, bitti) {
   if (reklamKalan(tip) <= 0) { toast('Bugünkü reklam hakkın bitti.', 'uyari'); return; }
   const eskiHiz = S.hiz;
-  const olay = UI.modal && UI.modal.olay;
-  modalKapat();
+  if (UI.modal && UI.modal.olay) modalKapat();
   hizAyarla(0);
   showRewardedAd(
-    () => reklamOdulVer(tip, ekstra),
-    () => { if (!S.iflas && eskiHiz) hizAyarla(eskiHiz); else arayuzCiz(); }
+    () => { reklamOdulVer(tip, ekstra); if (bitti) bitti(); },
+    () => { if (!S.iflas && eskiHiz) hizAyarla(eskiHiz); else arayuzCiz(true); }
   );
 }
 
 const EYLEMLER = {
   hiz: d => hizAyarla(+d.h),
-  sekme: d => { UI.sekme = d.s; if (d.s !== 'atolye') { UI.secili = null; UI.dokumSecili = null; } $('ekran').scrollTop = 0; },
-  psekme: d => { UI.personelSekme = d.s; $('ekran').scrollTop = 0; },
+  sekme: d => { const e0 = kaydirAnahtar(); UI.sekme = d.s; if (d.s !== 'atolye') { UI.secili = null; UI.dokumSecili = null; } kaydirGec(e0); },
+  psekme: d => { const e0 = kaydirAnahtar(); UI.personelSekme = d.s; kaydirGec(e0); },
   sfiltre: d => { UI.siparisFiltre = d.f; },
   dokumsec: d => { UI.dokumSecili = UI.dokumSecili === d.id ? null : d.id; },
-  personeldokum: () => { UI.sekme = 'personel'; UI.personelSekme = 'dokum'; UI.secili = null; UI.dokumSecili = null; $('ekran').scrollTop = 0; },
+  personeldokum: () => { const e0 = kaydirAnahtar(); UI.sekme = 'personel'; UI.personelSekme = 'dokum'; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   ssekme: d => { UI.siparisSekme = d.s; },
   sec: d => { UI.secili = UI.secili === +d.id ? null : +d.id; },
   sheetkapat: () => { UI.secili = null; UI.dokumSecili = null; },
@@ -1137,7 +1189,7 @@ const EYLEMLER = {
   gorunum: d => { UI.atolyeGorunum = d.g; },
   genislet: () => sanayiGenislet(),
   bolumkur: d => bolumKur(d.b),
-  atolyesekme: d => { UI.atolyeSekme = d.s; UI.secili = null; UI.dokumSecili = null; $('ekran').scrollTop = 0; },
+  atolyesekme: d => { const e0 = kaydirAnahtar(); UI.atolyeSekme = d.s; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   dokumekip: d => dokumEkipmanAl(d.id),
   dokumguvenlik: () => dokumGuvenlikAl(),
   dokumise: d => dokumIseAl(d.rol, +d.id),
@@ -1179,10 +1231,10 @@ const EYLEMLER = {
     const k = UI.kritik.shift();
     if (!k) return;
     okunduYap(k.id);
-    const g = k.git || { sekme: 'atolye' };
+    const g = k.git || { sekme: 'atolye' }, e0 = kaydirAnahtar();
     UI.sekme = g.sekme; UI.secili = (g.sekme === 'atolye' && g.makine && makineBul(g.makine)) ? g.makine : null;
     if (g.sekme === 'atolye') UI.atolyeSekme = g.bolum || 'atolye';
-    $('ekran').scrollTop = 0;
+    kaydirGec(e0);
   },
   defter: () => {
     DEFTER_IPUCLARI.forEach(i => { if (i.kosul(S)) S.defter.gorulen[i.id] = true; });
@@ -1219,11 +1271,16 @@ const EYLEMLER = {
   gitofis: () => { modalKapat(); UI.sekme = 'ofis'; UI.secili = null; },
   yenidenbasla: () => { yeniOyunBaslat(); },
   reklam: d => reklamIzle(d.tip, +d.tutar || 0),
+  reklam2x: d => { const r = reklamTeslimGecerli(d.id); if (r) reklamIzle('cift', r.tutar, () => { S.reklamTeslim = S.reklamTeslim.filter(x => x.id !== r.id); }); },
+  sessizayar: () => { S.ayarlar.sessiz = !S.ayarlar.sessiz; },
   modalic: () => {}
 };
 
 function dokunmaKur() {
   let bx = 0, by = 0, aktif = false;
+  const dok = () => { UI.sonDokunma = performance.now(); };
+  ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(t => document.addEventListener(t, dok, { passive: true, capture: true }));
+  ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', dok, { passive: true }); });
   document.addEventListener('pointerdown', e => { bx = e.clientX; by = e.clientY; aktif = true; });
   document.addEventListener('pointercancel', () => { aktif = false; });
   document.addEventListener('pointerup', e => {
@@ -1237,11 +1294,11 @@ function dokunmaKur() {
     if (eylem === 'modalic') return;
     EYLEMLER[eylem] && EYLEMLER[eylem](hedef.dataset);
     kaydet();
-    arayuzCiz();
+    arayuzCiz(true);
   });
   // Modal boşluğuna dokununca kapat
   $('modal').addEventListener('pointerup', e => {
-    if (e.target === $('modal') && UI.modal) { modalKapat(); arayuzCiz(); }
+    if (e.target === $('modal') && UI.modal) { modalKapat(); arayuzCiz(true); }
   });
 }
 
@@ -1275,7 +1332,7 @@ function baslat() {
       const r = oyundaMi() && hiz > 0 ? cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000) : null;
       if (r) { UI.raporHiz = hiz; S.hiz = 0; UI.modal = { tip: 'rapor', rapor: r }; }
       else S.hiz = hiz;
-      zamanlamaYap(); arayuzCiz();
+      zamanlamaYap(); arayuzCiz(true);
     }
   });
   window.addEventListener('pagehide', () => { if (S && S.sehir) kaydet(); });

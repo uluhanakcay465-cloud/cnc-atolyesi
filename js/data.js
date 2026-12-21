@@ -178,13 +178,14 @@ const ARIZALAR = {
   buyuk: ['fener mili rulmanı', 'soğutma pompası', 'eksen motoru sürücüsü', 'hidrolik ünite']
 };
 const ARIZA_BUYUK_OLASILIK = 0.15;
+const ARIZA_CARPAN = 0.3;                // genel arıza ihtimali çarpanı (bakımı zamanında yapılan makine yılda ~1-2 kez bozulur)
 const ARIZA_KUCUK_UCRET = 0.4;             // küçük arıza servis ücreti = onarım ücreti x bu
 const ARIZA_BUYUK_UCRET = [3, 6];          // büyük arıza servis ücreti = onarım ücreti x (bu aralık)
 const ARIZA_COZME_SAAT = [0, 2, 2, 1.5, 1, 0.5];            // sorumlunun küçük arızayı çözme süresi (seviyeye göre)
 const ARIZA_COZEMEME = [0, 0.35, 0.25, 0.15, 0.08, 0.03];  // çözemeyip servisi çağırma ihtimali
 const UCUZ_SERVIS_UCRET = 0.55, UCUZ_SERVIS_GUN = 2, UCUZ_SERVIS_BASARISIZ = 0.3;
-const BAKIM_ONCE_GUN = 2;                  // bakım gününe bu kadar kala sorumlu uygun anı kollar
-const BAKIM_ZORLA_GUN = -1;                // bu kadar gecikirse makine doluyken bile bakıma alır
+const BAKIM_ONCE_GUN = 3;                  // bakım gününe bu kadar kala sorumlu uygun anı kollar
+const BAKIM_ZORLA_GUN = 1;                // bu kadar gecikirse makine doluyken bile bakıma alır
 const HARCAMA_LIMIT_ADIM = 500, HARCAMA_LIMIT_MAX = 10000;
 // hata: kötü karar çarpanı, tur: saatte karar turu ihtimali (hız), islem: tur başına kaç kez karar verir
 const SORUMLU_KARAKTERLER = {

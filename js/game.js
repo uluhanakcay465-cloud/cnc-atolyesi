@@ -133,9 +133,17 @@ function hataOrani(m, p) {
 
 // Saatlik arıza ihtimali
 function arizaOrani(m) {
-  const o = makineDef(m).arizaTaban * m.carp.ariza + Math.max(0, -bakimKalan(m)) * ARIZA_GUNLUK_ARTIS;
+  const o = (makineDef(m).arizaTaban * m.carp.ariza + Math.max(0, -bakimKalan(m)) * ARIZA_GUNLUK_ARTIS) * ARIZA_CARPAN;
   const sr = suSorumlu();
   return (sr && srKural(sr).bakimSorumlu) ? o * sorumluKarakter(sr).ariza : o;   // titiz sorumlu belirtileri erken görür
+}
+
+// Vardiya sorumlusu / şube müdürü bu arıza ya da uç kırığını kendisi çözebilir mi? (öyleyse pencere açılmaz)
+function sorumluCozerMi(tur) {
+  const sr = typeof suSorumlu === 'function' ? suSorumlu() : null;
+  if (!sr) return false;
+  if (tur === 'uc') return Object.keys(UCLAR).some(t => S.stok[t] > 0);
+  return !!srKural(sr).bakimSorumlu;
 }
 
 // Arıza çıkınca türünü ve servis ücretini belirle (küçük: sorumlu çözebilir, büyük: servis ister)
@@ -146,7 +154,7 @@ function arizaUret(m) {
   m.arizaDetay = buyuk
     ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
     : { ad: sec(ARIZALAR.kucuk), buyuk: false, ucret: Math.round(d.onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
-  bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu', { git: { sekme: 'atolye', makine: m.id } });
+  bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu', { git: { sekme: 'atolye', makine: m.id }, sorumluCozer: 'ariza' });
 }
 const arizaUcret = m => m.arizaDetay ? m.arizaDetay.ucret : makineDef(m).onarimUcret;
 const kisaAd = m => m.ad.split(' ')[0];
@@ -212,7 +220,7 @@ function hizAyarla(n) {
   S.hiz = n;
   zamanlamaYap();
   kaydet();
-  if (typeof arayuzCiz === 'function') arayuzCiz();
+  if (typeof arayuzCiz === 'function') arayuzCiz(true);
 }
 
 function zamanDurdur() { clearTimeout(zamanlayici); }
@@ -391,7 +399,7 @@ function parcaBitti(m, o, p) {
     m.ucOmru = 0; m.arizaTur = 'uc'; vardSay('uc'); vardSay('hurda');
     if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.uc++;
     o.hurda++; S.istat.hurda++; kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
-    bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu', { git: { sekme: 'atolye', makine: m.id } });
+    bildir(m.ad + ': uç kırıldı! Makine durdu, ucu değiştir.', 'kotu', { git: { sekme: 'atolye', makine: m.id }, sorumluCozer: 'uc' });
     return;
   }
   if (m.ucOmru < 20) { if (!m.ucUyarildi) { m.ucUyarildi = true; bildir(m.ad + ': uç %20\'nin altına indi, yakında değişmeli.', 'uyari'); } }
@@ -531,16 +539,20 @@ function teslimEt(o, m) {
     S.itibar = sinirla(S.itibar + (o.sonGun - S.gun >= 2 ? 4 : 3) + sehir().itibarBonus, 0, 100);
   }
   ofisGelir(o.paket ? 'paket' : 'cnc', tutar, o);
+  let teslimB = null;
   if (o.vade === 0) {
     paraEkle(tutar);
-    bildir('Sipariş teslim edildi: ' + o.musteri + ', ' + o.parca + '. ' + tl(tutar) + ' kasaya girdi.', 'iyi', { grup: 'teslim', tutar });
+    teslimB = bildir('Sipariş teslim edildi: ' + o.musteri + ', ' + o.parca + '. ' + tl(tutar) + ' kasaya girdi.', 'iyi', { grup: 'teslim', tutar });
   } else {
     S.cekler.push({ id: yeniId(), tutar, vade: S.gun + o.vade + (o.nakliye || 0), musteri: o.musteri, ihr: !!o.ihr });
     bildir('Sipariş teslim edildi: ' + o.musteri + '. ' + tl(tutar) + ' çek aldın (' + o.vade + ' gün).', 'iyi', { grup: 'teslimcek', tutar });
   }
-  if (o.vade === 0 && tutar > 0) {                      // peşin işte: reklamla ödeme 2 katı teklifi
-    const bekleyen = S.olaylar.filter(x => x.tip === 'teslim').length;
-    if (reklamKalan('cift') > bekleyen) S.olaylar.push({ tip: 'teslim', tutar, musteri: o.musteri });
+  if (o.vade === 0 && tutar > 0 && reklamKalan('cift') > 0) {   // peşin iş: pencere yok; kartta ve kutuda 1 gün geçerli "▶ 2x" düğmesi
+    S.reklamTeslim = S.reklamTeslim || [];
+    const rid = yeniId();
+    S.reklamTeslim.push({ id: rid, tutar, musteri: o.musteri, parca: o.parca, gun: S.gun });
+    if (S.reklamTeslim.length > 6) S.reklamTeslim.shift();
+    if (teslimB) teslimB.rk = rid;
   }
   S.istat.teslim++;
   S.siparisler.aktif = S.siparisler.aktif.filter(x => x.id !== o.id);
@@ -915,9 +927,9 @@ function yeniGun() {
     bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira()) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
     S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;
     if (S.maasOdenemedi >= ISLAS_ARDISIK_MAAS) { iflasEt(); kaydet(); return; }
-    if (yetmedi) bildir('Maaşı kasadan karşılayamadın! Bir sonraki maaş gününde de yetmezse atölye kapanır.', 'kotu');
+    if (yetmedi) bildir('Maaşı kasadan karşılayamadın! Bir sonraki maaş gününde de yetmezse atölye kapanır.', 'kotu', { onemli: true });
   }
-  if (S.para < 0) { if (!S.eksiUyarildi) { S.eksiUyarildi = true; bildir('Dikkat! Kasa eksiye düştü: ' + tl(S.para), 'kotu'); } }
+  if (S.para < 0) { if (!S.eksiUyarildi) { S.eksiUyarildi = true; bildir('Dikkat! Kasa eksiye düştü: ' + tl(S.para), 'kotu', { onemli: true }); } }
   else S.eksiUyarildi = false;
   for (const m of S.makineler) {                         // bakım zamanı yaklaşıyor
     if (S.gun >= m.kurulumGunu && bakimKalan(m) === 2) bildir(m.ad + ': bakım zamanı yaklaşıyor (2 gün).', 'uyari');
@@ -926,7 +938,7 @@ function yeniGun() {
   // Erken uyarı: maaşa 5 gün kala kasa yetmiyorsa babanın defteri uyarır
   if (maasaKalan() === MAAS_UYARI_GUN && maasYetmiyor()) {
     delete S.defter.gorulen.maasuyari;
-    bildir("Babanın defteri: Maaşa para yetmeyecek, peşin iş al ya da çek kırdır.", 'kotu');
+    bildir("Babanın defteri: Maaşa para yetmeyecek, peşin iş al ya da çek kırdır.", 'kotu', { onemli: true });
   }
 
   makineTeslimGunluk();

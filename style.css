@@ -431,3 +431,7 @@ body { background: #191715; }
 .gider-bas { display: flex; justify-content: space-between; margin-top: 8px; padding: 5px 8px; border-radius: 6px; background: var(--panel2); border-left: 4px solid var(--kenar); font-size: 13px; }
 .gider-bas.bolum-cnc { border-left-color: var(--b-cnc); } .gider-bas.bolum-dokum { border-left-color: var(--b-dokum); } .gider-bas.bolum-ofis { border-left-color: var(--b-ofis); }
 .satir.toplam { border-top: 1px solid var(--kenar); margin-top: 6px; font-weight: 700; }
+
+.btn-2x { flex: none; min-height: 32px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--vurgu); background: transparent; color: var(--vurgu); font: 700 13px var(--baslik); }
+.teslim-2x { border-left: 3px solid var(--iyi); }
+.bildirim .btn-2x { align-self: center; }

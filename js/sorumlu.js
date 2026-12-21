@@ -175,7 +175,7 @@ function sorumluSaatIc(sr, gece) {
   if (gece) {                                             // gece nöbeti: sadece teslim, uç ve arıza
     if (sr.gorev) return;
     sorumluTeslim(sr); sorumluUc(sr);
-    if (K().bakimSorumlu) sorumluAriza(sr);
+    if (K().bakimSorumlu) { sorumluAriza(sr); sorumluBakim(sr); }
     return;
   }
   if (sr.gorev) {                                         // programda: atölye kendi başına
@@ -185,11 +185,10 @@ function sorumluSaatIc(sr, gece) {
     return;
   }
   sorumluTeslim(sr);
-  if (K().bakimSorumlu) { sorumluAriza(sr); if (sr.gorev) return; }
+  if (K().bakimSorumlu) { sorumluAriza(sr); if (sr.gorev) return; sorumluBakim(sr); }   // bakım her saat kontrol edilir: geç kalmaz
   if (!sansli(sorumluTurOlasiligi(sr))) return;
   for (let i = 0; i < sorumluKarakter(sr).islem && !sr.gorev; i++) {
     sorumluUc(sr);
-    if (K().bakimSorumlu) sorumluBakim(sr);
     sorumluKova(sr);
     sorumluSiparis(sr);
     sorumluIsAta(sr);

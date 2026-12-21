@@ -101,7 +101,7 @@ function bosDurum() {
     kur: KUR_BAZ, kurGecmis: [], kotuMusteri: {},
     ofis: null,               // Ofis bölümü: {kurulu, dep:{satinalma,satis,muhasebe}, ted, oto, bekleyen, ag, ay, rapor}
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
-    ayarlar: { uyariEkranda: false }   // oyuncu ayarları
+    ayarlar: { uyariEkranda: false, sessiz: false }   // oyuncu ayarları
   };
 }
 
@@ -123,7 +123,7 @@ function yukle() {
     if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
-    S.ayarlar = Object.assign({ uyariEkranda: false }, S.ayarlar);
+    S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false }, S.ayarlar);
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
     S.vard = Object.assign(vardVarsayilan(), S.vard);
     S.pYetki = Object.assign(pYetkiVarsayilan(), S.pYetki);
@@ -186,11 +186,37 @@ function bildirimGit(metin) {
   return { sekme: 'atolye' };
 }
 
+// Ekranın ortasındaki kritik pencere: günde en çok bu kadar; fazlası sessizce kutuya düşer (zilde kırmızı sayı)
+const KRITIK_GUNLUK = 2;
+function kritikPencereHakki(sec) {
+  if (sec.onemli) return true;                                   // iflas riski gibi: her zaman açılır
+  if (S.ayarlar && S.ayarlar.sessiz) return false;               // Sessiz mod: yalnızca önemliler pencere olur
+  const k = S.kritikSay = (S.kritikSay && S.kritikSay.gun === S.gun) ? S.kritikSay : { gun: S.gun, n: 0 };
+  if (k.n >= KRITIK_GUNLUK) return false;
+  k.n++;
+  return true;
+}
+// Şubedeki olaylar: şube başına günde tek özet satırı (ayrıntı satırın altında)
+function subeGunOzeti(metin, sev) {
+  const ad = SUBE_CUR;
+  let b = S.bildirimler.slice(0, 40).find(x => x.grup === 'subegun' && x.gun === S.gun && x.ad === ad);
+  if (!b) { b = { id: yeniId(), gun: S.gun, saat: S.saat, metin: '', tip: 'uyari', sev: 1, okundu: false, grup: 'subegun', n: 0, tutar: 0, ad, ayrinti: [] }; S.bildirimler.unshift(b); }
+  else { S.bildirimler.splice(S.bildirimler.indexOf(b), 1); S.bildirimler.unshift(b); b.okundu = false; }
+  b.n++; b.saat = S.saat; if (sev > b.sev) b.sev = sev;
+  if (b.ayrinti.length < 8) b.ayrinti.push(metin);
+  b.metin = '[' + subeAd(ad) + '] Bugün ' + b.n + ' olay oldu. Ayrıntı altta.';
+  if (S.bildirimler.length > BILDIRIM_LIMIT) S.bildirimler.length = BILDIRIM_LIMIT;
+  return b;
+}
+
 function bildir(metin, tip = 'bilgi', secenek) {
-  if (S.subeler && SUBE_CUR !== 'ana') metin = '[' + subeAd(SUBE_CUR) + '] ' + metin;
+  const subede = !!(S.subeler && SUBE_CUR !== 'ana');
   const sec = (typeof secenek === 'number') ? { sev: secenek } : (secenek && typeof secenek === 'object' ? secenek : {});
-  const sev = sec.sev !== undefined ? sec.sev : (tip === 'kotu' ? 2 : tip === 'uyari' ? 1 : 0);
-  const popup = sec.popup !== false;
+  let sev = sec.sev !== undefined ? sec.sev : (tip === 'kotu' ? 2 : tip === 'uyari' ? 1 : 0);
+  let popup = sec.popup !== false;
+  if (sec.sorumluCozer && typeof sorumluCozerMi === 'function' && sorumluCozerMi(sec.sorumluCozer)) { sev = 0; popup = false; }   // sorumlu halleder: yalnızca bilgi
+  if (subede && !sec.onemli && sev >= 1 && !CEVRIMDISI.aktif) return subeGunOzeti(metin, sev);
+  if (subede) metin = '[' + subeAd(SUBE_CUR) + '] ' + metin;
   if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.olaylar.push({ metin, sev, grup: sec.grup });
   if (sec.grup && BILDIRIM_GRUPLAR[sec.grup]) {       // aynı günün benzer olayını tek satırda topla
     const var_ = S.bildirimler.slice(0, 40).find(b => b.grup === sec.grup && b.gun === S.gun && b.ad === sec.ad);
@@ -198,7 +224,7 @@ function bildir(metin, tip = 'bilgi', secenek) {
       var_.n++; var_.tutar += sec.tutar || 0; var_.saat = S.saat;
       var_.metin = BILDIRIM_GRUPLAR[sec.grup](var_.n, var_.tutar, var_.ad);
       S.bildirimler.splice(S.bildirimler.indexOf(var_), 1); S.bildirimler.unshift(var_);
-      return;
+      return var_;
     }
   }
   const b = { id: yeniId(), gun: S.gun, saat: S.saat, metin, tip, sev, okundu: sev === 0 || !popup };
@@ -206,7 +232,8 @@ function bildir(metin, tip = 'bilgi', secenek) {
   S.bildirimler.unshift(b);
   if (S.bildirimler.length > BILDIRIM_LIMIT) S.bildirimler.length = BILDIRIM_LIMIT;
   const ekranda = !CEVRIMDISI.aktif && popup && (sev === 2 || (sev === 1 && S.ayarlar && S.ayarlar.uyariEkranda));
-  if (ekranda && typeof kritikEkle === 'function') kritikEkle(b, sec.git || bildirimGit(metin), sev);
+  if (ekranda && typeof kritikEkle === 'function' && kritikPencereHakki(sec)) kritikEkle(b, sec.git || bildirimGit(metin), sev);
+  return b;
 }
 
 // Eski "üst bant" mesajı yok: kısa geri bildirimler sessizce bildirim kutusuna yazılır.
