@@ -143,3 +143,12 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Okul protokolü** (`okul()`, `S.okul`): kurulum 5.000 ₺ + aylık 2.500 ₺ (`ekMaas` içinde `okulGider`). Dönem başına 3 + itibar/40 aday (korumasızda 1-2); okul itibarı günde +0,1, işe alınan mezun başına +6; hevesli/meraklı çıkma şansı %25 + itibar×%45 (+ rastgele paydan). Ölçüm (2000 aday): protokolsüz %48, itibar 0 %61, itibar 100 %84.
 - **Personel > Stajyerler**: kontenjan, her stajyerin görevi ve kalan süresi özet kartta; okul kartı (itibar çubuğu, protokol düğmesi).
 - Testler: kontenjan 4/5/12/20 makine = 1/1/2/4; müdür 20 makinede 4 stajyer aldı, görevler dağıldı; mezun yetki açıkken yedek operatör oldu, kapalıyken olay kaldı; 390/360 px taşma yok.
+
+## Ek trafo ve enerji (Sanayi Sitesi, şubelerdeki sanayi tesisleri dahil; veri `S.sanayi`)
+- **Kapasite** = ana trafo (SANAYI_TRAFO, 600 kW'a kadar) + biten ek trafolar. Ek trafo kademeleri `EK_TRAFO`: 250/400/630/1000 kVA = 200/320/504/800 kW (90k/140k/210k/320k ₺), en çok 6 adet, aynı anda tek süreç. Akış: başvuru (ücretin %10'u) → dağıtım şirketi onayı 5-10 gün → patron "Kurulumu başlat" (kalan %90) → kurulum 3-5 gün → devrede; süreç boyunca kapasite artmaz (`ekTrafoBasvur/ekTrafoKurulum/ekTrafoGunluk`). Arayüz: Mağaza > Elektrik kartı + "Ek trafo" penceresi (`UI.modal.tip='trafo'`).
+- **Yük** (`kwKullanim`): makineler + yoldaki makineler + bölümler + kompresör (45 kW) + vinç (30 kW) + dökümhane (yardımcı + ocaklar + oto kalıp). Kapasite yetmezse makine alımı "Kapasite yetmiyor, ek trafo gerekli" der ve trafo penceresini açar. Atölye (altyapı satırı) ve Mağaza üstünde kullanılan/toplam kW çubuğu.
+- **Kompanzasyon panosu** (60k ₺): yoksa ≥100 kW yükte aylık kW×22 ₺ reaktif ceza (`elektrikGider`, `ekMaas` içinde); varsa ceza yok ve dökümhane elektrik faturası %6,5 düşer. (Not: CNC tezgâhlarının elektriği oyunda ayrıca faturalanmıyordu; fatura yalnızca dökümhanede var.)
+- **Jeneratör** (150k ₺): sanayi tesisinde saatlik %0,16 olasılıkla 2-6 saatlik elektrik kesintisi (≈ayda bir); jeneratör yoksa makineler ve dökümhane durur, varsa kesinti boyunca kW×1,1 ₺/saat yakıt harcanır (`elektrikSaat`, `elektrikYok`).
+- **Güneş paneli**: kilitli kart (400k ₺, yakında).
+- **Fabrika müdürü**: kapasite ≥%85 ve süreç yoksa 15 günde bir uygun kademeli ek trafo önerir (`fmTrafoOneri`, bildirim Mağaza'ya gider).
+- Testler: başvuru 14k, onay gün sonra, kurulum 126k, kapasite kurulum bitince +320 kW; ceza 10,5k ₺/ay → panoyla 0; kesinti oranı ≈%2-3/gün; yakıt 2 saatte ~119 ₺ (6 makine); 390/360 px taşma yok.

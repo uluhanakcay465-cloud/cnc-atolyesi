@@ -278,7 +278,7 @@ function atolyeIc() {
   const stajyerler = S.stajyerler.filter(st => !st.mezun).map(st => '<div class="ekip-uye">' + ART.kisi('stajyer', stajIsbasi(st) && st.gorev !== 'cam', 34, stajOkulda(st)) + '<small>' + st.ad + (stajOkulda(st) ? ' · okulda' : '') + '</small></div>').join('');
   const liste = !!(S.sanayi && UI.atolyeGorunum === 'liste');
   const gorunumSecici = S.sanayi ? '<div class="span6"><div class="segment"><button data-act="gorunum" data-g="harita" class="' + (liste ? '' : 'secili') + '">Harita</button><button data-act="gorunum" data-g="liste" class="' + (liste ? 'secili' : '') + '">Liste (bölümler)</button></div></div>' : '';
-  const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : 'Sanayi Sitesi') + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
+  const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : 'Sanayi Sitesi') + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW (%' + kwYuzde() + ')' + (S.sanayi.kesinti ? ' · KESİNTİ' : '') + ' · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
   return '<div class="zemin' + (S.sanayi ? ' sanayi' : '') + '">' +
     '<div class="duvar span6">' + (S.sanayi ? ART.sanayiDuvar(ayAdi(), S.gun, S.saat % 24) : ART.duvar(ayAdi(), S.gun, S.saat % 24)) + '</div>' + altyapiSatiri +
     '<div class="obje span2">' + ART.kapi() + '<b>Kapı</b></div>' +
@@ -623,15 +623,41 @@ function kademeKartlari() {
 }
 
 // Sanayi Sitesi altyapısı: elektrik, kompresör, tavan vinci
+// Kullanılan / toplam kW çubuğu
+function enerjiCubuk() {
+  if (!S.sanayi) return '';
+  const y = kwYuzde();
+  return '<div><div class="enerji-et"><span>Elektrik' + (S.sanayi.kesinti ? ' · KESİNTİ' : '') + '</span><span>' + kwKullanim() + ' / ' + kwKapasite() + ' kW · %' + y + '</span></div><div class="cubuk ' + (y > 85 ? 'dusuk' : '') + '"><i style="width:' + y + '%"></i></div></div>';
+}
+function trafoModalIc() {
+  if (!S.sanayi) return '<div class="bos-mesaj">Ek trafo yalnızca Sanayi Sitesi tesislerinde kurulur.</div>';
+  const bek = ekTrafoBekleyen(), kurulu = ekTrafolar().filter(t => t.asama === 'bitti');
+  let h = '<div class="kart">' + enerjiCubuk() + '<div class="alt">Ana trafo ' + SANAYI_TRAFO[S.sanayi.trafo].kw + ' kW · ek trafolar ' + (kurulu.length ? kurulu.map(t => t.kva + ' kVA').join(' + ') + ' = ' + ekTrafoKw() + ' kW' : 'yok') + '</div></div>';
+  if (bek) {
+    const kalan = Math.max(0, bek.bitis - S.gun);
+    const ek = bek.asama === 'onay' ? bek.ucret - Math.round(bek.ucret * EK_TRAFO_BASVURU_ORAN) : 0;
+    h += '<div class="kart vurgulu"><h3>' + bek.kva + ' kVA (+' + bek.kw + ' kW)</h3><div class="alt">' +
+      (bek.asama === 'basvuru' ? 'Dağıtım şirketi onayı bekleniyor: ' + kalan + ' gün.' : bek.asama === 'onay' ? 'Başvuru onaylandı. Kurulum ücretini ödeyip başlat.' : 'Kurulum sürüyor: ' + kalan + ' gün. Bu sürede kapasite artmaz.') + '</div>' +
+      (bek.asama === 'onay' ? '<div class="butonlar"><button class="btn birincil" data-act="ektrafokur">Kurulumu başlat · ' + tl(ek) + '</button></div>' : '') + '</div>';
+  } else if (ekTrafolar().length >= EK_TRAFO_MAX) h += '<div class="bos-mesaj">En çok ' + EK_TRAFO_MAX + ' ek trafo kurulabilir.</div>';
+  else h += EK_TRAFO.map((k, i) => '<button class="secenek ' + (S.para < Math.round(k.ucret * EK_TRAFO_BASVURU_ORAN) ? 'pasif' : '') + '" data-act="ektrafobasvur" data-i="' + i + '"><div><b>' + k.kva + ' kVA · +' + k.kw + ' kW</b><small>Başvuru ' + tl(Math.round(k.ucret * EK_TRAFO_BASVURU_ORAN)) + ', kurulum ' + tl(k.ucret - Math.round(k.ucret * EK_TRAFO_BASVURU_ORAN)) + '</small></div><b>' + tl(k.ucret) + '</b></button>').join('');
+  return h + '<div class="alt">Süreç: dağıtım şirketine başvuru (5-10 gün onay) → kurulum (3-5 gün). Kapasiteler toplanır.</div>';
+}
 function altyapiKartlari() {
   const sy = S.sanayi;
   if (!sy) return '';
   const sonraki = SANAYI_TRAFO[sy.trafo + 1];
-  const yuzde = Math.min(100, Math.round(kwKullanim() / kwKapasite() * 100));
+  const bek = ekTrafoBekleyen();
   return '<div class="alt-baslik">Altyapı</div>' +
-    '<div class="kart"><div class="kart-ust"><div><h3>Elektrik (trafo)</h3><div class="alt">Kapasite ' + kwKapasite() + ' kW · kullanım ' + kwKullanim() + ' kW. Aşılırsa yeni makine kurulamaz.</div></div><div class="fiyat" style="font-size:15px">' + (sonraki ? tl(sonraki.ucret) : 'En üst') + '</div></div>' +
-    '<div class="cubuk ' + (yuzde > 85 ? 'dusuk' : '') + '"><i style="width:' + yuzde + '%"></i></div>' +
-    '<div class="butonlar"><button class="btn ' + (sonraki ? '' : 'pasif') + '" data-act="altyapi" data-t="trafo">' + (sonraki ? sonraki.kw + ' kW\'a yükselt' : 'En büyük trafo') + '</button></div></div>' +
+    '<div class="kart"><div class="kart-ust"><div><h3>Elektrik (trafo)</h3><div class="alt">Ana trafo ' + SANAYI_TRAFO[sy.trafo].kw + ' kW + ek trafo ' + ekTrafoKw() + ' kW. Aşılırsa yeni makine kurulamaz.</div></div><div class="fiyat" style="font-size:15px">' + (sonraki ? tl(sonraki.ucret) : 'En üst') + '</div></div>' +
+    enerjiCubuk() +
+    '<div class="butonlar"><button class="btn ' + (sonraki ? '' : 'pasif') + '" data-act="altyapi" data-t="trafo">' + (sonraki ? sonraki.kw + ' kW\'a yükselt' : 'En büyük trafo') + '</button><button class="btn birincil" data-act="trafomodal">Ek trafo' + (bek ? ' (süreçte)' : '') + '</button></div></div>' +
+    '<div class="kart"><div class="kart-ust"><div><h3>Kompanzasyon panosu</h3><div class="alt">Reaktif güç cezasını önler (şu an ' + (elektrikGider() ? tl(elektrikGider()) + '/ay ceza' : 'ceza yok') + '), dökümhane elektrik faturasını %' + String(KOMP_INDIRIM * 100).replace('.', ',') + ' düşürür.</div></div><div class="fiyat" style="font-size:15px">' + tl(KOMP_PANO_UCRET) + '</div></div>' +
+    '<div class="butonlar"><button class="btn ' + (sy.komp ? 'pasif' : 'birincil') + '" data-act="altyapi" data-t="komp">' + (sy.komp ? 'Kurulu' : 'Kur') + '</button></div></div>' +
+    '<div class="kart"><div class="kart-ust"><div><h3>Jeneratör</h3><div class="alt">Elektrik kesintisinde üretim durmaz; kesinti boyunca yakıt masrafı (kW başına ' + JEN_YAKIT_KW + ' ₺/saat). Jeneratörsüz kesintide makineler durur.' + (sy.kesinti ? ' <b style="color:var(--uyari)">Şu an kesinti var.</b>' : '') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(JEN_UCRET) + '</div></div>' +
+    '<div class="butonlar"><button class="btn ' + (sy.jen ? 'pasif' : 'birincil') + '" data-act="altyapi" data-t="jen">' + (sy.jen ? 'Kurulu' : 'Kur') + '</button></div></div>' +
+    '<div class="kart" style="opacity:.6"><div class="kart-ust"><div><h3>Çatı güneş paneli</h3><div class="alt">Elektrik faturasını düşürür. Yakında: şimdilik kilitli.</div></div><div class="fiyat" style="font-size:15px">' + tl(GUNES_UCRET) + '</div></div>' +
+    '<div class="butonlar"><button class="btn pasif">Kilitli</button></div></div>' +
     '<div class="kart"><div class="kart-ust"><div><h3>Kompresör odası</h3><div class="alt">' + SANAYI_KOMPRESOR_ESIK + '\'ten fazla makine için hava hattı.</div></div><div class="fiyat" style="font-size:15px">' + tl(SANAYI_KOMPRESOR_UCRET) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (sy.kompresor ? 'pasif' : 'birincil') + '" data-act="altyapi" data-t="kompresor">' + (sy.kompresor ? 'Kurulu' : 'Kur') + '</button></div></div>' +
     kademeKartlari() +
@@ -657,7 +683,7 @@ function magazaSayfa() {
     '<div class="etiketler"><span class="et sari">Stok: ' + S.stok[tur] + '</span><span class="et">Ömür x' + u.omur + '</span></div>' +
     '<div class="butonlar"><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="1">+1 al</button><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="5">+5 al · ' + tl(Math.round(u.fiyat * 5 * (1 - ofisIndirim()) * (ofisTedarikci() ? ofisTedarikci().fiyat : 1))) + '</button></div></div>').join('');
   return '<div class="sayfa"><h2>Mağaza</h2>' +
-    '<div class="alt-baslik">Makineler</div>' + makineKartlari + altyapiKartlari() +
+    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + makineKartlari + altyapiKartlari() +
     (S.sanayi ? '' : '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + maxYer() + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.yerler.length >= maxYer() ? 'pasif' : '') + '" data-act="yeral">Yer aç</button></div></div>') +
     '<div class="alt-baslik">Talaş ekipmanı</div>' +
@@ -907,6 +933,9 @@ function modalIcerik() {
       (temizlenebilir ? '<div class="alt-baslik">Temizle (1 saat sürer)</div>' +
         '<button class="secenek" data-act="temizle" data-kim="patron"><div><b>Patron temizlesin</b><small>Bu sırada CAM işi ve makine işleri yapılamaz</small></div><b>' + TEMIZLIK_ENERJI + ' enerji</b></button>' +
         S.personel.filter(p => operatorHazir(p)).map(p => '<button class="secenek" data-act="temizle" data-kim="' + p.id + '"><div><b>' + p.ad + ' temizlesin</b><small>' + (S.makineler.some(m => m.operatorId === p.id) ? 'Makinesi 1 saat durur' : 'Boşta') + '</small></div></button>').join('') : '') + '</div>';
+  } else if (md.tip === 'trafo') {
+    baslik = 'Ek trafo';
+    ic = trafoModalIc();
   } else if (md.tip === 'mezun') {
     const o = S.olaylar[0] || {};
     const st = S.stajyerler.find(x => x.id === o.id);
@@ -1325,6 +1354,9 @@ const EYLEMLER = {
   buyumekapat: () => buyumeKapat(),
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
   altyapi: d => altyapiAl(d.t),
+  trafomodal: () => { UI.modal = { tip: 'trafo' }; },
+  ektrafobasvur: d => ekTrafoBasvur(+d.i),
+  ektrafokur: () => ekTrafoKurulum(),
   kurs: d => kursaGonder(+d.id || d.id),
   testdokun: () => {
     const t = Date.now();

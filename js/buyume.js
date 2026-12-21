@@ -102,12 +102,29 @@ function sanayiTasin() {
   return true;
 }
 
-const kwKapasite = () => S.sanayi ? SANAYI_TRAFO[S.sanayi.trafo].kw : Infinity;
+const ekTrafolar = () => (S.sanayi && S.sanayi.ekTrafo) || [];
+const ekTrafoKw = () => ekTrafolar().filter(t => t.asama === 'bitti').reduce((s, t) => s + t.kw, 0);
+const kwKapasite = () => S.sanayi ? SANAYI_TRAFO[S.sanayi.trafo].kw + ekTrafoKw() : Infinity;
+const kwYuzde = () => S.sanayi ? Math.min(100, Math.round(kwKullanim() / kwKapasite() * 100)) : 0;
+const kompVar = () => !!(S.sanayi && S.sanayi.komp);
+const jenVar = () => !!(S.sanayi && S.sanayi.jen);
+const kompIndirim = () => kompVar() ? KOMP_INDIRIM : 0;
+// reaktif güç cezası (aylık): kompanzasyon panosu yoksa büyük tesisler ceza öder
+const elektrikGider = () => (S && S.sanayi && !S.sanayi.komp && kwKullanim() >= REAKTIF_ESIK_KW) ? Math.round(kwKullanim() * REAKTIF_CEZA_KW) : 0;
+const elektrikYok = () => !!(S && S.sanayi && S.sanayi.kesinti && !S.sanayi.jen);
+function dokumKw() {
+  const D = S.dokum;
+  if (!D || !D.ekipman) return 0;
+  return DOKUM_YARDIMCI_KW + (D.ekipman.ocak > 0 ? dokumOcakKw() : 0) + (D.ekipman.ocak2 > 0 ? DOKUM_BUYUK_EKIPMAN.ocak2.kw : 0) + (D.ekipman.otokalip > 0 ? DOKUM_BUYUK_EKIPMAN.otokalip.kw : 0);
+}
 function kwKullanim() {
   let t = 0;
   for (const m of S.makineler) t += makineDef(m).kw || 0;
   for (const y of S.yerler) if (y.gelen) t += MAKINELER[y.gelen.tip].kw || 0;
   if (S.sanayi) for (const id in TESIS_BOLUMLERI) if (bolumVar(id)) t += TESIS_BOLUMLERI[id].kw || 0;   // iklimlendirme vb.
+  if (S.sanayi && S.sanayi.kompresor) t += KOMPRESOR_KW;
+  if (S.sanayi && S.sanayi.vinc) t += VINC_KW;
+  t += Math.round(dokumKw());
   return t;
 }
 const makineSayisiToplam = () => S.makineler.length + S.yerler.filter(y => y.gelen).length;
@@ -117,7 +134,7 @@ function altyapiEngeli(d) {
   if (!S.sanayi) return null;
   if (d.bolum && !bolumVar(d.bolum)) return d.ad + ' için ' + TESIS_BOLUMLERI[d.bolum].ad + ' kurulmalı. Mağaza > Altyapı.';
   if (d.vinc && !S.sanayi.vinc) return 'Köprülü tezgâh için tavan vinci şart. Mağaza > Altyapı.';
-  if (kwKullanim() + (d.kw || 0) > kwKapasite()) return 'Elektrik kapasitesi yetmiyor (' + kwKullanim() + '+' + d.kw + ' > ' + kwKapasite() + ' kW). Trafoyu yükselt.';
+  if (kwKullanim() + (d.kw || 0) > kwKapasite()) return 'Kapasite yetmiyor, ek trafo gerekli (' + kwKullanim() + '+' + d.kw + ' > ' + kwKapasite() + ' kW).';
   if (makineSayisiToplam() + 1 > SANAYI_KOMPRESOR_ESIK && !S.sanayi.kompresor) return SANAYI_KOMPRESOR_ESIK + '\'ten fazla makine için kompresör odası lazım. Mağaza > Altyapı.';
   return null;
 }
@@ -137,6 +154,16 @@ function altyapiAl(tur) {
     ucret = SANAYI_KOMPRESOR_UCRET; mesaj = 'Kompresör odası kuruldu.';
     if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
     sy.kompresor = true;
+  } else if (tur === 'komp') {
+    if (sy.komp) return;
+    ucret = KOMP_PANO_UCRET; mesaj = 'Kompanzasyon panosu kuruldu: reaktif güç cezası biter, dökümhane elektrik faturası %' + (KOMP_INDIRIM * 100).toString().replace('.', ',') + ' düşer.';
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    sy.komp = true;
+  } else if (tur === 'jen') {
+    if (sy.jen) return;
+    ucret = JEN_UCRET; mesaj = 'Jeneratör kuruldu: elektrik kesintisinde üretim durmaz (yakıt masrafı var).';
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    sy.jen = true;
   } else if (tur === 'vinc') {
     if (sy.vinc) return;
     ucret = SANAYI_VINC_UCRET; mesaj = 'Tavan vinci kuruldu: köprülü tezgâh alınabilir.';
@@ -146,6 +173,63 @@ function altyapiAl(tur) {
   paraEkle(-ucret);
   bildir(mesaj + ' (' + tl(ucret) + ')', 'iyi');
   kaydet();
+}
+
+// ---- Ek trafo: başvuru -> onay -> kurulum ----
+const ekTrafoBekleyen = () => ekTrafolar().find(t => t.asama !== 'bitti');
+function ekTrafoBasvur(i) {
+  const sy = S.sanayi, k = EK_TRAFO[i];
+  if (!sy || !k) return;
+  sy.ekTrafo = sy.ekTrafo || [];
+  if (ekTrafoBekleyen()) { toast('Önce devam eden trafo başvurusunu tamamla.', 'uyari'); return; }
+  if (sy.ekTrafo.length >= EK_TRAFO_MAX) { toast('En çok ' + EK_TRAFO_MAX + ' ek trafo kurulabilir.', 'bilgi'); return; }
+  const on = Math.round(k.ucret * EK_TRAFO_BASVURU_ORAN);
+  if (S.para < on) { toast('Başvuru ücreti ' + tl(on) + ' lazım.', 'uyari'); return; }
+  paraEkle(-on);
+  sy.ekTrafo.push({ id: yeniId(), kva: k.kva, kw: k.kw, ucret: k.ucret, asama: 'basvuru', bitis: S.gun + rastgeleTam(EK_TRAFO_ONAY_GUN[0], EK_TRAFO_ONAY_GUN[1]) });
+  bildir('Elektrik dağıtım şirketine ' + k.kva + ' kVA ek trafo için başvuruldu (' + tl(on) + '). Onay 5-10 gün sürer.', 'bilgi');
+  kaydet();
+}
+function ekTrafoKurulum() {
+  const t = ekTrafoBekleyen();
+  if (!t || t.asama !== 'onay') return;
+  const kalan = t.ucret - Math.round(t.ucret * EK_TRAFO_BASVURU_ORAN);
+  if (S.para < kalan) { toast('Kurulum için ' + tl(kalan) + ' lazım.', 'uyari'); return; }
+  paraEkle(-kalan);
+  t.asama = 'kurulum'; t.bitis = S.gun + rastgeleTam(EK_TRAFO_KURULUM_GUN[0], EK_TRAFO_KURULUM_GUN[1]);
+  bildir(t.kva + ' kVA trafo kurulumu başladı (' + tl(kalan) + '). Bitene kadar kapasite artmaz.', 'bilgi');
+  kaydet();
+}
+function ekTrafoGunluk() {
+  const t = ekTrafoBekleyen();
+  if (!t || S.gun < t.bitis) return;
+  if (t.asama === 'basvuru') { t.asama = 'onay'; bildir(t.kva + ' kVA ek trafo başvurusu onaylandı. Kurulumu başlatabilirsin (Mağaza > Elektrik).', 'iyi', { sev: 1, popup: false, git: { sekme: 'magaza' } }); }
+  else if (t.asama === 'kurulum') { t.asama = 'bitti'; bildir('Ek trafo devrede: +' + t.kw + ' kW. Toplam kapasite ' + kwKapasite() + ' kW.', 'iyi'); }
+}
+// Hizmet kesintisi ve jeneratör yakıtı (saatte bir)
+function elektrikSaat() {
+  const sy = S.sanayi;
+  if (!sy || sy.hsE === hsNow()) return;
+  sy.hsE = hsNow();
+  if (sy.kesinti && hsNow() >= sy.kesinti.bitis) { sy.kesinti = null; bildir('Elektrik geri geldi.', 'iyi', { sev: 0, popup: false }); }
+  if (!sy.kesinti && !tasiniyor() && sansli(KESINTI_SAAT_OLASILIK)) {
+    const sure = rastgeleTam(KESINTI_SURE[0], KESINTI_SURE[1]);
+    sy.kesinti = { bitis: hsNow() + sure, sure };
+    bildir('Elektrik kesintisi: yaklaşık ' + sure + ' saat. ' + (sy.jen ? 'Jeneratör devrede, üretim sürüyor.' : 'Jeneratör yok, üretim duruyor.'), sy.jen ? 'bilgi' : 'uyari', { sev: sy.jen ? 0 : 1, popup: false });
+  }
+  if (sy.kesinti && sy.jen) { const y = Math.round(kwKullanim() * JEN_YAKIT_KW); paraEkle(-y); sy.yakitAy = (sy.yakitAy || 0) + y; }
+}
+// Fabrika müdürü: kapasite %85'i geçince trafo önerir
+function fmTrafoOneri() {
+  const fmu = fabrikaMuduru();
+  if (!fmu || !S.sanayi || ekTrafoBekleyen() || kwYuzde() < 85) return;
+  if (S.gun < (S.sanayi.trafoOneriGun || 0)) return;
+  S.sanayi.trafoOneriGun = S.gun + 15;
+  const gerek = kwKullanim() * 1.2 - kwKapasite();
+  const k = EK_TRAFO.find(x => x.kw >= Math.max(gerek, 0.2 * kwKapasite())) || EK_TRAFO[EK_TRAFO.length - 1];
+  const kim = kararVerici('gunduz');
+  const metin = (kim ? kim.unvan + ' ' + kim.ad : 'Müdür') + ' öneriyor: elektrik kapasitesi %' + kwYuzde() + ' dolu, ' + k.kva + ' kVA ek trafo için başvurulsun (' + tl(k.ucret) + ').';
+  bildir(metin, 'uyari', { sev: 1, popup: false, git: { sekme: 'magaza' } });
 }
 
 // ---------------------------------------------------------------------
@@ -176,7 +260,7 @@ function bolumKur(id) {
   const b = TESIS_BOLUMLERI[id];
   if (!S.sanayi || !b || !b.hazir || bolumVar(id)) return;
   if (sanayiKademe() < (b.minKademe || 0)) { toast(b.ad + ' için önce ' + SANAYI_KADEMELER[b.minKademe].ad.toLowerCase() + ' kiralanmalı (ayrı alan).', 'uyari'); return; }
-  if (kwKullanim() + (b.kw || 0) > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor. Önce trafoyu yükselt.', 'uyari'); return; }
+  if (kwKullanim() + (b.kw || 0) > kwKapasite()) { toast('Kapasite yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
   if (S.para < b.ucret) { toast('Yetersiz bakiye. ' + tl(b.ucret) + ' lazım.', 'uyari'); return; }
   paraEkle(-b.ucret);
   S.sanayi.bolumler = S.sanayi.bolumler || {};

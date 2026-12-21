@@ -811,6 +811,15 @@ const SEKTOR_AGLARI = {
       { ad: 'Ortopedi implant gövdesi', kategori: 'medikal', malzeme: 'paslanmaz', cycle: 1.5, fiyat: 520, mat: 150, prog: 3.5, adet: [5, 18] }
     ] }
 };
+// Ek trafo (kVA -> kW: cos φ 0,8). Başvuru -> dağıtım şirketi onayı -> kurulum; kapasiteler toplanır
+const EK_TRAFO = [{ kva: 250, kw: 200, ucret: 90000 }, { kva: 400, kw: 320, ucret: 140000 }, { kva: 630, kw: 504, ucret: 210000 }, { kva: 1000, kw: 800, ucret: 320000 }];
+const EK_TRAFO_MAX = 6, EK_TRAFO_BASVURU_ORAN = 0.1, EK_TRAFO_ONAY_GUN = [5, 10], EK_TRAFO_KURULUM_GUN = [3, 5];
+const KOMPRESOR_KW = 45, VINC_KW = 30;                          // kurulu kompresör odası / tavan vinci elektrik yükü
+const KOMP_PANO_UCRET = 60000, KOMP_INDIRIM = 0.065, REAKTIF_CEZA_KW = 22;   // kompanzasyon: dökümhane faturası -%6,5; yoksa aylık kW başına reaktif ceza
+const REAKTIF_ESIK_KW = 100;
+const JEN_UCRET = 150000, JEN_YAKIT_KW = 1.1;                    // jeneratör: kesintide kW başına saatlik yakıt (TL)
+const KESINTI_SAAT_OLASILIK = 0.0016, KESINTI_SURE = [2, 6];     // sanayi tesisinde elektrik kesintisi (saat)
+const GUNES_UCRET = 400000;                                      // çatı güneş paneli (şimdilik kilitli)
 const SANAYI_TRAFO = [{ kw: 60, ucret: 0 }, { kw: 120, ucret: 30000 }, { kw: 220, ucret: 70000 }, { kw: 320, ucret: 110000 }, { kw: 440, ucret: 160000 }, { kw: 600, ucret: 230000 }];   // elektrik kapasitesi (kW) ve yükseltme ücreti
 const SANAYI_KOMPRESOR_UCRET = 18000, SANAYI_KOMPRESOR_ESIK = 4;   // kompresör odası: 4'ten fazla makine için hava hattı
 const SANAYI_VINC_UCRET = 35000;     // tavan vinci: köprülü tezgâh için şart

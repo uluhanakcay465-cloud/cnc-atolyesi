@@ -148,7 +148,9 @@ function yonetimGunluk() {
   if (!S.vard) S.vard = vardVarsayilan();
   if (haftaGunu() === 0 && S.gun > 1) haftaBasi();
   kalipSorGunluk();
+  ekTrafoGunluk();
   fmGunluk();
+  fmTrafoOneri();
   personelKararlari();
 }
 function yonetimSaat(sr) {

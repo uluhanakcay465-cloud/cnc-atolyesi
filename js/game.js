@@ -343,6 +343,7 @@ function cevrimdisiIlerle(sn) {
 function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
   if (tasiniyor()) return;                               // Sanayi Sitesi'ne taşınma: üretim durur
+  if (S.sanayi) { elektrikSaat(); if (elektrikYok()) return; }   // elektrik kesintisi (jeneratör yoksa üretim durur)
   if (gece && !m.geceOperatorId) return;                 // gece vardiyasında operatörü yoksa makine durur
   if (m.arizaTur) return;
   if (m.durSaat > 0) { m.durSaat--; return; }
@@ -865,7 +866,7 @@ function makineSatinAl(tip, ikinciEl) {
   const yer = S.yerler.find(y => !y.makineId && !y.gelen);
   if (!yer) { toast('Boş makine yeri yok. Önce yeni yer aç.', 'uyari'); return; }
   const engel = altyapiEngeli(d);
-  if (engel) { toast(engel, 'uyari'); return; }
+  if (engel) { toast(engel, 'uyari'); if (engel.indexOf('Kapasite yetmiyor') === 0) UI.modal = { tip: 'trafo' }; return; }
   yatirimOde(fiyat);
   yer.gelen = { tip, ikinciEl: !!ikinciEl, gun: S.gun + AYAR.teslimatGun };
   bildir(d.ad + (ikinciEl ? ' (ikinci el)' : '') + ' sipariş edildi. ' + AYAR.teslimatGun + ' gün sonra gelecek.', 'iyi');

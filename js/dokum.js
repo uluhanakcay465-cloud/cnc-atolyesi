@@ -267,12 +267,14 @@ function dokumElektrikHarca(kw) {
     tutar += pay * DOKUM_ELEKTRIK * k.carpan;
     D.kwhAy += pay; kwh -= pay;
   }
+  tutar *= 1 - kompIndirim();
   paraEkle(-tutar); D.stat.elektrik += tutar;
 }
 
 function dokumSaat() {
   const D = S.dokum;
   if (!D) return;
+  if (elektrikYok()) return;
   if (!D.isler.length) return;
   if (!dokumHazir().ok) return;
   D.oranlar = D.oranlar || [D.oran || 0, 0];
