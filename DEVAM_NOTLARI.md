@@ -10,7 +10,7 @@ Her şey Türkçe (arayüz, yorum, değişken adları). Emoji yok, satır içi S
 - Yeni içerik veri olarak `js/data.js`'e eklenir (veri odaklı). Kayıt localStorage'a otomatik; yeni durum alanlarına `bosDurum()` içinde varsayılan ver, gerekirse `yukle()` içinde birleştir.
 
 ## Dosyalar (yükleme sırası)
-`data.js` → `state.js` → `game.js` → `sorumlu.js` → `proje.js` → `buyume.js` → `dokum.js` → `ofis.js` → `yonetim.js` → `kalite.js` → `test.js` → `ads.js` → `art.js` → `ui.js`
+`data.js` → `state.js` → `game.js` → `sorumlu.js` → `proje.js` → `buyume.js` → `dokum.js` → `ofis.js` → `yonetim.js` → `kalite.js` → `sube.js` → `test.js` → `ads.js` → `art.js` → `ui.js`
 - `game.js`: zaman, üretim, sipariş, para, personel, yeniGun. `sorumlu.js`: vardiya sorumlusu, CAM programcısı. `proje.js`: büyük kalıp projeleri. `buyume.js`: sanayi sitesi (Yol 1). `dokum.js`: dökümhane (Yol 2).
 - `ofis.js`: ofis bölümü ve 7 departman (aşağıda) + ofis arayüz parçaları. `ui.js`: sayfalar, `EYLEMLER` (data-act işleyicileri). `art.js`: SVG çizimler.
 
@@ -41,6 +41,20 @@ Her şey Türkçe (arayüz, yorum, değişken adları). Emoji yok, satır içi S
 - Kadro: kalite sorumlusu (Ofis gerekmez), mühendis (4+ makine), kontrol teknisyeni (8+ makine). Personel > Ofis > Kalite. Ofis sayfasında "Kalite ve belgeler".
 - AR-GE'den sertifika araştırmaları kaldırıldı (eski kayıttaki iso9001/otosert/havasert belgeye çevrilir, yarım kalan araştırma iade edilir). Yeni: `kaliteyon`, `izlenebilir`.
 
+## CAM programcısı kadro kuralı
+- `S.camcilar` dizisi (eski `S.camci` yüklemede dizi olur). Her açık vardiyada gereken = ceil(makine/10) (`camGerek()`, `CAM_MAKINE_ORAN`). Programcının vardiyası var (`vardiya`), haftalık rotasyonda ekibiyle döner. Gece programcısı yoksa gece işleri gündüze kalır; gece sorumlusu programSorumlu kuralıyla yazarsa %40 yavaş. İki programcı aynı vardiyada boşta olanı seçerek yük paylaşır. İhtiyaç kartı ve `personelIhtiyaci` (tur 'cam') bu kuralı kullanır.
+
+## Şubeler (js/sube.js)
+- Mimari: tesise bağlı alanlar (`SUBE_ALANLAR`: makineler, personel, siparişler, sorumlu, itibar, şehir...) S üstünde "görünen" tesis için durur; diğer tesisler `S.subeler.liste[i].ctx` içinde. `subeGec(id)` takas eder, `subeIcinde(id, fn)` geçici girer. Kasa, ofis, AR-GE, belgeler, zaman ortak.
+- `saatIlerlet` sarmalandı: ana tesis çalışır (global işler hep ana bağlamda), sonra her şube kendi bağlamında `subeUretim()` (saatlik) / `subeGunluk()` (günlük) çalışır. Şube olayları (`S.olaylar`) ana kuyruğa karışmaz; bildirimlere "[Şehir]" öneki eklenir. Kapalıyken ilerleme aynı sarmalayıcıdan geçtiği için şubeleri de ilerletir.
+- Açılma: Sanayi/Dökümhane + ISO 9001 + itibar 80 + kasa 5 Mn (`SUBE` sabitleri). Şube: 4 makine yeri, kiralık atölye; 8 ve 12 yere genişler. Şube şehirleri: Ankara, Kocaeli, Eskişehir, İzmir, Kayseri (+ başlangıç şehirleri); `SUBE_BILGI` harita konumu ve kart metni.
+- Şube müdürü = `S.sorumlu` (unvan 'Şube müdürü', maaş x1,5). Büyük kararlar: şubede `pYetki.acik=false` (müdür önerir, kararı patron verir); makine/proje alımı yalnız oyuncuda.
+- Patron tek yerde: `patronBurada()`; `patronGit` 1 gün yolculuk + ₺1.500. Programı patron yalnız bulunduğu şubede yazar.
+- Belgeler: ISO/IATF/AS9100 şirket geneli ama şube `kapsam` denetiminden geçer; savunma belgesi tesis başına (`'savunma@' + id`, `belgeSiteGecerli`).
+- Aktarım: iş (nakliye süresi/ücreti, hedefte uygun makine ve belge şartı), paket iş (`o.montaj`: işlenir, montaj şubesinde +%12 ile teslim), makine (3-5 gün), personel (razı / ek ödeme / istemiyor, moral düşer).
+- Rapor: Ofis > Şube karşılaştırma (ciro, net, doluluk, personel, hurda, itibar, müdür); en iyi şube müdürüne prim. Test menüsü: "Şube açma aşamasından başla".
+- Sınırlar: şubelerde gece vardiyası, proje, dökümhane, Sanayi Sitesi yok; savunma/kapsam denetimleri hazırlık puanını şirket geneli koşullarla (ana tesis zemini, kadro) hesaplar; "net" makine alımlarını da giderden sayar; şube gözetim denetimi yok.
+
 ## Test düzeneği (kullanıcının bilgisayarında, repo dışı)
 Scratchpad klasöründe: `cdp.mjs` (başsız Edge ile ekran testi; her koşuda farklı port kullan, sonra `edge-prof-` içeren Edge süreçlerini kapat), `t40.mjs` (genel regresyon), `t70/t71.mjs` (ofis ekranları), `nsofis3.mjs` (3 yıllık düğüm simülasyonu; `OMOD=none|akilli|tum|dis|liste`, `OSET`, `FILL=1`, `UZUN=gün`), `obot.js` (ofis botu + kapasite dolduran bot), `bot.js/gbot.js/sbot.js/dbot.js` (oyuncu botları). Bu dosyalar repoda yok; gerekirse yeniden yazılır.
 `testSenaryoKur('karar'|'sanayi'|'dokum', 'konya')` (`js/test.js`) hızlı durum kurar.
@@ -67,7 +81,12 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Operatörsüz makine-saati (8 makine, 30 gün): sistem kapalı %6,5 (82 saat), sorumlu + yedek ile 0.
 - Kalite: vm testleri (başvuru, geçti, gözetim, askıya alma, müşteri denetimi, eski kayıt göçü), 390/360 px taşma yok.
 
+## Şube / CAM testleri
+- 20 makine, iki vardiya, 30 gün, programı bekleyen makine-saati (5 koşu): kural uygun (2+2 CAM) 19, gece CAM yok 21, tek CAM 33 (toplam ~9600 makine-saati; fark küçük).
+- Şube: vm testleri (açılma, müdür, 30 gün simülasyon, kaydet/yükle, patron yolculuğu, kapsam/savunma denetimi, iş/paket/makine/personel aktarımı, prim), 390/360 px taşma yok.
+
 ## Yapılacaklar / fikirler
+- Şubelerde gece vardiyası, gözetim denetimi, tesis bazlı belge hazırlığı.
 - Anadolu Tezgâh önkoşulu robot + kaliteyon oldu; araştırma hâlâ kilitli.
 - Kalite: danışmanlık/başvuru ücretleri ve ağırlıklar ilk tahmin; oyun içi denge testi yapılmadı.
 - Gece vardiyasında dökümhane çalışmıyor (kullanıcı kararıyla sonraya bırakıldı).

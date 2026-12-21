@@ -145,7 +145,8 @@ saatIlerlet = function () {
 function subeGunSonu() {
   const A = S.subeler;
   if (A.yol && S.gun >= A.yol.varis) { A.patron = A.yol.hedef; bildir('Patron ' + subeAd(A.patron) + ' tesisine ulaştı.', 'iyi', false); A.yol = null; }
-  if (typeof yoldakiler === 'function') yoldakiler();
+  yoldakiler();
+  montajGunluk();                                        // ana tesiste biten montajlar
 }
 
 // ---- Açılma ----
@@ -178,6 +179,7 @@ function subeCtxOlustur(sid) {
 }
 function subeleriBaslat() {
   if (S.subeler) return;
+  S.montajlar = S.montajlar || []; S.mudurAdaylari = S.mudurAdaylari || [];
   S.subeler = { aktif: 'ana', patron: 'ana', yol: null, yolda: [], sayac: 0, secim: null,
     liste: [{ id: 'ana', sehir: S.sehir, ad: SEHIRLER[S.sehir].ad, kademe: 0, ctx: null, muh: { ay: muhAy(), gecen: muhAy() } }] };
   SUBE_CUR = 'ana';
@@ -387,7 +389,7 @@ function subeSayfaKarti() {
     h += mevcut ? subeTesisKarti(mevcut) : (S.sehir === UI.subeSehir && !A ? '<div class="kart"><div class="alt">Ana tesisin burada.</div></div>' : subeSehirKarti(UI.subeSehir));
   }
   if (A) h += A.liste.filter(b => !(UI.subeSehir && b.sehir === UI.subeSehir)).map(subeTesisKarti).join('');
-  return h;
+  return h + subeAktarimKarti() + subeRaporKarti();
 }
 function subeSecModal() {
   const A = S.subeler;
@@ -395,4 +397,181 @@ function subeSecModal() {
 }
 function sehirYazi() {
   return subeVar() ? '<span class="sehir-yazi" data-act="subesec" style="cursor:pointer">· ' + sehir().ad + ' ▾</span>' : '<span class="sehir-yazi">· ' + sehir().ad + '</span>';
+}
+
+// =====================================================================
+// ŞUBELER ARASI İŞ, PERSONEL VE MAKİNE
+// =====================================================================
+function nakliyeGun(a, b) {
+  const x = SUBE_BILGI[subeBul(a).sehir], y = SUBE_BILGI[subeBul(b).sehir];
+  return Math.max(1, Math.round(Math.hypot(x.x - y.x, x.y - y.y) / 55));
+}
+const nakliyeUcret = (fiyat) => Math.round((SUBE.nakliyeTemel + fiyat * SUBE.nakliyeOran) / 100) * 100;
+const digerSubeler = () => S.subeler.liste.filter(b => b.id !== SUBE_CUR);
+
+function isAktarEngeli(o, hedef) {
+  if (!o || o.makineId || o.projeId || o.paket || o.programli) return 'Makineye atanmış ya da özel iş aktarılamaz';
+  const C = subeVeri(subeBul(hedef));
+  if (!C.makineler.some(m => makineUygunIs(m, o))) return 'Hedefte uygun makine yok';
+  if (o.sertifika && !subeIcinde(hedef, () => sertifikaAcik(o.kategori))) return 'Hedef tesiste bu iş için belge yok';
+  if (S.para < nakliyeUcret(o.fiyat)) return 'Nakliye ' + tl(nakliyeUcret(o.fiyat));
+  return null;
+}
+function isAktar(oid, hedef) {
+  const o = S.siparisler.aktif.find(x => x.id === oid);
+  const e = isAktarEngeli(o, hedef);
+  if (e) { toast(e, 'uyari'); return; }
+  const gun = nakliyeGun(SUBE_CUR, hedef), ucret = nakliyeUcret(o.fiyat);
+  paraEkle(-ucret);
+  S.siparisler.aktif = S.siparisler.aktif.filter(x => x.id !== oid);
+  S.subeler.yolda.push({ tip: 'is', o, hedef, varis: S.gun + gun });
+  bildir(o.musteri + ' işi ' + subeAd(hedef) + ' tesisine gönderildi (' + gun + ' gün, nakliye ' + tl(ucret) + ').', 'bilgi');
+  kaydet();
+}
+function montajAyarla(oid, hedef) {
+  const o = S.siparisler.aktif.find(x => x.id === oid);
+  if (!o || o.projeId || o.paket) return;
+  o.montaj = o.montaj === hedef ? null : hedef;
+  toast(o.montaj ? 'Paket iş: işlenince ' + subeAd(hedef) + ' tesisinde montaj ve teslim.' : 'Paket iş kaldırıldı.', 'bilgi');
+  kaydet();
+}
+function montajaGonder(o, m) {
+  const hedef = subeBul(o.montaj);
+  if (!hedef) { o.montaj = null; return false; }
+  const gun = nakliyeGun(SUBE_CUR, hedef.id);
+  paraEkle(-nakliyeUcret(o.fiyat));
+  S.siparisler.aktif = S.siparisler.aktif.filter(x => x.id !== o.id);
+  if (m) { m.siparisId = null; m.ilerleme = 0; }
+  S.subeler.yolda.push({ tip: 'montaj', o, hedef: hedef.id, varis: S.gun + gun });
+  bildir(o.musteri + ' parçaları işlendi, montaj için ' + hedef.ad + ' tesisine gidiyor.', 'iyi');
+  return true;
+}
+function yoldakiler() {
+  const A = S.subeler;
+  if (!A || !A.yolda.length) return;
+  const gelen = A.yolda.filter(y => S.gun >= y.varis);
+  A.yolda = A.yolda.filter(y => S.gun < y.varis);
+  for (const y of gelen) {
+    if (!subeBul(y.hedef)) continue;
+    subeIcinde(y.hedef, () => {
+      if (y.tip === 'is') { S.siparisler.aktif.push(y.o); bildir(y.o.musteri + ' işi bu tesise ulaştı.', 'iyi'); }
+      else { (S.montajlar = S.montajlar || []).push({ o: y.o, bitis: S.gun + SUBE.montajGun }); bildir(y.o.musteri + ' parçaları montaj için geldi (' + SUBE.montajGun + ' gün).', 'bilgi'); }
+    });
+  }
+}
+function montajGunluk() {
+  const l = S.montajlar || [];
+  if (!l.length) return;
+  const biten = l.filter(j => S.gun >= j.bitis);
+  S.montajlar = l.filter(j => S.gun < j.bitis);
+  for (const j of biten) {
+    const o = j.o; o.montaj = null;
+    o.fiyat = Math.round(o.fiyat * SUBE.montajPrim / 10) * 10;
+    teslimEt(o, null);
+  }
+}
+
+// Personel taşıma: razı olabilir, ek ödeme isteyebilir ya da reddedebilir
+function tasimaDurumu(p) {
+  const puan = sadakatDeger(p) * 0.6 + moralDeger(p) * 0.4;
+  if (puan >= 65) return { tip: 'razi', ucret: 0 };
+  if (puan >= 45) return { tip: 'ucret', ucret: p.maas * 2 };
+  return { tip: 'red', ucret: 0 };
+}
+function personelTasi(pid, hedef) {
+  const p = personelBul(pid);
+  if (!p || !subeBul(hedef) || hedef === SUBE_CUR) return;
+  if (p.kursBitis) { toast(p.ad + ' kursta, şimdi taşınamaz.', 'uyari'); return; }
+  const d = tasimaDurumu(p);
+  if (d.tip === 'red') { toast(p.ad + ' taşınmak istemiyor.', 'uyari'); return; }
+  if (S.para < d.ucret) { toast('Ek ödeme ' + tl(d.ucret), 'uyari'); return; }
+  if (d.ucret) paraEkle(-d.ucret);
+  S.personel = S.personel.filter(x => x.id !== pid);
+  for (const m of S.makineler) { if (m.operatorId === pid) m.operatorId = null; if (m.geceOperatorId === pid) m.geceOperatorId = null; }
+  for (const st of S.stajyerler) if (st.ustaId === pid) st.ustaId = null;
+  p.moral = sinirla(moralDeger(p) - (d.tip === 'razi' ? 8 : 3), 0, 100); p.vardiya = 'gunduz'; p.vardiyaBas = S.gun;
+  subeIcinde(hedef, () => { S.personel.push(p); });
+  bildir(p.ad + ' ' + subeAd(hedef) + ' tesisine taşındı' + (d.ucret ? ' (ek ödeme ' + tl(d.ucret) + ')' : '') + '. Moral biraz düştü.', 'bilgi');
+  kaydet();
+}
+// Makine taşıma: 3-5 gün
+const makineTasimaUcret = m => Math.round(SUBE.makineUcret + 0.04 * ((makineDef(m).satin && makineDef(m).satin.yeni && makineDef(m).satin.yeni.fiyat) || 0));
+function makineTasiEngeli(m, hedef) {
+  if (!m || m.siparisId || m.arizaTur || S.gun < m.kurulumGunu) return 'Makine boş ve çalışır durumda olmalı';
+  const C = subeVeri(subeBul(hedef));
+  if (!C.yerler.some(y => !y.makineId && !y.gelen)) return 'Hedefte boş makine yeri yok';
+  if (S.para < makineTasimaUcret(m)) return 'Taşıma ' + tl(makineTasimaUcret(m));
+  return null;
+}
+function makineTasi(mid, hedef) {
+  const m = makineBul(mid), e = makineTasiEngeli(m, hedef);
+  if (e) { toast(e, 'uyari'); return; }
+  paraEkle(-makineTasimaUcret(m));
+  const gun = rastgeleTam(SUBE.makineGun[0], SUBE.makineGun[1]);
+  S.makineler = S.makineler.filter(x => x.id !== mid);
+  for (const y of S.yerler) if (y.makineId === mid) y.makineId = null;
+  subeIcinde(hedef, () => { const y = S.yerler.find(q => !q.makineId && !q.gelen); y.gelen = { tasi: m, gun: S.gun + gun }; });
+  bildir(m.ad + ' ' + subeAd(hedef) + ' tesisine taşınıyor (' + gun + ' gün).', 'bilgi');
+  kaydet();
+}
+
+// ---- Aktarım arayüzü ----
+function subeAktarimKarti() {
+  if (!subeVar()) return '';
+  const dig = digerSubeler();
+  if (!UI.aktarHedef || !dig.some(b => b.id === UI.aktarHedef)) UI.aktarHedef = dig[0].id;
+  const hedef = UI.aktarHedef, sek = UI.aktarSekme || 'is';
+  let h = '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Aktarım · ' + subeAd(SUBE_CUR) + '</h3></div><div class="alt">Görüntülenen tesisten hedef tesise iş, makine ya da personel gönder.</div>' +
+    '<div class="segment">' + dig.map(b => '<button data-act="aktarhedef" data-id="' + b.id + '" class="' + (b.id === hedef ? 'secili' : '') + '">' + b.ad + '</button>').join('') + '</div>' +
+    '<div class="segment">' + [['is', 'İşler'], ['makine', 'Makine'], ['personel', 'Personel']].map(([k, a]) => '<button data-act="aktarsekme" data-s="' + k + '" class="' + (sek === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>';
+  if (sek === 'is') {
+    const l = S.siparisler.aktif.filter(o => !o.projeId && !o.paket && !o.programli).slice(0, 8);
+    h += l.map(o => { const e = isAktarEngeli(o, hedef), g = nakliyeGun(SUBE_CUR, hedef);
+      return '<div class="satir" style="flex-wrap:wrap"><span>' + o.parca + ' · ' + o.adet + ' adet · ' + tlKisa(o.fiyat) + '</span>' +
+        '<div style="display:flex;gap:6px;flex:1 1 100%"><button class="btn kucuk ' + (e ? 'pasif' : 'birincil') + '" style="flex:1" data-act="isaktar" data-id="' + o.id + '">' + (e || ('Aktar · ' + g + ' gün · ' + tl(nakliyeUcret(o.fiyat)))) + '</button>' +
+        '<button class="btn kucuk ' + (o.montaj === hedef ? 'birincil' : '') + '" style="flex:1" data-act="montajayar" data-id="' + o.id + '">' + (o.montaj === hedef ? 'Paket: montaj ' + subeAd(hedef) : 'Paket iş (montaj ' + subeAd(hedef) + ')') + '</button></div></div>'; }).join('') || '<div class="alt">Aktarılabilir iş yok (makineye atanmamış siparişler listelenir).</div>';
+    const pk = S.siparisler.aktif.filter(o => o.montaj && o.makineId);
+    if (pk.length) h += '<div class="alt">Paket işler: ' + pk.map(o => o.parca + ' → ' + subeAd(o.montaj)).join(', ') + '</div>';
+  } else if (sek === 'makine') {
+    h += S.makineler.filter(m => S.gun >= m.kurulumGunu).slice(0, 10).map(m => { const e = makineTasiEngeli(m, hedef);
+      return '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + '</span><button class="btn kucuk ' + (e ? 'pasif' : '') + '" data-act="makinetasi" data-id="' + m.id + '">' + (e || ('Taşı · 3-5 gün · ' + tl(makineTasimaUcret(m)))) + '</button></div>'; }).join('') || '<div class="alt">Makine yok.</div>';
+  } else {
+    h += S.personel.slice(0, 12).map(p => { const d = tasimaDurumu(p);
+      return '<div class="satir" style="flex-wrap:wrap"><span>' + p.ad + ' · ' + p.gorev + ' · sv.' + p.seviye + '</span><button class="btn kucuk ' + (d.tip === 'red' ? 'pasif' : '') + '" data-act="personeltasi" data-id="' + p.id + '">' +
+        (d.tip === 'razi' ? 'Taşı (razı)' : d.tip === 'ucret' ? 'Taşı · ek ödeme ' + tl(d.ucret) : 'İstemiyor') + '</button></div>'; }).join('') || '<div class="alt">Personel yok.</div>';
+  }
+  const yol = S.subeler.yolda;
+  if (yol.length) h += '<div class="alt-baslik">Yolda</div>' + yol.map(y => '<div class="satir"><span>' + (y.tip === 'is' ? 'İş' : 'Montaj') + ': ' + y.o.musteri + ' → ' + subeAd(y.hedef) + '</span><b>' + Math.max(0, y.varis - S.gun) + ' gün</b></div>').join('');
+  return h + '</div>';
+}
+
+// ---- Şube karşılaştırma raporu ----
+function subeKar(b) { const m = b.muh.gecen.ciro || b.muh.gecen.gider || b.muh.gecen.maas ? b.muh.gecen : b.muh.ay; return m.ciro - m.gider - m.maas; }
+function enIyiSube() {
+  const A = S.subeler;
+  return A.liste.filter(b => subeVeri(b).sorumlu).sort((a, b) => subeKar(b) - subeKar(a))[0] || null;
+}
+function subePrimVer(sid) {
+  const b = subeBul(sid), C = subeVeri(b);
+  if (!C.sorumlu) { toast('Önce müdür ata.', 'uyari'); return; }
+  if (b.primGun && S.gun - b.primGun < 30) { toast('Prim ayda bir verilir.', 'uyari'); return; }
+  if (S.para < SUBE.primUcret) { toast('Prim ' + tl(SUBE.primUcret), 'uyari'); return; }
+  paraEkle(-SUBE.primUcret); b.primGun = S.gun;
+  C.sorumlu.xp = (C.sorumlu.xp || 0) + 25;
+  bildir(C.sorumlu.ad + ' (' + b.ad + ' müdürü) ' + tl(SUBE.primUcret) + ' prim aldı, motivasyonu yükseldi.', 'iyi');
+  kaydet();
+}
+function subeRaporKarti() {
+  if (!subeVar()) return '';
+  const A = S.subeler, L = A.liste, en = enIyiSube();
+  const tabl = (ad, f) => '<tr><td style="text-align:left;color:var(--soluk,#9aa3b2)">' + ad + '</td>' + L.map(b => '<td>' + f(b, subeVeri(b), (b.muh.gecen.ciro || b.muh.gecen.maas) ? b.muh.gecen : b.muh.ay) + '</td>').join('') + '</tr>';
+  const dolu = m => m.dolT ? Math.round(m.dolS / m.dolT * 100) + '%' : '—';
+  const hurda = m => (m.parca + m.hurda) ? (m.hurda / (m.parca + m.hurda) * 100).toFixed(1) + '%' : '—';
+  const donem = L.some(b => b.muh.gecen.ciro || b.muh.gecen.maas) ? 'geçen ay' : 'bu ay';
+  return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Şube karşılaştırma</h3><span class="et">' + donem + '</span></div>' +
+    '<table style="width:100%;table-layout:fixed;font-size:11px;text-align:right;border-collapse:collapse"><thead><tr><th style="width:' + (L.length > 3 ? 26 : 34) + '%"></th>' + L.map(b => '<th style="overflow:hidden;text-overflow:ellipsis">' + b.ad + '</th>').join('') + '</tr></thead><tbody>' +
+    tabl('Ciro', (b, C, m) => tlKisa(m.ciro)) + tabl('Net', (b, C, m) => tlKisa(m.ciro - m.gider - m.maas)) + tabl('Doluluk', (b, C, m) => dolu(m)) +
+    tabl('Personel', (b, C) => C.personel.length) + tabl('Hurda', (b, C, m) => hurda(m)) + tabl('İtibar', (b, C) => (C.itibar / 20).toFixed(1)) + tabl('Müdür', (b, C) => C.sorumlu ? C.sorumlu.ad.split(' ')[0] : '—') +
+    '</tbody></table><div class="alt">Net = ciro − gider − maaş/kira (makine alımları dahil).</div>' +
+    (en ? '<div class="butonlar"><button class="btn birincil" data-act="subeprim" data-id="' + en.id + '">En iyi şube: ' + en.ad + ' müdürüne prim ' + tl(SUBE.primUcret) + '</button></div>' : '') + '</div>';
 }
