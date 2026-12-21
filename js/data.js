@@ -456,6 +456,64 @@ const SEHIRLER = {
       otomotiv: ['Sincan Yan Sanayi'],
       tarim: ['Polatlı Tarım']
     }
+  },
+  // --- Şube şehirleri (oyuna başlangıç olarak seçilemez) ---
+  kocaeli: {
+    ad: 'Kocaeli', semt: 'Gebze OSB', secilebilir: false,
+    artilar: ['Büyük OSB: otomotiv yan sanayi siparişleri bol', 'Günde bir teklif fazla'],
+    eksiler: ['Kira %25, maaşlar %15 pahalı', 'Otomotiv müşterisi kalitede sıkı: hatalı parçada yüksek ceza'],
+    kiraCarpan: 1.25, maasCarpan: 1.15, fiyatCarpan: 1.03, teklifEk: 1, pazarlik: -0.1, itibarBonus: 0,
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: { otomotiv: 0.5, kalip: 0.5 },
+    parcaAgirlik: { otomotiv: 5, kalip: 2, genel: 1.5, hidrolik: 1, tarim: 0.2, savunma: 0 },
+    musteriler: {
+      otomotiv: ['Gebze Fren Sanayi', 'Dilovası Aks Yan Sanayi', 'Kocaeli Süspansiyon', 'Çayırova Oto Parça'],
+      kalip: ['Gebze Kalıp', 'Darıca Kalıpçılık'],
+      genel: ['Gebze Makine', 'Tamirci Ali'],
+      hidrolik: ['Dilovası Hidrolik'],
+      tarim: ['Karamürsel Tarım']
+    }
+  },
+  eskisehir: {
+    ad: 'Eskişehir', semt: 'Organize Sanayi', secilebilir: false,
+    artilar: ['Havacılık ve raylı sistem alt yüklenicileri', 'Kira ve maaşlar %10 ucuz'],
+    eksiler: ['Havacılık işleri belge ister', 'Sipariş sayısı orta'],
+    kiraCarpan: 0.9, maasCarpan: 0.9, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: {},
+    kategoriFiyat: { savunma: 0.9 },
+    parcaAgirlik: { savunma: 2.5, genel: 2, hidrolik: 2, otomotiv: 0.5, kalip: 0.5, tarim: 0.5 },
+    musteriler: {
+      savunma: ['Eskişehir Havacılık Alt Yüklenici', 'Motor Bakım Merkezi'],
+      genel: ['Raylı Sistem Yan Sanayi', 'Vagon Parçacı Kemal', 'Tamirci Ali'],
+      hidrolik: ['Eskişehir Hidrolik', 'Lokomotif Servis'],
+      otomotiv: ['Odunpazarı Oto'], kalip: ['Eskişehir Kalıp'], tarim: ['Çifteler Tarım']
+    }
+  },
+  izmir: {
+    ad: 'İzmir', semt: 'Kemalpaşa OSB', secilebilir: false,
+    artilar: ['Makine ve gıda makineleri imalatçıları: düzenli, çeşitli iş', 'Fiyatlar %2 yüksek'],
+    eksiler: ['Kira %15, maaşlar %10 pahalı', 'Savunma ve otomotiv işi az'],
+    kiraCarpan: 1.15, maasCarpan: 1.1, fiyatCarpan: 1.02, teklifEk: 1, pazarlik: 0, itibarBonus: 0,
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: {},
+    parcaAgirlik: { genel: 3, hidrolik: 3, tarim: 1.2, otomotiv: 0.8, kalip: 1, savunma: 0 },
+    musteriler: {
+      genel: ['Kemalpaşa Gıda Makinaları', 'Bornova Makine', 'Tamirci Ali', 'Ege Paketleme'],
+      hidrolik: ['Ege Hidrolik', 'Aliağa Pompa'],
+      tarim: ['Menemen Sulama'],
+      otomotiv: ['Torbalı Yan Sanayi'], kalip: ['İzmir Kalıp']
+    }
+  },
+  kayseri: {
+    ad: 'Kayseri', semt: 'Organize Sanayi', secilebilir: false,
+    artilar: ['Metal eşya ve mobilya makineleri: ucuz ve bol iş', 'Kira ve maaşlar %25-30 ucuz'],
+    eksiler: ['Fiyatlar %5 düşük', 'Yüksek teknoloji işi yok'],
+    kiraCarpan: 0.7, maasCarpan: 0.75, fiyatCarpan: 0.95, teklifEk: 0, pazarlik: 0.05, itibarBonus: 1,
+    baslangicParaCarpan: 1, baslangicItibar: 50, malzemeHata: {}, kaliteCeza: {},
+    parcaAgirlik: { genel: 3.5, hidrolik: 1, tarim: 1.5, otomotiv: 0.4, kalip: 0.4, savunma: 0 },
+    musteriler: {
+      genel: ['Kayseri Metal Eşya', 'Mobilya Aksesuarcı Sabri', 'Tamirci Ali', 'Melikgazi Çelik Kapı'],
+      hidrolik: ['Hidrolikçi Recep'], tarim: ['Develi Tarım Aletleri'],
+      otomotiv: ['Kayseri Oto Yedek'], kalip: ['Kayseri Kalıp']
+    }
   }
 };
 const VARSAYILAN_SEHIR = 'konya';   // şehri olmayan eski kayıtlar bunu kabul eder
@@ -857,3 +915,22 @@ const KALITE_KADRO = {
 const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = belgenin başvuru ücreti × oran
 
 const CAM_MAKINE_ORAN = 10;   // her açık vardiyada 10 makine için 1 CAM programcısı
+
+// =====================================================================
+// ŞUBELER (js/sube.js)
+// =====================================================================
+const SUBE = { kasa: 5000000, itibar: 80, acilis: 1200000, max: 3, baslangicItibar: 25, belge: 'iso9001',
+  kademeler: [{ yer: 4, ad: 'Kiralık atölye' }, { yer: 8, ad: 'Büyütülmüş atölye', ucret: 900000 }, { yer: 12, ad: 'Tam tesis', ucret: 1600000 }],
+  mudurMaasCarpan: 1.5, yolUcret: 1500, kapsamGun: [3, 5], kapsamEsik: 65, savunmaGun: [5, 9], primUcret: 10000,
+  nakliyeTemel: 1500, nakliyeOran: 0.005, makineGun: [3, 5], makineUcret: 8000, tasimaPersonel: 1, montajGun: 2, montajPrim: 1.12 };
+// Haritadaki yer (x, y: 0-300 x 0-130) ve şehrin şube kartı bilgisi
+const SUBE_BILGI = {
+  ankara:    { x: 128, y: 56, uzman: 'Savunma / havacılık', arti: 'Savunma işleri en kazançlı; Ostim', eksi: 'Savunma işi için ayrı tesis belgesi gerekir' },
+  kocaeli:   { x: 80, y: 42, uzman: 'Otomotiv / büyük OSB', arti: 'Otomotiv siparişi bol, günde bir teklif fazla', eksi: 'Kira ve maaş pahalı; otomotiv müşterisi sıkı' },
+  eskisehir: { x: 100, y: 60, uzman: 'Havacılık / raylı sistemler', arti: 'Raylı sistem ve havacılık alt yükleniciliği, ucuz kira', eksi: 'Havacılık işi belge ister' },
+  izmir:     { x: 38, y: 80, uzman: 'Makine / gıda makineleri', arti: 'Çeşitli ve düzenli iş', eksi: 'Kira ve maaş biraz pahalı' },
+  kayseri:   { x: 182, y: 78, uzman: 'Metal eşya (ucuz)', arti: 'Kira ve maaşlar çok ucuz', eksi: 'Fiyatlar düşük, ileri teknoloji yok' },
+  istanbul:  { x: 62, y: 36, uzman: 'Genel imalat', arti: 'Çok ve çeşitli sipariş', eksi: 'Kira ve maaş pahalı, pazarlık zor' },
+  bursa:     { x: 70, y: 56, uzman: 'Otomotiv / kalıp', arti: 'Otomotiv ve kalıp işleri bol', eksi: 'Otomotiv müşterisi kalitede sıkı' },
+  konya:     { x: 124, y: 92, uzman: 'Tarım makinesi parçaları', arti: 'Ucuz kira ve maaş, sadık esnaf', eksi: 'Düşük kârlı işler' }
+};

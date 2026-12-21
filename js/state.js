@@ -62,6 +62,7 @@ function bosDurum() {
     sorumlu2: null,           // ikinci vardiya sorumlusu (gece vardiyası açıkken): sorumlu ile aynı alanlar + kurallar
     vard: vardVarsayilan(),   // vardiya rotasyonu, haftalık sayaçlar, devir notu sayaçları
     kalipSor: null, kalipSorAdaylari: [], pYetki: pYetkiVarsayilan(), kadro: { sonOneri: 0 },
+    subeler: subeSifirla(),   // şubeler (js/sube.js); null = tek tesis
     kalite: kaliteVarsayilan(),   // belgeler, denetimler, kalite kadrosu (js/kalite.js)
     camcilar: [],             // CAM programcıları: {id, ad, cam, maas, gorev, vardiya:'gunduz'|'gece'}
     camciAdaylari: [],
@@ -106,6 +107,7 @@ function bosDurum() {
 
 // ---- Kayıt ----
 function kaydet() {
+  if (SUBE_ICERDE) return;                         // şube simülasyonu sürerken yarım durum kaydedilmez
   if (!S || !S.sehir) return;                      // şehir seçilmeden (geçici durum) kaydetme
   S.sonZaman = Date.now();
   try { localStorage.setItem(KAYIT_ANAHTARI, JSON.stringify(S)); } catch (e) { /* kota dolu olabilir */ }
@@ -127,6 +129,7 @@ function yukle() {
     S.pYetki = Object.assign(pYetkiVarsayilan(), S.pYetki);
     S.kadro = Object.assign({ sonOneri: 0 }, S.kadro);
     kaliteYukle();
+    SUBE_CUR = S.subeler ? S.subeler.aktif : 'ana';
     if (S.camci) { S.camcilar = [Object.assign({ vardiya: 'gunduz' }, S.camci)]; S.camci = null; }
     if (!S.camcilar) S.camcilar = [];
     S.dag = Object.assign({ teklif: 0, israf: 0, gecikme: 0 }, S.dag);
@@ -148,6 +151,7 @@ function kayitSil() {
 const CEVRIMDISI = { aktif: false, rapor: null };
 function paraEkle(miktar) {
   S.para += miktar;
+  if (miktar < 0) subeGiderYaz(-miktar);
   if (CEVRIMDISI.aktif) { if (miktar >= 0) CEVRIMDISI.rapor.gelir += miktar; else CEVRIMDISI.rapor.gider += -miktar; }
   if (S.para > (S.istat.maxPara || 0)) S.istat.maxPara = S.para;
   if (miktar >= 0) S.bugun.gelir += miktar; else S.bugun.gider += -miktar;
@@ -183,6 +187,7 @@ function bildirimGit(metin) {
 }
 
 function bildir(metin, tip = 'bilgi', secenek) {
+  if (S.subeler && SUBE_CUR !== 'ana') metin = '[' + subeAd(SUBE_CUR) + '] ' + metin;
   const sec = (typeof secenek === 'number') ? { sev: secenek } : (secenek && typeof secenek === 'object' ? secenek : {});
   const sev = sec.sev !== undefined ? sec.sev : (tip === 'kotu' ? 2 : tip === 'uyari' ? 1 : 0);
   const popup = sec.popup !== false;

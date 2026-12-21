@@ -84,7 +84,7 @@ function ustCiz() {
   return '' +
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
-      '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span><span class="sehir-yazi">· ' + sehir().ad + '</span></b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
+      '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span>' + sehirYazi() + '</b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say' + (okunmamisKritik() ? ' kritik' : '') + '">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
@@ -643,7 +643,7 @@ function ofisSayfa() {
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
   return '<div class="sayfa"><h2>Ofis</h2>' +
     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
-    buyumeKartlari() + sorumluOzet() + vardiyaCizelgeKarti() + kaliteSayfaKarti() + daginiklikKarti() + disHizmetKarti() + ofisKartlari() +
+    buyumeKartlari() + sorumluOzet() + vardiyaCizelgeKarti() + subeSayfaKarti() + kaliteSayfaKarti() + daginiklikKarti() + disHizmetKarti() + ofisKartlari() +
     giderKarti() +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
@@ -792,6 +792,9 @@ function modalIcerik() {
       '<div class="satir"><span>Sınır aşımı</span><b>' + o.sebep + '</b></div><div class="satir"><span>Maliyet</span><b>' + tl(o.k.maliyet) + '</b></div><div class="satir"><span>Kasa</span><b>' + tl(S.para) + '</b></div>' +
       '<button class="secenek" data-act="personelonay" data-s="evet"><div><b>Onayla</b><small>Sorumlu kararı uygular</small></div></button>' +
       '<button class="secenek" data-act="personelonay" data-s="hayir"><div><b>Reddet</b><small>Birkaç gün aynı öneriyi sormaz</small></div></button>';
+  } else if (md.tip === 'subesec') {
+    baslik = 'Şube seç';
+    ic = subeSecModal();
   } else if (md.tip === 'denetimsonuc') {
     const o = S.olaylar[0];
     baslik = !o ? 'Denetim' : o.tur === 'musteri' ? 'Müşteri denetimi' : o.tur === 'gozetim' ? 'Gözetim denetimi' : 'Denetim sonucu';
@@ -1064,6 +1067,16 @@ const EYLEMLER = {
   kalite: d => { kaliteEylem(d.i, d.b); },
   belgeac: d => { UI.belgeAcik = UI.belgeAcik === d.b ? null : d.b; },
   kalitekadro: d => { if (d.s === 'al') kaliteKadroAl(d.k); else kaliteKadroCikar(d.k); },
+  subesec: () => { UI.modal = { tip: 'subesec' }; },
+  subegor: d => subeGor(d.id),
+  subesehir: d => { UI.subeSehir = UI.subeSehir === d.id ? null : d.id; },
+  subeac: d => subeAc(d.id),
+  subepatron: d => patronGit(d.id),
+  mudural: d => mudurAl(d.s, +d.id),
+  mudurcikar: d => mudurCikar(d.s),
+  subegenislet: d => subeGenislet(d.s),
+  subekapsam: d => subeKapsamBaslat(d.s),
+  subesavunma: d => subeSavunmaBaslat(d.s),
   personelonay: d => { personelOnayKarar(d.s === 'evet'); UI.modal = null; },
   sorumlucikar: d => sorumluCikar(+d.id || 0),
   kuralkopya: d => kuralKopyala(d.k),

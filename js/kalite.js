@@ -19,6 +19,7 @@ function kaliteVarsayilan() {
     sonKaza: -9999, bugunKaza: false,
     hurdaOran: 0.05, son: { parca: 0, hurda: 0 },
     musteri: {}, musteriRed: {},
+    kapsam: {}, subeDen: [],      // şube kapsam genişletme / savunma tesis denetimleri: {tur, sube, tarih}
     goc: false
   };
 }
@@ -46,9 +47,16 @@ function kaliteYukle() {
 
 // ---- Belge durumu ----
 const belgeGecerli = id => { const b = S.kalite.belge[id]; return !!b && (b.durum === 'alindi' || b.durum === 'uyari'); };
-const kaliteAskida = kat => Object.keys(BELGELER).some(id => S.kalite && S.kalite.belge[id] && S.kalite.belge[id].durum === 'askida' && BELGELER[id].kategoriler.indexOf(kat) >= 0);
-function sertifikaAcik(kat) { return Object.keys(BELGELER).some(id => belgeGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0); }
-function sertifikaFiyat(kat) { let f = 1; for (const id in BELGELER) if (belgeGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0) f *= BELGELER[id].fiyat; return f; }
+// Şubelerde: ISO/IATF/AS9100 şirket genelinde geçerli ama şube kapsam genişletme denetiminden geçmeli; savunma belgesi her tesis için ayrı
+const belgeSiteAnahtar = id => (id === 'savunma' && SUBE_CUR !== 'ana') ? 'savunma@' + SUBE_CUR : id;
+function belgeSiteGecerli(id) {
+  const b = S.kalite.belge[belgeSiteAnahtar(id)];
+  if (!b || (b.durum !== 'alindi' && b.durum !== 'uyari')) return false;
+  return id === 'savunma' || SUBE_CUR === 'ana' || !!S.kalite.kapsam[SUBE_CUR];
+}
+const kaliteAskida = kat => Object.keys(BELGELER).some(id => S.kalite && S.kalite.belge[belgeSiteAnahtar(id)] && S.kalite.belge[belgeSiteAnahtar(id)].durum === 'askida' && BELGELER[id].kategoriler.indexOf(kat) >= 0);
+function sertifikaAcik(kat) { return Object.keys(BELGELER).some(id => belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0); }
+function sertifikaFiyat(kat) { let f = 1; for (const id in BELGELER) if (belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0) f *= BELGELER[id].fiyat; return f; }
 const kaliteKadroVar = k => !!(S.kalite && S.kalite.kadro[k]);
 const kaliteMaas = () => S && S.kalite ? Object.keys(S.kalite.kadro).reduce((t, k) => t + (S.kalite.kadro[k] ? S.kalite.kadro[k].maas : 0), 0) : 0;
 const kaliteTop = alan => Object.keys(KALITE_KADRO).reduce((t, k) => t + (kaliteKadroVar(k) ? KALITE_KADRO[k][alan] : 0), 0);
@@ -94,7 +102,7 @@ function kaliteDenetimGunu() {
   const K = S && S.kalite; if (!K) return null;
   if (K.basvuru && S.gun === K.basvuru.tarih) return K.basvuru;
   if (K.gozetim && S.gun === K.gozetim.tarih) return K.gozetim;
-  return null;
+  return (K.subeDen || []).find(d => d.sube === SUBE_CUR && d.tarih === S.gun) || null;
 }
 const kaliteDenetciVar = () => !!kaliteDenetimGunu() && S.saat >= 9 && S.saat <= 15;
 const kaliteHiz = () => (S.kalite && kaliteDenetciVar()) ? KALITE_DENETIM_HIZ : 1;
@@ -144,7 +152,12 @@ function kaliteDenetimYap() {
     }
   }
 }
-function kaliteSaat() { if (S.kalite && S.saat === 15 && kaliteDenetimGunu()) kaliteDenetimYap(); }
+function kaliteSaat() {
+  if (!S.kalite || S.saat !== 15) return;
+  const d = kaliteDenetimGunu();
+  if (d && !d.sube) kaliteDenetimYap();
+  if (typeof subeDenetimleriYap === 'function') subeDenetimleriYap();
+}
 
 // Büyük otomotiv/savunma müşterisi ilk büyük siparişten önce kendi denetimini yapar. true = sipariş alınabilir
 function musteriBelgesi(kat) { return kat === 'otomotiv' ? 'iatf' : kat === 'savunma' ? 'savunma' : (kat === 'medikal' || kat === 'hassas') ? 'as9100' : null; }
@@ -364,17 +377,18 @@ function denetciObje() {
 }
 function denetimSonucIcerik(o) {
   const B = BELGELER[o.belge];
+  const adB = B.ad + (o.subeAd ? ' · ' + o.subeAd + ' şubesi' : '');
   const baslikMap = { gecti: 'GEÇTİ', kucuk: 'KÜÇÜK UYGUNSUZLUK', kaldi: 'KALDI', uyari: 'UYARI', askida: 'BELGE ASKIYA ALINDI' };
   const aciklama = {
-    gecti: o.tur === 'musteri' ? o.musteri + ' denetimi geçildi. Siparişin kabul edildi.' : o.tur === 'duzeltme' ? 'Uygunsuzluklar giderildi, belge verildi.' : o.tur === 'gozetim' ? 'Gözetim denetimi başarıyla geçildi, belgen devam ediyor.' : B.ad + ' belgesi artık atölyenin.',
+    gecti: o.tur === 'kapsam' ? o.subeAd + ' şubesi kapsam genişletme denetimini geçti: belgeler orada da geçerli.' : o.tur === 'musteri' ? o.musteri + ' denetimi geçildi. Siparişin kabul edildi.' : o.tur === 'duzeltme' ? 'Uygunsuzluklar giderildi, belge verildi.' : o.tur === 'gozetim' ? 'Gözetim denetimi başarıyla geçildi, belgen devam ediyor.' : B.ad + ' belgesi artık atölyenin.',
     kucuk: 'Belge için ' + KALITE_DUZELTME_GUN + ' gün içinde aşağıdaki maddeleri düzelt; hazır olunca belge otomatik verilir.',
-    kaldi: o.tur === 'musteri' ? o.musteri + ' denetimini geçemedin; sipariş iptal oldu, müşteri bir süre dönmez.' : 'Denetimi geçemedin. ' + KALITE_TEKRAR_GUN + ' gün sonra ücretle tekrar başvurabilirsin.',
+    kaldi: o.tur === 'kapsam' ? 'Kapsam genişletme denetimi kaldı. 14 gün sonra tekrar başvur.' : o.tur === 'musteri' ? o.musteri + ' denetimini geçemedin; sipariş iptal oldu, müşteri bir süre dönmez.' : 'Denetimi geçemedin. ' + KALITE_TEKRAR_GUN + ' gün sonra ücretle tekrar başvurabilirsin.',
     uyari: 'Uygunsuzluk çıktı: ' + KALITE_DUZELTME_GUN + ' gün içinde düzeltmezsen belge askıya alınır.',
     askida: 'Belge askıda: o sektörden yeni iş gelmez. Eksikleri giderip yeniden başvurabilirsin.'
   }[o.sonuc];
   const kutlama = o.sonuc === 'gecti' && o.tur !== 'gozetim';
   return (kutlama ? '<div class="defter-ip" style="text-align:center;font-size:20px;letter-spacing:6px;color:var(--vurgu)">★ ★ ★</div>' : '') +
-    '<div class="defter-ip"><b>' + baslikMap[o.sonuc] + ' · ' + B.ad + '</b>' + aciklama + '</div>' +
+    '<div class="defter-ip"><b>' + baslikMap[o.sonuc] + ' · ' + adB + '</b>' + aciklama + '</div>' +
     '<div class="satir"><span>Denetim puanı</span><b>' + Math.max(0, Math.min(100, Math.round(o.puan))) + '</b></div>' +
     (o.bulgu && o.bulgu.length ? '<div class="alt-baslik">Bulgular</div>' + o.bulgu.map(b => '<div class="satir"><span>• ' + b + '</span></div>').join('') : '<div class="alt">Önemli bulgu yok.</div>') +
     '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';

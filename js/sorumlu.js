@@ -19,7 +19,7 @@ function ilgi(ad) {
 let SR_CUR = null;
 const K = () => (SR_CUR && SR_CUR.kurallar) || (typeof gunduzSorumlu === 'function' && gunduzSorumlu() && gunduzSorumlu().kurallar) || S.kurallar;
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + camciMaasToplam() + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + camciMaasToplam() + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas() + subeGiderEk();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (camcilar().length ? SORUMLU_CAMCILI_HATA : 1);
