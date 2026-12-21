@@ -92,6 +92,7 @@ function bosDurum() {
     dokum: null,              // Yol 2: dökümhane
     dis: { musavir: false, temsilci: false },   // dış hizmetler (ofis kurmadan)
     say: { malzeme: [0, 0], ciro: [0, 0], cek: [0, 0] },   // [geçen ay, bu ay]: tahmini fayda hesabı için
+    dag: { teklif: 0, israf: 0, gecikme: 0 },   // dağınıklık sayaçları (toplam)
     kur: KUR_BAZ, kurGecmis: [], kotuMusteri: {},
     ofis: null,               // Ofis bölümü: {kurulu, dep:{satinalma,satis,muhasebe}, ted, oto, bekleyen, ag, ay, rapor}
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
@@ -118,6 +119,7 @@ function yukle() {
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false }, S.ayarlar);
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
+    S.dag = Object.assign({ teklif: 0, israf: 0, gecikme: 0 }, S.dag);
     S.say = Object.assign({ malzeme: [0, 0], ciro: [0, 0], cek: [0, 0] }, S.say);
     if (S.ofis) ofisGuncelle();
     S.mesai = Object.assign({ acik: false, patron: false, gece: false, geceSorumlu: false }, S.mesai);

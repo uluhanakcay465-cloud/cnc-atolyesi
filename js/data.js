@@ -707,6 +707,9 @@ const DIS_HIZMET = {
 const TOPLU_ALIM_EK = 0.10;
 const TOPLU_PARTILER = [10000, 25000, 60000];
 const DEPO_SEVIYELERI = [{ kap: 0, ucret: 0, kira: 0 }, { kap: 30000, ucret: 15000, kira: 800 }, { kap: 80000, ucret: 35000, kira: 1800 }, { kap: 200000, ucret: 80000, kira: 3500 }];
+// Dağınıklık: 12+ makineli işletmede ilgili departman yoksa ceza (makine 11'in üstüne 9 eklenince tam etki)
+const DAGINIK = { baslangic: 11, tam: 9, teklif: 0.15, israf: 0.08, gecikme: 0.20, gecikmeSaat: 4, disHizmetKalan: 0.5 };
+const SATIS_OLCEK = { min: 0.5, makine: 8, max: 2.5 };   // Satışın ek teklif sayısı işletme büyüklüğüyle ölçeklenir
 // Tedarikçiler: fiyat çarpanı, geç getirme ihtimali (iş programlanınca), bekleme saati, uç siparişi teslim günü
 const TEDARIKCILER = {
   ucuz:      { ad: 'Ucuz ama geç',      fiyat: 0.92, gecikme: 0.35, saat: [6, 10], teslim: 3, aciklama: 'Fiyat %8 ucuz. Üçte biri geç gelir, işi saatlerce bekletir.' },

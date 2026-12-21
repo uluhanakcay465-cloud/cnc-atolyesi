@@ -140,6 +140,10 @@ function satinAlmaFiyat(taban) {
 
 // Program yüklenince malzeme geç gelebilir: makine bekler
 function malzemeGecikme(m, o) {
+  const dg = daginiklik();
+  if (m && dg.gecikme > 0 && sansli(dg.gecikme)) {            // dağınıklık: evrak/planlama gecikmesi
+    m.durSaat = Math.max(m.durSaat || 0, DAGINIK.gecikmeSaat); m.durSebep = 'Planlama gecikmesi'; S.dag.gecikme++;
+  }
   const t = ofisTedarikci();
   if (!t || !t.gecikme || !m || !sansli(t.gecikme)) return;
   const saat = rastgeleTam(t.saat[0], t.saat[1]);
@@ -184,7 +188,8 @@ function ofisSatisDeger(alan) {
   return sv ? OFIS_ETKI.satis[alan][sv] : (alan === 'proje' ? 1 : 0);
 }
 const temsilciVar = () => !!(S && S.dis && S.dis.temsilci) && !ofisUzman('satis');
-const satisTeklifEk = () => { const sv = ofisSeviye('satis'); return sv ? Math.round(OFIS_ETKI.satis.teklifEk[sv] * ofisEtkiCarpan('satis')) : (temsilciVar() ? DIS_HIZMET.temsilci.teklifEk : 0); };
+const satisOlcek = () => sinirla(S.makineler.length / SATIS_OLCEK.makine, SATIS_OLCEK.min, SATIS_OLCEK.max);
+const satisTeklifEk = () => { const sv = ofisSeviye('satis'); return sv ? Math.round(OFIS_ETKI.satis.teklifEk[sv] * ofisEtkiCarpan('satis') * satisOlcek()) : (temsilciVar() ? DIS_HIZMET.temsilci.teklifEk : 0); };
 const satisAdetEk = () => ofisSeviye('satis') ? ofisSatisDeger('adetEk') * ofisEtkiCarpan('satis') : (temsilciVar() ? DIS_HIZMET.temsilci.adetEk : 0);
 const satisPazarlikEk = () => ofisSeviye('satis') ? ofisSatisDeger('pazarlik') * ofisEtkiCarpan('satis') : (temsilciVar() ? DIS_HIZMET.temsilci.pazarlik : 0);
 const satisProjeCarpan = () => { const c = ofisSatisDeger('proje'); return 1 + (c - 1) * (ofisEtkiCarpan('satis') || 0); };
@@ -504,6 +509,8 @@ function topluAl(n) {
 // Parça/döküm malzeme gideri: önce toplu stoktan düşer (parası zaten ödendi), kalan için normal fiyat
 function malzemeMaliyeti(taban) {
   const O = S.ofis;
+  const dg = daginiklik();
+  if (dg.israf > 0) { S.dag.israf += taban * dg.israf; taban *= 1 + dg.israf; }   // dağınıklık: malzeme israfı
   let kalan = taban;
   if (O && O.mstok > 0) {
     const kul = Math.min(O.mstok, taban);
@@ -649,13 +656,14 @@ function sayTahmin(alan) {
 function ofisFaydaTahmin(id) {
   const f = sinirla((S.makineler.length - 3) / 9, 0, 1) + (S.dokum ? 0.08 * dokumHatSayisi() : 0);   // işletme büyüklüğü (kapasite)
   const ciro = sayTahmin('ciro'), maliyet = ofisUzmanMaas(id, 2, 'dengeli') + (id === 'arge' ? 1500 : 0) + Math.round(OFIS_DEPARTMANLARI[id].ucret / 12);   // açılış ücreti 1 yıla yayılır
+  const dd = sinirla((S.makineler.length - DAGINIK.baslangic) / DAGINIK.tam, 0, 1);   // dağınıklık cezasından kurtulma
   let fayda = 0;
-  if (id === 'satinalma') fayda = sayTahmin('malzeme') * 0.085;
-  else if (id === 'satis') fayda = ciro * 0.12 * SATIS_KAR_ORANI * f;
-  else if (id === 'muhasebe') fayda = aylikGider() * 0.036 + sayTahmin('cek') * 0.02 * 0.4;
-  else if (id === 'arge') fayda = ciro * 0.015 * f;
-  else if (id === 'tasarim') fayda = ciro * 0.015 * f;
-  else if (id === 'disticaret') fayda = ciro * 0.02 * f;
+  if (id === 'satinalma') fayda = sayTahmin('malzeme') * (0.085 + dd * DAGINIK.israf);
+  else if (id === 'satis') fayda = ciro * (0.12 * f + dd * DAGINIK.teklif) * SATIS_KAR_ORANI;
+  else if (id === 'muhasebe') fayda = aylikGider() * 0.036 + sayTahmin('cek') * 0.02 * 0.4 + ciro * dd * 0.01;
+  else if (id === 'arge') fayda = ciro * 0.03 * f;
+  else if (id === 'tasarim') fayda = ciro * 0.025 * f;
+  else if (id === 'disticaret') fayda = ciro * 0.03 * f;
   else if (id === 'ik') fayda = S.personel.reduce((t, p) => t + p.maas, 0) * 0.045 + S.personel.length * 150;
   fayda = Math.round(fayda / 100) * 100;
   return { fayda, maliyet, erken: fayda < maliyet };
@@ -721,4 +729,38 @@ function ofisEkBolum(id) {
   if (id === 'ik') return s('Aday sayısı', '+' + ikAdayEk()) + s('Daha kıdemli aday şansı', yuzdeYaz(ikSeviyeEk())) + s('Moral artışı', '+' + ikEtki('moral').toFixed(2) + '/gün') + s('Sadakat artışı', '+' + ikEtki('sadakat').toFixed(2) + '/gün') + s('İstifa / rakip teklif ihtimali', '-' + yuzdeYaz(ikEtki('istifa'))) + s('Düşük zamla razı etme şansı', yuzdeYaz(OFIS_ETKI.ik.zam[ofisSeviye('ik')] * ofisEtkiCarpan('ik'))) +
     '<div class="alt">Zam talebinde "az zam" seçersen İK uzmanı çalışanı ikna etmeye çalışır.</div>';
   return '';
+}
+
+// ---- Dağınıklık: büyük işletmede ofissiz kalmanın cezası ----
+// d: 0 (11 makine ve altı) .. 1 (20 makine). Satış → kaçan teklif, Satın alma → malzeme israfı, Muhasebe → planlama gecikmeleri
+function daginiklik() {
+  const mak = S.makineler.length;
+  const d = sinirla((mak - DAGINIK.baslangic) / DAGINIK.tam, 0, 1);
+  if (d <= 0) return { d: 0, teklif: 0, israf: 0, gecikme: 0 };
+  const dep = (uzman, yari) => uzman ? 0 : yari ? DAGINIK.disHizmetKalan : 1;
+  return {
+    d,
+    teklif: d * DAGINIK.teklif * dep(ofisUzman('satis'), temsilciVar()),
+    israf: d * DAGINIK.israf * dep(ofisUzman('satinalma'), false),
+    gecikme: d * DAGINIK.gecikme * dep(ofisUzman('muhasebe'), S.dis && S.dis.musavir)
+  };
+}
+// Günlük: kaçan teklifler
+function daginikTeklifKacir() {
+  const dg = daginiklik();
+  if (dg.teklif <= 0) return;
+  const once = S.siparisler.teklif.length;
+  S.siparisler.teklif = S.siparisler.teklif.filter(() => !sansli(dg.teklif));
+  S.dag.teklif += once - S.siparisler.teklif.length;
+}
+function daginiklikKarti() {
+  const dg = daginiklik();
+  if (S.makineler.length <= DAGINIK.baslangic) return '';
+  const satir = (ad, deger, kapali, dept) => '<div class="satir"><span>' + ad + '</span><b class="' + (kapali ? 'iyi' : 'kotu') + '">' + (kapali ? dept + ' var' : deger) + '</b></div>';
+  const tamam = dg.teklif + dg.israf + dg.gecikme === 0;
+  return '<div class="kart bolum-ofis ' + (tamam ? '' : 'kilitli') + '"><div class="kart-ust"><h3>Dağınıklık</h3><span class="et ' + (tamam ? 'iyi' : 'uyari') + '">' + (tamam ? 'Düzenli' : '%' + Math.round(dg.d * 100) + ' şiddet') + '</span></div>' +
+    '<div class="alt">' + S.makineler.length + ' makineli işletme ofis desteği ister. Departman yoksa: teklifler kaçar, malzeme israf olur, işler planlama yüzünden bekler.</div>' +
+    satir('Kaçan teklifler (günde %' + Math.round(DAGINIK.teklif * dg.d * 100 / (dg.d || 1)) + ' · şu an %' + +(dg.teklif * 100).toFixed(1) + ')', S.dag.teklif + ' teklif kaçtı', dg.teklif === 0, 'Satış') +
+    satir('Malzeme israfı (şu an %' + +(dg.israf * 100).toFixed(1) + ')', tl(S.dag.israf) + ' boşa gitti', dg.israf === 0, 'Satın alma') +
+    satir('Planlama gecikmeleri (iş başına %' + +(dg.gecikme * 100).toFixed(1) + ')', S.dag.gecikme + ' kez bekledi', dg.gecikme === 0, 'Muhasebe') + '</div>';
 }

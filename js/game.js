@@ -1002,6 +1002,7 @@ function yeniGun() {
   }
 
   gecikmeKontrol();
+  daginikTeklifKacir();
   teklifleriYenile(false);
   if (S.gun - S.adayGunu >= AYAR.adayYenilemeGun) adaylariYenile();
 
