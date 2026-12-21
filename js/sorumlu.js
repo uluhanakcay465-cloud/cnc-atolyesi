@@ -254,10 +254,19 @@ function sorumluPazarlik(sr, t) {
 }
 
 function sorumluSiparis(sr) {
-  const bosMakine = S.makineler.filter(makineMusait).length;
-  const bekleyen = S.siparisler.aktif.filter(o => !o.makineId).length;
-  if (bekleyen >= bosMakine || S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) return;
-  const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t));
+  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) return;
+  // Makine türü kapasitesi: dolu türe iş alma (not düş, karar patrona kalsın); az dolu türleri tercih et
+  const kq = turKuyruk();
+  for (const t of S.siparisler.teklif) {
+    const T = etkinTur(t);
+    if (kq[T] !== undefined && kq[T] >= TUR_KUYRUK_GUN) {
+      const metin = TUR_AD[T] + ' ' + Math.ceil(kq[T]) + ' gün dolu, kabul edersek gecikme riski var';
+      if (!t.turNot) sLog('Sorumlu ' + sr.ad + ': ' + ilgi(t.musteri) + ' ' + t.parca + ' için ' + metin + '. Karar sende.', 'bilgi', { sev: 0, popup: false });
+      t.turNot = metin;
+    } else delete t.turNot;
+  }
+  const turOnce = t => { const q = kq[etkinTur(t)]; return q === undefined || q < 1.5 ? 0 : q < 3.5 ? 1 : 2; };
+  const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && !t.turNot);
 
   // Tecrübesiz sorumlu arada kurala uymayan iş alır
   if (sansli(sorumluHata(sr))) {
@@ -274,7 +283,7 @@ function sorumluSiparis(sr) {
   const uyanlar = () => kilitsiz().filter(kuralaUyar);
   const hedef = kilitsiz().filter(t => !t.pazarlik && digerUyar(t) && teklifKar(t) >= k.minKar - 12).sort((a, b) => teklifKar(b) - teklifKar(a))[0];
   if (hedef && (teklifKar(hedef) < k.minKar + 8 || sansli(0.12 + sorumluKarakter(sr).pazarlik))) sorumluPazarlik(sr, hedef);
-  const en = uyanlar().sort((a, b) => teklifKar(b) - teklifKar(a))[0];
+  const en = uyanlar().sort((a, b) => (turOnce(a) - turOnce(b)) || (teklifKar(b) - teklifKar(a)))[0];
   if (en) sorumluKabul(sr, en, false);
 }
 
@@ -303,7 +312,7 @@ function sorumluIsAta(sr) {
   // Programı kim yazacak?
   let yazici = null;
   if (camciBos()) yazici = S.camci;
-  else if (S.camci) return;                                // CAM programcısı meşgul: sırada bekler
+  else if (S.camci && !(K().programSorumlu && musait.length)) return;   // CAM programcısı meşgul: kural izin verir ve boş tezgâh bekliyorsa sorumlu yardım eder
   else if (K().programSorumlu) yazici = sr;
   else {                                                   // patronun onayına bırak
     if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', 1); }

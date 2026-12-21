@@ -293,6 +293,7 @@ function cncTeklifKarti(o) {
     '<div class="etiketler">' + ofisEtiketleri(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · sertifika gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
+    (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') +
     '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : 'Kabul et') + '</button>' +
     '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>';
 }
@@ -330,7 +331,7 @@ function siparisSayfa() {
   }
   const filtre = dk ? '<div class="segment sfiltre">' + [['tumu', 'Tümü'], ['isleme', 'İşleme'], ['dokum', 'Döküm'], ['paket', 'Paket']].map(([k, a]) => '<button data-act="sfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>' +
     (f === 'paket' || f === 'tumu' ? '<div class="alt">Paket: önce dökümhane döker (1. Döküm), sonra parçalar CNC\'de işlenir (2. İşleme).</div>' : '') : '';
-  return '<div class="sayfa"><h2>Siparişler</h2>' + filtre +
+  return '<div class="sayfa"><h2>Siparişler</h2>' + filtre + turDolulukKarti() +
     '<div class="segment"><button data-act="ssekme" data-s="teklif" class="' + (UI.siparisSekme === 'teklif' ? 'secili' : '') + '">Teklifler (' + nTeklif + ')</button>' +
     '<button data-act="ssekme" data-s="aktif" class="' + (UI.siparisSekme === 'aktif' ? 'secili' : '') + '">Aktif işler (' + nAktif + ')</button></div>' + ic + '</div>';
 }

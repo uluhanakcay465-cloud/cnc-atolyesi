@@ -420,7 +420,7 @@ function parcaSec(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
     .filter(p => p.minItibar <= S.itibar + 10 && !(kilitsiz && p.sertifika) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
-    .map(p => ({ p, agirlik: p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori] }));
+    .map(p => ({ p, agirlik: (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) * turAgirlik(p) }));
   return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
 }
 
