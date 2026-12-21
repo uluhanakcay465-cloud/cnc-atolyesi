@@ -65,7 +65,7 @@ const bakimKalan = m => makineDef(m).bakimAralik - (S.gun - m.sonBakim) - Math.f
 const kovaKapasite = () => KOVA_KAPASITE_TEMEL * (S.kovaSeviye === 2 ? KONTEYNER_CARPAN : S.kovaSeviye === 1 ? KOVA_BUYUK_CARPAN : 1);
 const kirlilik = () => sinirla((S.yer || 0) / YER_TAM_KIRLI, 0, 1);          // 0-1
 function kirlilikAd() { const k = kirlilik(); return k < 0.1 ? 'Temiz' : k < 0.5 ? 'Kirli' : 'Çok kirli'; }
-const kazaOrani = () => KAZA_TEMEL + kirlilik() * KAZA_KIRLI;
+const kazaOrani = () => (KAZA_TEMEL + kirlilik() * KAZA_KIRLI) * isgKazaCarpan();
 // Patron temizlik yaparken başka iş yapamaz
 const patronTemizlikte = () => !!(S.temizlik && S.temizlik.kim === 'patron');
 
@@ -343,7 +343,8 @@ function cevrimdisiIlerle(sn) {
 function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
   if (tasiniyor()) return;                               // Sanayi Sitesi'ne taşınma: üretim durur
-  if (S.sanayi) { elektrikSaat(); if (elektrikYok()) return; }   // elektrik kesintisi (jeneratör yoksa üretim durur)
+  if (S.sanayi) { elektrikSaat(); if (elektrikYok()) return; }
+  if (isgDurdu(m)) return;                               // iş müfettişi geçici durdurma (hassas işleme bölümü)   // elektrik kesintisi (jeneratör yoksa üretim durur)
   if (gece && !m.geceOperatorId) return;                 // gece vardiyasında operatörü yoksa makine durur
   if (m.arizaTur) return;
   if (m.durSaat > 0) { m.durSaat--; return; }

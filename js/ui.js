@@ -683,7 +683,7 @@ function magazaSayfa() {
     '<div class="etiketler"><span class="et sari">Stok: ' + S.stok[tur] + '</span><span class="et">Ömür x' + u.omur + '</span></div>' +
     '<div class="butonlar"><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="1">+1 al</button><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="5">+5 al · ' + tl(Math.round(u.fiyat * 5 * (1 - ofisIndirim()) * (ofisTedarikci() ? ofisTedarikci().fiyat : 1))) + '</button></div></div>').join('');
   return '<div class="sayfa"><h2>Mağaza</h2>' +
-    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + makineKartlari + altyapiKartlari() +
+    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + makineKartlari + altyapiKartlari() + isgMagazaKartlari() +
     (S.sanayi ? '' : '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + maxYer() + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.yerler.length >= maxYer() ? 'pasif' : '') + '" data-act="yeral">Yer aç</button></div></div>') +
     '<div class="alt-baslik">Talaş ekipmanı</div>' +
@@ -815,6 +815,7 @@ function ofisSayfa() {
     ['kasa', 'Kasa ve nakit', tl(S.para) + (S.cekler.length ? ' · ' + S.cekler.length + ' çek' : ''), kasaIc],
     ['vardiya', 'Vardiyalar', S.mesai.acik ? 'Mesai açık' : 'Mesai kapalı', vardiyaIc],
     ['dept', 'Departmanlar', bekliyor, buyumeKartlari() + ofisKartlari() + disHizmetKarti()],
+    ['isg', 'İş güvenliği', 'İSG %' + isgPuan(), isgOfisKarti()],
     ['kalite', 'Kalite ve belgeler', '', kaliteSayfaKarti()],
     ['sube', 'Şubeler', subeVar() ? (S.subeler.liste.length + ' tesis') : '', subeSayfaKarti()],
     ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
@@ -933,6 +934,9 @@ function modalIcerik() {
       (temizlenebilir ? '<div class="alt-baslik">Temizle (1 saat sürer)</div>' +
         '<button class="secenek" data-act="temizle" data-kim="patron"><div><b>Patron temizlesin</b><small>Bu sırada CAM işi ve makine işleri yapılamaz</small></div><b>' + TEMIZLIK_ENERJI + ' enerji</b></button>' +
         S.personel.filter(p => operatorHazir(p)).map(p => '<button class="secenek" data-act="temizle" data-kim="' + p.id + '"><div><b>' + p.ad + ' temizlesin</b><small>' + (S.makineler.some(m => m.operatorId === p.id) ? 'Makinesi 1 saat durur' : 'Boşta') + '</small></div></button>').join('') : '') + '</div>';
+  } else if (md.tip === 'isgdenetim') {
+    baslik = 'İş müfettişi denetimi';
+    ic = S.olaylar[0] ? isgDenetimModal(S.olaylar[0]) : '<div class="bos-mesaj">Sonuç yok.</div>';
   } else if (md.tip === 'trafo') {
     baslik = 'Ek trafo';
     ic = trafoModalIc();
@@ -1215,7 +1219,11 @@ function reklamTeslimKartlari() {
   return l.map(r => '<div class="kart teslim-2x"><div class="kart-ust"><b>' + r.musteri + ' teslim edildi</b>' + reklam2xDugme(r.id) + '</div><div class="alt">' + (r.parca ? r.parca + ' · ' : '') + tl(r.tutar) + ' kasaya girdi. Reklamla ödeme 2 katı (' + reklamKalan('cift') + '/' + REKLAM_LIMIT.cift + ' hak).</div></div>').join('');
 }
 
+function isgGorselGuncelle() {
+  const g = ART.isg; g.kkd = isgGorselKkd(); g.yangin = isgOran('tup') >= 0.9 || isgOran('alg') >= 0.9; g.levha = isgOran('levha') >= 0.9;
+}
 function arayuzCiz(zorla) {
+  isgGorselGuncelle();
   KD.neden = zorla ? (UI.sonEylem || 'eylem/hız') : 'zaman'; UI.sonEylem = '';
   if (!zorla && dokunuyor()) { htmlYaz($('ust'), ustCiz()); return; }   // dokunurken yalnızca üst bar (sayılar) güncellenir
   buyumeEkraniKontrol();
@@ -1354,6 +1362,10 @@ const EYLEMLER = {
   buyumekapat: () => buyumeKapat(),
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
   altyapi: d => altyapiAl(d.t),
+  isgal: d => isgAl(d.id),
+  isgegitim: () => isgEgitimVer(),
+  isgoryant: () => isgOryantVer(),
+  isgekip: d => isgEkipAyar(d.k),
   trafomodal: () => { UI.modal = { tip: 'trafo' }; },
   ektrafobasvur: d => ekTrafoBasvur(+d.i),
   ektrafokur: () => ekTrafoKurulum(),

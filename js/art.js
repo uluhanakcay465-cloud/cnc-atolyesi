@@ -39,6 +39,10 @@ const ART = (() => {
   // ---------------------------------------------------------------
   // Duvar: takım panosu, çerçeveli fotoğraf, takvim, saat, floresan lambalar
   // ---------------------------------------------------------------
+  // İSG görselleri: UI güncel durumu buraya yazar (KKD -> baret/gözlük; yangın tüpü ve uyarı levhaları duvarda)
+  const isgG = { kkd: false, yangin: false, levha: false };
+  const isgDuvar = (x0) => (isgG.yangin ? '<g transform="translate(' + x0 + ' 88)"><rect width="9" height="22" rx="3" fill="#c23a2b" stroke="#14110f"/><rect x="2" y="-3.500" width="5" height="4" rx="1" fill="#222"/><rect x="1.500" y="9" width="6" height="5" rx=".8" fill="#f4efe4"/></g>' : '') +
+    (isgG.levha ? '<g transform="translate(' + (x0 + 16) + ' 80)"><path d="M10 0l10 18H0z" fill="#f5b83d" stroke="#14110f" stroke-width="1.200"/><rect x="9" y="6" width="2" height="6" fill="#14110f"/><rect x="9" y="13.500" width="2" height="2" fill="#14110f"/></g><g transform="translate(' + (x0 + 40) + ' 84)"><rect width="22" height="12" rx="2" fill="#2a9d5c" stroke="#14110f"/><path d="M5 6h9m-3-3l3 3-3 3" fill="none" stroke="#fff" stroke-width="1.400"/></g>' : '');
   function duvar(ay, gun, saat) {
     const sa = ((saat % 12) + 0) * 30, dk = 0;
     let delik = '';
@@ -49,7 +53,7 @@ const ART = (() => {
       '<radialGradient id="dv-h"><stop offset="0" stop-color="#fff3cf" stop-opacity=".55"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></radialGradient>' +
       '<linearGradient id="dv-f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b79a6c"/><stop offset="1" stop-color="#6b5539"/></linearGradient>' +
       '</defs>' +
-      '<rect width="362" height="132" fill="url(#dv-d)"/>' +
+      '<rect width="362" height="132" fill="url(#dv-d)"/>' + isgDuvar(150) +
       '<g stroke="#000" stroke-opacity=".08">' + Array.from({ length: 11 }, (_, i) => '<path d="M0 ' + (12 + i * 11) + 'H362"/>').join('') + '</g>' +
       '<rect y="118" width="362" height="14" fill="#1d1a17"/><rect y="118" width="362" height="2" fill="#3a352f"/>' +
       // tavan kirişi ve floresanlar
@@ -153,6 +157,7 @@ const ART = (() => {
   };
   function kisi(rol, calis, px, soluk) {
     const r = ROLLER[rol] || ROLLER.operator;
+    const kkd = isgG.kkd && (rol === 'operator' || rol === 'stajyer' || rol === 'camci') ? '<path d="M11.500 14.500a8.500 8.500 0 0 1 17 0z" fill="#f2c200" stroke="#14110f" stroke-width="1"/><rect x="18.500" y="6" width="3" height="4" rx="1" fill="#f2c200" stroke="#14110f" stroke-width=".8"/><rect x="13.500" y="16" width="13" height="3.400" rx="1.500" fill="#9ad7ff" fill-opacity=".7" stroke="#14110f" stroke-width=".7"/>' : '';
     let sapka = '';
     if (r.sapka === 'baret') sapka = '<ellipse cx="20" cy="15.5" rx="9" ry="8.5" fill="' + r.renk + '" stroke="#14110f" stroke-width="1"/><path d="M12 19q8 5 16 0" fill="none" stroke="#14110f" stroke-width="1" opacity=".5"/><ellipse cx="17" cy="12" rx="3.5" ry="2" fill="#fff" opacity=".45"/><rect x="18.8" y="7.5" width="2.4" height="15" fill="#000" opacity=".12"/>';
     else if (r.sapka === 'kep') sapka = '<circle cx="20" cy="15" r="8" fill="' + r.renk + '" stroke="#14110f" stroke-width="1"/><path d="M13 19.5q7 6 14 0q-7 2-14 0z" fill="#8c3f10" stroke="#14110f" stroke-width="1"/><circle cx="20" cy="15" r="1.6" fill="#E48A2E"/>';
@@ -164,7 +169,7 @@ const ART = (() => {
       '<circle cx="6.5" cy="32" r="2.4" fill="#e8b88a"/><circle cx="33.5" cy="32" r="2.4" fill="#e8b88a"/>' +
       '<ellipse cx="20" cy="26" rx="13" ry="9" fill="' + r.govde + '" stroke="#14110f" stroke-width="1"/>' +
       '<path d="M9 25h22" stroke="#fff" stroke-width="1.6" opacity=".35"/><rect x="24" y="28" width="5" height="4" rx="1" fill="#000" opacity=".18"/>' +
-      '<circle cx="20" cy="17" r="7.4" fill="#e8b88a" stroke="#14110f" stroke-width="1"/>' + sapka + '</svg>';
+      '<circle cx="20" cy="17" r="7.4" fill="#e8b88a" stroke="#14110f" stroke-width="1"/>' + sapka + kkd + '</svg>';
   }
 
   // ---------------------------------------------------------------
@@ -435,7 +440,7 @@ const ART = (() => {
     for (let i = 0; i < 6; i++) kiris += '<rect x="' + (14 + i * 60) + '" y="6" width="34" height="14" rx="2" fill="#fff6d6" opacity=".9"/><path d="M' + (14 + i * 60) + ' 20l-14 38h62l-14-38z" fill="#fff6d6" opacity=".12"/>';
     return '<svg class="duvar-svg" viewBox="0 0 362 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<rect width="362" height="132" fill="#6f7a84"/><rect y="86" width="362" height="46" fill="#58626b"/>' +
-      '<path d="M0 86h362" stroke="#14110f" stroke-width="3"/>' +
+      '<path d="M0 86h362" stroke="#14110f" stroke-width="3"/>' + isgDuvar(112) +
       '<g>' + kiris + '</g>' +
       '<g stroke="#14110f" stroke-width="1.4"><rect x="0" y="50" width="362" height="7" fill="#f5b83d"/><rect x="150" y="45" width="44" height="17" rx="2" fill="#f5b83d"/><path d="M172 62v22" stroke-width="2"/><path d="M164 84h16l-3 7h-10z" fill="#c23a2b"/></g>' +
       '<rect x="18" y="70" width="86" height="14" rx="2" fill="#1f3a5a" stroke="#14110f"/><text x="61" y="80.500" text-anchor="middle" font-family="Space Grotesk,Arial" font-weight="700" font-size="8.500" fill="#ffd98a">SANAYİ SİTESİ · 14. SOKAK</text>' +
@@ -452,5 +457,5 @@ const ART = (() => {
     } catch (e) { /* yoksay */ }
   }
 
-  return { sanayiResim, dokumhaneResim, ofisResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, makine, kova, yerTalas, acilis, sehir, kuruluma };
+  return { sanayiResim, dokumhaneResim, ofisResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, isg: isgG, makine, kova, yerTalas, acilis, sehir, kuruluma };
 })();

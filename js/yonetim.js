@@ -149,6 +149,7 @@ function yonetimGunluk() {
   if (haftaGunu() === 0 && S.gun > 1) haftaBasi();
   kalipSorGunluk();
   ekTrafoGunluk();
+  isgGunluk();
   fmGunluk();
   fmTrafoOneri();
   personelKararlari();

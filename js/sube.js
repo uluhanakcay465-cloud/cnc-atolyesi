@@ -17,7 +17,7 @@ function subeSifirla() { SUBE_CUR = 'ana'; return null; }
 // Tesise bağlı alanlar (S üstünde)
 const SUBE_ALANLAR = ['sehir', 'itibar', 'yerler', 'makineler', 'personel', 'adaylar', 'adayGunu', 'stajyerler', 'stajAdaylari', 'stajAdayGunu',
   'sorumlu', 'sorumlu2', 'sorumluAdaylari', 'sorumluAdayGunu', 'vard', 'kalipSor', 'kalipSorAdaylari', 'pYetki', 'kadro', 'camcilar', 'camciAdaylari',
-  'kurallar', 'siparisler', 'stok', 'kova', 'yer', 'kovaSeviye', 'konteynerHazirGun', 'temizlik', 'mesai', 'hurdaci', 'sanayi', 'dokum', 'proje',
+  'kurallar', 'siparisler', 'stok', 'kova', 'yer', 'kovaSeviye', 'konteynerHazirGun', 'temizlik', 'mesai', 'hurdaci', 'sanayi', 'isg', 'dokum', 'proje',
   'projeTeklif', 'projeSon', 'dokulenBirikim', 'subeYer', 'montajlar', 'mudurAdaylari'];
 const SUBE_ESKI_VARSAYILAN = { projeSon: 0 };      // eski kayıtlarda ctx içinde olmayan alanlar
 

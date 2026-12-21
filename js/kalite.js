@@ -79,7 +79,11 @@ function kaliteSart(k, belgeId) {
     }
     case 'izle': return K.izle ? 1 : 0;
     case 'egitim': return Math.min(1, egitimOrani() / 0.8);
-    case 'guv': return (K.guv ? 0.5 : 0) + 0.5 * Math.min(1, (S.gun - kazaGunu()) / KALITE_KAZA_GUN);
+    case 'guv': {
+      const kazasiz = 0.5 * Math.min(1, (S.gun - kazaGunu()) / KALITE_KAZA_GUN);
+      if (S.isg && S.isg.baslangic) return Math.min(1, (K.guv ? 0.1 : 0) + 0.5 * isgPuan() / 100 + kazasiz);    // İSG puanı şartın bir parçası
+      return (K.guv ? 0.5 : 0) + kazasiz;
+    }
     case 'duzen': return 1 - sinirla((kirlilik() - 0.1) / 0.4, 0, 1);
     case 'hurda': { const e = BELGELER[belgeId].hurda, o = hurdaOranSite() * kaliteHurdaCarpan(); return o <= e ? 1 : sinirla(1 - (o - e) / e, 0, 1); }
     case 'arsiv': return K.arsiv ? 1 : 0;
@@ -106,7 +110,7 @@ function kaliteDenetimGunu() {
 }
 const kaliteDenetciVar = () => !!kaliteDenetimGunu() && S.saat >= 9 && S.saat <= 15;
 const kaliteHiz = () => (S.kalite && kaliteDenetciVar()) ? KALITE_DENETIM_HIZ : 1;
-function kazaKaydi() { if (SUBE_CUR !== 'ana') S.kalite.sonKazaS[SUBE_CUR] = S.gun; else S.kalite.sonKaza = S.gun; S.kalite.bugunKaza = true; }
+function kazaKaydi() { if (SUBE_CUR !== 'ana') S.kalite.sonKazaS[SUBE_CUR] = S.gun; else S.kalite.sonKaza = S.gun; S.kalite.bugunKaza = true; isgKazaHaberi(); }
 const kazaGunu = () => SUBE_CUR === 'ana' ? S.kalite.sonKaza : (S.kalite.sonKazaS[SUBE_CUR] === undefined ? -9999 : S.kalite.sonKazaS[SUBE_CUR]);
 const hurdaOranSite = () => { const b = S.subeler && subeBul(SUBE_CUR); return b && b.hurdaOran !== undefined ? b.hurdaOran : S.kalite.hurdaOran; };
 

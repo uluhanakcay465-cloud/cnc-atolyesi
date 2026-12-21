@@ -274,7 +274,7 @@ function dokumElektrikHarca(kw) {
 function dokumSaat() {
   const D = S.dokum;
   if (!D) return;
-  if (elektrikYok()) return;
+  if (elektrikYok() || isgDokumDurdu()) return;
   if (!D.isler.length) return;
   if (!dokumHazir().ok) return;
   D.oranlar = D.oranlar || [D.oran || 0, 0];
@@ -287,7 +287,8 @@ function dokumSaat() {
   dokumElektrikHarca(kw);
   // İş güvenliği
   const g = DOKUM_GUVENLIK[D.guvenlik];
-  if (sansli(DOKUM_KAZA_SAAT * g.risk * (aktif.length > 1 ? DOKUM_KAZA_HAT2 : 1))) {
+  if (sansli(DOKUM_KAZA_SAAT * g.risk * isgKazaCarpan() * isgDokumRisk() * (aktif.length > 1 ? DOKUM_KAZA_HAT2 : 1))) {
+    isgKazaHaberi();
     const kisi = sec(D.ekip);
     const gun = rastgeleTam(DOKUM_KAZA_RAPOR[0], DOKUM_KAZA_RAPOR[1]);
     kisi.rapor = S.gun + 1 + gun;
