@@ -1007,6 +1007,19 @@ function modalIcerik() {
       '<button class="btn ' + (reklamKalan('acil') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="acil">Reklam izle: acil ' + tl(reklamPara('acil')) + '</button>' +
       '<button class="btn" data-act="gitofis">Ofis: çek kırdır / kredi al</button>' +
       '<button class="btn" data-act="modalkapat">Kapat</button>';
+  } else if (md.tip === 'hacizuyari') {
+    const o = S.olaylar[0], b = o && S.borclar.find(x => x.id === o.kredi);
+    baslik = 'Haciz uyarısı';
+    if (!b) ic = '<div class="alt">Bu kredi artık açık değil.</div><button class="btn" data-act="modalkapat">Tamam</button>';
+    else {
+      const sec = b.hacizMakine && S.makineler.find(m => m.id === b.hacizMakine);
+      const liste = S.makineler.filter(m => S.gun >= m.kurulumGunu).sort((x, y) => makineDegeri(y) - makineDegeri(x)).slice(0, 8);
+      ic = '<div class="alt">' + b.ad + ' için ' + b.gecikme + ' taksit ödenmedi (gecikmiş borç ' + tl(b.geciken) + '). Bir sonraki maaş gününde de ödenmezse banka bir makineye haciz koyar; makine değerinin %' + KREDI_HACIZ_DEGER * 100 + "'una satılır, borçtan düşülür.</div>" +
+        '<div class="alt-baslik">Haciz gelirse hangi makine gitsin?' + (sec ? '' : ' (seçmezsen en değerlisi)') + '</div>' +
+        liste.map(m => '<button class="secenek ' + (sec && sec.id === m.id ? 'secili' : '') + '" data-act="hacizsec" data-k="' + b.id + '" data-m="' + m.id + '"><div><b>' + m.ad + '</b><small>Değer ' + tl(makineDegeri(m)) + ' · ' + (m.siparisId ? 'işte' : 'boşta') + '</small></div><b>' + (sec && sec.id === m.id ? '✓' : 'Seç') + '</b></button>').join('') +
+        (S.para >= b.geciken ? '<button class="btn birincil" data-act="hacizode" data-k="' + b.id + '">Gecikmiş borcu şimdi öde: ' + tl(b.geciken) + '</button>' : '') +
+        '<button class="btn" data-act="modalkapat">Tamam</button>';
+    }
   } else if (md.tip === 'teslim') {
     const o = S.olaylar[0] || { tutar: 0 };
     baslik = 'Sipariş teslim edildi';
@@ -1138,7 +1151,7 @@ function acilisCiz() {
 }
 
 // Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
-const SESSIZ_OLAY = ['eksi', 'haci', 'proje', 'servis', 'personelonay'];
+const SESSIZ_OLAY = ['eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari'];
 function olayAyikla() {
   if (!S.olaylar.length) return;
   const eski = S.olaylar.length;
@@ -1400,6 +1413,8 @@ const EYLEMLER = {
   kredial: d => krediAl(d.tur, +d.tutar, +d.ay),
   fmal: d => fmAl(+d.id || d.id),
   fmcikar: () => fmCikar(),
+  hacizsec: d => { const b = S.borclar.find(x => x.id === (+d.k || d.k)); if (b) b.hacizMakine = +d.m || d.m; },
+  hacizode: d => { const b = S.borclar.find(x => x.id === (+d.k || d.k)); if (b && S.para >= b.geciken) { paraEkle(-b.geciken); b.geciken = 0; b.gecikme = 0; b.uyarildi = false; b.hacizMakine = null; bildir('Gecikmiş kredi borcu ödendi.', 'iyi', { sev: 0 }); modalKapat(); } },
   kreditur: d => { UI.krediTur = d.t; },
   krediay: d => { UI.krediAy = +d.a; },
   krediKapat: d => krediKapat(+d.id || d.id),

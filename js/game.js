@@ -138,6 +138,18 @@ function arizaOrani(m) {
   return (sr && srKural(sr).bakimSorumlu) ? o * sorumluKarakter(sr).ariza : o;   // titiz sorumlu belirtileri erken görür
 }
 
+// Arıza üst sınırı: son 30 günde tesis başına en çok ceil(makine/6) arıza (büyük tesiste de arızalar sınırsız birikmez)
+const ARIZA_KOTA_GUN = 30, ARIZA_KOTA_ORAN = 6;
+function arizaKota() { return Math.max(1, Math.ceil(S.makineler.length / ARIZA_KOTA_ORAN)); }
+function arizaListe() {
+  S.arizaGunleri = S.arizaGunleri || {};
+  const k = typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : 'ana';
+  const l = S.arizaGunleri[k] = (S.arizaGunleri[k] || []).filter(g => S.gun - g < ARIZA_KOTA_GUN);
+  return l;
+}
+const arizaKotaVar = () => arizaListe().length < arizaKota();
+const arizaKaydet = () => arizaListe().push(S.gun);
+
 // Vardiya sorumlusu / şube müdürü bu arıza ya da uç kırığını kendisi çözebilir mi? (öyleyse pencere açılmaz)
 function sorumluCozerMi(tur) {
   const sr = typeof suSorumlu === 'function' ? suSorumlu() : null;
@@ -353,7 +365,8 @@ function makineSaat(m, gece) {
     return;
   }
 
-  if (sansli(arizaOrani(m))) {
+  if (arizaKotaVar() && sansli(arizaOrani(m))) {
+    arizaKaydet();
     arizaUret(m);
     return;
   }
@@ -899,7 +912,7 @@ function yeniGun() {
 
   zeminGunluk();
 
-  if (S.yatirimBakiye > 0 && S.gun >= (S.yatirimBitis || 0)) { S.para += S.yatirimBakiye; bildir('Kullanılmayan yatırım kredisi bakiyesi (' + tl(S.yatirimBakiye) + ') kasaya geçti.', 'bilgi', { sev: 0 }); S.yatirimBakiye = 0; }
+  if (S.yatirimBakiye > 0 && S.gun >= (S.yatirimBitis || 0)) yatirimBakiyeMahsup();
   // Çekler
   const vadesi = S.cekler.filter(c => c.vade <= S.gun);
   for (const c of vadesi) cekTahsil(c);
@@ -1143,7 +1156,11 @@ const krediBorcuAnapara = b => Math.round(b.tutar * b.kalanTaksit / (b.ay || Mat
 const krediKullanilan = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + krediBorcuAnapara(b), 0);
 function krediVarlik() {
   let v = S.para + (S.yatirimBakiye || 0) + S.cekler.reduce((t, c) => t + c.tutar, 0);
-  for (const V of krediTesisleri()) { for (const m of V.makineler) v += makineDegeri(m); v += dokumEkipmanDegeri(V); }
+  for (const V of krediTesisleri()) {
+    for (const m of V.makineler) v += makineDegeri(m);
+    for (const y of V.yerler) if (y.gelen && y.gelen.tip && MAKINELER[y.gelen.tip] && MAKINELER[y.gelen.tip].satin) { const s = MAKINELER[y.gelen.tip].satin; v += Math.round(((y.gelen.ikinciEl && s.ikinciEl ? s.ikinciEl.fiyat : (s.yeni ? s.yeni.fiyat : 0))) * MAKINE_DEGER_ORAN); }   // yoldaki makine de varlık
+    v += dokumEkipmanDegeri(V);
+  }
   return v;
 }
 const krediDigerBorc = () => S.borclar.filter(b => b.tur !== 'kredi').reduce((t, b) => t + b.tutar, 0);
@@ -1181,6 +1198,22 @@ function krediKapat(id) {
   bildir(b.ad + ' erken kapatıldı: ' + tl(tutar) + '.', 'iyi', { sev: 0 });
   kaydet();
 }
+// Kullanılmayan yatırım bakiyesi kasaya geçmez: yatırım kredisi borcundan düşülür (taksit küçülür)
+function yatirimBakiyeMahsup() {
+  let kalan = S.yatirimBakiye || 0, dusen = 0;
+  for (const b of S.borclar.filter(x => x.tur === 'kredi' && x.alt === 'yatirim')) {
+    if (kalan <= 0) break;
+    const P = krediBorcuAnapara(b) - (b.geciken || 0);
+    if (P <= 0) continue;
+    const x = Math.min(P, kalan);
+    if (x >= P) { S.borclar = S.borclar.filter(y => y !== b); }
+    else { const oran = (P - x) / P; b.tutar = Math.round(b.tutar * oran); b.taksit = Math.round(b.taksit * oran / 10) * 10; }
+    kalan -= x; dusen += x;
+  }
+  S.yatirimBakiye = kalan > 0 ? 0 : 0;                    // artan (borç kalmadıysa) kasaya
+  if (kalan > 0) S.para += kalan;
+  bildir('Kullanılmayan yatırım kredisi bakiyesi (' + tl(dusen + kalan) + ') ' + (dusen ? 'kredi borcundan düşüldü, taksitler küçüldü.' : 'kasaya geçti.'), 'bilgi', { sev: 0 });
+}
 // Yatırım kredisi bakiyesi önce makine/yer/ekipman alımında harcanır
 const yatirimYeter = f => S.para + (S.yatirimBakiye || 0) >= f;
 function yatirimOde(f) {
@@ -1202,6 +1235,7 @@ function krediOde() {
       b.geciken = Math.round(((b.geciken || 0) + (taksitVar ? b.taksit : 0)) * (1 + KREDI_GECIKME_FAIZ));
       b.gecikme = (b.gecikme || 0) + 1;
       if (b.gecikme >= KREDI_HACIZ_TAKSIT) krediHaciz(b);
+      else if (b.gecikme === KREDI_HACIZ_TAKSIT - 1 && !b.uyarildi) { b.uyarildi = true; S.olaylar.push({ tip: 'hacizuyari', kredi: b.id }); bildir(b.ad + ': haciz uyarısı! Bir taksit daha ödenmezse banka makineye haciz koyar.', 'kotu', { onemli: true }); }
       else bildir(b.ad + ' taksiti ödenemedi (' + b.gecikme + '/' + KREDI_HACIZ_TAKSIT + '): gecikme faiziyle ' + tl(b.geciken) + ' borç birikti. ' + (KREDI_HACIZ_TAKSIT - b.gecikme) + ' taksit daha ödenmezse banka makineye haciz koyar.', 'kotu', { onemli: true });
     }
   }
@@ -1209,8 +1243,9 @@ function krediOde() {
   return odenen;
 }
 function krediHaciz(b) {
-  const aday = S.makineler.filter(m => S.gun >= m.kurulumGunu).sort((x, y) => makineDegeri(y) - makineDegeri(x))[0];
-  b.gecikme = 0;
+  const secilen = b.hacizMakine && S.makineler.find(m => m.id === b.hacizMakine && S.gun >= m.kurulumGunu);
+  const aday = secilen || S.makineler.filter(m => S.gun >= m.kurulumGunu).sort((x, y) => makineDegeri(y) - makineDegeri(x))[0];
+  b.gecikme = 0; b.hacizMakine = null; b.uyarildi = false;
   if (!aday) { bildir('Banka haciz koyacak makine bulamadı: borç ' + tl(b.geciken) + ' duruyor.', 'kotu', { onemli: true }); return; }
   const gelir = Math.round(makineDegeri(aday) * KREDI_HACIZ_DEGER / MAKINE_DEGER_ORAN * MAKINE_DEGER_ORAN / 100) * 100;
   const o = aday.siparisId ? aktifSiparis(aday.siparisId) : null;

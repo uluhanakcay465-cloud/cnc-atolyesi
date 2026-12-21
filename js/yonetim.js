@@ -588,7 +588,7 @@ function personelKararlari() {
   const k = personelIhtiyaci();
   if (!k) { fazlaOneri(); return; }
   if (S.gun < (K0.bekle[k.tur] || 0)) return;
-  if (!Y.acik && !(fabrikaMuduru() && fabrikaMuduru().fm)) {   // yetki verilmemiş: sadece öneri
+  if (!Y.acik) {                                          // yetki verilmemiş: sadece öneri
     K0.bekle[k.tur] = S.gun + 7;
     kararLog(k.kim, k.kim.unvan + ' ' + k.kim.ad + ' öneriyor: ' + k.metin + '. Personel kararları sende.', 'bilgi');
     return;

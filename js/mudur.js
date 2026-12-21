@@ -42,13 +42,14 @@ function fmAl(id) {
   S.fm = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, cam: a.cam, maas: a.maas, gorev: null, log: [], dun: [], uyari: {}, mesaiAcan: false,
     unvan: 'Fabrika müdürü', fm: true, kurallar: null, ay: fmAyBos(), onceki: null };
   S.fmAdaylari = [];
-  S.pYetki.acik = true;                                   // müdür patronun sınırları içinde personel alır
-  bildir('Fabrika müdürü ' + a.ad + ' işe başladı (' + SORUMLU_KARAKTERLER[a.karakter].ad + ', seviye ' + a.seviye + '). Aylık ' + tl(a.maas) + '. Teklifleri, pazarlıkları ve personel kararlarını o yürütecek; vardiya sorumluları üretime bakacak.', 'iyi', { sev: 0 });
+  S.pYetki.acik = false;                                  // personel yetkisi kapalı başlar: patron açar (o zamana kadar müdür yalnızca öneri yapar)
+  bildir('Fabrika müdürü ' + a.ad + ' işe başladı (' + SORUMLU_KARAKTERLER[a.karakter].ad + ', seviye ' + a.seviye + '). Aylık ' + tl(a.maas) + '. Teklifleri ve pazarlıkları o yürütecek; vardiya sorumluları üretime bakacak. Personel yetkisi kapalı: Personel sekmesinden açabilirsin.', 'iyi', { sev: 0 });
   kaydet();
 }
 function fmCikar() {
   if (!S.fm) return;
   const fm = S.fm; S.fm = null;
+  S.pYetki.acik = false;                                  // müdür gidince personel yetkisi kapanır
   bildir('Fabrika müdürü ' + fm.ad + ' ayrıldı. İş alma ve personel kararları vardiya sorumlularına döndü.', 'bilgi', { sev: 0 });
   fmAdaylariYenile(true);
   kaydet();
