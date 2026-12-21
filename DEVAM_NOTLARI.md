@@ -135,3 +135,11 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Limit testi**: kredi çekmek tek başına limiti artırmaz (1,057 Mn sabit); kredili makine alım zincirinde limit düşer (1,057 → 1,051 → 1,045 → 1,038 → 1,032 Mn). Düzeltme gerekmedi; yoldaki makineler varlığa eklendi.
 - **Arıza üst sınırı**: son 30 günde en çok `ceil(makine/6)` arıza (`arizaKota`, `S.arizaGunleri`). 20 makine/30 gün/20 koşu: sorumlu bakımla min 0, ort 0,60, max 2; oyuncu bakımıyla 0 / 0,45 / 1; sınırsız 0,60 / max 3. Not: önceki "ort 1,4+" ölçümleri test hatasıydı (sarmalayıcı üst üste biniyordu). Sınır nadiren devreye girer.
 - **Haciz uyarısı**: 2. kaçırılan taksitte `hacizuyari` penceresi; oyuncu makine seçer (`b.hacizMakine`) veya borcu hemen öder; seçmezse en değerli makine gider. 390/360 px taşma yok.
+
+## Stajyer sistemi büyüyen fabrikaya uyarlandı
+- **Kontenjan** = `max(1, floor(makine/5))` (`stajKontenjan`, `STAJ_MAKINE_ORAN`); mezun bekleyenler sayılmaz. Eski sabit `STAJ_MAX` kalktı.
+- **Fabrika müdürü** (personel yetkisi açıksa, `stajMudurYonetir`): günlük `fmStajYonet` boş kontenjanı en iyi adayla doldurur (dalgın/tembel yalnızca temizlik kadrosu için, aylık bütçe `pYetki` içinde); görev dağıtımı: stajyerlerin ~%40'ı (en zayıflar) temizlik/talaş, hevesli/meraklılar en kıdemli operatörün yanına (usta), kalanlar malzeme. Yetki açıkken oyuncudaki görev seçici gizlenir.
+- **Mezun**: müdür önce yedek operatör olarak almayı önerir (yetki kapalıysa log + mezun penceresinde öneri satırı); yetki açık ve kadro/bütçe sınırı uygunsa kendisi alır (`fmMezun`), sınır doluysa patrona bırakır.
+- **Okul protokolü** (`okul()`, `S.okul`): kurulum 5.000 ₺ + aylık 2.500 ₺ (`ekMaas` içinde `okulGider`). Dönem başına 3 + itibar/40 aday (korumasızda 1-2); okul itibarı günde +0,1, işe alınan mezun başına +6; hevesli/meraklı çıkma şansı %25 + itibar×%45 (+ rastgele paydan). Ölçüm (2000 aday): protokolsüz %48, itibar 0 %61, itibar 100 %84.
+- **Personel > Stajyerler**: kontenjan, her stajyerin görevi ve kalan süresi özet kartta; okul kartı (itibar çubuğu, protokol düğmesi).
+- Testler: kontenjan 4/5/12/20 makine = 1/1/2/4; müdür 20 makinede 4 stajyer aldı, görevler dağıldı; mezun yetki açıkken yedek operatör oldu, kapalıyken olay kaldı; 390/360 px taşma yok.

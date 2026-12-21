@@ -484,13 +484,32 @@ function stajTecrube(st) {
   return sv >= 4 ? 100 : Math.round(sinirla((st.xp - SEVIYE_XP[sv]) / (SEVIYE_XP[sv + 1] - SEVIYE_XP[sv]), 0, 1) * 100);
 }
 
+// Kontenjan, görev ve kalan süre tek bakışta
+function stajOzet() {
+  const L = S.stajyerler;
+  const sat = L.map(st => {
+    const g = st.mezun ? 'Mezun oldu' : stajOkulda(st) ? 'Okulda' : (st.gorev ? STAJ_GOREVLERI[st.gorev].ad + (st.gorev === 'usta' && st.ustaId && personelBul(st.ustaId) ? ' · ' + personelBul(st.ustaId).ad : '') : '—');
+    const kalan = st.mezun ? 'karar bekliyor' : st.tur === 'lise' ? Math.ceil(stajKalanGun(st) / 30) + ' ay' : stajKalanGun(st) + ' gün';
+    return '<div class="satir"><span>' + st.ad + ' <small>· ' + stajOz(st).ad + '</small></span><b style="text-align:right">' + g + ' · ' + kalan + '</b></div>';
+  }).join('');
+  return '<div class="kart"><div class="satir"><span>Kontenjan</span><b>' + stajSay() + ' / ' + stajKontenjan() + ' <small>(her ' + STAJ_MAKINE_ORAN + ' makineye 1)</small></b></div>' +
+    (stajMudurYonetir() ? '<div class="alt">Alım ve görev dağılımını fabrika müdürü yapıyor.</div>' : '') + sat + '</div>';
+}
+function okulKarti() {
+  const o = okul(), it = Math.round(o.itibar);
+  return '<div class="kart"><div class="kart-ust"><div><h3>Meslek lisesi iş birliği</h3><div class="alt">' + (o.protokol ? 'Protokol aktif · her dönem ' + (OKUL_ADAY_TABAN + Math.floor(o.itibar / 40)) + ' aday' : 'Protokol yok · dönemde 1-2 aday') + '</div></div><div class="fiyat" style="font-size:15px">' + (o.protokol ? tl(OKUL_AYLIK) + '/ay' : tl(OKUL_KURULUM)) + '</div></div>' +
+    '<div><div class="enerji-et"><span>Okulda itibar</span><span>%' + it + '</span></div><div class="cubuk"><i style="width:' + it + '%"></i></div></div>' +
+    '<div class="alt">İtibar arttıkça hevesli ve meraklı aday çıkma şansı yükselir (şu an %' + Math.round((OKUL_IYI_TABAN + OKUL_IYI_ITIBAR * o.itibar / 100) * 100) + '). Protokolle günlük itibar kazanılır, işe alınan her mezun ek itibar getirir.</div>' +
+    '<div class="butonlar"><button class="btn ' + (o.protokol ? '' : 'birincil') + '" data-act="okulprotokol">' + (o.protokol ? 'Protokolü sonlandır' : 'Protokol imzala') + '</button></div></div>';
+}
+
 function stajKartlari() {
   if (!S.stajyerler.length) return '<div class="bos-mesaj">Stajyerin yok. Aşağıdan meslek lisesi ya da (yazın) üniversite stajyeri alabilirsin.</div>';
   return S.stajyerler.map(st => {
     const oz = stajOz(st), okul = stajOkulda(st);
     const durum = st.mezun ? '<span class="et sari">Mezun oldu: karar bekliyor</span>' : okul ? '<span class="et sari">Okulda</span>' : '<span class="et iyi">Atölyede</span>';
     const usta = st.ustaId ? personelBul(st.ustaId) : null;
-    const gorevSecici = st.tur === 'lise' && !st.mezun ?
+    const gorevSecici = st.tur === 'lise' && !st.mezun && !stajMudurYonetir() ?
       '<div class="alt-baslik" style="margin:2px 0 0">Görev</div><div class="segment" style="flex-direction:column">' +
       Object.entries(STAJ_GOREVLERI).filter(([k]) => k !== 'cam').map(([k, g]) =>
         '<button data-act="stajgorev" data-id="' + st.id + '" data-g="' + k + '" class="' + (st.gorev === k ? 'secili' : '') + '" style="text-align:left;padding:6px 12px">' + g.ad + (k === 'usta' && st.gorev === 'usta' ? ' · ' + (usta ? usta.ad : '?') : '') + '<br><small style="font:400 11px var(--metin);opacity:.8">' + g.aciklama + '</small></button>').join('') + '</div>'
@@ -583,7 +602,7 @@ function personelSayfa() {
   } else if (sek === 'dokum') {
     ic = '<div class="alt-baslik">Dökümhane ekibi ve işe alım</div>' + dokumEkipBolumu();
   } else if (sek === 'staj') {
-    ic = '<div class="alt-baslik">Stajyerler (' + S.stajyerler.length + '/' + STAJ_MAX + ')</div>' + stajKartlari() +
+    ic = '<div class="alt-baslik">Stajyerler (' + stajSay() + '/' + stajKontenjan() + ')</div>' + stajOzet() + okulKarti() + stajKartlari() +
       '<div class="alt-baslik">Stajyer al</div>' + stajAdayKartlari();
   } else {
     ic = ofisPersonelBolumu() + '<div class="alt-baslik">Sonra gelecek departmanlar</div>' +
@@ -897,7 +916,7 @@ function modalIcerik() {
       const sv = stajSeviye(st), mm = Math.round(SEVIYE_MAAS[sv] * sehir().maasCarpan / 100) * 100;
       ic = '<div class="defter-ip"><b>Mezun oldu</b>' + st.ad + ' 6 aylık stajını tamamladı. Mezun oldu, işe almak ister misin?</div>' +
         '<div class="satir"><span>Tecrübesi</span><b>Seviye ' + sv + '</b></div><div class="satir"><span>Maaşı</span><b>' + tl(mm) + '/ay</b></div>' +
-        '<div class="satir"><span>Sadakati</span><b>Yüksek</b></div><div class="alt">İşe alırsan tecrübesiyle operatör olarak devam eder; atölyeye bağlı, başka firmaya geçme ihtimali düşük.</div>' +
+        '<div class="satir"><span>Sadakati</span><b>Yüksek</b></div>' + (fabrikaMuduru() ? '<div class="alt"><b>' + fabrikaMuduru().ad + '</b> önce yedek operatör olarak almayı öneriyor.</div>' : '') + '<div class="alt">İşe alırsan tecrübesiyle operatör olarak devam eder; atölyeye bağlı, başka firmaya geçme ihtimali düşük.</div>' +
         '<div class="butonlar"><button class="btn birincil" data-act="mezunal">İşe al</button><button class="btn" data-act="modalkapat">Hayır</button></div>';
     }
   } else if (md.tip === 'kurallar') {
@@ -1248,6 +1267,7 @@ const EYLEMLER = {
   sheetkapat: () => { UI.secili = null; UI.dokumSecili = null; },
   bosyer: () => { UI.sekme = 'magaza'; UI.secili = null; },
   stajal: d => stajAl(+d.id),
+  okulprotokol: () => okulProtokol(),
   stajbitir: d => stajSonlandir(+d.id),
   stajgorev: d => { if (d.g === 'usta') UI.modal = { tip: 'stajusta', stajId: +d.id }; else stajGorev(+d.id, d.g); },
   stajustasec: d => { stajGorev(UI.modal.stajId, 'usta', +d.id); UI.modal = null; },

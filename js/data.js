@@ -127,7 +127,13 @@ const STAJ_UCRET_LISE = 0.30;       // normal operatör maaşının %30'u
 const STAJ_UCRET_UNI = 0.40;
 const STAJ_SURE_LISE = 180;         // 6 ay
 const STAJ_SURE_UNI = [30, 60];     // 1-2 ay
-const STAJ_MAX = 3;                 // aynı anda en çok stajyer
+const STAJ_MAKINE_ORAN = 5;         // kontenjan: her 5 makineye 1 stajyer (en az 1)
+const OKUL_KURULUM = 5000;          // meslek lisesiyle iş birliği protokolü: kurulum + aylık destek
+const OKUL_AYLIK = 2500;
+const OKUL_ITIBAR_GUN = 0.1;        // protokol sürerken günlük okul itibarı (100 üzerinden)
+const OKUL_ITIBAR_MEZUN = 6;        // işe alınan her mezun için
+const OKUL_ADAY_TABAN = 3;          // protokolde dönem başına aday (itibar/40 kadar ek)
+const OKUL_IYI_TABAN = 0.25, OKUL_IYI_ITIBAR = 0.45;   // hevesli/meraklı çıkma şansı = taban + itibar x bu
 const STAJ_ADAY_YENILE_GUN = 15;
 const STAJ_TEMIZLIK_HIZ = 40;       // temizlik görevinde saatte süpürülen talaş (birim)
 const STAJ_KOVA_ESIK = 0.8;         // temizlik görevi: kova bu doluluğa gelince boşaltıp satar

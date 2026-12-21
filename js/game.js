@@ -1339,17 +1339,39 @@ function stajyerHizCarpani(m) {
   return c;
 }
 
+// Meslek lisesi iş birliği protokolü: okul itibarı arttıkça hevesli/meraklı aday çıkma şansı yükselir
+const okul = () => S.okul || (S.okul = { protokol: false, itibar: 0 });
+const okulGider = () => (!subedeMi() && okul().protokol) ? OKUL_AYLIK : 0;
+const stajKontenjan = () => Math.max(1, Math.floor(S.makineler.length / STAJ_MAKINE_ORAN));
+const stajSay = () => S.stajyerler.filter(s => !s.mezun).length;
+const stajMudurYonetir = () => !!(fabrikaMuduru() && S.pYetki.acik);
+function stajOzellikSec() {
+  const o = okul();
+  if (o.protokol && sansli(OKUL_IYI_TABAN + OKUL_IYI_ITIBAR * o.itibar / 100)) return sec(['hevesli', 'merakli']);
+  return sec(Object.keys(STAJYER_OZELLIKLERI));
+}
+function okulProtokol() {
+  const o = okul();
+  if (o.protokol) { o.protokol = false; bildir('Meslek lisesi iş birliği protokolü sona erdi. Okul itibarın korunur (%' + Math.round(o.itibar) + ').', 'bilgi'); kaydet(); return; }
+  if (S.para < OKUL_KURULUM) { toast('Protokol için ' + tl(OKUL_KURULUM) + ' gerekli.', 'uyari'); return; }
+  paraEkle(-OKUL_KURULUM); o.protokol = true;
+  stajAdaylariYenile(true);
+  bildir('Meslek lisesiyle iş birliği protokolü imzalandı. Her dönem daha fazla aday gelir; aylık destek ' + tl(OKUL_AYLIK) + '.', 'iyi');
+  kaydet();
+}
+
 function stajAdayUret(tur) {
   const ozellik = sec(Object.keys(STAJYER_OZELLIKLERI));
   const taban = SEVIYE_MAAS[1] * sehir().maasCarpan;
   const maas = Math.round(taban * (tur === 'lise' ? STAJ_UCRET_LISE : STAJ_UCRET_UNI) / 100) * 100;
-  return { id: yeniId(), ad: sec(ISIMLER), tur, bolum: STAJ_BOLUM[tur], ozellik, maas };
+  return { id: yeniId(), ad: sec(ISIMLER), tur, bolum: STAJ_BOLUM[tur], ozellik: tur === 'lise' ? stajOzellikSec() : ozellik, maas };
 }
 
 function stajAdaylariYenile(zorla) {
   if (zorla || S.gun - S.stajAdayGunu >= STAJ_ADAY_YENILE_GUN) {
     S.stajAdaylari = S.stajAdaylari.filter(a => a.tur === 'universite');
-    for (let i = rastgeleTam(1, 2); i > 0; i--) S.stajAdaylari.push(stajAdayUret('lise'));
+    const adet = okul().protokol ? OKUL_ADAY_TABAN + Math.floor(okul().itibar / 40) : rastgeleTam(1, 2);
+    for (let i = adet; i > 0; i--) S.stajAdaylari.push(stajAdayUret('lise'));
     S.stajAdayGunu = S.gun;
   }
   if (!yazMi()) S.stajAdaylari = S.stajAdaylari.filter(a => a.tur !== 'universite');
@@ -1362,7 +1384,7 @@ function stajAdaylariYenile(zorla) {
 function stajAl(id) {
   const a = S.stajAdaylari.find(x => x.id === id);
   if (!a) return;
-  if (S.stajyerler.length >= STAJ_MAX) { toast('Atölyede en fazla ' + STAJ_MAX + ' stajyer olur.', 'uyari'); return; }
+  if (stajSay() >= stajKontenjan()) { toast('Stajyer kontenjanı dolu (' + stajKontenjan() + '). Her ' + STAJ_MAKINE_ORAN + ' makineye 1 stajyer.', 'uyari'); return; }
   S.stajAdaylari = S.stajAdaylari.filter(x => x.id !== id);
   S.stajyerler.push({
     id: a.id, ad: a.ad, tur: a.tur, bolum: a.bolum, ozellik: a.ozellik, maas: a.maas,
@@ -1447,12 +1469,67 @@ function stajGunluk() {
     if (st.tur === 'lise') {
       st.mezun = true; st.gorev = null;
       S.olaylar.push({ tip: 'mezun', id: st.id });
+      fmMezun(st);
     } else {
       S.stajyerler = S.stajyerler.filter(x => x.id !== st.id);
       bildir(st.ad + ' yaz stajını tamamladı, teşekkür edip okula döndü.', 'bilgi');
     }
   }
+  if (okul().protokol) okul().itibar = Math.min(100, okul().itibar + OKUL_ITIBAR_GUN);
   stajAdaylariYenile(false);
+  fmStajYonet();
+}
+
+// ---- Fabrika müdürü (personel yetkisi açıksa): stajyer alımı, görev dağılımı, mezun kararı ----
+function stajMezunMaas(st) { return Math.round(SEVIYE_MAAS[stajSeviye(st)] * sehir().maasCarpan / 100) * 100; }
+function fmMezun(st) {
+  const fmu = fabrikaMuduru(); if (!fmu) return false;
+  const kim = kararVerici('gunduz'); if (!kim) return false;
+  const mm = stajMezunMaas(st);
+  if (!S.pYetki.acik) { kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + st.ad + ' mezun oldu, önce yedek operatör olarak (' + tl(mm) + '/ay) alın. Karar sende.', 'bilgi'); return false; }
+  yetkiButceKalan();
+  if (S.personel.length >= yetkiMax() || mm > yetkiButceKalan()) { kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + st.ad + " mezun oldu, yedek operatör olarak almak istiyorum ama kadro/bütçe sınırı dolu. Karar sende.", 'bilgi'); return false; }
+  S.olaylar = S.olaylar.filter(o => !(o.tip === 'mezun' && o.id === st.id));
+  S.pYetki.harcanan += mm;
+  mezunKarar(st.id, true);
+  kararLog(kim, kim.unvan + ' ' + kim.ad + ', mezun ' + st.ad + "'i yedek operatör olarak işe aldı (" + tl(mm) + '/ay).', 'iyi');
+  return true;
+}
+function fmStajYonet() {
+  if (!stajMudurYonetir()) return;
+  const kim = kararVerici('gunduz'); if (!kim) return;
+  const temizOran = n => Math.max(1, Math.ceil(n * 0.4));          // stajyerlerin ~%40'ı temizlik/talaş
+  const gerekTemiz = temizOran(stajKontenjan());
+  const puan = a => { const o = STAJYER_OZELLIKLERI[a.ozellik]; return o.ogren * 2 - o.hata + o.etki; };
+  // alım: boş kontenjanı doldur (kötü özellikli yalnızca temizlik kadrosu için)
+  let alinan = 0;
+  while (stajSay() < stajKontenjan()) {
+    yetkiButceKalan();
+    const a = S.stajAdaylari.filter(x => x.maas <= yetkiButceKalan() && (stajSay() < gerekTemiz || !['dalgin', 'tembel'].includes(x.ozellik))).sort((p, q) => puan(q) - puan(p))[0];
+    if (!a) break;
+    S.pYetki.harcanan += a.maas; stajAl(a.id); alinan++;
+  }
+  if (alinan) kararLog(kim, kim.unvan + ' ' + kim.ad + ' ' + alinan + ' stajyer aldı (kontenjan ' + stajSay() + '/' + stajKontenjan() + ').', 'bilgi');
+  // görev: en zayıflar temizlik/talaş, hevesli ve meraklılar usta yanına, kalanlar malzeme
+  const L = S.stajyerler.filter(s => s.tur === 'lise' && !s.mezun);
+  if (!L.length) return;
+  const temizN = Math.min(L.length, temizOran(L.length));
+  const sirali = L.slice().sort((a, b) => stajOz(b).ogren * 2 - stajOz(b).hata - (stajOz(a).ogren * 2 - stajOz(a).hata) || b.xp - a.xp);
+  const ustalar = S.personel.filter(p => S.makineler.some(m => m.operatorId === p.id)).sort((a, b) => b.seviye - a.seviye);
+  let degisen = 0;
+  sirali.forEach((st, i) => {
+    let g = 'temizlik', usta = null;
+    if (i < sirali.length - temizN) {
+      if (['hevesli', 'merakli'].includes(st.ozellik)) {
+        usta = ustalar[0] || null;
+        g = usta ? 'usta' : 'malzeme';
+      } else g = 'malzeme';
+    }
+    if (g === 'usta') { const k = ustalar.indexOf(usta); ustalar.splice(k, 1); }
+    const uid = usta ? usta.id : null;
+    if (st.gorev !== g || (st.ustaId || null) !== uid) { st.gorev = g; st.ustaId = uid; degisen++; }
+  });
+  if (degisen) kararLog(kim, kim.unvan + ' ' + kim.ad + ' stajyer görevlerini dağıttı (' + temizN + ' temizlik/talaş, ' + L.filter(s => s.gorev === 'usta').length + ' usta yanında, ' + L.filter(s => s.gorev === 'malzeme').length + ' malzeme).', 'bilgi');
 }
 
 // Mezuniyet kararı: işe al (tecrübesiyle operatör, yüksek sadakat) ya da uğurla
@@ -1467,6 +1544,7 @@ function mezunKarar(id, ise) {
   p.xp = Math.max(Math.floor(st.xp), SEVIYE_XP[seviye]);          // staj tecrübesi korunur
   S.personel.push(p);
   S.istat.mezun = (S.istat.mezun || 0) + 1;
+  okul().itibar = Math.min(100, okul().itibar + OKUL_ITIBAR_MEZUN);
   bildir(st.ad + ' operatör olarak işe alındı (Seviye ' + seviye + ', ' + tl(maas) + '/ay). Sadakati yüksek.', 'iyi');
   kaydet();
 }
