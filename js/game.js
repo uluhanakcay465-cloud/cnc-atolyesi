@@ -588,8 +588,9 @@ function programBaslat(makineId, siparisId) {
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
   enerjiHarca(maliyet);
   m.siparisId = o.id; o.makineId = m.id; o.programli = false;
-  S.patron.gorev = { tip: 'program', saat: o.prog * camCarpani(), toplam: o.prog * camCarpani(), makineId: m.id, siparisId: o.id };
-  toast('Program yazılıyor: yaklaşık ' + progYaz(o.prog * camCarpani()) + '.', 'bilgi');
+  const pk = progKutupCarpan(o);
+  S.patron.gorev = { tip: 'program', saat: o.prog * camCarpani() * pk, toplam: o.prog * camCarpani() * pk, makineId: m.id, siparisId: o.id };
+  toast('Program yazılıyor: yaklaşık ' + progYaz(o.prog * camCarpani() * pk) + (pk < 1 ? ' (program kütüphanesinde var)' : '') + '.', 'bilgi');
   kaydet();
 }
 

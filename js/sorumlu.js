@@ -139,7 +139,7 @@ function kuralaUyar(t) {
   const k = K();
   if (t.acil && !k.acil) return false;
   if (k.odeme === 'pesin' ? t.vade !== 0 : t.vade > k.vade) return false;
-  return teklifKar(t) >= k.minKar;
+  return teklifKar(t) >= minKarEf(t);
 }
 
 // ---------------------------------------------------------------------
@@ -255,6 +255,12 @@ function sorumluPazarlik(sr, t) {
   }
 }
 
+// Tezgâh türü boşa çıkıyorsa kâr şartı gevşer (boş tezgâh kâr getirmez): kuyruk <0,5 gün -10, <1,5 gün -5 puan (en az %5)
+function minKarEf(t) {
+  const q = turKuyruk()[etkinTur(t)], k = K();
+  const gevsek = q === undefined ? 0 : q < 0.5 ? 10 : q < 1.5 ? 5 : 0;
+  return Math.max(Math.min(5, k.minKar), k.minKar - gevsek);
+}
 function sorumluSiparis(sr) {
   if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) return;
   // Makine türü kapasitesi: dolu türe iş alma (not düş, karar patrona kalsın); az dolu türleri tercih et
@@ -334,6 +340,13 @@ function sorumluIsAta(sr) {
   programAta(m, o, yazici === sr ? { kim: 'sorumlu', sr } : { kim: 'camci', c: yazici });
 }
 
+// Program kütüphanesi: son 90 günde yazılmış aynı parçanın programı yarı sürede hazırlanır
+function progKutupCarpan(o) {
+  S.progKutup = S.progKutup || {};
+  const son = S.progKutup[o.parca];
+  S.progKutup[o.parca] = S.gun;
+  return (son !== undefined && S.gun - son <= PROG_KUTUP_GUN) ? PROG_KUTUP_CARPAN : 1;
+}
 // Ortak: programı (sorumlu ya da CAM programcısı) yazmaya başlat
 function programAta(m, o, y) {
   m.siparisId = o.id; o.makineId = m.id; o.programli = false; o.onayBekler = false;
@@ -341,7 +354,7 @@ function programAta(m, o, y) {
   if (y.kim === 'camci' && !cc) { m.siparisId = null; o.makineId = null; return; }
   const camSeviye = cc ? cc.cam : y.sr.cam;
   const geceYavas = (!cc && geceSaatiMi() && camGerek().gece > 0) ? 1.4 : 1;           // gece programcısı yokken sorumlu yavaş yazar
-  const sure = Math.max(1, Math.round(o.prog * camCarpani() * CAM_SURE[camSeviye] * (cc ? CAMCI_SURE_CARPAN : 1) * geceYavas));
+  const sure = Math.max(1, Math.round(o.prog * camCarpani() * CAM_SURE[camSeviye] * (cc ? CAMCI_SURE_CARPAN : 1) * geceYavas * progKutupCarpan(o)));
   const hata = sansli(CAM_HATA[camSeviye] * (y.kim === 'camci' ? CAMCI_HATA_CARPAN : 1));
   const g = { tip: 'program', saat: sure, toplam: sure, makineId: m.id, siparisId: o.id, hata };
   if (y.kim === 'camci') {

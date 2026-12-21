@@ -934,3 +934,5 @@ const SUBE_BILGI = {
   bursa:     { x: 70, y: 56, uzman: 'Otomotiv / kalıp', arti: 'Otomotiv ve kalıp işleri bol', eksi: 'Otomotiv müşterisi kalitede sıkı' },
   konya:     { x: 124, y: 92, uzman: 'Tarım makinesi parçaları', arti: 'Ucuz kira ve maaş, sadık esnaf', eksi: 'Düşük kârlı işler' }
 };
+
+const PROG_KUTUP_GUN = 90, PROG_KUTUP_CARPAN = 0.5;   // program kütüphanesi: aynı parça tekrar gelince program süresi yarıya iner
