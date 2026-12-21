@@ -61,6 +61,7 @@ function bosDurum() {
     sorumluAdaylari: [], sorumluAdayGunu: 0,
     sorumlu2: null,           // ikinci vardiya sorumlusu (gece vardiyası açıkken): sorumlu ile aynı alanlar + kurallar
     vard: vardVarsayilan(),   // vardiya rotasyonu, haftalık sayaçlar, devir notu sayaçları
+    fm: null, fmAdaylari: [], fmAdayGunu: 0, yatirimBakiye: 0, yatirimBitis: 0,
     kalipSor: null, kalipSorAdaylari: [], pYetki: pYetkiVarsayilan(), kadro: { sonOneri: 0 },
     subeler: subeSifirla(),   // şubeler (js/sube.js); null = tek tesis
     kalite: kaliteVarsayilan(),   // belgeler, denetimler, kalite kadrosu (js/kalite.js)
@@ -171,7 +172,7 @@ const BILDIRIM_GRUPLAR = {
   teslimcek: (n, t) => 'Bugün ' + n + ' sipariş çekle teslim edildi (' + tl(t) + ' çek)',
   cek: (n, t) => 'Bugün ' + n + ' çek tahsil edildi (' + tl(t) + ')',
   srteslim: (n, t, ad) => 'Sorumlu ' + ad + ' bugün ' + n + ' iş teslim etti (' + tl(t) + ')',
-  sraldi: (n, t, ad) => 'Sorumlu ' + ad + ' bugün ' + n + ' iş aldı (' + tl(t) + ')',
+  sraldi: (n, t, ad) => ad + ' bugün ' + n + ' iş aldı (' + tl(t) + ')',
   sruc: (n, t, ad) => 'Sorumlu ' + ad + ' bugün ' + n + ' uç değiştirdi',
   uc: (n) => 'Bugün ' + n + ' uç değiştirildi'
 };

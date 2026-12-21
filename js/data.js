@@ -95,11 +95,17 @@ const CEK_KESINTI = [{ gun: 30, oran: 0.10 }, { gun: 60, oran: 0.125 }, { gun: 9
 // Hacı Usta (eski dost): kasa ilk kez eksiye düşünce BİR KEZ faizsiz borç verir
 const HACI_TUTAR = 10000;
 const HACI_GUN = 60;                 // kaç gün sonra geri ödenir
-// Banka kredisi (aynı anda tek kredi). Taksit = tutar x (1 + aylıkFaiz x ay) / ay, her maaş gününde ödenir
-const KREDILER = [
-  { id: 'k10', tutar: 10000, ay: 6,  aylikFaiz: 0.025 },
-  { id: 'k25', tutar: 25000, ay: 12, aylikFaiz: 0.025 }
-];
+// Banka kredisi: limit = net varlık x %40 (itibar ve belgelerle artar). Taksit = tutar x (1 + aylıkFaiz x ay) / ay, her maaş gününde ödenir
+const KREDI_TURLERI = {
+  isletme: { ad: 'İşletme kredisi', vade: [6, 12, 18, 24], faiz: 0.028, aciklama: 'Genel amaçlı: kasaya girer, istediğin gibi harca.' },
+  yatirim: { ad: 'Yatırım kredisi', vade: [12, 24, 36, 48], faiz: 0.018, aciklama: 'Daha ucuz ama sadece makine, makine yeri ve dökümhane ekipmanı alımında harcanır (60 gün kullanılmazsa kasaya geçer).' }
+};
+const KREDI_LIMIT_ORAN = 0.40, KREDI_MIN = 5000;
+const KREDI_GECIKME_FAIZ = 0.04;     // kaçırılan taksite aylık gecikme faizi
+const KREDI_HACIZ_TAKSIT = 3;        // bu kadar taksit ödenmezse banka makineye haciz koyar
+const KREDI_HACIZ_DEGER = 0.6;       // haczedilen makine değerinin bu kadarına satılır
+const KREDI_YATIRIM_GUN = 60;
+const MAKINE_DEGER_ORAN = 0.7;       // makine varlık değeri = yeni fiyat x bu
 // İflas: üst üste bu kadar maaş gününde ödeme karşılanamazsa atölye kapanır
 const ISLAS_ARDISIK_MAAS = 2;
 

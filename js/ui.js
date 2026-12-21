@@ -576,6 +576,7 @@ function personelSayfa() {
       '<div><div class="enerji-et"><span>Enerji</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div></div>' +
       ihtiyacKarti() + '<div class="alt-baslik">Operatörler, 5 eksen</div>' + kartlar +
       (S.sanayi ? '<div class="alt-baslik">Kalıphane</div>' + kalipSorKarti() + (kalipKartlar || '<div class="bos-mesaj">Kalıpçın yok. Sanayi Sitesi\'nde işe alım listesinde kalıpçı adayları çıkar.</div>') : '') +
+      (subedeMi() ? '' : '<div class="alt-baslik">Fabrika müdürü</div>' + fmBolumu()) +
       '<div class="alt-baslik">Vardiya sorumlusu</div>' + sorumluBolumu() +
       '<div class="alt-baslik">CAM programcısı</div>' + camciBolumu() +
       '<div class="alt-baslik">İşe al (Talaşlı İmalat)</div>' + adaylar;
@@ -739,9 +740,8 @@ function ofisSayfa() {
     return '<div class="satir" style="flex-wrap:wrap"><span>' + c.musteri + ' · ' + (c.vade - S.gun) + ' gün sonra</span><b>' + tl(c.tutar) + '</b>' +
       '<button class="btn kucuk" style="flex:1 1 100%" data-act="cekkirdir" data-id="' + c.id + '">Kırdır: ' + tl(c.tutar * (1 - oran)) + ' (kesinti %' + +(oran * 100).toFixed(1) + ')</button></div>';
   }).join('') || '<div class="alt">Bekleyen çek yok.</div>';
-  const borclar = S.borclar.map(b => '<div class="satir"><span>' + b.ad + (b.tur === 'haci' ? ' · gün ' + b.vade + "'de" : ' · ' + b.kalanTaksit + ' taksit kaldı') + '</span><b>' + tl(b.tur === 'haci' ? b.tutar : b.taksit) + (b.tur === 'kredi' ? '/ay' : '') + '</b></div>').join('');
-  const krediVar = S.borclar.some(b => b.tur === 'kredi');
-  const krediler = KREDILER.map(k => '<button class="secenek ' + (krediVar ? 'pasif' : '') + '" data-act="kredial" data-id="' + k.id + '"><div><b>' + tl(k.tutar) + ' kredi</b><small>' + k.ay + ' ay · aylık ' + tl(krediTaksit(k)) + ' · toplam ' + tl(krediTaksit(k) * k.ay) + '</small></div><b>Al</b></button>').join('');
+  const borclar = S.borclar.map(b => '<div class="satir"><span>' + b.ad + (b.tur === 'haci' ? ' · gün ' + b.vade + "'de" : ' · ' + b.kalanTaksit + ' taksit kaldı' + (b.geciken ? ' · GECİKMİŞ ' + tl(b.geciken) : '')) + '</span><b>' + tl(b.tur === 'haci' ? b.tutar : b.taksit) + (b.tur === 'kredi' ? '/ay' : '') + '</b></div>').join('');
+
   const toplamCek = S.cekler.reduce((t, c) => t + c.tutar, 0);
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
   const kasaIc =     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
@@ -750,12 +750,12 @@ function ofisSayfa() {
     '<div class="kart ' + (S.hurdaci.aktif ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Hurdacı anlaşması</h3><span class="et ' + (S.hurdaci.aktif ? 'iyi' : '') + '">' + (S.hurdaci.aktif ? 'Aktif' : 'Yok') + '</span></div>' +
     '<div class="alt">Haftalık ' + tl(HURDACI_UCRET) + ' karşılığı hurdacı ' + HURDACI_GUN + ' günde bir gelir, kovayı boşaltır ve hurdayı ' + (HURDACI_FIYAT_CARPANI * 100) + '% fiyata alır (kova şu an ' + tl(S.kova * AYAR.kovaKgFiyat * HURDACI_FIYAT_CARPANI) + ').' + (S.hurdaci.aktif ? ' Sonraki ziyaret ' + Math.max(0, HURDACI_GUN - (S.gun - S.hurdaci.sonGel)) + ' gün sonra.' : '') + '</div>' +
     '<div class="butonlar"><button class="btn ' + (S.hurdaci.aktif ? 'tehlike' : 'birincil') + '" data-act="hurdaci">' + (S.hurdaci.aktif ? 'Anlaşmayı bitir' : 'Anlaş') + '</button></div></div>' +
-    '<div class="kart"><h3>Banka kredisi</h3><div class="alt">Faizli, aylık taksitle maaş gününde ödenir. Aynı anda tek kredi.</div>' + krediler + '</div>' +
+    krediKarti() +
     '<div class="kart"><h3>Reklam ödülü</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('para') + '/' + REKLAM_LIMIT.para + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('para') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="para">Reklam izle: ' + tl(reklamPara('para')) + ' kazan</button></div>' +
     '<div class="alt">İsteğe bağlı. Reklam izlemeden de oyun oynanır.</div></div>' +
     '';
-  const vardiyaIc = sorumluOzet() + vardiyaCizelgeKarti() +
+  const vardiyaIc = fmOfisKarti() + sorumluOzet() + vardiyaCizelgeKarti() +
     '<div class="kart ' + (S.mesai.acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Akşam mesaisi</h3><span class="et ' + (S.mesai.acik ? 'sari' : '') + '">' + (S.mesai.acik ? 'AÇIK · ' + saatYaz(MESAI_BITIS) + '\'ye kadar' : 'Kapalı') + '</span></div>' +
     '<div class="alt">18:00-' + saatYaz(MESAI_BITIS) + ' arası makineler çalışır. Mesai ücreti saatlik maaşın ' + MESAI_UCRET_CARPANI + ' katı, ay sonu maaşa eklenir. Mesaide hata ihtimali biraz artar. ' + MORAL_ASIRI_MESAI_GUN + ' günden fazla üst üste mesai moral bozar, geç kalma ve hastalık artar; ' + MORAL_TOPARLANMA_GUN + ' gün mesaisiz geçince moral toparlanır.</div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? 'tehlike' : 'birincil') + '" data-act="mesai">' + ik('ay') + (S.mesai.acik ? 'Mesaiyi kapat' : 'Mesaiyi aç') + '</button></div>' +
@@ -784,6 +784,31 @@ function akordiyon(sayfa, id, baslik, ozet, icerik, vurgu) {
   const acik = !!(S.ayarlar.akor && S.ayarlar.akor[sayfa + '.' + id]);
   return '<div class="akor' + (acik ? ' acik' : '') + '"><button class="akor-bas" data-act="akor" data-k="' + sayfa + '.' + id + '"><b>' + baslik + '</b><span class="akor-oz' + (vurgu ? ' sari' : '') + '">' + ozet + '</span><i>' + (acik ? '▴' : '▾') + '</i></button>' +
     (acik ? '<div class="akor-ic">' + icerik + '</div>' : '') + '</div>';
+}
+
+// Banka kredisi: limit net varlığa göre, miktarı oyuncu seçer
+function krediKarti() {
+  const lim = krediLimit(), kul = krediKullanilan(), mus = krediMusait(), taksit = taksitToplami();
+  const tur = UI.krediTur || 'isletme', T = KREDI_TURLERI[tur];
+  const ay = T.vade.includes(UI.krediAy) ? UI.krediAy : T.vade[1];
+  const adim = krediAdim(lim), max = Math.floor(mus / adim) * adim;
+  let tutar = max >= adim ? sinirla(Math.round((UI.krediTutar || max / 2) / adim) * adim, adim, max) : 0;
+  const satir = (a, d, sinif) => '<div class="satir"><span>' + a + '</span><b class="' + (sinif || '') + '">' + d + '</b></div>';
+  const faiz = krediFaizOran(tur), tk = tutar ? krediTaksitHesap(tur, tutar, ay) : 0;
+  const krediler = S.borclar.filter(b => b.tur === 'kredi').map(b => '<div class="satir" style="flex-wrap:wrap"><span>' + b.ad + ' · ' + tl(b.tutar) + ' · ' + b.kalanTaksit + ' taksit kaldı' + (b.geciken ? ' · <b class="kotu">gecikmiş ' + tl(b.geciken) + ' (' + b.gecikme + '/' + KREDI_HACIZ_TAKSIT + ')</b>' : '') + '</span><button class="btn kucuk" data-act="krediKapat" data-id="' + b.id + '">Kapat · ' + tl(b.taksit * Math.max(0, b.kalanTaksit) + (b.geciken || 0)) + '</button></div>').join('');
+  return '<div class="kart"><div class="kart-ust"><h3>Banka kredisi</h3><span class="et ' + (S.itibar >= 60 ? 'iyi' : '') + '">Limit ' + tlKisa(lim) + '</span></div>' +
+    satir('Kredi limiti', tl(lim)) + satir('Kullanılan kredi', tl(kul)) + satir('Müsait limit', tl(mus), mus ? 'iyi' : '') + satir('Aylık toplam taksit', tl(taksit)) +
+    (S.yatirimBakiye > 0 ? satir('Yatırım bakiyesi (sadece makine/tesis)', tl(S.yatirimBakiye), 'sari') : '') +
+    '<div class="alt">Limit = (makineler + ekipman + kasa + bekleyen çekler − borçlar) × %40; itibar ve kalite belgeleri limiti artırır, faizi düşürür. Net varlık: ' + tl(krediNetVarlik()) + '.</div>' +
+    '<div class="segment">' + Object.keys(KREDI_TURLERI).map(k => '<button data-act="kreditur" data-t="' + k + '" class="' + (tur === k ? 'secili' : '') + '">' + KREDI_TURLERI[k].ad.replace(' kredisi', '') + '</button>').join('') + '</div>' +
+    '<div class="alt sabit2">' + T.aciklama + '</div>' +
+    '<div class="segment">' + T.vade.map(v => '<button data-act="krediay" data-a="' + v + '" class="' + (ay === v ? 'secili' : '') + '">' + v + ' ay</button>').join('') + '</div>' +
+    (tutar ? '<div class="kredi-sec"><div class="kart-ust"><span>Çekilecek tutar</span><b class="fiyat">' + tl(tutar) + '</b></div>' +
+      '<input type="range" class="kredi-slider" data-kredi="1" min="' + adim + '" max="' + max + '" step="' + adim + '" value="' + tutar + '">' +
+      '<div class="satir"><span>Aylık taksit (' + ay + ' ay)</span><b>' + tl(tk) + '</b></div><div class="satir"><span>Toplam geri ödeme</span><b>' + tl(tk * ay) + '</b></div><div class="alt">Aylık faiz %' + +(faiz * 100).toFixed(2) + ' (basit). Taksit ödenmezse %' + KREDI_GECIKME_FAIZ * 100 + ' gecikme faizi; ' + KREDI_HACIZ_TAKSIT + ' taksit ödenmezse banka bir makineye haciz koyar.</div>' +
+      '<div class="butonlar"><button class="btn birincil" data-act="kredial" data-tur="' + tur + '" data-tutar="' + tutar + '" data-ay="' + ay + '">Krediyi al</button></div></div>'
+      : '<div class="alt sabit2">Şu an müsait kredi limiti yok' + (lim < KREDI_MIN ? ': varlıkların henüz düşük.' : ': mevcut krediler limiti dolduruyor.') + '</div>') +
+    (krediler ? '<div class="alt-baslik">Açık krediler</div>' + krediler : '') + '</div>';
 }
 
 function ayarlarKart() {
@@ -1372,7 +1397,12 @@ const EYLEMLER = {
   sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
   modalkapat: () => { modalKapat(); },
   cekkirdir: d => cekKirdir(+d.id),
-  kredial: d => krediAl(d.id),
+  kredial: d => krediAl(d.tur, +d.tutar, +d.ay),
+  fmal: d => fmAl(+d.id || d.id),
+  fmcikar: () => fmCikar(),
+  kreditur: d => { UI.krediTur = d.t; },
+  krediay: d => { UI.krediAy = +d.a; },
+  krediKapat: d => krediKapat(+d.id || d.id),
   gitofis: () => { modalKapat(); UI.sekme = 'ofis'; UI.secili = null; },
   yenidenbasla: () => { yeniOyunBaslat(); },
   reklam: d => reklamIzle(d.tip, +d.tutar || 0),
@@ -1387,6 +1417,7 @@ const EYLEMLER = {
 
 function dokunmaKur() {
   let bx = 0, by = 0, aktif = false;
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.kredi) { UI.krediTutar = +t.value; arayuzCiz(true); } });
   const dok = () => { UI.sonDokunma = performance.now(); };
   ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(t => document.addEventListener(t, dok, { passive: true, capture: true }));
   ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', () => { UI.sonKaydirma = kdSimdi(); dok(); }, { passive: true }); });

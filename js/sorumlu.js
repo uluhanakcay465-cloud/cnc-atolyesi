@@ -17,9 +17,9 @@ function ilgi(ad) {
 
 // Şu an hangi sorumlunun adına iş yapılıyor (kurallar ve günlük ona göre okunur)
 let SR_CUR = null;
-const K = () => (SR_CUR && SR_CUR.kurallar) || (typeof gunduzSorumlu === 'function' && gunduzSorumlu() && gunduzSorumlu().kurallar) || S.kurallar;
+const K = () => (SR_CUR && SR_CUR.kurallar) || (SR_CUR && SR_CUR.fm && S.kurallar) || (typeof gunduzSorumlu === 'function' && gunduzSorumlu() && gunduzSorumlu().kurallar) || S.kurallar;
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + camciMaasToplam() + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas() + subeGiderEk();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + camciMaasToplam() + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas() + subeGiderEk() + fmMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (camcilar().length ? SORUMLU_CAMCILI_HATA : 1);
@@ -246,11 +246,11 @@ function sorumluPazarlik(sr, t) {
   const ihtimal = sinirla(0.45 + S.itibar * 0.004 + sehir().pazarlik + satisPazarlikEk() - (yuzde - 15) * 0.02 + (sr.seviye - 3) * 0.04 + sorumluKarakter(sr).pazarlik, 0.05, 0.92);
   if (sansli(ihtimal)) {
     t.fiyat = Math.round(t.fiyat * (1 + yuzde / 100) / 10) * 10;
-    sr.pazarlik = (sr.pazarlik || 0) + 1;
-    sLog('Sorumlu ' + sr.ad + ', ' + t.musteri + ' ile pazarlık yaptı: %' + yuzde + ' fazlasını kopardı.', 'iyi');
+    sr.pazarlik = (sr.pazarlik || 0) + 1; if (sr.fm) fmSay(sr, 'pazarlik');
+    sLog(unvanAd(sr) + ' ' + sr.ad + ', ' + t.musteri + ' ile pazarlık yaptı: %' + yuzde + ' fazlasını kopardı.', 'iyi');
   } else if (sansli(0.35)) {
     S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== t.id);
-    sLog('Sorumlu ' + sr.ad + ' pazarlıkta ısrar etti, ' + t.musteri + ' kalkıp gitti.', 'uyari', 0);
+    sLog(unvanAd(sr) + ' ' + sr.ad + ' pazarlıkta ısrar etti, ' + t.musteri + ' kalkıp gitti.', 'uyari', 0);
   }
 }
 
@@ -260,7 +260,9 @@ function minKarEf(t) {
   const gevsek = q === undefined ? 0 : q < 0.5 ? 10 : q < 1.5 ? 5 : 0;
   return Math.max(Math.min(5, k.minKar), k.minKar - gevsek);
 }
-function sorumluSiparis(sr) {
+function sorumluSiparis(sr, fmCagri) {
+  const fmu = fabrikaMuduru();
+  if (fmu && (sr !== fmu || !fmCagri)) return;            // fabrika müdürü varsa teklif ve pazarlığı yalnızca o yapar
   if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) return;
   // Makine türü kapasitesi: dolu türe iş alma (not düş, karar patrona kalsın); az dolu türleri tercih et
   const kq = turKuyruk();
@@ -268,7 +270,7 @@ function sorumluSiparis(sr) {
     const T = etkinTur(t);
     if (kq[T] !== undefined && kq[T] >= TUR_KUYRUK_GUN) {
       const metin = TUR_AD[T] + ' ' + Math.ceil(kq[T]) + ' gün dolu, kabul edersek gecikme riski var';
-      if (!t.turNot) sLog('Sorumlu ' + sr.ad + ': ' + ilgi(t.musteri) + ' ' + t.parca + ' için ' + metin + '. Karar sende.', 'bilgi', { sev: 0, popup: false });
+      if (!t.turNot) sLog(unvanAd(sr) + ' ' + sr.ad + ': ' + ilgi(t.musteri) + ' ' + t.parca + ' için ' + metin + '. Karar sende.', 'bilgi', { sev: 0, popup: false });
       t.turNot = metin;
     } else delete t.turNot;
   }
@@ -301,11 +303,12 @@ function sorumluKabul(sr, t, kotu) {
   siparisKabul(t.id, true);
   if (S.siparisler.aktif.length === onceki) return;       // alınamadı
   sr.kabul = (sr.kabul || 0) + 1;
+  if (sr.fm) fmSay(sr, 'kabul'); if (sr.fm) fmSay(sr, 'tutar', t.fiyat);
   if (kotu) {
     sr.hata = (sr.hata || 0) + 1;
-    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + '). Kurallara uymuyordu, yanlış karar!', 'uyari');
+    sLog(unvanAd(sr) + ' ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + '). Kurallara uymuyordu, yanlış karar!', 'uyari');
   } else {
-    sLog('Sorumlu ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + ')', 'iyi', { grup: 'sraldi', tutar: t.fiyat, ad: sr.ad });
+    sLog(unvanAd(sr) + ' ' + sr.ad + ', ' + ilgi(t.musteri) + ' işini aldı: ' + tl(t.fiyat) + ' (' + adSonu + ')', 'iyi', { grup: 'sraldi', tutar: t.fiyat, ad: unvanAd(sr) + ' ' + sr.ad });
   }
 }
 
@@ -391,7 +394,7 @@ function camciSaat(gece) {
 // Günlük işler (yeniGun içinden)
 // ---------------------------------------------------------------------
 function sorumluGunluk() {
-  const sr = gunduzSorumlu();
+  const sr = fabrikaMuduru() || gunduzSorumlu();
   for (const x of sorumlular()) { x.dun = x.log; x.log = []; x.dunGun = S.gun - 1; }
   if (sr) {
     SR_CUR = sr;

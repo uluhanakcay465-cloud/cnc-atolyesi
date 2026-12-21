@@ -848,12 +848,12 @@ function makineSatinAl(tip, ikinciEl) {
   const d = MAKINELER[tip];
   if (d.sadece === 'sanayi' && !S.sanayi) { toast('Bu tezgâh sadece Sanayi Sitesi\'nde kurulur.', 'uyari'); return; }
   const fiyat = ikinciEl ? d.satin.ikinciEl.fiyat : d.satin.yeni.fiyat;
-  if (S.para < fiyat) { toast('Yetersiz bakiye. ' + tl(fiyat) + ' lazım.', 'uyari'); return; }
+  if (!yatirimYeter(fiyat)) { toast('Yetersiz bakiye. ' + tl(fiyat) + ' lazım.', 'uyari'); return; }
   const yer = S.yerler.find(y => !y.makineId && !y.gelen);
   if (!yer) { toast('Boş makine yeri yok. Önce yeni yer aç.', 'uyari'); return; }
   const engel = altyapiEngeli(d);
   if (engel) { toast(engel, 'uyari'); return; }
-  paraEkle(-fiyat);
+  yatirimOde(fiyat);
   yer.gelen = { tip, ikinciEl: !!ikinciEl, gun: S.gun + AYAR.teslimatGun };
   bildir(d.ad + (ikinciEl ? ' (ikinci el)' : '') + ' sipariş edildi. ' + AYAR.teslimatGun + ' gün sonra gelecek.', 'iyi');
   kaydet();
@@ -861,8 +861,8 @@ function makineSatinAl(tip, ikinciEl) {
 
 function yerSatinAl() {
   if (S.yerler.length >= maxYer()) { toast('Atölyeye daha fazla makine sığmaz.', 'uyari'); return; }
-  if (S.para < AYAR.yerFiyati) { toast('Yetersiz bakiye.', 'uyari'); return; }
-  paraEkle(-AYAR.yerFiyati);
+  if (!yatirimYeter(AYAR.yerFiyati)) { toast('Yetersiz bakiye.', 'uyari'); return; }
+  yatirimOde(AYAR.yerFiyati);
   S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
   bildir('Atölyeyi genişlettin: yeni makine yeri açıldı.', 'iyi');
   kaydet();
@@ -899,6 +899,7 @@ function yeniGun() {
 
   zeminGunluk();
 
+  if (S.yatirimBakiye > 0 && S.gun >= (S.yatirimBitis || 0)) { S.para += S.yatirimBakiye; bildir('Kullanılmayan yatırım kredisi bakiyesi (' + tl(S.yatirimBakiye) + ') kasaya geçti.', 'bilgi', { sev: 0 }); S.yatirimBakiye = 0; }
   // Çekler
   const vadesi = S.cekler.filter(c => c.vade <= S.gun);
   for (const c of vadesi) cekTahsil(c);
@@ -915,14 +916,12 @@ function yeniGun() {
   if ((S.gun - 1) % AYAR.odemeDongusu === 0 && S.gun > 1) {
     const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
-    const taksit = taksitToplami();
-    const gerekliBrut = maas + mesai + kira() + taksit;
+    const gerekliBrut = maas + mesai + kira();
     const gerekli = gerekliBrut - muhasebeTasarruf(gerekliBrut);   // muhasebe: vergi/ceza kaybı azalır
     const yetmedi = S.para < gerekli;                    // kasa karşılayamadı mı?
     paraEkle(-gerekli);
     S.personel.forEach(p => { p.mesaiUcret = 0; });
-    for (const b of S.borclar.filter(x => x.tur === 'kredi')) { b.kalanTaksit--; }
-    S.borclar = S.borclar.filter(x => !(x.tur === 'kredi' && x.kalanTaksit <= 0));
+    const taksit = krediOde();
     ofisAyKapat();
     bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira()) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
     S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;
@@ -1128,15 +1127,103 @@ function cekKirdir(id) {
 }
 
 // Banka kredisi
-const krediTaksit = k => Math.round(k.tutar * (1 + k.aylikFaiz * krediFaizCarpan() * k.ay) / k.ay / 10) * 10;
-function krediAl(id) {
-  const k = KREDILER.find(x => x.id === id);
-  if (!k) return;
-  if (S.borclar.some(b => b.tur === 'kredi')) { toast('Önce mevcut krediyi bitir. Aynı anda tek kredi.', 'uyari'); return; }
-  S.para += k.tutar;                                     // gelir sayılmaz
-  S.borclar.push({ id: yeniId(), tur: 'kredi', ad: 'Banka kredisi', tutar: k.tutar, taksit: krediTaksit(k), kalanTaksit: k.ay });
-  bildir('Banka kredisi alındı: ' + tl(k.tutar) + '. ' + k.ay + ' ay boyunca aylık ' + tl(krediTaksit(k)) + ' taksit.', 'iyi');
+function makineDegeri(m) {
+  const d = makineDef(m), s = d.satin;
+  const f = s ? ((m.ikinciEl && s.ikinciEl) ? s.ikinciEl.fiyat : (s.yeni ? s.yeni.fiyat : 0)) : 0;
+  return Math.round((f || 20000) * MAKINE_DEGER_ORAN);
+}
+// Tüm tesislerin (ana + şubeler) verisi
+const krediTesisleri = () => (S.subeler && S.subeler.liste.length > 1) ? S.subeler.liste.map(b => subeVeri(b)) : [S];
+function dokumEkipmanDegeri(V) {
+  let t = 0;
+  if (V.dokum && V.dokum.ekipman) for (const id in V.dokum.ekipman) { const e = dokumEkipmanDef(id); if (e) t += e.ucret * V.dokum.ekipman[id] * MAKINE_DEGER_ORAN; }
+  return t;
+}
+const krediBorcuAnapara = b => Math.round(b.tutar * b.kalanTaksit / (b.ay || Math.max(1, b.kalanTaksit))) + (b.geciken || 0);
+const krediKullanilan = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + krediBorcuAnapara(b), 0);
+function krediVarlik() {
+  let v = S.para + (S.yatirimBakiye || 0) + S.cekler.reduce((t, c) => t + c.tutar, 0);
+  for (const V of krediTesisleri()) { for (const m of V.makineler) v += makineDegeri(m); v += dokumEkipmanDegeri(V); }
+  return v;
+}
+const krediDigerBorc = () => S.borclar.filter(b => b.tur !== 'kredi').reduce((t, b) => t + b.tutar, 0);
+const krediNetVarlik = () => krediVarlik() - krediKullanilan() - krediDigerBorc();
+const krediBelgeSayisi = () => S.kalite ? Object.values(S.kalite.belge || {}).filter(b => b.durum === 'alindi').length : 0;
+function krediLimitCarpan() { return 1 + (S.itibar >= 80 ? 0.2 : S.itibar >= 60 ? 0.1 : 0) + 0.05 * Math.min(3, krediBelgeSayisi()); }
+function krediFaizOran(tur) {
+  const itib = S.itibar >= 80 ? 0.85 : S.itibar >= 60 ? 0.93 : S.itibar < 30 ? 1.1 : 1;
+  return KREDI_TURLERI[tur].faiz * krediFaizCarpan() * itib * (1 - 0.03 * Math.min(4, krediBelgeSayisi()));
+}
+const krediLimit = () => Math.max(0, Math.round(krediNetVarlik() * KREDI_LIMIT_ORAN * krediLimitCarpan() / 1000) * 1000);
+const krediMusait = () => Math.max(0, krediLimit() - krediKullanilan());
+const krediAdim = lim => lim < 200000 ? 5000 : lim < 1000000 ? 25000 : lim < 5000000 ? 100000 : 250000;
+const krediTaksitHesap = (tur, tutar, ay) => Math.round(tutar * (1 + krediFaizOran(tur) * ay) / ay / 10) * 10;
+function krediAl(tur, tutar, ay) {
+  const T = KREDI_TURLERI[tur];
+  if (!T || !T.vade.includes(ay)) return;
+  tutar = Math.round(tutar / 1000) * 1000;
+  if (tutar < KREDI_MIN) { toast('En az ' + tl(KREDI_MIN) + ' çekilir.', 'uyari'); return; }
+  if (tutar > krediMusait()) { toast('Kredi limitini aşıyor. Müsait limit: ' + tl(krediMusait()), 'uyari'); return; }
+  const taksit = krediTaksitHesap(tur, tutar, ay);
+  if (tur === 'yatirim') { S.yatirimBakiye = (S.yatirimBakiye || 0) + tutar; S.yatirimBitis = S.gun + KREDI_YATIRIM_GUN; }
+  else S.para += tutar;                                  // gelir sayılmaz
+  S.borclar.push({ id: yeniId(), tur: 'kredi', alt: tur, ad: T.ad, tutar, ay, taksit, kalanTaksit: ay, gecikme: 0, geciken: 0 });
+  bildir(T.ad + ' alındı: ' + tl(tutar) + '. ' + ay + ' ay boyunca aylık ' + tl(taksit) + ' taksit.' + (tur === 'yatirim' ? ' Makine/tesis alımında kullanılır.' : ''), 'iyi', { sev: 0 });
   kaydet();
+}
+function krediKapat(id) {
+  const b = S.borclar.find(x => x.id === id && x.tur === 'kredi');
+  if (!b) return;
+  const tutar = b.taksit * Math.max(0, b.kalanTaksit) + (b.geciken || 0);
+  if (S.para < tutar) { toast('Krediyi kapatmak için ' + tl(tutar) + ' lazım.', 'uyari'); return; }
+  paraEkle(-tutar);
+  S.borclar = S.borclar.filter(x => x.id !== id);
+  bildir(b.ad + ' erken kapatıldı: ' + tl(tutar) + '.', 'iyi', { sev: 0 });
+  kaydet();
+}
+// Yatırım kredisi bakiyesi önce makine/yer/ekipman alımında harcanır
+const yatirimYeter = f => S.para + (S.yatirimBakiye || 0) >= f;
+function yatirimOde(f) {
+  const kul = Math.min(S.yatirimBakiye || 0, f);
+  if (kul > 0) { S.yatirimBakiye -= kul; S.para += kul; }
+  paraEkle(-f);
+}
+// Aylık taksit: kasa yetmezse gecikme faizi; 3 taksit ödenmezse banka makineye haciz koyar
+function krediOde() {
+  let odenen = 0;
+  for (const b of S.borclar.filter(x => x.tur === 'kredi')) {
+    const taksitVar = b.kalanTaksit > 0, borc = (taksitVar ? b.taksit : 0) + (b.geciken || 0);
+    if (borc <= 0) continue;
+    if (S.para >= borc) {
+      paraEkle(-borc); odenen += borc; b.geciken = 0; b.gecikme = 0;
+      if (taksitVar) b.kalanTaksit--;
+    } else {
+      if (taksitVar) b.kalanTaksit--;
+      b.geciken = Math.round(((b.geciken || 0) + (taksitVar ? b.taksit : 0)) * (1 + KREDI_GECIKME_FAIZ));
+      b.gecikme = (b.gecikme || 0) + 1;
+      if (b.gecikme >= KREDI_HACIZ_TAKSIT) krediHaciz(b);
+      else bildir(b.ad + ' taksiti ödenemedi (' + b.gecikme + '/' + KREDI_HACIZ_TAKSIT + '): gecikme faiziyle ' + tl(b.geciken) + ' borç birikti. ' + (KREDI_HACIZ_TAKSIT - b.gecikme) + ' taksit daha ödenmezse banka makineye haciz koyar.', 'kotu', { onemli: true });
+    }
+  }
+  S.borclar = S.borclar.filter(x => !(x.tur === 'kredi' && x.kalanTaksit <= 0 && !x.geciken));
+  return odenen;
+}
+function krediHaciz(b) {
+  const aday = S.makineler.filter(m => S.gun >= m.kurulumGunu).sort((x, y) => makineDegeri(y) - makineDegeri(x))[0];
+  b.gecikme = 0;
+  if (!aday) { bildir('Banka haciz koyacak makine bulamadı: borç ' + tl(b.geciken) + ' duruyor.', 'kotu', { onemli: true }); return; }
+  const gelir = Math.round(makineDegeri(aday) * KREDI_HACIZ_DEGER / MAKINE_DEGER_ORAN * MAKINE_DEGER_ORAN / 100) * 100;
+  const o = aday.siparisId ? aktifSiparis(aday.siparisId) : null;
+  if (o) { o.makineId = null; o.programli = false; }
+  for (const y of S.yerler) if (y.makineId === aday.id) y.makineId = null;
+  S.makineler = S.makineler.filter(x => x !== aday);
+  if (UI && UI.secili === aday.id) UI.secili = null;
+  for (const sr of [S.sorumlu, S.sorumlu2, ...(S.camcilar || [])]) if (sr && sr.gorev && sr.gorev.makineId === aday.id) sr.gorev = null;
+  let kalan = gelir;
+  const gec = Math.min(b.geciken || 0, kalan); b.geciken = (b.geciken || 0) - gec; kalan -= gec;
+  if (kalan > 0 && b.taksit) { const n = Math.min(b.kalanTaksit, Math.floor(kalan / b.taksit)); b.kalanTaksit -= n; kalan -= n * b.taksit; }
+  if (kalan > 0) S.para += kalan;                         // artan para kasaya döner
+  bildir('Banka haciz koydu: ' + aday.ad + ' ' + tl(gelir) + "'ye satıldı, " + b.ad + ' borcundan düşüldü.', 'kotu', { onemli: true });
 }
 
 // Kasa eksiye düşünce: ilk kez Hacı Usta, sonra günde bir uyarı penceresi

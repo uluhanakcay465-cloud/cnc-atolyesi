@@ -467,3 +467,6 @@ body { background: #191715; }
 .btn.kucuk { min-height: 40px; }
 .hayalet { position: relative; opacity: .5; pointer-events: none; }
 .hayalet::after { content: attr(data-et); position: absolute; top: 8px; right: 10px; padding: 2px 8px; border-radius: 10px; background: var(--iyi); color: #111; font: 700 11px var(--baslik); }
+
+.kredi-sec { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--kenar); border-radius: 12px; background: var(--panel2); }
+.kredi-slider { width: 100%; height: 36px; accent-color: var(--vurgu); }

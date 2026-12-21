@@ -78,8 +78,8 @@ function dokumEkipmanAl(id) {
   if (sev >= (e.max || 2)) return;
   if (e.once && !dokumKurulu(e.once)) { toast(e.ad + ' için önce ' + dokumEkipmanDef(e.once).ad.toLowerCase() + ' kurulmalı.', 'uyari'); return; }
   const ucret = sev === 0 ? e.ucret : Math.round(e.ucret * DOKUM_YUKSELT_ORAN / 100) * 100;
-  if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
-  paraEkle(-ucret);
+  if (!yatirimYeter(ucret)) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+  yatirimOde(ucret);
   D.ekipman[id] = sev + 1;
   bildir(e.ad + (sev === 0 ? ' kuruldu.' : ' kaliteli modelle yenilendi.') + ' (' + tl(ucret) + ')', 'iyi');
   kaydet();
@@ -343,7 +343,8 @@ function dokumGunluk() {
 function sorumluDokum(sr) {
   const D = S.dokum;
   if (!D || !K().dokumSorumlu || !dokumHazir().ok) return;
-  if (D.isler.length < dokumHatSayisi() + 1) {
+  const fmu = fabrikaMuduru();
+  if (D.isler.length < dokumHatSayisi() + 1 && (!fmu || sr === fmu)) {   // fabrika müdürü varsa döküm teklifini o alır
     const uyan = D.teklif.filter(t => dokumTeklifKar(t) >= K().minKar).sort((a, b) => dokumTeklifKar(b) - dokumTeklifKar(a));
     if (uyan.length) {
       const t = uyan[0];

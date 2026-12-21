@@ -102,6 +102,7 @@ function haftaBasi() {
   let ek = '';
   if (V.ekipDon) { const n = ekipDondur(); ek = n ? ' Operatör ekipleri de döndü (' + n + ' makine).' : ''; }
   const y = vardiyaDagilimi(false);
+  if (S.fm) { const once = SR_CUR; SR_CUR = S.fm; try { sLog('Fabrika müdürü ' + S.fm.ad + ' vardiyaları değiştirdi: ' + y.gunduz.ad + ' gündüz, ' + y.gece.ad + ' gece.', 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; } }
   bildir('Hafta başı: ' + y.gunduz.ad + ' gündüz, ' + y.gece.ad + ' gece vardiyasına geçti.' + ek, 'bilgi', { sev: 0, popup: false });
 }
 
@@ -147,9 +148,11 @@ function yonetimGunluk() {
   if (!S.vard) S.vard = vardVarsayilan();
   if (haftaGunu() === 0 && S.gun > 1) haftaBasi();
   kalipSorGunluk();
+  fmGunluk();
   personelKararlari();
 }
 function yonetimSaat(sr) {
+  fmSaat();
   dokumSorumluSaat();
   yedekSaat(false);
 }
@@ -425,10 +428,11 @@ function turDolulukKarti() {
 // =====================================================================
 // Kadro kuralı (4a) ve ihtiyaç hesabı
 // =====================================================================
-// Her açık vardiya için gerekli operatör = makine sayısı + 1 yedek
+// Her açık vardiya için gerekli operatör = makine sayısı + her 10 makineye 1 yedek (yukarı yuvarla)
+const yedekGerek = n => Math.ceil(n / 10);
 function kadroGerek() {
   const n = S.makineler.length;
-  const gunduz = n ? n + 1 : 0, gece = (S.mesai.gece && n) ? n + 1 : 0;
+  const gunduz = n ? n + yedekGerek(n) : 0, gece = (S.mesai.gece && n) ? n + yedekGerek(n) : 0;
   return { gunduz, gece, toplam: gunduz + gece, makine: n };
 }
 function kadroMevcut() {
@@ -465,6 +469,8 @@ function adaySec(liste, karakter) {
 }
 
 function kararVerici(tur) {
+  const fmu = fabrikaMuduru();
+  if (fmu && fmu.fm && tur !== 'kalipci') return { ad: fmu.ad, karakter: fmu.karakter, unvan: 'Fabrika müdürü', sr: fmu };
   if (tur === 'kalipci' && S.kalipSor) return { ad: S.kalipSor.ad, karakter: S.kalipSor.karakter, unvan: 'Kalıphane sorumlusu', kalip: true };
   const sr = (tur === 'gece' ? geceSorumlu() : null) || gunduzSorumlu() || S.sorumlu;
   return sr ? { ad: sr.ad, karakter: sr.karakter, unvan: sr.unvan || 'Sorumlu', sr } : null;
@@ -497,6 +503,11 @@ function personelIhtiyaci() {
     if (a) return { tur: 'uzman', aday: a, makine: m, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: m.ad + ' için 5 eksen operatörü ' + a.ad + ' (' + tl(a.maas) + '/ay)' };
     const kursa = S.personel.filter(p => p.gorev === 'Operatör' && !kursEngeli(p) && p.durum !== 'kurs').sort((x, y) => (S.makineler.some(q => q.operatorId === x.id) - S.makineler.some(q => q.operatorId === y.id)) || (y.seviye - x.seviye))[0];
     if (kursa) return { tur: 'kurs', personel: kursa, makine: m, vardiya: 'gunduz', maliyet: UZMAN_KURS_UCRET, kim: kimGunduz, metin: m.ad + ' operatörsüz: ' + kursa.ad + ' 5 eksen kursuna (' + tl(UZMAN_KURS_UCRET) + ', ' + UZMAN_KURS_GUN + ' gün)' };
+  }
+  // 1a. Fabrika müdürü: vardiya sorumlusu eksiği
+  if (S.fm && S.sorumluAdaylari.length) {
+    const a = adaySec(S.sorumluAdaylari.map(x => Object.assign({}, x, { gorev: 'Sorumlu' })), kimGunduz.karakter);
+    if (a && (!S.sorumlu || (S.mesai.gece && !S.sorumlu2 && ikinciAdayAcik()))) return { tur: 'sorumlu', aday: S.sorumluAdaylari.find(x => x.id === a.id), vardiya: S.sorumlu ? 'gece' : 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: (S.sorumlu ? 'gece ' : '') + 'vardiya sorumlusu ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' };
   }
   // 1b. CAM programcısı eksiği
   { const cg = camGerek(), cm = camMevcut();
@@ -543,10 +554,17 @@ function personelKararUygula(k) {
     camciAl(k.aday.id, k.vardiya);
     kararLog(kim, kim.unvan + ' ' + kim.ad + ', ' + (k.vardiya === 'gece' ? 'gece' : 'gündüz') + ' CAM programcısı ' + belirtme(k.aday.ad) + ' işe aldı, maaş ' + tl(k.aday.maas) + '.', 'iyi');
     S.pYetki.harcanan += k.aday.maas;
+    if (kim.sr && kim.sr.fm) fmSay(kim.sr, 'ise');
+  } else if (k.tur === 'sorumlu') {
+    if (!S.sorumluAdaylari.some(x => x.id === k.aday.id)) return false;
+    sorumluAl(k.aday.id);
+    kararLog(kim, kim.unvan + ' ' + kim.ad + ', vardiya sorumlusu ' + belirtme(k.aday.ad) + ' işe aldı, maaş ' + tl(k.aday.maas) + '.', 'iyi');
+    S.pYetki.harcanan += k.aday.maas;
+    if (kim.sr && kim.sr.fm) fmSay(kim.sr, 'ise');
   } else if (k.tur === 'kurs') {
     const kp = personelBul(k.personel.id);
     if (!kp || kursEngeli(kp)) return false;
-    kursaGonder(kp.id); kp.kursSor = true;
+    kursaGonder(kp.id); kp.kursSor = true; if (kim.sr && kim.sr.fm) fmSay(kim.sr, 'kurs');
     kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + kp.ad + ' 5 eksen kursuna gönderildi (' + tl(UZMAN_KURS_UCRET) + '), ' + k.makine.ad + ' operatörü için.');
   } else {
     if (!S.adaylar.some(x => x.id === k.aday.id)) return false;
@@ -555,6 +573,7 @@ function personelKararUygula(k) {
     if (k.tur === 'kalipci') kararLog(kim, kim.unvan + ' ' + kim.ad + ', kalıpçı ' + belirtme(p.ad) + ' işe aldı, maaş ' + tl(p.maas) + '.', 'iyi');
     else kararLog(kim, kim.unvan + ' ' + kim.ad + ', ' + (k.tur === 'uzman' ? '5 eksen operatörü ' : 'operatör ') + belirtme(p.ad) + ' işe aldı' + (makine ? ', ' + yonelme(kisaAd(makine)) + ' atadı' : '') + ', maaş ' + tl(p.maas) + '.', 'iyi');
     S.pYetki.harcanan += p.maas;
+    if (kim.sr && kim.sr.fm) fmSay(kim.sr, 'ise');
   }
   if (k.tur === 'kurs') S.pYetki.harcanan += UZMAN_KURS_UCRET;
   yetkiButceKalan();
@@ -569,7 +588,7 @@ function personelKararlari() {
   const k = personelIhtiyaci();
   if (!k) { fazlaOneri(); return; }
   if (S.gun < (K0.bekle[k.tur] || 0)) return;
-  if (!Y.acik) {                                          // yetki verilmemiş: sadece öneri
+  if (!Y.acik && !(fabrikaMuduru() && fabrikaMuduru().fm)) {   // yetki verilmemiş: sadece öneri
     K0.bekle[k.tur] = S.gun + 7;
     kararLog(k.kim, k.kim.unvan + ' ' + k.kim.ad + ' öneriyor: ' + k.metin + '. Personel kararları sende.', 'bilgi');
     return;
@@ -602,7 +621,7 @@ function personelOnayKarar(onay) {
   S.olaylar.shift();
   const k = o.k;
   if (!onay) { S.kadro.bekle[k.tur] = S.gun + 10; return; }
-  const kim = k.kim.kalip ? k.kim : Object.assign({}, k.kim, { sr: sorumlular().find(x => x.id === k.kim.srId) || S.sorumlu });
+  const kim = k.kim.kalip ? k.kim : Object.assign({}, k.kim, { sr: sorumlular().find(x => x.id === k.kim.srId) || (S.fm && S.fm.id === k.kim.srId ? S.fm : null) || S.sorumlu });
   personelKararUygula(Object.assign({}, k, { kim, personel: k.personel && personelBul(k.personel.id) || k.personel, makine: k.makine && makineBul(k.makine.id) || k.makine }));
 }
 
@@ -638,14 +657,14 @@ function ihtiyacKarti() {
     satir('Gündüz', kg.gunduz, km.gunduz) + (kg.gece ? satir('Gece', kg.gece, km.gece) : '') +
     satir('Gündüz CAM', camGerek().gunduz, camMevcut().gunduz, ' programcı') + (camGerek().gece ? satir('Gece CAM', camGerek().gece, camMevcut().gece, ' programcı') : '') +
     (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
-    '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + 1 yedek (' + kg.makine + ' makine).</div>';
+    '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + her 10 makineye 1 yedek (' + kg.makine + ' makine, ' + yedekGerek(kg.makine) + ' yedek).</div>';
   if (ih && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
   if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + (f.v === 'gece' ? 'Gece' : 'Gündüz') + ' kadrosunda ' + f.fazla + ' kişi fazla. İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';
   return h + '</div>' + yetkiKarti();
 }
 
 function yetkiKarti() {
-  if (!S.sorumlu && !S.kalipSor) return '';
+  if (!S.sorumlu && !S.kalipSor && !S.fm) return '';
   const Y = S.pYetki, kalan = yetkiButceKalan();
   return '<div class="kart"><div class="kart-ust"><h3>Sorumlu yetkisi: personel</h3><span class="et ' + (Y.acik ? 'iyi' : '') + '">' + (Y.acik ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken sorumlular boş tezgâh için operatör işe alır, 5 eksen kursuna gönderir, kalıpçı alır. Aşağıdaki sınırların dışına çıkan her karar sana sorulur. İşten çıkarma kararını sorumlu vermez.</div>' +
