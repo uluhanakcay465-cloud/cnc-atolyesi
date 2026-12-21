@@ -101,7 +101,7 @@ function bosDurum() {
     kur: KUR_BAZ, kurGecmis: [], kotuMusteri: {},
     ofis: null,               // Ofis bölümü: {kurulu, dep:{satinalma,satis,muhasebe}, ted, oto, bekleyen, ag, ay, rapor}
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
-    ayarlar: { uyariEkranda: false, sessiz: false, kayDebug: false }   // oyuncu ayarları
+    ayarlar: { uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }   // oyuncu ayarları
   };
 }
 
@@ -123,7 +123,7 @@ function yukle() {
     if (!S.sehir) S.sehir = VARSAYILAN_SEHIR;   // şehri olmayan eski kayıtlar Konya sayılır
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
-    S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false, kayDebug: false }, S.ayarlar);
+    S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }, S.ayarlar);
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
     S.vard = Object.assign(vardVarsayilan(), S.vard);
     S.pYetki = Object.assign(pYetkiVarsayilan(), S.pYetki);

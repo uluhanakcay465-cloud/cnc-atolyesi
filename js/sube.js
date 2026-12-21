@@ -571,6 +571,7 @@ function subeAktarimKarti() {
   let h = '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Aktarım · ' + subeAd(SUBE_CUR) + '</h3></div><div class="alt">Görüntülenen tesisten hedef tesise iş, makine ya da personel gönder.</div>' +
     '<div class="segment">' + dig.map(b => '<button data-act="aktarhedef" data-id="' + b.id + '" class="' + (b.id === hedef ? 'secili' : '') + '">' + b.ad + '</button>').join('') + '</div>' +
     '<div class="segment">' + [['is', 'İşler'], ['makine', 'Makine'], ['personel', 'Personel']].map(([k, a]) => '<button data-act="aktarsekme" data-s="' + k + '" class="' + (sek === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>';
+  h += '<div class="liste-sabit">';
   if (sek === 'is') {
     const l = S.siparisler.aktif.filter(o => !o.projeId && !o.paket && !o.programli).slice(0, 8);
     h += l.map(o => { const e = isAktarEngeli(o, hedef), g = nakliyeGun(SUBE_CUR, hedef);
@@ -587,6 +588,7 @@ function subeAktarimKarti() {
       return '<div class="satir" style="flex-wrap:wrap"><span>' + p.ad + ' · ' + p.gorev + ' · sv.' + p.seviye + '</span><button class="btn kucuk ' + (d.tip === 'red' ? 'pasif' : '') + '" data-act="personeltasi" data-id="' + p.id + '">' +
         (d.tip === 'razi' ? 'Taşı (razı)' : d.tip === 'ucret' ? 'Taşı · ek ödeme ' + tl(d.ucret) : 'İstemiyor') + '</button></div>'; }).join('') || '<div class="alt">Personel yok.</div>';
   }
+  h += '</div>';
   const yol = S.subeler.yolda;
   if (yol.length) h += '<div class="alt-baslik">Yolda</div>' + yol.map(y => '<div class="satir"><span>' + (y.tip === 'is' ? 'İş' : 'Montaj') + ': ' + y.o.musteri + ' → ' + subeAd(y.hedef) + '</span><b>' + Math.max(0, y.varis - S.gun) + ' gün</b></div>').join('');
   return h + '</div>';

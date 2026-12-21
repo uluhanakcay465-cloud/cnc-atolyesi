@@ -443,3 +443,20 @@ body { background: #191715; }
 #kaydebug.gizli { display: none; }
 .surum { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; font-size: 11px; color: var(--yazi2); }
 .surum .btn { min-height: 30px; padding: 4px 10px; font-size: 11px; }
+
+.ofis-bas { display: flex; justify-content: space-between; align-items: center; }
+.dugme-ayar { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--kenar); background: var(--panel); color: var(--yazi2); display: flex; align-items: center; justify-content: center; }
+.dugme-ayar .ik { width: 22px; height: 22px; }
+.akor { margin-bottom: 8px; }
+.akor-bas { width: 100%; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--kenar); background: var(--panel); color: var(--yazi); text-align: left; font: inherit; }
+.akor-bas b { flex: none; font: 600 15px var(--baslik); }
+.akor-oz { flex: 1; min-width: 0; text-align: right; color: var(--yazi2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.akor-oz.sari { color: var(--vurgu); }
+.akor-bas i { flex: none; font-style: normal; color: var(--yazi2); width: 14px; text-align: center; }
+.akor.acik > .akor-bas { border-color: var(--vurgu); }
+.akor-ic { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+.log-sabit { height: 138px; overflow: hidden; }
+.log-satir { display: flex; align-items: center; gap: 8px; height: 23px; font-size: 13px; }
+.log-satir span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-satir b { flex: none; font-size: 12px; color: var(--yazi2); }
+.liste-sabit { height: 260px; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 6px; }

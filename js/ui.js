@@ -87,6 +87,7 @@ function kaydirCapa(ekran) {
 function kaydirDuzelt(ekran, c) {
   KD.duzeltme = 0;
   if (!c || kayiyor() || UI.kaydirIste !== undefined) return;
+  if (ekran.scrollHeight - ekran.clientHeight - ekran.scrollTop < 300) return;   // sayfanın sonuna yakınsa düzeltme yapma
   const kok = ekran.firstElementChild;
   if (!kok) return;
   const anahtar = x => (x.textContent || '').slice(0, 16);
@@ -628,15 +629,20 @@ function magazaSayfa() {
     '<div class="butonlar"><button class="btn ' + (reklamKalan('uc') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="uc">Reklam izle: 1 bedava uç</button></div></div></div>';
 }
 
+// Sabit yükseklikli kayıt kutusu: satır sayısı değişse de kartın boyu değişmez (iOS kaydırma atlamasını önler)
+function logKutusu(liste, bos) {
+  const l = liste.slice().reverse().slice(0, 6);
+  return '<div class="log-sabit">' + (l.length ? l.map(x => '<div class="log-satir"><span>' + x.metin + '</span><b>' + saatYaz(x.saat) + '</b></div>').join('') : '<div class="log-satir"><span>' + bos + '</span></div>') + '</div>';
+}
 function sorumluOzet() {
   return sorumlular().map(sorumluOzetKarti).join('') + dokumSorOzet() + kalipSorOzet();
 }
 function sorumluOzetKarti(sr) {
-  const satirlar = sr.log.slice().reverse().slice(0, 12).map(l => '<div class="satir" style="align-items:flex-start"><span style="flex:1">' + l.metin + '</span><b style="font-size:12px;color:var(--yazi2)">' + saatYaz(l.saat) + '</b></div>').join('');
-  const dun = sr.dun.length ? '<div class="alt">Dün: ' + sr.dun.length + ' işlem yaptı.</div>' : '';
+  const satirlar = logKutusu(sr.log, 'Bugün henüz bir şey yapmadı.');
+  const dun = '<div class="alt">Dün: ' + sr.dun.length + ' işlem yaptı.</div>';
   return '<div class="kart"><div class="kart-ust"><h3>Bugün ' + (S.sorumlu2 ? sr.ad : 'sorumlu') + ' ne yaptı</h3><span class="et ' + (sr.gorev ? 'sari' : 'iyi') + '">' + gorevAdi(sr) + '</span></div>' +
     '<div class="alt">Toplam: ' + (sr.kabul || 0) + ' iş aldı · ' + (sr.pazarlik || 0) + ' pazarlık · ' + (sr.teslim || 0) + ' teslim · ' + (sr.ucDegisim || 0) + ' uç değişimi · ' + (sr.bakim || 0) + ' bakım · ' + (sr.ariza || 0) + ' arıza · ' + (sr.hata || 0) + ' kötü karar</div>' +
-    (satirlar || '<div class="alt">Bugün henüz bir şey yapmadı.</div>') + dun + '</div>';
+    satirlar + dun + '</div>';
 }
 
 function buyumeKartlari() {
@@ -714,10 +720,7 @@ function ofisSayfa() {
   const krediler = KREDILER.map(k => '<button class="secenek ' + (krediVar ? 'pasif' : '') + '" data-act="kredial" data-id="' + k.id + '"><div><b>' + tl(k.tutar) + ' kredi</b><small>' + k.ay + ' ay · aylık ' + tl(krediTaksit(k)) + ' · toplam ' + tl(krediTaksit(k) * k.ay) + '</small></div><b>Al</b></button>').join('');
   const toplamCek = S.cekler.reduce((t, c) => t + c.tutar, 0);
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
-  return '<div class="sayfa"><h2>Ofis</h2>' +
-    '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
-    buyumeKartlari() + sorumluOzet() + vardiyaCizelgeKarti() + subeSayfaKarti() + kaliteSayfaKarti() + daginiklikKarti() + disHizmetKarti() + ofisKartlari() +
-    giderKarti() +
+  const kasaIc =     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
     '<div class="kart ' + (S.hurdaci.aktif ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Hurdacı anlaşması</h3><span class="et ' + (S.hurdaci.aktif ? 'iyi' : '') + '">' + (S.hurdaci.aktif ? 'Aktif' : 'Yok') + '</span></div>' +
@@ -727,14 +730,40 @@ function ofisSayfa() {
     '<div class="kart"><h3>Reklam ödülü</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('para') + '/' + REKLAM_LIMIT.para + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('para') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="para">Reklam izle: ' + tl(reklamPara('para')) + ' kazan</button></div>' +
     '<div class="alt">İsteğe bağlı. Reklam izlemeden de oyun oynanır.</div></div>' +
+    '';
+  const vardiyaIc = sorumluOzet() + vardiyaCizelgeKarti() +
     '<div class="kart ' + (S.mesai.acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Akşam mesaisi</h3><span class="et ' + (S.mesai.acik ? 'sari' : '') + '">' + (S.mesai.acik ? 'AÇIK · ' + saatYaz(MESAI_BITIS) + '\'ye kadar' : 'Kapalı') + '</span></div>' +
     '<div class="alt">18:00-' + saatYaz(MESAI_BITIS) + ' arası makineler çalışır. Mesai ücreti saatlik maaşın ' + MESAI_UCRET_CARPANI + ' katı, ay sonu maaşa eklenir. Mesaide hata ihtimali biraz artar. ' + MORAL_ASIRI_MESAI_GUN + ' günden fazla üst üste mesai moral bozar, geç kalma ve hastalık artar; ' + MORAL_TOPARLANMA_GUN + ' gün mesaisiz geçince moral toparlanır.</div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? 'tehlike' : 'birincil') + '" data-act="mesai">' + ik('ay') + (S.mesai.acik ? 'Mesaiyi kapat' : 'Mesaiyi aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? '' : 'pasif') + '" data-act="patronmesai">' + (S.mesai.patron ? 'Patron da kalıyor (enerji -' + PATRON_MESAI_ENERJI + '/sa)' : 'Patron akşam eve gitsin') + '</button></div></div>' +
-    geceKarti() +
+        geceKarti() +
     '<div class="kart vurgulu"><h3>Dinlen</h3><div class="alt">Günü bitirir, enerjiyi doldurur. Makineler çalışmaya devam eder.</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="evegit">' + ik('ay') + 'Eve git, dinlen</button></div></div>' +
-    '<div class="kart"><h3>Ayarlar</h3><div class="alt">Oyun otomatik kaydedilir.</div>' +
+    '';
+  const ayarIc = ayarlarKart();
+  const bekliyor = S.buyume.bekliyor ? 'Büyüme kararı bekliyor' : '';
+  const bolumler = [
+    ['kasa', 'Kasa ve nakit', tl(S.para) + (S.cekler.length ? ' · ' + S.cekler.length + ' çek' : ''), kasaIc],
+    ['vardiya', 'Vardiyalar', S.mesai.acik ? 'Mesai açık' : 'Mesai kapalı', vardiyaIc],
+    ['dept', 'Departmanlar', bekliyor, buyumeKartlari() + ofisKartlari() + disHizmetKarti()],
+    ['kalite', 'Kalite ve belgeler', '', kaliteSayfaKarti()],
+    ['sube', 'Şubeler', subeVar() ? (S.subeler.liste.length + ' tesis') : '', subeSayfaKarti()],
+    ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
+    ['ayar', 'Ayarlar', 'Sürüm ' + OYUN_SURUM.no, ayarIc]
+  ];
+  return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' +
+    bolumler.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
+}
+
+// Akordiyon başlığı: sabit yükseklik; içerik yalnızca açıkken çizilir (açık/kapalı durumu hatırlanır)
+function akordiyon(sayfa, id, baslik, ozet, icerik, vurgu) {
+  const acik = !!(S.ayarlar.akor && S.ayarlar.akor[sayfa + '.' + id]);
+  return '<div class="akor' + (acik ? ' acik' : '') + '"><button class="akor-bas" data-act="akor" data-k="' + sayfa + '.' + id + '"><b>' + baslik + '</b><span class="akor-oz' + (vurgu ? ' sari' : '') + '">' + ozet + '</span><i>' + (acik ? '▴' : '▾') + '</i></button>' +
+    (acik ? '<div class="akor-ic">' + icerik + '</div>' : '') + '</div>';
+}
+
+function ayarlarKart() {
+  return '<div class="kart"><h3>Ayarlar</h3>' + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -745,7 +774,7 @@ function ofisSayfa() {
     '<div class="alt">Açıkken ekranın köşesinde sekme, kaydırma konumu ve son ekran güncellemesinin sebebi görünür; 100 px üstü ani atlama kırmızı yanar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="kaydebug">' + (S.ayarlar.kayDebug ? 'Kapat' : 'Aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div>' +
-    '<div class="surum"><span>Sürüm ' + OYUN_SURUM.no + ' · ' + OYUN_SURUM.tarih + '</span><button class="btn" data-act="surumdenetle">Güncellemeyi denetle</button></div></div></div>';
+    '<div class="surum"><span>Sürüm ' + OYUN_SURUM.no + ' · ' + OYUN_SURUM.tarih + '</span><button class="btn" data-act="surumdenetle">Güncellemeyi denetle</button></div></div>';
 }
 
 // ---------------------------------------------------------------------
@@ -765,6 +794,9 @@ function modalIcerik() {
       (liste.length ? liste.map(b =>
         '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + b.metin + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
+  } else if (md.tip === 'ayarlar') {
+    baslik = 'Ayarlar';
+    ic = ayarlarKart() + '<button class="btn" data-act="modalkapat">Kapat</button>';
   } else if (md.tip === 'defter') {
     baslik = 'Babanın defteri';
     const ipuclari = DEFTER_IPUCLARI.filter(i => i.kosul(S));
@@ -1323,6 +1355,8 @@ const EYLEMLER = {
   reklam2x: d => { const r = reklamTeslimGecerli(d.id); if (r) reklamIzle('cift', r.tutar, () => { S.reklamTeslim = S.reklamTeslim.filter(x => x.id !== r.id); }); },
   kaydebug: () => { S.ayarlar.kayDebug = !S.ayarlar.kayDebug; },
   surumdenetle: () => { location.href = location.pathname + '?yenile=' + Date.now(); },
+  akor: d => { S.ayarlar.akor = S.ayarlar.akor || {}; S.ayarlar.akor[d.k] = !S.ayarlar.akor[d.k]; },
+  ayarac: () => { UI.modal = { tip: 'ayarlar' }; },
   sessizayar: () => { S.ayarlar.sessiz = !S.ayarlar.sessiz; },
   modalic: () => {}
 };

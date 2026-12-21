@@ -353,15 +353,15 @@ function kalipSorKarti() {
 function dokumSorOzet() {
   const e = dokumSorumlusu();
   if (!e) return '';
-  const log = (S.dokum.sorumluLog || []).slice().reverse().slice(0, 6).map(l => '<div class="satir" style="align-items:flex-start"><span style="flex:1">' + l.metin + '</span><b style="font-size:12px;color:var(--yazi2)">' + saatYaz(l.saat) + '</b></div>').join('');
-  return '<div class="kart bolum-dokum"><div class="kart-ust"><h3>Dökümhane sorumlusu ' + e.ad + '</h3><span class="et iyi">Planlıyor</span></div>' + (log || '<div class="alt">Henüz bir şey planlamadı.</div>') + '</div>';
+  const log = logKutusu((S.dokum.sorumluLog || []), 'Henüz bir şey yapmadı.');
+  return '<div class="kart bolum-dokum"><div class="kart-ust"><h3>Dökümhane sorumlusu ' + e.ad + '</h3><span class="et iyi">Planlıyor</span></div>' + log + '</div>';
 }
 
 function kalipSorOzet() {
   const ks = S.kalipSor;
   if (!ks) return '';
-  const log = ks.log.slice().reverse().slice(0, 8).map(l => '<div class="satir" style="align-items:flex-start"><span style="flex:1">' + l.metin + '</span><b style="font-size:12px;color:var(--yazi2)">' + saatYaz(l.saat) + '</b></div>').join('');
-  return '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Bugün ' + ks.ad + ' ne yaptı</h3><span class="et iyi">Kalıphane</span></div>' + (log || '<div class="alt">Bugün henüz bir şey yapmadı.</div>') + '</div>';
+  const log = logKutusu(ks.log, 'Henüz bir şey yapmadı.');
+  return '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Bugün ' + ks.ad + ' ne yaptı</h3><span class="et iyi">Kalıphane</span></div>' + log + '</div>';
 }
 
 // =====================================================================
