@@ -342,9 +342,9 @@ function dokumGunluk() {
 // ---------------------------------------------------------------------
 function sorumluDokum(sr) {
   const D = S.dokum;
-  if (!D || !S.kurallar.dokumSorumlu || !dokumHazir().ok) return;
+  if (!D || !K().dokumSorumlu || !dokumHazir().ok) return;
   if (D.isler.length < dokumHatSayisi() + 1) {
-    const uyan = D.teklif.filter(t => dokumTeklifKar(t) >= S.kurallar.minKar).sort((a, b) => dokumTeklifKar(b) - dokumTeklifKar(a));
+    const uyan = D.teklif.filter(t => dokumTeklifKar(t) >= K().minKar).sort((a, b) => dokumTeklifKar(b) - dokumTeklifKar(a));
     if (uyan.length) {
       const t = uyan[0];
       if (dokumTeklifKabul(t.id, true)) { sr.dokum = (sr.dokum || 0) + 1; sLog('Sorumlu ' + sr.ad + ', ' + t.musteri + ' döküm işini aldı: ' + tl(t.fiyat) + ' (tahmini kâr %' + Math.round(dokumTeklifKar(t)) + ')', 'iyi'); }

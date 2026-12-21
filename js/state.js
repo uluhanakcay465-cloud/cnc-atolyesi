@@ -59,6 +59,9 @@ function bosDurum() {
     stajAdaylari: [], stajAdayGunu: 0,
     sorumlu: null,            // vardiya sorumlusu: {id, ad, seviye, xp, karakter, cam, maas, gorev, log, dun}
     sorumluAdaylari: [], sorumluAdayGunu: 0,
+    sorumlu2: null,           // ikinci vardiya sorumlusu (gece vardiyası açıkken): sorumlu ile aynı alanlar + kurallar
+    vard: vardVarsayilan(),   // vardiya rotasyonu, haftalık sayaçlar, devir notu sayaçları
+    kalipSor: null, kalipSorAdaylari: [], pYetki: pYetkiVarsayilan(), kadro: { sonOneri: 0 },
     camci: null,              // CAM programcısı: {id, ad, cam, maas, gorev}
     camciAdaylari: [],
     kurallar: Object.assign({}, SORUMLU_KURAL_VARSAYILAN),
@@ -119,6 +122,9 @@ function yukle() {
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false }, S.ayarlar);
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
+    S.vard = Object.assign(vardVarsayilan(), S.vard);
+    S.pYetki = Object.assign(pYetkiVarsayilan(), S.pYetki);
+    S.kadro = Object.assign({ sonOneri: 0 }, S.kadro);
     S.dag = Object.assign({ teklif: 0, israf: 0, gecikme: 0 }, S.dag);
     S.say = Object.assign({ malzeme: [0, 0], ciro: [0, 0], cek: [0, 0] }, S.say);
     if (S.ofis) ofisGuncelle();

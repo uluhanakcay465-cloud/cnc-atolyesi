@@ -15,9 +15,12 @@ function ilgi(ad) {
   return ad + "'" + (sesli.includes(ad[ad.length - 1].toLowerCase()) ? 'n' + ek : ek);
 }
 
+// Şu an hangi sorumlunun adına iş yapılıyor (kurallar ve günlük ona göre okunur)
+let SR_CUR = null;
+const K = () => (SR_CUR && SR_CUR.kurallar) || (typeof gunduzSorumlu === 'function' && gunduzSorumlu() && gunduzSorumlu().kurallar) || S.kurallar;
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
 const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas() + disHizmetUcret();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
 const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
@@ -43,29 +46,38 @@ function camciAdayUret() {
 function sorumluAdaylariYenile(zorla) {
   if (!kadroAcik()) { S.sorumluAdaylari = []; S.camciAdaylari = []; return; }
   const sure = S.gun - S.sorumluAdayGunu >= SORUMLU_ADAY_GUN;
-  if (!zorla && !sure && (S.sorumluAdaylari.length || S.sorumlu) && (S.camciAdaylari.length || S.camci)) return;
-  if (S.sorumlu) S.sorumluAdaylari = [];
+  const sorumluAlinsin = !S.sorumlu || ikinciAdayAcik();
+  if (!zorla && !sure && (S.sorumluAdaylari.length || !sorumluAlinsin) && (S.camciAdaylari.length || S.camci)) { yonetimAdaylari(zorla); return; }
+  if (!sorumluAlinsin) S.sorumluAdaylari = [];
   else if (zorla || sure || !S.sorumluAdaylari.length) S.sorumluAdaylari = Array.from({ length: rastgeleTam(1, 2) }, sorumluAdayUret);
   if (S.camci) S.camciAdaylari = [];
   else if (zorla || sure || !S.camciAdaylari.length) S.camciAdaylari = Array.from({ length: rastgeleTam(1, 2) }, camciAdayUret);
   if (zorla || sure) S.sorumluAdayGunu = S.gun;
+  yonetimAdaylari(zorla);
 }
 
 function sorumluAl(id) {
   const a = S.sorumluAdaylari.find(x => x.id === id);
-  if (!a || S.sorumlu) return;
+  if (!a || (S.sorumlu && S.sorumlu2)) return;
+  if (S.sorumlu && !ikinciAdayAcik()) return;
   if (!kadroAcik()) { toast('Önce ' + SORUMLU_MIN_MAKINE + ' makine ve ' + SORUMLU_MIN_PERSONEL + ' personel lazım.', 'uyari'); return; }
-  S.sorumlu = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, cam: a.cam, maas: a.maas, gorev: null, log: [], dun: [], uyari: {}, mesaiAcan: false };
+  const yeni = { id: a.id, ad: a.ad, seviye: a.seviye, xp: SEVIYE_XP[a.seviye], karakter: a.karakter, cam: a.cam, maas: a.maas, gorev: null, log: [], dun: [], uyari: {}, mesaiAcan: false };
+  const ikinci = !!S.sorumlu;
+  if (ikinci) { yeni.kurallar = Object.assign({}, S.kurallar); S.sorumlu2 = yeni; S.vard.ters = false; }   // ikinci sorumlu birincinin kurallarıyla başlar
+  else S.sorumlu = yeni;
   S.sorumluAdaylari = [];
-  bildir('Vardiya sorumlusu ' + a.ad + ' işe başladı (' + SORUMLU_KARAKTERLER[a.karakter].ad + ', CAM ' + a.cam + '/5). Aylık ' + tl(a.maas) + '. Kurallarını Personel ekranından ayarla.', 'iyi');
+  bildir((ikinci ? 'İkinci vardiya sorumlusu ' : 'Vardiya sorumlusu ') + a.ad + ' işe başladı (' + SORUMLU_KARAKTERLER[a.karakter].ad + ', CAM ' + a.cam + '/5). Aylık ' + tl(a.maas) + '.' + (ikinci ? ' Her hafta başı gündüz/gece vardiyaları yer değiştirir.' : ' Kurallarını Personel ekranından ayarla.'), 'iyi');
   kaydet();
 }
 
-function sorumluCikar() {
-  const sr = S.sorumlu;
+function sorumluCikar(id) {
+  const sr = (id && S.sorumlu2 && S.sorumlu2.id === id) ? S.sorumlu2 : S.sorumlu;
   if (!sr) return;
-  if (sr.gorev) bosYazici(sr.gorev);
-  S.sorumlu = null;
+  if (sr.gorev && sr.gorev.tip === 'program') bosYazici(sr.gorev);
+  if (sr === S.sorumlu2) S.sorumlu2 = null;
+  else { S.sorumlu = S.sorumlu2; S.sorumlu2 = null; if (S.sorumlu && S.sorumlu.kurallar) { S.kurallar = S.sorumlu.kurallar; S.sorumlu.kurallar = null; } }
+  S.vard.ters = false;
+  if (!S.sorumlu) S.mesai.geceSorumlu = false;
   bildir(sr.ad + ' vardiya sorumluluğundan ayrıldı.', 'bilgi');
   sorumluAdaylariYenile(true);
   kaydet();
@@ -97,12 +109,14 @@ function bosYazici(g) {
   if (m && o && m.siparisId === o.id && !o.programli) m.siparisId = null;
 }
 
-function kuralDegistir(alan, deger) {
-  const k = S.kurallar;
+function kuralDegistir(alan, deger, hedef) {
+  const k = (hedef === '2' && S.sorumlu2 && S.sorumlu2.kurallar) || S.kurallar;
   if (alan === 'harcamaLimit') { k.harcamaLimit = sinirla(k.harcamaLimit + deger, 0, HARCAMA_LIMIT_MAX); kaydet(); return; }
   if (alan === 'minKar') k.minKar = sinirla(k.minKar + deger, 0, 60);
   else if (alan === 'odeme') k.odeme = deger;
   else if (alan === 'vade') k.vade = deger;
+  else if (alan === 'maxPersonel') k.maxPersonel = sinirla((k.maxPersonel || 0) + deger, 0, 80);
+  else if (alan === 'personelButce') k.personelButce = sinirla((k.personelButce || 0) + deger, 0, 400000);
   else k[alan] = !k[alan];
   kaydet();
 }
@@ -121,7 +135,7 @@ function teklifKar(t) {
 }
 
 function kuralaUyar(t) {
-  const k = S.kurallar;
+  const k = K();
   if (t.acil && !k.acil) return false;
   if (k.odeme === 'pesin' ? t.vade !== 0 : t.vade > k.vade) return false;
   return teklifKar(t) >= k.minKar;
@@ -131,15 +145,20 @@ function kuralaUyar(t) {
 // Sorumlunun saatlik çalışması
 // ---------------------------------------------------------------------
 function sLog(metin, tip, secenek) {
-  const sr = S.sorumlu;
+  const sr = SR_CUR || S.sorumlu;
   bildir(metin, tip || 'bilgi', secenek);
   sr.log.push({ gun: S.gun, saat: S.saat, metin });
   if (sr.log.length > SORUMLU_LOG_MAX) sr.log.shift();
 }
 
-function sorumluSaat(gece) {
-  const sr = S.sorumlu;
+function sorumluSaat(gece, srArg) {
+  const sr = srArg || (gece ? geceSorumlu() : gunduzSorumlu());
   if (!sr) return;
+  const once = SR_CUR; SR_CUR = sr;
+  try { sorumluSaatIc(sr, gece); } finally { SR_CUR = once; }
+}
+
+function sorumluSaatIc(sr, gece) {
   sr.xp += 1;
   if (sr.seviye < MAX_SEVIYE && sr.xp >= SEVIYE_XP[sr.seviye + 1]) {
     sr.seviye++;
@@ -154,7 +173,7 @@ function sorumluSaat(gece) {
   if (gece) {                                             // gece nöbeti: sadece teslim, uç ve arıza
     if (sr.gorev) return;
     sorumluTeslim(sr); sorumluUc(sr);
-    if (S.kurallar.bakimSorumlu) sorumluAriza(sr);
+    if (K().bakimSorumlu) sorumluAriza(sr);
     return;
   }
   if (sr.gorev) {                                         // programda: atölye kendi başına
@@ -164,11 +183,11 @@ function sorumluSaat(gece) {
     return;
   }
   sorumluTeslim(sr);
-  if (S.kurallar.bakimSorumlu) { sorumluAriza(sr); if (sr.gorev) return; }
+  if (K().bakimSorumlu) { sorumluAriza(sr); if (sr.gorev) return; }
   if (!sansli(sorumluTurOlasiligi(sr))) return;
   for (let i = 0; i < sorumluKarakter(sr).islem && !sr.gorev; i++) {
     sorumluUc(sr);
-    if (S.kurallar.bakimSorumlu) sorumluBakim(sr);
+    if (K().bakimSorumlu) sorumluBakim(sr);
     sorumluKova(sr);
     sorumluSiparis(sr);
     sorumluIsAta(sr);
@@ -208,7 +227,7 @@ function sorumluUc(sr) {
 }
 
 function sorumluKova(sr) {
-  if (!S.kurallar.kovaStajyer || S.kova < STAJ_KOVA_ESIK * kovaKapasite()) return;
+  if (!K().kovaStajyer || S.kova < STAJ_KOVA_ESIK * kovaKapasite()) return;
   const st = S.stajyerler.find(x => x.tur === 'lise' && stajIsbasi(x));
   if (!st) return;
   const kazanc = Math.round(S.kova * AYAR.kovaKgFiyat);
@@ -250,7 +269,7 @@ function sorumluSiparis(sr) {
     }
   }
   // Pazarlık: kâr kuralının biraz altında kalan ya da kuralı zor geçen teklif için (pazarlıkçı daha sık dener)
-  const k = S.kurallar;
+  const k = K();
   const digerUyar = t => !(t.acil && !k.acil) && (k.odeme === 'pesin' ? t.vade === 0 : t.vade <= k.vade);
   const uyanlar = () => kilitsiz().filter(kuralaUyar);
   const hedef = kilitsiz().filter(t => !t.pazarlik && digerUyar(t) && teklifKar(t) >= k.minKar - 12).sort((a, b) => teklifKar(b) - teklifKar(a))[0];
@@ -285,7 +304,7 @@ function sorumluIsAta(sr) {
   let yazici = null;
   if (camciBos()) yazici = S.camci;
   else if (S.camci) return;                                // CAM programcısı meşgul: sırada bekler
-  else if (S.kurallar.programSorumlu) yazici = sr;
+  else if (K().programSorumlu) yazici = sr;
   else {                                                   // patronun onayına bırak
     if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', 1); }
     return;
@@ -306,14 +325,14 @@ function sorumluIsAta(sr) {
 // Ortak: programı (sorumlu ya da CAM programcısı) yazmaya başlat
 function programAta(m, o, y) {
   m.siparisId = o.id; o.makineId = m.id; o.programli = false; o.onayBekler = false;
-  const camSeviye = y.kim === 'camci' ? S.camci.cam : S.sorumlu.cam;
+  const camSeviye = y.kim === 'camci' ? S.camci.cam : y.sr.cam;
   const sure = Math.max(1, Math.round(o.prog * camCarpani() * CAM_SURE[camSeviye] * (y.kim === 'camci' ? CAMCI_SURE_CARPAN : 1)));
   const hata = sansli(CAM_HATA[camSeviye] * (y.kim === 'camci' ? CAMCI_HATA_CARPAN : 1));
   const g = { tip: 'program', saat: sure, toplam: sure, makineId: m.id, siparisId: o.id, hata };
   if (y.kim === 'camci') {
     S.camci.gorev = g;
     bildir('CAM programcısı ' + S.camci.ad + ' ' + o.parca + ' programını yazıyor (' + progYaz(sure) + ').', 'bilgi');
-    if (S.sorumlu) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' işini ' + m.ad + "'e atadı, CAM programcısı " + S.camci.ad + ' program yazıyor.' });
+    if (SR_CUR || S.sorumlu) (SR_CUR || S.sorumlu).log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' işini ' + m.ad + "'e atadı, CAM programcısı " + S.camci.ad + ' program yazıyor.' });
   } else {
     y.sr.gorev = g;
     sLog('Sorumlu ' + y.sr.ad + ' programda, atölye kendi başına. (' + o.parca + ', ' + progYaz(sure) + ')', 'bilgi');
@@ -328,7 +347,7 @@ function programTamam(g, kim, bitir) {
   malzemeGecikme(m, o); tasarimRevizyon(m, o);
   if (g.hata) o.ilkHurda = true;
   bildir(kim + ' ' + o.parca + ' programını bitirdi. ' + m.ad + ' işe başlıyor.' + (g.hata ? ' (Programda hata olabilir.)' : ''), 'iyi', false);
-  if (S.sorumlu && kim.indexOf('Sorumlu') === 0) S.sorumlu.log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' programı bitti, ' + m.ad + ' başladı.' });
+  if ((SR_CUR || S.sorumlu) && kim.indexOf('Sorumlu') === 0) (SR_CUR || S.sorumlu).log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' programı bitti, ' + m.ad + ' başladı.' });
 }
 
 // CAM programcısı saatlik çalışması
@@ -344,18 +363,20 @@ function camciSaat() {
 // Günlük işler (yeniGun içinden)
 // ---------------------------------------------------------------------
 function sorumluGunluk() {
-  const sr = S.sorumlu;
+  const sr = gunduzSorumlu();
+  for (const x of sorumlular()) { x.dun = x.log; x.log = []; x.dunGun = S.gun - 1; }
   if (sr) {
-    sr.dun = sr.log; sr.log = []; sr.dunGun = S.gun - 1;
+    SR_CUR = sr;
     // teslim tarihi yaklaşınca (izinliyse) akşam mesaisi
     const risk = S.siparisler.aktif.some(o => o.makineId && !o.bitti && o.sonGun - S.gun <= 1);
-    if (S.kurallar.mesai && risk && !S.mesai.acik) {
+    if (K().mesai && risk && !S.mesai.acik) {
       S.mesai.acik = true; sr.mesaiAcan = true;
       sLog('Sorumlu ' + sr.ad + ', teslim yaklaştığı için akşam mesaisini açtı.', 'bilgi');
-    } else if (sr.mesaiAcan && S.mesai.acik && (!risk || !S.kurallar.mesai)) {
+    } else if (sr.mesaiAcan && S.mesai.acik && (!risk || !K().mesai)) {
       S.mesai.acik = false; S.mesai.patron = false; sr.mesaiAcan = false;
       sLog('Sorumlu ' + sr.ad + ' akşam mesaisini kapattı: acil iş kalmadı.', 'bilgi');
     }
+    SR_CUR = null;
   } else {
     sorumluTeslim(null);                                    // sorumlu yoksa bekleyen teslimler gün başında çıkar
   }
@@ -400,7 +421,7 @@ function sorumluAriza(sr) {
       sLog('Sorumlu ' + sr.ad + ', ' + ilgi(kisa) + ' "' + det.ad + '" arızasına bakıyor, atölye kendi başına.', 'bilgi');
       return;
     }
-    if (det.ucret <= S.kurallar.harcamaLimit && S.para >= det.ucret) {
+    if (det.ucret <= K().harcamaLimit && S.para >= det.ucret) {
       servisCagir(sr, m, det, 'Sorumlu ' + sr.ad + ', ' + ilgi(kisa) + ' ' + det.ad + ' için servisi çağırdı');
       continue;
     }
@@ -438,7 +459,7 @@ function arizaCozuldu(sr, m, g) {
 function servisKarar(makineId, secim) {
   const m = makineBul(makineId);
   if (!m || m.arizaTur !== 'ariza' || !m.arizaDetay) return;
-  const det = m.arizaDetay, sr = S.sorumlu, kisa = kisaAd(m);
+  const det = m.arizaDetay, sr = gunduzSorumlu(), kisa = kisaAd(m);
   if (secim === 'onay') {
     if (S.para < det.ucret) { toast('Kasada ' + tl(det.ucret) + ' yok.', 'uyari'); return; }
     servisCagir(sr, m, det, 'Servis onaylandı: ' + ilgi(kisa) + ' ' + det.ad);
