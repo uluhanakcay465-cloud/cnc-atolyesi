@@ -212,7 +212,7 @@ function atolyeIc() {
     '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
-    (S.camci ? '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!S.camci.gorev, 40) + '<b>CAM: ' + S.camci.ad + '</b><span>' + (S.camci.gorev ? 'Program yazıyor (' + progYaz(S.camci.gorev.saat) + ')' : 'Boşta') + '</span></div>' : '') +
+    camcilar().map(c => '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!c.gorev, 40) + '<b>CAM: ' + c.ad + '</b><span>' + (c.gorev ? 'Program yazıyor (' + progYaz(c.gorev.saat) + ')' : (camVardiya(c) === 'gece' ? 'Gece · boşta' : 'Boşta')) + '</span></div>').join('') +
     (stajyerler ? '<div class="obje span6 ekip">' + stajyerler + '</div>' : '') +
     denetciObje() +
     '<div class="kose span6">' + ART.kose() + '</div>' +
@@ -383,18 +383,7 @@ function sorumluAdayKartlari() {
 }
 
 function camciBolumu() {
-  const c = S.camci;
-  if (c) return '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + c.ad + '</h3><div class="alt">CAM programcısı</div></div><div class="fiyat" style="font-size:15px">' + tl(c.maas) + '/ay</div></div>' +
-    '<div class="etiketler">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et">CAM ' + yildizYaz(c.cam) + '</span>' + (c.gorev ? '<span class="et sari">Program yazıyor (' + progYaz(c.gorev.saat) + ')</span>' : '<span class="et iyi">Boşta</span>') + '</div>' +
-    '<div class="alt">Tüm programları o yazar: patron ve sorumlu CAM masasından kurtulur.</div>' +
-    '<div class="butonlar"><button class="btn tehlike" data-act="camcicikar">İşten çıkar</button></div></div>';
-  if (!kadroAcik()) return '<div class="bos-mesaj">Vardiya sorumlusuyla aynı şartta açılır (' + SORUMLU_MIN_MAKINE + ' makine, ' + SORUMLU_MIN_PERSONEL + ' personel).</div>';
-  if (!S.camciAdaylari.length) return '<div class="bos-mesaj">Şu an başvuran yok.</div>';
-  return S.camciAdaylari.map(a =>
-    '<div class="kart"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">CAM programcısı adayı</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
-    '<div class="etiketler"><span class="et ' + (a.cam >= 4 ? 'iyi' : '') + '">CAM ' + yildizYaz(a.cam) + '</span></div>' +
-    '<div class="alt">Programlar ona geçer; sorumlu sadece yönetime bakar (daha hızlı, daha az hatalı).</div>' +
-    '<div class="butonlar"><button class="btn birincil" data-act="camcial" data-id="' + a.id + '">CAM programcısı al</button></div></div>').join('');
+  return camciKadroKarti() + camciAdayKartlari();
 }
 
 function stajTecrube(st) {
@@ -443,7 +432,7 @@ const PERSONEL_BOLUMLER = [['cnc', 'Talaşlı İmalat'], ['dokum', 'Dökümhane'
 
 // Bölüm başına kişi sayısı ve aylık maaş toplamı
 function bolumOzet(id) {
-  if (id === 'cnc') return { kisi: S.personel.length + sorumlular().length + (S.camci ? 1 : 0), maas: S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) };
+  if (id === 'cnc') return { kisi: S.personel.length + sorumlular().length + camcilar().length, maas: S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() };
   if (id === 'dokum') return { kisi: S.dokum ? S.dokum.ekip.length : 0, maas: dokumMaas() };
   if (id === 'staj') return { kisi: S.stajyerler.length, maas: stajyerMaas() };
   if (id === 'ofis') return { kisi: ofisUzmanSayisi(), maas: ofisMaas() };
@@ -615,13 +604,13 @@ function buyumeCiz() {
 // Aylık gider özeti: bölüm bölüm
 function giderKarti() {
   const k = kiraParcalari(), mesai = S.personel.reduce((t, p) => t + biriken(p), 0), taksit = taksitToplami();
-  const cnc = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + stajyerMaas() + mesai;
+  const cnc = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + mesai;
   const D = S.dokum, dokum = D ? dokumMaas() + k.dokum + Math.round(D.kwhAy * DOKUM_ELEKTRIK) : 0;
   const ortak = k.cnc + taksit + disHizmetUcret();
   const s = (a, b) => '<div class="satir"><span>' + a + '</span><b>' + tl(b) + '</b></div>';
   const bas = (ad, sinif, t) => '<div class="gider-bas ' + sinif + '"><b>' + ad + '</b><span>' + tl(t) + '</span></div>';
   return '<div class="kart"><h3>Aylık giderler</h3>' +
-    bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (S.camci ? s('CAM programcısı', S.camci.maas) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
+    bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (camcilar().length ? s('CAM programcıları (' + camcilar().length + ')', camciMaasToplam()) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
     (D ? bas('Dökümhane', 'bolum-dokum', dokum) + s('Dökümhane ekibi maaşları', dokumMaas()) + s('Dökümhane kira payı', k.dokum) + s('Bu ay elektrik (tahmini)', Math.round(D.kwhAy * DOKUM_ELEKTRIK)) : '') +
     (ofisKurulu() ? bas('Ofis', 'bolum-ofis', ofisMaas() + k.ofis) + s('Ofis uzmanları maaşları', ofisMaas()) + s('Ofis kirası', k.ofis) : '') +
     bas('Ortak giderler', 'bolum-ofis', ortak) + s('Atölye kirası', k.cnc) + s('Kredi taksitleri', taksit) + (S.dis.musavir ? s('Mali müşavir', disHizmetUcret()) : '') +
@@ -1080,8 +1069,8 @@ const EYLEMLER = {
   kuralkopya: d => kuralKopyala(d.k),
   vardayar: d => vardAyar(d.a),
   vardprim: () => vardPrimVer(),
-  camcial: d => camciAl(+d.id),
-  camcicikar: () => camciCikar(),
+  camcial: d => camciAl(+d.id, d.v),
+  camcicikar: d => camciCikar(+d.id),
   kurallar: d => { UI.modal = { tip: 'kurallar', sr: +d.id || 0 }; },
   kural: d => kuralDegistir(d.a, ['minKar', 'vade', 'harcamaLimit', 'maxPersonel', 'personelButce'].includes(d.a) ? +d.d : d.d, d.h),
   projeincele: () => { UI.modal = { tip: 'proje' }; },

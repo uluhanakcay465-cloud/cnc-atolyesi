@@ -83,6 +83,7 @@ function ekipDondur() {
     if (S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id)) continue;
     p.vardiya = p.vardiya === 'gece' ? 'gunduz' : 'gece'; p.vardiyaBas = S.gun;
   }
+  if (camMevcut().gunduz && camMevcut().gece) for (const c of camcilar()) c.vardiya = c.vardiya === 'gece' ? 'gunduz' : 'gece';   // CAM programcıları da ekibiyle döner
   return n;
 }
 
@@ -497,6 +498,12 @@ function personelIhtiyaci() {
     const kursa = S.personel.filter(p => p.gorev === 'Operatör' && !kursEngeli(p) && p.durum !== 'kurs').sort((x, y) => (S.makineler.some(q => q.operatorId === x.id) - S.makineler.some(q => q.operatorId === y.id)) || (y.seviye - x.seviye))[0];
     if (kursa) return { tur: 'kurs', personel: kursa, makine: m, vardiya: 'gunduz', maliyet: UZMAN_KURS_UCRET, kim: kimGunduz, metin: m.ad + ' operatörsüz: ' + kursa.ad + ' 5 eksen kursuna (' + tl(UZMAN_KURS_UCRET) + ', ' + UZMAN_KURS_GUN + ' gün)' };
   }
+  // 1b. CAM programcısı eksiği
+  { const cg = camGerek(), cm = camMevcut();
+    for (const v of ['gunduz', 'gece']) if (cg[v] > cm[v] && S.camciAdaylari.length) {
+      const a = adaySecCam(), kim = kararVerici(v) || kimGunduz;
+      if (a) return { tur: 'cam', aday: a, vardiya: v, maliyet: a.maas, kim, metin: (v === 'gece' ? 'gece' : 'gündüz') + ' CAM programcısı ' + a.ad + ' (CAM ' + a.cam + ', ' + tl(a.maas) + '/ay)' };
+    } }
   // 2. operatörsüz sıradan makine
   const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman);
   if (bos) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
@@ -531,7 +538,12 @@ function fazlaPersonelOnerisi() {
 function personelKararUygula(k) {
   const kim = k.kim;
   let p = null;
-  if (k.tur === 'kurs') {
+  if (k.tur === 'cam') {
+    if (!S.camciAdaylari.some(x => x.id === k.aday.id)) return false;
+    camciAl(k.aday.id, k.vardiya);
+    kararLog(kim, kim.unvan + ' ' + kim.ad + ', ' + (k.vardiya === 'gece' ? 'gece' : 'gündüz') + ' CAM programcısı ' + belirtme(k.aday.ad) + ' işe aldı, maaş ' + tl(k.aday.maas) + '.', 'iyi');
+    S.pYetki.harcanan += k.aday.maas;
+  } else if (k.tur === 'kurs') {
     const kp = personelBul(k.personel.id);
     if (!kp || kursEngeli(kp)) return false;
     kursaGonder(kp.id); kp.kursSor = true;
@@ -624,6 +636,7 @@ function ihtiyacKarti() {
   const f = fazlaPersonelOnerisi(), ih = personelIhtiyaci();
   let h = '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Personel ihtiyacı</h3><span class="et ' + (Y.acik ? 'sari' : '') + '">Karar: ' + (Y.acik ? 'sorumlu' : 'patron') + '</span></div>' +
     satir('Gündüz', kg.gunduz, km.gunduz) + (kg.gece ? satir('Gece', kg.gece, km.gece) : '') +
+    satir('Gündüz CAM', camGerek().gunduz, camMevcut().gunduz, ' programcı') + (camGerek().gece ? satir('Gece CAM', camGerek().gece, camMevcut().gece, ' programcı') : '') +
     (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
     '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + 1 yedek (' + kg.makine + ' makine).</div>';
   if (ih && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
@@ -780,4 +793,53 @@ function kursSonrasiAta(p) {
   if (!m) return;
   operatorAta(m.id, p.id, false);
   bildir(p.ad + ' kursu bitirdi ve ' + m.ad + ' tezgâhına geçti.', 'bilgi', { sev: 0, popup: false });
+}
+
+// =====================================================================
+// CAM programcısı kadro kuralı: her açık vardiyada makine sayısı / 10 (yukarı yuvarla)
+// =====================================================================
+const camcilar = () => (S && S.camcilar) || [];
+const camVardiya = c => (c.vardiya === 'gece' && S.mesai.gece) ? 'gece' : 'gunduz';
+const suCamVardiya = () => geceSaatiMi() ? 'gece' : 'gunduz';
+function camGerek() {
+  const n = S.makineler.length, g = n ? Math.ceil(n / CAM_MAKINE_ORAN) : 0, ge = (S.mesai.gece && n) ? g : 0;
+  return { gunduz: g, gece: ge, toplam: g + ge };
+}
+function camMevcut() {
+  const ge = camcilar().filter(c => camVardiya(c) === 'gece').length;
+  return { gunduz: camcilar().length - ge, gece: ge };
+}
+const camFazla = () => camcilar().length >= Math.max(1, camGerek().toplam);
+const camMaas = c => Math.round(c.maas * (camVardiya(c) === 'gece' ? GECE_MAAS_CARPAN : 1));
+const camciMaasToplam = () => camcilar().reduce((t, c) => t + camMaas(c), 0);
+// Şu anki vardiyada boştaki programcı (iki programcı aynı vardiyadaysa iş yükü paylaşılır)
+function camciSec() {
+  const v = suCamVardiya();
+  return camcilar().find(c => !c.gorev && camVardiya(c) === v) || null;
+}
+const camciBos = () => !!camciSec();
+function adaySecCam() { return S.camciAdaylari.slice().sort((a, b) => b.cam - a.cam || a.maas - b.maas)[0] || null; }
+
+function camciKadroKarti() {
+  const g = camGerek(), m = camMevcut();
+  const satir = (ad, gerek, var_) => '<div class="satir"><span>' + ad + ': ' + gerek + ' gerekli, ' + var_ + ' var</span><b class="' + (var_ < gerek ? 'kotu' : 'iyi') + '">' + (var_ < gerek ? (gerek - var_) + ' eksik' : 'tamam') + '</b></div>';
+  let h = '<div class="kart bolum-cnc"><div class="kart-ust"><h3>CAM kadrosu</h3></div>' + satir('Gündüz CAM', g.gunduz, m.gunduz) + (g.gece ? satir('Gece CAM', g.gece, m.gece) : '') +
+    '<div class="alt">Her açık vardiya için makine sayısı / 10 (yukarı yuvarla) programcı gerekir. Gece programcısı yoksa gece gelen işlerin programı gündüze kalır (ya da gece sorumlusu yavaş yazar).</div></div>';
+  h += camcilar().map(c => {
+    const v = camVardiya(c);
+    return '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + c.ad + '</h3><div class="alt">CAM programcısı · ' + (v === 'gece' ? 'Gece' : 'Gündüz') + ' vardiyası</div></div><div class="fiyat" style="font-size:15px">' + tl(camMaas(c)) + '/ay</div></div>' +
+      '<div class="etiketler">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et ' + (v === 'gece' ? 'sari' : '') + '">' + (v === 'gece' ? 'Gece' : 'Gündüz') + '</span><span class="et">CAM ' + yildizYaz(c.cam) + '</span>' + (c.gorev ? '<span class="et sari">Program yazıyor (' + progYaz(c.gorev.saat) + ')</span>' : '<span class="et iyi">Boşta</span>') + '</div>' +
+      '<div class="butonlar"><button class="btn tehlike" data-act="camcicikar" data-id="' + c.id + '">İşten çıkar</button></div></div>';
+  }).join('');
+  return h;
+}
+function camciAdayKartlari() {
+  if (!kadroAcik()) return '<div class="bos-mesaj">Vardiya sorumlusuyla aynı şartta açılır (' + SORUMLU_MIN_MAKINE + ' makine, ' + SORUMLU_MIN_PERSONEL + ' personel).</div>';
+  if (camFazla()) return '';
+  if (!S.camciAdaylari.length) return '<div class="bos-mesaj">Şu an başvuran yok.</div>';
+  const gece = camGerek().gece > 0;
+  return S.camciAdaylari.map(a =>
+    '<div class="kart"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">CAM programcısı adayı</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
+    '<div class="etiketler"><span class="et ' + (a.cam >= 4 ? 'iyi' : '') + '">CAM ' + yildizYaz(a.cam) + '</span></div>' +
+    '<div class="butonlar"><button class="btn birincil" data-act="camcial" data-id="' + a.id + '" data-v="gunduz">Gündüze al</button>' + (gece ? '<button class="btn" data-act="camcial" data-id="' + a.id + '" data-v="gece">Geceye al</button>' : '') + '</div></div>').join('');
 }

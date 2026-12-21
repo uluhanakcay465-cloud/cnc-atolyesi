@@ -19,12 +19,11 @@ function ilgi(ad) {
 let SR_CUR = null;
 const K = () => (SR_CUR && SR_CUR.kurallar) || (typeof gunduzSorumlu === 'function' && gunduzSorumlu() && gunduzSorumlu().kurallar) || S.kurallar;
 const sorumluMesgul = () => !!(S.sorumlu && S.sorumlu.gorev);
-const camciBos = () => !!(S.camci && !S.camci.gorev);
-const ekMaas = () => stajyerMaas() + sorumluMaasEf() + (S.camci ? S.camci.maas : 0) + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas();
+const ekMaas = () => stajyerMaas() + sorumluMaasEf() + camciMaasToplam() + dokumMaas() + ofisMaas() + disHizmetUcret() + yonetimMaas() + kaliteMaas();
 const kadroAcik = () => S.makineler.length >= SORUMLU_MIN_MAKINE && S.personel.length >= SORUMLU_MIN_PERSONEL;
 const sorumluKarakter = sr => SORUMLU_KARAKTERLER[sr.karakter];
-const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (S.camci ? SORUMLU_CAMCILI_HATA : 1);
-const sorumluTurOlasiligi = sr => Math.min(1, sorumluKarakter(sr).tur + (S.camci ? SORUMLU_CAMCILI_BONUS : 0));
+const sorumluHata = sr => SORUMLU_HATA[sr.seviye] * sorumluKarakter(sr).hata * (camcilar().length ? SORUMLU_CAMCILI_HATA : 1);
+const sorumluTurOlasiligi = sr => Math.min(1, sorumluKarakter(sr).tur + (camcilar().length ? SORUMLU_CAMCILI_BONUS : 0));
 
 // ---------------------------------------------------------------------
 // Adaylar, işe alma
@@ -47,10 +46,10 @@ function sorumluAdaylariYenile(zorla) {
   if (!kadroAcik()) { S.sorumluAdaylari = []; S.camciAdaylari = []; return; }
   const sure = S.gun - S.sorumluAdayGunu >= SORUMLU_ADAY_GUN;
   const sorumluAlinsin = !S.sorumlu || ikinciAdayAcik();
-  if (!zorla && !sure && (S.sorumluAdaylari.length || !sorumluAlinsin) && (S.camciAdaylari.length || S.camci)) { yonetimAdaylari(zorla); return; }
+  if (!zorla && !sure && (S.sorumluAdaylari.length || !sorumluAlinsin) && (S.camciAdaylari.length || camFazla())) { yonetimAdaylari(zorla); return; }
   if (!sorumluAlinsin) S.sorumluAdaylari = [];
   else if (zorla || sure || !S.sorumluAdaylari.length) S.sorumluAdaylari = Array.from({ length: rastgeleTam(1, 2) }, sorumluAdayUret);
-  if (S.camci) S.camciAdaylari = [];
+  if (camFazla()) S.camciAdaylari = [];
   else if (zorla || sure || !S.camciAdaylari.length) S.camciAdaylari = Array.from({ length: rastgeleTam(1, 2) }, camciAdayUret);
   if (zorla || sure) S.sorumluAdayGunu = S.gun;
   yonetimAdaylari(zorla);
@@ -83,20 +82,22 @@ function sorumluCikar(id) {
   kaydet();
 }
 
-function camciAl(id) {
+function camciAl(id, vardiya) {
   const a = S.camciAdaylari.find(x => x.id === id);
-  if (!a || S.camci) return;
-  S.camci = { id: a.id, ad: a.ad, cam: a.cam, maas: a.maas, gorev: null };
-  S.camciAdaylari = [];
-  bildir('CAM programcısı ' + a.ad + ' işe başladı (CAM ' + a.cam + '/5). Aylık ' + tl(a.maas) + '. Programları o yazacak.', 'iyi');
+  if (!a || camFazla()) return;
+  const g = camGerek(), m = camMevcut();
+  const v = vardiya || (g.gece > m.gece && g.gunduz <= m.gunduz ? 'gece' : 'gunduz');
+  S.camcilar.push({ id: a.id, ad: a.ad, cam: a.cam, maas: a.maas, gorev: null, vardiya: v });
+  S.camciAdaylari = S.camciAdaylari.filter(x => x.id !== id);
+  bildir((v === 'gece' ? 'Gece ' : 'Gündüz ') + 'CAM programcısı ' + a.ad + ' işe başladı (CAM ' + a.cam + '/5). Aylık ' + tl(a.maas) + '. Vardiyasının programlarını o yazacak.', 'iyi');
   kaydet();
 }
 
-function camciCikar() {
-  const c = S.camci;
+function camciCikar(id) {
+  const c = camcilar().find(x => x.id === id);
   if (!c) return;
   if (c.gorev) bosYazici(c.gorev);
-  S.camci = null;
+  S.camcilar = S.camcilar.filter(x => x !== c);
   bildir('CAM programcısı ' + c.ad + ' ayrıldı.', 'bilgi');
   sorumluAdaylariYenile(true);
   kaydet();
@@ -311,9 +312,10 @@ function sorumluIsAta(sr) {
   const o = isler[0];
   musait.splice(0, musait.length, ...musait.filter(m => makineUygunIs(m, o)));
   // Programı kim yazacak?
-  let yazici = null;
-  if (camciBos()) yazici = S.camci;
-  else if (S.camci && !(K().programSorumlu && musait.length)) return;   // CAM programcısı meşgul: kural izin verir ve boş tezgâh bekliyorsa sorumlu yardım eder
+  let yazici = camciSec();
+  if (!yazici && camcilar().some(c => camVardiya(c) === suCamVardiya()) && !(K().programSorumlu && musait.length)) return;
+  if (!yazici && geceSaatiMi() && !K().programSorumlu) return;                          // gece programcısı yok: iş gündüze kalır
+  if (yazici) { /* CAM programcısı yazar */ }   // CAM programcısı meşgul: kural izin verir ve boş tezgâh bekliyorsa sorumlu yardım eder
   else if (K().programSorumlu) yazici = sr;
   else {                                                   // patronun onayına bırak
     if (!o.onayBekler) { o.onayBekler = true; sLog('Sorumlu ' + sr.ad + ': ' + o.parca + ' için program patronun onayını bekliyor. Makineye program yükle.', 'bilgi', 1); }
@@ -329,20 +331,23 @@ function sorumluIsAta(sr) {
     sr.hata = (sr.hata || 0) + 1;
     sLog('Sorumlu ' + sr.ad + ' ' + o.parca + ' işini yanlış planladı: ' + m.ad + ' 2 saat boşa kurulum yaptı.', 'uyari');
   }
-  programAta(m, o, yazici === sr ? { kim: 'sorumlu', sr } : { kim: 'camci' });
+  programAta(m, o, yazici === sr ? { kim: 'sorumlu', sr } : { kim: 'camci', c: yazici });
 }
 
 // Ortak: programı (sorumlu ya da CAM programcısı) yazmaya başlat
 function programAta(m, o, y) {
   m.siparisId = o.id; o.makineId = m.id; o.programli = false; o.onayBekler = false;
-  const camSeviye = y.kim === 'camci' ? S.camci.cam : y.sr.cam;
-  const sure = Math.max(1, Math.round(o.prog * camCarpani() * CAM_SURE[camSeviye] * (y.kim === 'camci' ? CAMCI_SURE_CARPAN : 1)));
+  const cc = y.kim === 'camci' ? (y.c || camciSec()) : null;
+  if (y.kim === 'camci' && !cc) { m.siparisId = null; o.makineId = null; return; }
+  const camSeviye = cc ? cc.cam : y.sr.cam;
+  const geceYavas = (!cc && geceSaatiMi() && camGerek().gece > 0) ? 1.4 : 1;           // gece programcısı yokken sorumlu yavaş yazar
+  const sure = Math.max(1, Math.round(o.prog * camCarpani() * CAM_SURE[camSeviye] * (cc ? CAMCI_SURE_CARPAN : 1) * geceYavas));
   const hata = sansli(CAM_HATA[camSeviye] * (y.kim === 'camci' ? CAMCI_HATA_CARPAN : 1));
   const g = { tip: 'program', saat: sure, toplam: sure, makineId: m.id, siparisId: o.id, hata };
   if (y.kim === 'camci') {
-    S.camci.gorev = g;
-    bildir('CAM programcısı ' + S.camci.ad + ' ' + o.parca + ' programını yazıyor (' + progYaz(sure) + ').', 'bilgi');
-    if (SR_CUR || S.sorumlu) (SR_CUR || S.sorumlu).log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' işini ' + m.ad + "'e atadı, CAM programcısı " + S.camci.ad + ' program yazıyor.' });
+    cc.gorev = g;
+    bildir('CAM programcısı ' + cc.ad + ' ' + o.parca + ' programını yazıyor (' + progYaz(sure) + ').', 'bilgi');
+    if (SR_CUR || S.sorumlu) (SR_CUR || S.sorumlu).log.push({ gun: S.gun, saat: S.saat, metin: o.parca + ' işini ' + m.ad + "'e atadı, CAM programcısı " + cc.ad + ' program yazıyor.' });
   } else {
     y.sr.gorev = g;
     sLog('Sorumlu ' + y.sr.ad + ' programda, atölye kendi başına. (' + o.parca + ', ' + progYaz(sure) + ')', 'bilgi');
@@ -361,12 +366,13 @@ function programTamam(g, kim, bitir) {
 }
 
 // CAM programcısı saatlik çalışması
-function camciSaat() {
-  const c = S.camci;
-  if (!c || !c.gorev) return;
-  const g = c.gorev;
-  if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { c.gorev = null; return; }
-  if (--g.saat <= 0) programTamam(g, 'CAM programcısı ' + c.ad, () => { c.gorev = null; });
+function camciSaat(gece) {
+  for (const c of camcilar()) {
+    if (!c.gorev || (camVardiya(c) === 'gece') !== !!gece) continue;
+    const g = c.gorev;
+    if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { c.gorev = null; continue; }
+    if (--g.saat <= 0) programTamam(g, 'CAM programcısı ' + c.ad, () => { c.gorev = null; });
+  }
 }
 
 // ---------------------------------------------------------------------

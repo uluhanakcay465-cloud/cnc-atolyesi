@@ -855,3 +855,5 @@ const KALITE_KADRO = {
   teknisyen:{ ad: 'Kalite kontrol teknisyeni', maas: 12000, on: 8, hazir: 2, denetim: 2, hurda: 0.95, kitap: 1, aciklama: 'Ölçüm odasında çalışır; hatalı parçanın müşteriye gitmesini engeller (reklamasyon yarıya iner). En az 8 makine gerekir.' }
 };
 const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = belgenin başvuru ücreti × oran
+
+const CAM_MAKINE_ORAN = 10;   // her açık vardiyada 10 makine için 1 CAM programcısı

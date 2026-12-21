@@ -247,6 +247,7 @@ function saatIlerlet() {
 function geceSaati() {
   for (const m of S.makineler) makineSaat(m, true);
   yedekSaat(true);
+  camciSaat(true);
   const gs = geceSorumlu();
   if (gs) sorumluSaat(true, gs);                         // gece sorumlusu: uç değiştirir, küçük arızaya bakar
 }
@@ -573,14 +574,14 @@ function gecikmeKontrol() {
 function programBaslat(makineId, siparisId) {
   const m = makineBul(makineId), o = aktifSiparis(siparisId);
   if (!m || !o) return;
-  const camci = camciBos();                                // CAM programcısı boştaysa programı o yazar
+  const camci = camciSec();                                // CAM programcısı boştaysa programı o yazar
   if (!camci && S.patron.gorev) { toast('Patron zaten CAM masasında meşgul.', 'uyari'); return; }
   if (!camci && patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   if (m.siparisId) { toast('Bu makinede zaten bir iş var.', 'uyari'); return; }
   if (o.kopru && !makineDef(m).kopru) { toast('Dev kalıp sadece köprülü tezgâhta işlenir.', 'uyari'); return; }
   if ((o.eksenGerek || 0) > (makineDef(m).eksenSeviye || 0)) { toast('Bu iş ' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' tezgâh ister.', 'uyari'); return; }
   if (m.arizaTur || S.gun < m.kurulumGunu) { toast('Makine şu an hazır değil.', 'uyari'); return; }
-  if (camci) { programAta(m, o, { kim: 'camci' }); toast('CAM programcısı programı yazıyor.', 'bilgi'); kaydet(); return; }
+  if (camci) { programAta(m, o, { kim: 'camci', c: camci }); toast('CAM programcısı programı yazıyor.', 'bilgi'); kaydet(); return; }
   const maliyet = programEnerji(o);
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
   enerjiHarca(maliyet);
