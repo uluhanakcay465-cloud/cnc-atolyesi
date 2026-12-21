@@ -18,7 +18,8 @@ function subeSifirla() { SUBE_CUR = 'ana'; return null; }
 const SUBE_ALANLAR = ['sehir', 'itibar', 'yerler', 'makineler', 'personel', 'adaylar', 'adayGunu', 'stajyerler', 'stajAdaylari', 'stajAdayGunu',
   'sorumlu', 'sorumlu2', 'sorumluAdaylari', 'sorumluAdayGunu', 'vard', 'kalipSor', 'kalipSorAdaylari', 'pYetki', 'kadro', 'camcilar', 'camciAdaylari',
   'kurallar', 'siparisler', 'stok', 'kova', 'yer', 'kovaSeviye', 'konteynerHazirGun', 'temizlik', 'mesai', 'hurdaci', 'sanayi', 'dokum', 'proje',
-  'projeTeklif', 'dokulenBirikim', 'subeYer', 'montajlar', 'mudurAdaylari'];
+  'projeTeklif', 'projeSon', 'dokulenBirikim', 'subeYer', 'montajlar', 'mudurAdaylari'];
+const SUBE_ESKI_VARSAYILAN = { projeSon: 0 };      // eski kayıtlarda ctx içinde olmayan alanlar
 
 const subeVar = () => !!(S && S.subeler && S.subeler.liste.length > 1);
 const subeBul = id => S.subeler && S.subeler.liste.find(b => b.id === id);
@@ -35,7 +36,7 @@ function subeKaydetCtx(b) {
 }
 function subeYukleCtx(b) {
   const c = b.ctx;
-  for (const k of SUBE_ALANLAR) S[k] = c[k];
+  for (const k of SUBE_ALANLAR) S[k] = (k in c) ? c[k] : SUBE_ESKI_VARSAYILAN[k];
   S.patron.gorev = c.patronGorev || null;
   b.ctx = null;
 }
@@ -61,13 +62,22 @@ function subeCiro(t) { if (!S.subeler) return; const m = subeMuh(); if (m) m.cir
 const _vardSay = vardSay;
 vardSay = function (alan) {
   _vardSay(alan);
-  if (S && S.subeler && (alan === 'parca' || alan === 'hurda')) { const m = subeMuh(); if (m) m[alan]++; }
+  if (S && S.subeler && (alan === 'parca' || alan === 'hurda')) { const b = subeBul(SUBE_CUR); if (b) { b.muh.ay[alan]++; b.cum = b.cum || { parca: 0, hurda: 0 }; b.cum[alan]++; } }
 };
-function subeDoluluk() {
+// Her tesisin kendi hurda oranı (üstel ortalama): denetim hazırlığı buna bakar
+function subeHurdaGuncelle(b) {
+  const c = b.cum || { parca: 0, hurda: 0 }, s = b.son || { parca: 0, hurda: 0 };
+  const dp = c.parca - s.parca, dh = c.hurda - s.hurda;
+  b.son = { parca: c.parca, hurda: c.hurda };
+  if (b.hurdaOran === undefined) b.hurdaOran = 0.05;
+  if (dp + dh > 0) b.hurdaOran = b.hurdaOran * 0.9 + 0.1 * (dh / (dp + dh));
+}
+function subeDoluluk(gece) {
   if (!S.subeler) return;
   const m = subeMuh(); if (!m) return;
   for (const x of S.makineler) {
     if (S.gun < x.kurulumGunu) continue;
+    if (gece && !x.geceOperatorId) continue;
     m.dolT++;
     const o = x.siparisId ? aktifSiparis(x.siparisId) : null;
     if (o && o.programli && !x.arizaTur) m.dolS++;
@@ -103,12 +113,22 @@ ofisAyKapat = function () {
 
 // ---- Saat / gün akışı ----
 function subeUretim() {
-  if (S.iflas || S.saat >= mesaiBitisSaati()) return;
-  subeDoluluk();
-  mesaiSaati();
+  if (S.iflas) return;
+  if (geceAcikMi() && geceSaatiMi()) { subeDoluluk(true); geceSaati(); }
+  else if (S.saat < mesaiBitisSaati()) { subeDoluluk(false); mesaiSaati(); }
+  if (S.saat + 1 === mesaiBitisSaati()) vardiyaDevir('gunduz');
 }
+// Ana tesiste gece kapalıyken bir şubede açıksa gün gece boyunca sürer
+function subeGeceIstiyor() {
+  return !!(S.subeler && S.subeler.liste.some(b => b.id !== SUBE_CUR && b.ctx && b.ctx.mesai && b.ctx.mesai.gece && b.ctx.sorumlu && b.ctx.makineler.some(m => m.geceOperatorId)));
+}
+// Olay penceresi başka tesisin olayıysa o tesise geç (karar o tesiste uygulanır)
+function subeOlayaGec(o) { if (o && o.sube && S.subeler && o.sube !== SUBE_CUR && subeBul(o.sube)) subeGor(o.sube); }
 function subeGunluk() {
+  if (geceAcikMi()) vardiyaDevir('gece');
+  subeHurdaGuncelle(subeBul(SUBE_CUR));
   moralGunluk(); stajGunluk(); sorumluGunluk(); yonetimGunluk(); personelOlaylari(); zeminGunluk(); makineTeslimGunluk();
+  if (S.sanayi) projeGunluk();
   gecikmeKontrol(); teklifleriYenile(false);
   if (S.gun - S.adayGunu >= AYAR.adayYenilemeGun) adaylariYenile();
   if (typeof montajGunluk === 'function') montajGunluk();
@@ -123,8 +143,11 @@ saatIlerlet = function () {
     subeGec('ana');
     const gun0 = S.gun, saat0 = S.saat;
     if (saat0 < mesaiBitisSaati()) subeDoluluk();
+    const nA = S.olaylar.length;
     _saatAna();
+    for (let i = nA; i < S.olaylar.length; i++) if (!S.olaylar[i].sube) S.olaylar[i].sube = 'ana';
     if (!S.iflas) {
+      if (S.gun !== gun0) subeHurdaGuncelle(subeBul('ana'));
       const yeniGun = S.gun !== gun0;
       for (const b of S.subeler.liste) {
         if (b.id === 'ana') continue;
@@ -134,7 +157,8 @@ saatIlerlet = function () {
           if (!yeniGun) { const s1 = S.saat; S.saat = saat0; try { subeUretim(); } finally { S.saat = s1; } }
           else subeGunluk();
         } catch (e) { if (typeof console !== 'undefined') console.error('şube hatası', b.id, e); }
-        S.olaylar.splice(n0);                          // şube olayları ana kuyruğa karışmaz
+        const yeniOlay = S.olaylar.splice(n0);         // şube olayları tesis etiketiyle kuyrukta kalır (reklam teklifi hariç)
+        for (const ol of yeniOlay) if (ol.tip !== 'teslim') { ol.sube = ol.sube || b.id; S.olaylar.push(ol); }
       }
       subeGec('ana');
       if (yeniGun) subeGunSonu();
@@ -173,7 +197,7 @@ function subeCtxOlustur(sid) {
     vard: vardVarsayilan(), kalipSor: null, kalipSorAdaylari: [], pYetki: Object.assign(pYetkiVarsayilan(), { acik: false }), kadro: { sonOneri: 0, bekle: {}, kAdayGun: 0 },
     camcilar: [], camciAdaylari: [], kurallar: Object.assign({}, SORUMLU_KURAL_VARSAYILAN), siparisler: { teklif: [], aktif: [] }, stok: { ucuz: 3, pahali: 0 },
     kova: 0, yer: 0, kovaSeviye: 0, konteynerHazirGun: 0, temizlik: null, mesai: { acik: false, patron: false, gece: false, geceSorumlu: false },
-    hurdaci: { aktif: false, sonGel: 1 }, sanayi: null, dokum: null, proje: null, projeTeklif: null, dokulenBirikim: 0, subeYer: SUBE.kademeler[0].yer,
+    hurdaci: { aktif: false, sonGel: 1 }, sanayi: null, dokum: null, proje: null, projeTeklif: null, projeSon: S.gun, dokulenBirikim: 0, subeYer: SUBE.kademeler[0].yer,
     montajlar: [], mudurAdaylari: [], patronGorev: null
   };
 }
@@ -251,9 +275,15 @@ function subeGenislet(sid) {
   if (!d) return;
   if (S.para < d.ucret) { toast('Genişletme ücreti ' + tl(d.ucret), 'uyari'); return; }
   paraEkle(-d.ucret); subeMuh().gider -= d.ucret;
-  subeIcinde(sid, () => { S.subeYer = d.yer; });
+  subeIcinde(sid, () => {
+    if (d.sanayi) {                                   // sanayi tesisi: ana tesisteki Sanayi Sitesi kuralları (20 yere kadar, bölümler, vinç, trafo)
+      S.sanayi = { tasinmaBitis: S.gun, trafo: 0, kompresor: false, vinc: false, kademe: 0, bolumler: {} };
+      S.subeYer = null;
+      while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
+    } else S.subeYer = d.yer;
+  });
   b.kademe = k;
-  bildir(b.ad + ' şubesi genişledi: ' + d.yer + ' makine yerine kadar büyüyebilir.', 'iyi');
+  bildir(b.ad + (d.sanayi ? ' şubesi sanayi tesisine dönüştü: 8 yer, 12 ve 20 yere genişleyebilir; hassas işleme, 5 eksen ve köprülü tezgâh altyapıyla açılır (Mağaza > Altyapı).' : ' şubesi genişledi: ' + d.yer + ' makine yerine kadar büyüyebilir.'), 'iyi');
   kaydet();
 }
 
@@ -302,11 +332,11 @@ function subeDenetimleriYap() {
     K.subeDen = K.subeDen.filter(x => x !== d);
     const b = subeBul(d.sube); if (!b) continue;
     if (d.tur === 'kapsam') {
-      const h = kaliteHazirlik('iso9001');
+      const h = subeIcinde(d.sube, () => kaliteHazirlik('iso9001'));   // tesisin kendi durumu
       const skor = h.puan + kaliteDenetimEk() + rastgeleTam(-5, 5);
       const bulgu = bulguListesi(h, 0.6);
       if (skor >= SUBE.kapsamEsik) {
-        K.kapsam[d.sube] = true;
+        K.kapsam[d.sube] = true; K.kapsamSon[d.sube] = S.gun; delete K.kapsamUyari[d.sube];
         bildir(b.ad + ' şubesi kapsam genişletme denetimini geçti: ISO 9001 / IATF / AS9100 artık orada da geçerli.', 'iyi');
         kaliteSonucModal({ belge: 'iso9001', tur: 'kapsam', sonuc: 'gecti', puan: skor, bulgu, subeAd: b.ad });
       } else {
@@ -314,8 +344,25 @@ function subeDenetimleriYap() {
         bildir(b.ad + ' kapsam genişletme denetimi kaldı. 14 gün sonra tekrar başvur.', 'kotu');
         kaliteSonucModal({ belge: 'iso9001', tur: 'kapsam', sonuc: 'kaldi', puan: skor, bulgu, subeAd: b.ad });
       }
+    } else if (d.tur === 'gozetim') {
+      const h = subeIcinde(d.sube, () => kaliteHazirlik('iso9001'));
+      const skor = h.puan + kaliteDenetimEk() + rastgeleTam(-8, 8) - (K.bugunKaza ? 10 : 0);
+      const bulgu = bulguListesi(h, 0.9), kritik = h.sartlar.filter(s => s.puan < 0.9).map(s => s.k);
+      if (skor >= KALITE_GOZETIM_GECER) {
+        K.kapsamSon[d.sube] = S.gun;
+        bildir(b.ad + ' şubesi ISO gözetim denetimini geçti.', 'iyi');
+        kaliteSonucModal({ belge: 'iso9001', tur: 'gozetim', sonuc: 'gecti', puan: skor, bulgu, subeAd: b.ad });
+      } else if (skor >= KALITE_GOZETIM_ASKI) {
+        K.kapsamUyari[d.sube] = { bitis: S.gun + KALITE_DUZELTME_GUN, kritik };
+        bildir(b.ad + ' şubesi ISO gözetiminde uygunsuzluk: ' + KALITE_DUZELTME_GUN + ' gün içinde düzelt, yoksa kapsam askıya alınır.', 'uyari', 2);
+        kaliteSonucModal({ belge: 'iso9001', tur: 'gozetim', sonuc: 'uyari', puan: skor, bulgu, subeAd: b.ad });
+      } else {
+        K.kapsam[d.sube] = false;
+        bildir(b.ad + ' şubesinin ISO kapsamı askıya alındı! Kapsam denetimini yeniden al.', 'kotu');
+        kaliteSonucModal({ belge: 'iso9001', tur: 'gozetim', sonuc: 'askida', puan: skor, bulgu, subeAd: b.ad });
+      }
     } else {
-      const h = kaliteHazirlik('savunma');
+      const h = subeIcinde(d.sube, () => kaliteHazirlik('savunma'));
       const skor = h.puan + kaliteDenetimEk() + rastgeleTam(-8, 8);
       const bulgu = bulguListesi(h, 0.9);
       if (skor >= KALITE_GECER) {
@@ -372,7 +419,7 @@ function subeTesisKarti(b) {
   }
   h += '<div class="butonlar">' + (b.id === SUBE_CUR ? '<span class="et sari">Görüntüleniyor</span>' : '<button class="btn" data-act="subegor" data-id="' + b.id + '">Görüntüle</button>') +
     (A.patron !== b.id && !A.yol ? '<button class="btn" data-act="subepatron" data-id="' + b.id + '">Patron git (' + tl(SUBE.yolUcret) + ', 1 gün)</button>' : '') +
-    (!ana && SUBE.kademeler[b.kademe + 1] ? '<button class="btn" data-act="subegenislet" data-s="' + b.id + '">' + SUBE.kademeler[b.kademe + 1].yer + ' yere genişlet ' + tlKisa(SUBE.kademeler[b.kademe + 1].ucret) + '</button>' : '') + '</div></div>';
+    (!ana && SUBE.kademeler[b.kademe + 1] ? '<button class="btn" data-act="subegenislet" data-s="' + b.id + '">' + (SUBE.kademeler[b.kademe + 1].sanayi ? 'Sanayi tesisine dönüştür' : SUBE.kademeler[b.kademe + 1].yer + ' yere genişlet') + ' ' + tlKisa(SUBE.kademeler[b.kademe + 1].ucret) + '</button>' : '') + '</div></div>';
   return h;
 }
 function subeSayfaKarti() {
@@ -574,4 +621,25 @@ function subeRaporKarti() {
     tabl('Personel', (b, C) => C.personel.length) + tabl('Hurda', (b, C, m) => hurda(m)) + tabl('İtibar', (b, C) => (C.itibar / 20).toFixed(1)) + tabl('Müdür', (b, C) => C.sorumlu ? C.sorumlu.ad.split(' ')[0] : '—') +
     '</tbody></table><div class="alt">Net = ciro − gider − maaş/kira (makine alımları dahil).</div>' +
     (en ? '<div class="butonlar"><button class="btn birincil" data-act="subeprim" data-id="' + en.id + '">En iyi şube: ' + en.ad + ' müdürüne prim ' + tl(SUBE.primUcret) + '</button></div>' : '') + '</div>';
+}
+
+// Şube ISO gözetimi: kapsam yılda bir denetlenir (yarısı habersiz); uyarıda süre içinde düzelmezse kapsam askıya alınır
+function subeGozetimPlanla() {
+  const K = S.kalite;
+  if (!S.subeler) return;
+  for (const b of S.subeler.liste) {
+    if (b.id === 'ana') continue;
+    const u = K.kapsamUyari[b.id];
+    if (u && S.gun >= u.bitis) {
+      delete K.kapsamUyari[b.id];
+      const h = subeIcinde(b.id, () => kaliteHazirlik('iso9001'));
+      if (u.kritik.every(k => (h.sartlar.find(s => s.k === k) || { puan: 1 }).puan >= 0.9)) { K.kapsamSon[b.id] = S.gun; bildir(b.ad + ' ISO uyarısı kapandı.', 'iyi'); }
+      else { K.kapsam[b.id] = false; bildir(b.ad + ' şubesinin ISO kapsamı uyarı süresinde düzelmediği için askıya alındı.', 'kotu'); }
+    }
+    if (K.kapsam[b.id] && !K.kapsamUyari[b.id] && !K.subeDen.some(d => d.sube === b.id) && S.gun - (K.kapsamSon[b.id] || 0) >= KALITE_GOZETIM_GUN) {
+      const haberli = sansli(0.5);
+      K.subeDen.push({ tur: 'gozetim', sube: b.id, tarih: S.gun + (haberli ? 7 : 1) });
+      if (haberli) bildir(b.ad + ' şubesinin ISO gözetim denetimi ' + (S.gun + 7) + '. günde.', 'uyari');
+    }
+  }
 }

@@ -19,7 +19,7 @@ function kaliteVarsayilan() {
     sonKaza: -9999, bugunKaza: false,
     hurdaOran: 0.05, son: { parca: 0, hurda: 0 },
     musteri: {}, musteriRed: {},
-    kapsam: {}, subeDen: [],      // şube kapsam genişletme / savunma tesis denetimleri: {tur, sube, tarih}
+    kapsam: {}, kapsamSon: {}, kapsamUyari: {}, sonKazaS: {}, subeDen: [],      // şube kapsam genişletme / savunma tesis denetimleri: {tur, sube, tarih}
     goc: false
   };
 }
@@ -79,9 +79,9 @@ function kaliteSart(k, belgeId) {
     }
     case 'izle': return K.izle ? 1 : 0;
     case 'egitim': return Math.min(1, egitimOrani() / 0.8);
-    case 'guv': return (K.guv ? 0.5 : 0) + 0.5 * Math.min(1, (S.gun - K.sonKaza) / KALITE_KAZA_GUN);
+    case 'guv': return (K.guv ? 0.5 : 0) + 0.5 * Math.min(1, (S.gun - kazaGunu()) / KALITE_KAZA_GUN);
     case 'duzen': return 1 - sinirla((kirlilik() - 0.1) / 0.4, 0, 1);
-    case 'hurda': { const e = BELGELER[belgeId].hurda, o = K.hurdaOran * kaliteHurdaCarpan(); return o <= e ? 1 : sinirla(1 - (o - e) / e, 0, 1); }
+    case 'hurda': { const e = BELGELER[belgeId].hurda, o = hurdaOranSite() * kaliteHurdaCarpan(); return o <= e ? 1 : sinirla(1 - (o - e) / e, 0, 1); }
     case 'arsiv': return K.arsiv ? 1 : 0;
     case 'kamera': return K.kamera ? 1 : 0;
     case 'sorus': return (S.gun >= K.sorusBitis || !K.sorusBitis) ? sorusOrani() : 0.3 * sorusOrani();
@@ -106,7 +106,9 @@ function kaliteDenetimGunu() {
 }
 const kaliteDenetciVar = () => !!kaliteDenetimGunu() && S.saat >= 9 && S.saat <= 15;
 const kaliteHiz = () => (S.kalite && kaliteDenetciVar()) ? KALITE_DENETIM_HIZ : 1;
-function kazaKaydi() { S.kalite.sonKaza = S.gun; S.kalite.bugunKaza = true; }
+function kazaKaydi() { if (SUBE_CUR !== 'ana') S.kalite.sonKazaS[SUBE_CUR] = S.gun; else S.kalite.sonKaza = S.gun; S.kalite.bugunKaza = true; }
+const kazaGunu = () => SUBE_CUR === 'ana' ? S.kalite.sonKaza : (S.kalite.sonKazaS[SUBE_CUR] === undefined ? -9999 : S.kalite.sonKazaS[SUBE_CUR]);
+const hurdaOranSite = () => { const b = S.subeler && subeBul(SUBE_CUR); return b && b.hurdaOran !== undefined ? b.hurdaOran : S.kalite.hurdaOran; };
 
 function kaliteSonucModal(o) { S.olaylar.push(Object.assign({ tip: 'denetimsonuc' }, o)); }
 
@@ -217,6 +219,7 @@ function kaliteGunluk() {
     }
   }
   if (K.sorusBitis && S.gun >= K.sorusBitis) K.sorusBitis = 0;
+  if (typeof subeGozetimPlanla === 'function') subeGozetimPlanla();
 }
 
 // ---- Eylemler ----
@@ -326,9 +329,9 @@ function sartAksiyon(k, id) {
       : (S.gun - K.olcum >= KALITE_KALIBRASYON_GUN ? '<div class="alt">Kalibrasyon süresi doldu.</div>' + dugme('kalibre', 'Kalibre et ' + tl(KALITE_FIYAT.kalibre), false) : '<div class="alt">Kalibrasyon ' + (KALITE_KALIBRASYON_GUN - (S.gun - K.olcum)) + ' gün geçerli.</div>');
     case 'izle': return K.izle ? '' : '<div class="alt">Parça takip sistemi kur' + (argeVar('izlenebilir') ? '' : ' (AR-GE Barkodlu izlenebilirlik ucuzlatır)') + '.</div>' + dugme('izle', 'Kur ' + tl(argeVar('izlenebilir') ? KALITE_FIYAT.izleArge : KALITE_FIYAT.izle), false);
     case 'egitim': { const n = S.personel.filter(p => !K.egit[p.id]).length; return n ? '<div class="alt">Eğitimsiz ' + n + ' kişi var (en az %80 gerekir).</div>' + dugme('egitim', 'Eğitim ver ' + tl(n * KALITE_FIYAT.egitimKisi), false) : ''; }
-    case 'guv': return (K.guv ? '' : '<div class="alt">İş güvenliği paketi uygula.</div>' + dugme('guv', 'Uygula ' + tl(KALITE_FIYAT.guv), false)) + ((S.gun - K.sonKaza < KALITE_KAZA_GUN) ? '<div class="alt">Son kazanın üzerinden ' + (S.gun - K.sonKaza) + '/' + KALITE_KAZA_GUN + ' gün geçti.</div>' : '');
+    case 'guv': return (K.guv ? '' : '<div class="alt">İş güvenliği paketi uygula.</div>' + dugme('guv', 'Uygula ' + tl(KALITE_FIYAT.guv), false)) + ((S.gun - kazaGunu() < KALITE_KAZA_GUN) ? '<div class="alt">Son kazanın üzerinden ' + (S.gun - kazaGunu()) + '/' + KALITE_KAZA_GUN + ' gün geçti.</div>' : '');
     case 'duzen': return kirlilik() > 0.1 ? '<div class="alt">Zemini süpür ya da talaş kutusunu boşalt; denetim günü zemin temiz olmalı.</div>' + dugme('temizlik', 'Temizle (patron)', (S.yer || 0) < 1) : '';
-    case 'hurda': { const o = K.hurdaOran * kaliteHurdaCarpan(); return '<div class="alt">Hurda oranı %' + (o * 100).toFixed(1) + ', izin verilen %' + (B.hurda * 100).toFixed(0) + '. Uç ve bakımı düzenli tut.</div>'; }
+    case 'hurda': { const o = hurdaOranSite() * kaliteHurdaCarpan(); return '<div class="alt">Hurda oranı %' + (o * 100).toFixed(1) + ', izin verilen %' + (B.hurda * 100).toFixed(0) + '. Uç ve bakımı düzenli tut.</div>'; }
     case 'arsiv': return K.arsiv ? '' : '<div class="alt">Kilitli arşiv odası kur.</div>' + dugme('arsiv', 'Kur ' + tl(KALITE_FIYAT.arsiv), false);
     case 'kamera': return K.kamera ? '' : '<div class="alt">Kamera ve kartlı giriş kur.</div>' + dugme('kamera', 'Kur ' + tl(KALITE_FIYAT.kamera), false);
     case 'sorus': { const n = S.personel.filter(p => !K.sorus[p.id]).length; return n ? '<div class="alt">' + n + ' kişinin güvenlik soruşturması yok (' + KALITE_SORUS_GUN + ' gün sürer).</div>' + dugme('sorus', 'Başlat ' + tl(n * KALITE_FIYAT.sorusKisi), false) : (K.sorusBitis ? '<div class="alt">Soruşturma sürüyor.</div>' : ''); }
@@ -356,7 +359,7 @@ function kaliteSayfaKarti() {
   const K = S.kalite;
   const kadro = Object.keys(KALITE_KADRO).filter(k => K.kadro[k]).map(k => KALITE_KADRO[k].ad).join(', ') || 'Kalite kadrosu yok (Personel > Ofis > Kalite)';
   const sonraki = K.basvuru ? '<div class="alt">Denetim günü: ' + K.basvuru.tarih + ' (' + BELGELER[K.basvuru.belge].ad + ')</div>' : (K.gozetim && K.gozetim.haberli ? '<div class="alt">Gözetim denetimi: ' + K.gozetim.tarih + '. gün</div>' : '');
-  return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Kalite ve belgeler</h3></div><div class="alt">' + kadro + '</div>' + sonraki + '</div>' +
+  return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Kalite ve belgeler</h3></div><div class="alt">' + kadro + '</div>' + sonraki + (subeVar() ? '<div class="alt">Hazırlık puanı görüntülenen tesisin (' + subeAd(SUBE_CUR) + ') zemini, kazaları, hurdası ve personeline göre hesaplanır.</div>' : '') + '</div>' +
     Object.keys(BELGELER).map(belgeKarti).join('');
 }
 function kaliteKadroKarti() {

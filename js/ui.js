@@ -877,7 +877,7 @@ function modalIcerik() {
       '<div class="alt">' + (r.sorumlu ? 'Vardiya sorumlusu kurallarına göre atölyeyi yönetti.' : 'Vardiya sorumlusu olmadığı için makineler eldeki işi sürdürdü, yeni iş alınmadı.') + ' Patron evde dinlendi (enerji %100); program yazma gerektiren işler seni bekliyor.' + (r.bekleyen ? ' Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak.' : '') + '</div>' +
       '<button class="btn birincil" data-act="modalkapat">Tamam</button>';
   } else return null;
-  return '<div class="modal-kutu" data-act="modalic"><div class="modal-bas"><h3>' + baslik + '</h3><button class="kapat" data-act="modalkapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="modal-ic">' + ic + '</div></div>';
+  return '<div class="modal-kutu" data-act="modalic"><div class="modal-bas"><h3>' + (md.olay && S.olaylar[0] && S.olaylar[0].sube && subeVar() ? '[' + subeAd(S.olaylar[0].sube) + '] ' : '') + baslik + '</h3><button class="kapat" data-act="modalkapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="modal-ic">' + ic + '</div></div>';
 }
 
 const BILDIRIM_IKON = ['bilgi', 'uyari', 'kritik'];
@@ -978,7 +978,7 @@ function acilisCiz() {
 
 function arayuzCiz() {
   buyumeEkraniKontrol();
-  if (!UI.modal && S.olaylar.length && !S.iflas) UI.modal = { tip: S.olaylar[0].tip, olay: true };
+  if (!UI.modal && S.olaylar.length && !S.iflas) { subeOlayaGec(S.olaylar[0]); UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
   const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa }[UI.sekme];
@@ -1022,7 +1022,7 @@ function modalKapat() {
     const o = S.olaylar.shift();
     if (o && o.tip === 'mezun') mezunKarar(o.id, false);      // pencereyi kapatmak = işe almamak
     if (o && o.tip === 'zam') zamKarar(o.id, 'red');           // pencereyi kapatmak = zammı reddetmek
-    if (o && o.tip === 'personelonay') S.kadro.bekle[o.k.tur] = S.gun + 10;   // kapatmak = reddetmek
+    if (o && o.tip === 'personelonay') subeIcinde(o.sube || SUBE_CUR, () => { S.kadro.bekle[o.k.tur] = S.gun + 10; });   // kapatmak = reddetmek
     if (o && o.tip === 'kalipuyari') { /* kapatmak = böyle devam */ }
   }
   UI.modal = null;
@@ -1102,7 +1102,7 @@ const EYLEMLER = {
     else if (d.s === 'pazpara' || d.s === 'pazsure') { projePazarlik(d.s === 'pazpara' ? 'para' : 'sure'); if (S.projeTeklif) return; }
     else if (d.s === 'kismen') { projeKismen(); if (S.projeTeklif) return; }
     else if (d.s === 'red') projeReddet();
-    S.olaylar = S.olaylar.filter(o => o.tip !== 'proje'); UI.modal = null;
+    S.olaylar = S.olaylar.filter(o => o.tip !== 'proje' || (o.sube || SUBE_CUR) !== SUBE_CUR); UI.modal = null;
   },
   buyumesec: d => buyumeSec(d.y),
   buyumeonay: () => buyumeOnayla(),

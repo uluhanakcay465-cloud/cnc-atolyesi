@@ -53,7 +53,12 @@ Her şey Türkçe (arayüz, yorum, değişken adları). Emoji yok, satır içi S
 - Belgeler: ISO/IATF/AS9100 şirket geneli ama şube `kapsam` denetiminden geçer; savunma belgesi tesis başına (`'savunma@' + id`, `belgeSiteGecerli`).
 - Aktarım: iş (nakliye süresi/ücreti, hedefte uygun makine ve belge şartı), paket iş (`o.montaj`: işlenir, montaj şubesinde +%12 ile teslim), makine (3-5 gün), personel (razı / ek ödeme / istemiyor, moral düşer).
 - Rapor: Ofis > Şube karşılaştırma (ciro, net, doluluk, personel, hurda, itibar, müdür); en iyi şube müdürüne prim. Test menüsü: "Şube açma aşamasından başla".
-- Sınırlar: şubelerde gece vardiyası, proje, dökümhane, Sanayi Sitesi yok; savunma/kapsam denetimleri hazırlık puanını şirket geneli koşullarla (ana tesis zemini, kadro) hesaplar; "net" makine alımlarını da giderden sayar; şube gözetim denetimi yok.
+- Tam fabrika: şubede gece vardiyası (`subeGeceIstiyor`: bir şubede gece açıksa ana tesis günü gece boyu sürdürür, ana makineleri gece operatörsüzse boşta kalır), 2 vardiya sorumlusu + rotasyon, CAM kadro kuralı, yedek operatör, kalıp projesi ve kalıphane sorumlusu (sanayi tesisinde) şube bağlamında çalışır. Şube 3. kademede "sanayi tesisi"ne dönüşür (`S.sanayi` ctx içinde: 8/12/20 yer, trafo, vinç, hassas bölüm, 5 eksen, köprülü).
+- Olaylar: şubede üretilen olaylar `o.sube` etiketiyle kuyrukta kalır; pencere açılırken `subeOlayaGec` o şubeye geçer, karar o tesiste uygulanır (proje teklifi, personel onayı, kalıphane uyarısı, zam...). Ana tesis olayları da 'ana' ile etiketlenir.
+- Personel yetkisi şubede varsayılan kapalı; müdür öneri sunar. Açılırsa sınır/bütçe aşımında patrona sorar.
+- Denetim hazırlığı görüntülenen/denetlenen tesise bakar (zemin, personel eğitimi, tesise özel kaza günü `sonKazaS`, tesise özel hurda oranı `b.hurdaOran`). Ölçüm aletleri, izlenebilirlik, arşiv, kamera, güvenlik paketi hâlâ şirket geneli. ISO kapsamının yıllık gözetimi (`subeGozetimPlanla`): ≥65 geçer, 45-65 uyarı (30 gün), altı kapsam askıda.
+- Sınırlar: savunma tesis belgesinin gözetimi yok; "net" makine alımlarını da giderden sayar; şube kalite kadrosu ortak.
+- Program kütüphanesi (`progKutupCarpan`): aynı parçanın programı 90 gün içinde tekrar yazılırsa yarı sürede biter. Sorumlunun kâr şartı tezgâh türü boşalırken gevşer (`minKarEf`).
 
 ## Test düzeneği (kullanıcının bilgisayarında, repo dışı)
 Scratchpad klasöründe: `cdp.mjs` (başsız Edge ile ekran testi; her koşuda farklı port kullan, sonra `edge-prof-` içeren Edge süreçlerini kapat), `t40.mjs` (genel regresyon), `t70/t71.mjs` (ofis ekranları), `nsofis3.mjs` (3 yıllık düğüm simülasyonu; `OMOD=none|akilli|tum|dis|liste`, `OSET`, `FILL=1`, `UZUN=gün`), `obot.js` (ofis botu + kapasite dolduran bot), `bot.js/gbot.js/sbot.js/dbot.js` (oyuncu botları). Bu dosyalar repoda yok; gerekirse yeniden yazılır.
@@ -86,7 +91,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Şube: vm testleri (açılma, müdür, 30 gün simülasyon, kaydet/yükle, patron yolculuğu, kapsam/savunma denetimi, iş/paket/makine/personel aktarımı, prim), 390/360 px taşma yok.
 
 ## Yapılacaklar / fikirler
-- Şubelerde gece vardiyası, gözetim denetimi, tesis bazlı belge hazırlığı.
+- Şube savunma belgesi gözetimi, şube başına kalite kadrosu/ölçüm ekipmanı.
+- Ankara 5 eksen testi (1x5 eksen + 8x3 eksen, belgeli) program kütüphanesi sonrası ~%14-17 boşta (hedef %15, koşular arası dalgalanma ±3).
 - Anadolu Tezgâh önkoşulu robot + kaliteyon oldu; araştırma hâlâ kilitli.
 - Kalite: danışmanlık/başvuru ücretleri ve ağırlıklar ilk tahmin; oyun içi denge testi yapılmadı.
 - Gece vardiyasında dökümhane çalışmıyor (kullanıcı kararıyla sonraya bırakıldı).

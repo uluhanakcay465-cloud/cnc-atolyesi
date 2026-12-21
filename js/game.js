@@ -231,8 +231,8 @@ function zamanAdimi() {
 // Oyunda 1 saat ilerler
 function saatIlerlet() {
   if (S.iflas) return;                                  // atölye kapandı
-  const gece = geceAcikMi();
-  if (S.saat >= (gece ? GECE_BITIS : mesaiBitisSaati())) { if (gece) vardiyaDevir('gece'); yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
+  const gece = geceAcikMi() || subeGeceIstiyor();        // bir şubede gece vardiyası açıksa gün gece boyu sürer
+  if (S.saat >= (gece ? GECE_BITIS : mesaiBitisSaati())) { if (gece && geceAcikMi()) vardiyaDevir('gece'); yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
   S.saat++;

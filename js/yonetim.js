@@ -467,7 +467,7 @@ function adaySec(liste, karakter) {
 function kararVerici(tur) {
   if (tur === 'kalipci' && S.kalipSor) return { ad: S.kalipSor.ad, karakter: S.kalipSor.karakter, unvan: 'Kalıphane sorumlusu', kalip: true };
   const sr = (tur === 'gece' ? geceSorumlu() : null) || gunduzSorumlu() || S.sorumlu;
-  return sr ? { ad: sr.ad, karakter: sr.karakter, unvan: 'Sorumlu', sr } : null;
+  return sr ? { ad: sr.ad, karakter: sr.karakter, unvan: sr.unvan || 'Sorumlu', sr } : null;
 }
 function kararLog(kim, metin, tip) {
   if (kim.kalip) kalipLog(metin, tip || 'bilgi', { sev: 0, popup: false });

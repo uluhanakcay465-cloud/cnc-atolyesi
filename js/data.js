@@ -442,9 +442,9 @@ const SEHIRLER = {
   },
   ankara: {
     ad: 'Ankara', semt: 'Ostim', secilebilir: true,
-    artilar: ['Savunma ve havacılık işleri en kazançlı'],
+    artilar: ['Savunma ve havacılık işleri en kazançlı', 'Günde bir teklif fazla (Ostim yan sanayisi)'],
     eksiler: ['Başta çoğu iş sertifika ister: kilitli görünür (Kalite bölümünden belge alınca açılır)', 'Başlangıç en zor: az para, düşük itibar'],
-    kiraCarpan: 1.1, maasCarpan: 1.1, fiyatCarpan: 1, teklifEk: 0, pazarlik: 0, itibarBonus: 0,
+    kiraCarpan: 1.1, maasCarpan: 1.1, fiyatCarpan: 1, teklifEk: 1, pazarlik: 0, itibarBonus: 0,
     baslangicParaCarpan: 0.85, baslangicItibar: 45, malzemeHata: {}, kaliteCeza: {},
     kategoriFiyat: { savunma: 0.85 },
     parcaAgirlik: { savunma: 4, genel: 2, hidrolik: 1, kalip: 0.5, otomotiv: 0.5, tarim: 0.2 },
@@ -920,7 +920,7 @@ const CAM_MAKINE_ORAN = 10;   // her açık vardiyada 10 makine için 1 CAM prog
 // ŞUBELER (js/sube.js)
 // =====================================================================
 const SUBE = { kasa: 5000000, itibar: 80, acilis: 1200000, max: 3, baslangicItibar: 25, belge: 'iso9001',
-  kademeler: [{ yer: 4, ad: 'Kiralık atölye' }, { yer: 8, ad: 'Büyütülmüş atölye', ucret: 900000 }, { yer: 12, ad: 'Tam tesis', ucret: 1600000 }],
+  kademeler: [{ yer: 4, ad: 'Kiralık atölye' }, { yer: 8, ad: 'Büyütülmüş atölye', ucret: 900000 }, { yer: null, ad: 'Sanayi tesisi', ucret: 1600000, sanayi: true }],
   mudurMaasCarpan: 1.5, yolUcret: 1500, kapsamGun: [3, 5], kapsamEsik: 65, savunmaGun: [5, 9], primUcret: 10000,
   nakliyeTemel: 1500, nakliyeOran: 0.005, makineGun: [3, 5], makineUcret: 8000, tasimaPersonel: 1, montajGun: 2, montajPrim: 1.12 };
 // Haritadaki yer (x, y: 0-300 x 0-130) ve şehrin şube kartı bilgisi

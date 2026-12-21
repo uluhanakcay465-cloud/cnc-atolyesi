@@ -272,7 +272,7 @@ function projeGunluk() {
   if (S.projeTeklif && S.gun > S.projeTeklif.bitis) {
     bildir(S.projeTeklif.musteri + ' kalıp projesi için beklemekten vazgeçti.', 'bilgi');
     S.projeTeklif = null; S.projeSon = S.gun;
-    S.olaylar = S.olaylar.filter(o => o.tip !== 'proje');
+    S.olaylar = S.olaylar.filter(o => o.tip !== 'proje' || (o.sube || SUBE_CUR) !== SUBE_CUR);
   }
   // Yeni teklif
   if (!S.proje && !S.projeTeklif && S.gun >= PROJE_ILK_GUN && S.gun - S.projeSon >= PROJE_ARA_GUN &&
