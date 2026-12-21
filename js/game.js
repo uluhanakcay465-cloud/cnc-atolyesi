@@ -256,6 +256,7 @@ function saatIlerlet() {
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
   S.saat++;
+  if (S.saat === GECE_BASLANGIC - 1 && geceAcikMi()) vardiyaAta('gece', false);     // gece vardiyasından önce gece atamaları yenilenir
   kaliteSaat();
   if (S.saat === mesaiBitisSaati()) vardiyaDevir('gunduz');
   if (S.saat === mesaiBitisSaati() && !gece) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);

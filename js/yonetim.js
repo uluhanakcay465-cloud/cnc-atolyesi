@@ -102,6 +102,7 @@ function haftaBasi() {
   let ek = '';
   if (V.ekipDon) { const n = ekipDondur(); ek = n ? ' Operatör ekipleri de döndü (' + n + ' makine).' : ''; }
   const y = vardiyaDagilimi(false);
+  if (V.ekipDon) vardiyaAtaTum(true);                    // rotasyon sonrası gündüz ve gece atamaları yeniden dağıtılır (kilitliler hariç)
   if (S.fm) { const once = SR_CUR; SR_CUR = S.fm; try { sLog('Fabrika müdürü ' + S.fm.ad + ' vardiyaları değiştirdi: ' + y.gunduz.ad + ' gündüz, ' + y.gece.ad + ' gece.', 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; } }
   bildir('Hafta başı: ' + y.gunduz.ad + ' gündüz, ' + y.gece.ad + ' gece vardiyasına geçti.' + ek, 'bilgi', { sev: 0, popup: false });
 }
@@ -149,6 +150,7 @@ function yonetimGunluk() {
   if (haftaGunu() === 0 && S.gun > 1) haftaBasi();
   kalipSorGunluk();
   ekTrafoGunluk();
+  vardiyaAtaTum(false);
   isgGunluk();
   fmGunluk();
   fmTrafoOneri();

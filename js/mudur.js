@@ -149,3 +149,115 @@ function fmOfisKarti() {
     '<div class="alt sabit2">Bu ay: ' + ay(A) + '</div><div class="alt sabit2">Geçen ay: ' + ay(O) + '</div>' +
     '</div>' + yetkiKarti();
 }
+
+// =====================================================================
+// Otomatik vardiya atamaları: fabrika müdürü (yoksa vardiya sorumlusu) operatörleri makinelere kendisi atar
+// Kurallar: 5 eksen tezgâhına yalnız 5 eksen operatörü; köprülü/kalıp/acil/zor işlere en tecrübeliler,
+// basit işlere daha yeniler; gece işi olmayan makineye gece operatörü konmaz (yedek kalır); kilitli atamaya dokunulmaz.
+// Müdür ve sorumlu yoksa ya da "Otomatik atama" kapalıysa eski elle düzen aynen sürer.
+// =====================================================================
+const atamaOtoAcik = () => !!(S.vard && S.vard.oto !== false);
+const atamaYapan = v => fabrikaMuduru() || (v === 'gece' ? geceSorumlu() : gunduzSorumlu());
+const atamaKilitli = (m, pid) => !!pid && !!m.kilit && m.kilit.includes(pid);
+const makineIsli = m => { const o = m.siparisId ? aktifSiparis(m.siparisId) : null; return !!(o && !o.bitti); };
+
+// Makinenin işinin zorluk puanı (yüksek = tecrübeli operatör)
+function atamaZor(m) {
+  const d = makineDef(m), o = m.siparisId ? aktifSiparis(m.siparisId) : null;
+  let z = 0;
+  if (d.kopru) z += 4;
+  if ((d.eksenSeviye || 0) >= 1) z += 2;
+  if (o && !o.bitti) {
+    if (o.kategori === 'kalip' || o.projeId) z += 4;
+    if (o.kopru) z += 2;
+    if (o.acil || o.sonGun - S.gun <= 2) z += 2;
+    if (o.eksenGerek) z += 1;
+  }
+  return z;
+}
+
+// v: 'gunduz' | 'gece'; tam: true ise üretimdeki operatörler de yeniden dağıtılır (hafta başı rotasyonu). Değişen makine sayısını döner.
+function vardiyaAta(v, tam) {
+  if (!atamaOtoAcik()) return 0;
+  const kim = atamaYapan(v);
+  if (!kim) return 0;
+  const gece = v === 'gece';
+  if (gece && !S.mesai.gece) return 0;
+  const slot = gece ? 'geceOperatorId' : 'operatorId';
+  const gecerli = (m, p) => !!p && vardiyaOf(p) === v && (!makineDef(m).uzman || p.gorev === UZMAN_GOREV);
+  const sabit = new Set(), serbest = [], onceki = new Map();
+  for (const m of S.makineler) {
+    if (S.gun < m.kurulumGunu) continue;
+    const p = personelBul(m[slot]);
+    onceki.set(m.id, m[slot] || null);
+    if (p && (atamaKilitli(m, p.id) || p.gorev === 'Kalıpçı')) { sabit.add(p.id); continue; }
+    if (!tam && gecerli(m, p)) {
+      const uretimde = makineIsli(m) && !makineBosMu(m);
+      const zayifZor = !uretimde && atamaZor(m) >= 4 && p.seviye < 3;
+      if (!zayifZor && (!gece || makineIsli(m))) { sabit.add(p.id); continue; }
+    }
+    serbest.push(m);
+  }
+  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !sabit.has(p.id));
+  const hedef = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => atamaZor(b) - atamaZor(a));
+  const yeni = new Map();
+  for (const m of serbest) yeni.set(m.id, null);
+  const uzmanOp = havuz.filter(p => p.gorev === UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
+  for (const m of hedef.filter(x => makineDef(x).uzman)) yeni.set(m.id, uzmanOp.shift() || null);
+  const alinan = new Set([...yeni.values()].filter(Boolean).map(p => p.id));
+  const genel = havuz.filter(p => !alinan.has(p.id)).sort((a, b) => b.seviye - a.seviye);
+  for (const m of hedef.filter(x => !makineDef(x).uzman)) {
+    const p = atamaZor(m) >= 2 ? genel.shift() : genel.pop();          // zor: en tecrübeli; basit: en yeni
+    yeni.set(m.id, p || null);
+  }
+  let degisen = 0;
+  for (const m of serbest) {
+    const y = yeni.get(m.id), yid = y ? y.id : null;
+    if ((m[slot] || null) !== yid) { m[slot] = yid; degisen++; }
+  }
+  // aynı kişi birden çok makinede kalmasın (yeni atananları öncekilerden çıkar)
+  const goruldu = new Set();
+  for (const m of S.makineler) { const id = m[slot]; if (!id) continue; if (goruldu.has(id)) m[slot] = null; else goruldu.add(id); }
+  if (degisen) {
+    const bos = havuz.filter(p => !S.makineler.some(m => m[slot] === p.id)).length;
+    const once = SR_CUR; SR_CUR = kim;
+    try { sLog((kim.fm ? 'Fabrika müdürü ' : 'Sorumlu ') + kim.ad + ' ' + (gece ? 'gece' : 'gündüz') + ' vardiyası atamalarını yaptı: ' + degisen + ' makine' + (bos ? ', ' + bos + ' yedek' : '') + '.', 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; }
+  }
+  return degisen;
+}
+const vardiyaAtaTum = tam => vardiyaAta('gunduz', tam) + vardiyaAta('gece', tam);
+
+function atamaKilitle(mid, pid) {
+  const m = makineBul(mid);
+  if (!m || (m.operatorId !== pid && m.geceOperatorId !== pid)) return;
+  m.kilit = m.kilit || [];
+  const i = m.kilit.indexOf(pid);
+  if (i >= 0) m.kilit.splice(i, 1); else m.kilit.push(pid);
+  kaydet();
+}
+function atamaOtoDegistir() { S.vard.oto = !atamaOtoAcik(); kaydet(); }
+
+// Personel > Talaşlı İmalat: kim hangi makinede (gündüz/gece), boş makine kırmızı
+function vardiyaAtamaKarti() {
+  if (!S.makineler.length) return '';
+  const yapan = atamaYapan('gunduz') || atamaYapan('gece');
+  const geceAcik = !!S.mesai.gece;
+  const hucre = (m, slot) => {
+    const gece = slot === 'geceOperatorId', p = personelBul(m[slot]);
+    if (p) {
+      const kil = atamaKilitli(m, p.id);
+      return '<button class="atama-h' + (kil ? ' kilit' : '') + '" data-act="atamakilit" data-m="' + m.id + '" data-p="' + p.id + '">' + p.ad.split(' ')[0] + (kil ? ' ◆' : '') + '</button>';
+    }
+    if (gece && !geceAcik) return '<span class="atama-h bos-gri">kapalı</span>';
+    if (gece && !makineIsli(m)) return '<span class="atama-h bos-gri">iş yok</span>';
+    return '<span class="atama-h bos">BOŞ</span>';
+  };
+  const satirlar = S.makineler.filter(m => S.gun >= m.kurulumGunu).map(m => {
+    const bosGun = !m.operatorId, bosGece = geceAcik && makineIsli(m) && !m.geceOperatorId;
+    return '<div class="atama-s' + ((bosGun || bosGece) ? ' bosvar' : '') + '"><span class="atama-m">' + (S.makineler.indexOf(m) + 1) + '. ' + kisaAd(m) + '</span>' + hucre(m, 'operatorId') + hucre(m, 'geceOperatorId') + '</div>';
+  }).join('');
+  return '<div class="kart"><div class="kart-ust"><div><h3>Vardiya atamaları</h3><div class="alt">' + (yapan && atamaOtoAcik() ? (yapan.fm ? 'Fabrika müdürü' : 'Sorumlu') + ' ' + yapan.ad + ' otomatik atıyor' : yapan ? 'Otomatik atama kapalı: elle atanır' : 'Müdür/sorumlu yok: elle atanır') + '</div></div></div>' +
+    '<div class="atama-s baslik"><span class="atama-m">Makine</span><span class="atama-h">Gündüz</span><span class="atama-h">Gece</span></div>' + satirlar +
+    '<div class="alt">Bir isme dokunarak atamayı kilitle (◆): otomatik atama kilitli kişilere dokunmaz.</div>' +
+    (yapan ? '<div class="butonlar"><button class="btn kucuk ' + (atamaOtoAcik() ? 'birincil' : '') + '" style="flex:1" data-act="atamaoto">Otomatik: ' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</button><button class="btn kucuk" style="flex:1" data-act="atamayap">Şimdi dağıt</button></div>' : '') + '</div>';
+}

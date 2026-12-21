@@ -593,7 +593,7 @@ function personelSayfa() {
   if (sek === 'cnc') {
     ic = '<div class="kart vurgulu"><div class="kart-ust"><div><h3>Patron</h3><div class="alt">CAM programcısı · AR-GE</div></div><div class="rozet-patron">UA</div></div>' +
       '<div><div class="enerji-et"><span>Enerji</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div></div>' +
-      ihtiyacKarti() + '<div class="alt-baslik">Operatörler, 5 eksen</div>' + kartlar +
+      vardiyaAtamaKarti() + ihtiyacKarti() + '<div class="alt-baslik">Operatörler, 5 eksen</div>' + kartlar +
       (S.sanayi ? '<div class="alt-baslik">Kalıphane</div>' + kalipSorKarti() + (kalipKartlar || '<div class="bos-mesaj">Kalıpçın yok. Sanayi Sitesi\'nde işe alım listesinde kalıpçı adayları çıkar.</div>') : '') +
       (subedeMi() ? '' : '<div class="alt-baslik">Fabrika müdürü</div>' + fmBolumu()) +
       '<div class="alt-baslik">Vardiya sorumlusu</div>' + sorumluBolumu() +
@@ -1363,6 +1363,9 @@ const EYLEMLER = {
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
   altyapi: d => altyapiAl(d.t),
   isgal: d => isgAl(d.id),
+  atamakilit: d => atamaKilitle(+d.m, +d.p),
+  atamaoto: () => atamaOtoDegistir(),
+  atamayap: () => { const n = vardiyaAtaTum(true); toast(n ? n + ' makine yeniden atandı.' : 'Atamalar zaten uygun.', 'bilgi'); },
   isgegitim: () => isgEgitimVer(),
   isgoryant: () => isgOryantVer(),
   isgekip: d => isgEkipAyar(d.k),

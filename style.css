@@ -470,3 +470,13 @@ body { background: #191715; }
 
 .kredi-sec { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--kenar); border-radius: 12px; background: var(--panel2); }
 .kredi-slider { width: 100%; height: 36px; accent-color: var(--vurgu); }
+
+/* Vardiya atamaları tablosu */
+.atama-s{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--cizgi,#3a352f);min-height:32px}
+.atama-s.baslik{font-weight:700;opacity:.7;font-size:12px}
+.atama-s.bosvar{background:rgba(224,80,60,.07)}
+.atama-m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.atama-h{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;text-align:left;background:none;border:0;color:inherit;padding:2px 4px;min-height:24px}
+.atama-h.kilit{color:var(--vurgu,#f5b83d);font-weight:700}
+.atama-h.bos{color:#ff6b57;font-weight:700}
+.atama-h.bos-gri{opacity:.45}
