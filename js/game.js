@@ -99,6 +99,7 @@ function makineDurum(m) {
   if (o.bitti) return { k: 'teslim', ad: 'Teslim bekliyor', sinif: 'bekle' };
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
   const p = personelBul(gece ? m.geceOperatorId : m.operatorId);
+  if (m.yerine && m.yerine.gun === S.gun && S.saat - m.yerine.saat <= 1 && (!p || !operatorHazir(p) || (makineDef(m).uzman && p.gorev !== UZMAN_GOREV))) return { k: 'calisiyor', ad: 'Yerine ' + m.yerine.ad + ' bakıyor', sinif: 'iyi' };
   if (!p) return { k: 'operatoryok', ad: 'Operatör yok', sinif: 'uyari' };
   if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'kurs' ? 'Operatör kursta' : p.durum === 'hasta' ? 'Operatör hasta' : p.durum === 'rapor' ? 'Operatör raporlu' : 'Operatör geç kaldı', sinif: 'uyari' };
   if (S.temizlik && S.temizlik.kim === p.id) return { k: 'temizlik', ad: 'Operatör temizlikte', sinif: 'bekle' };
@@ -118,6 +119,7 @@ function hataOrani(m, p) {
   { const o2 = m.siparisId ? aktifSiparis(m.siparisId) : null; if (o2 && p && p.gorev === 'Kalıpçı' && o2.kategori === 'kalip') h += KALIPCI_HATA; }
   h += makineDef(m).hataEk || 0;                           // 3+2 / 5 eksen: tek bağlama, daha az fire
   if (m.ikinciEl) h += 0.02;
+  h += m.yerEk || 0;                                       // yerine geçen operatör biraz daha çok hata yapar
   const sip = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (sip && !m.hamBu) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
   if (fazlaMesaiMi()) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
@@ -243,6 +245,7 @@ function saatIlerlet() {
 // Gece vardiyası saati: sadece gece operatörü olan makineler çalışır; patron yok
 function geceSaati() {
   for (const m of S.makineler) makineSaat(m, true);
+  yedekSaat(true);
   const gs = geceSorumlu();
   if (gs) sorumluSaat(true, gs);                         // gece sorumlusu: uç değiştirir, küçük arızaya bakar
 }
@@ -324,12 +327,16 @@ function makineSaat(m, gece) {
   if (m.durdu) return;
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (!o || !o.programli || o.bitti) return;
-  const p = personelBul(gece ? m.geceOperatorId : m.operatorId);
-  if (!operatorHazir(p)) return;
-  if (makineDef(m).uzman && p.gorev !== UZMAN_GOREV) return;   // 5 eksen: uzman operatör şart
-  if (S.temizlik && S.temizlik.kim === p.id) return;      // operatör temizlikte, makine bu saat durur
+  const asil = personelBul(gece ? m.geceOperatorId : m.operatorId);
+  let p = asil, yer = null;
+  if (!operatorHazir(asil) || (makineDef(m).uzman && asil.gorev !== UZMAN_GOREV) || (S.temizlik && S.temizlik.kim === asil.id) || operatorMesgul(asil)) {
+    yer = yerineAdam(m, gece, asil, o);                   // raporlu/izinli/kursta/geç kalan yerine sorumlu başkasını koyar
+    if (!yer) { yerinesizBildir(m, gece, asil); return; }  // kimse yoksa makine durur
+    p = yer.p;
+  }
+  operatorIsaretle(p);
 
-  if (sansli(kazaOrani())) {                             // kirli zeminde iş kazası
+  if (!p.sorumluOp && sansli(kazaOrani())) {                             // kirli zeminde iş kazası
     const gun = rastgeleTam(RAPOR_GUN[0], RAPOR_GUN[1]);
     p.durum = 'rapor'; p.raporBitis = S.gun + 1 + gun;
     bildir(p.ad + ' kaygan talaşta iş kazası geçirdi, ' + gun + ' gün rapor aldı.', 'kotu');
@@ -345,16 +352,18 @@ function makineSaat(m, gece) {
     p.mesaiBugun = true;
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
   }
-  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1);
+  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece);
   m.ilerleme += hiz;
+  m.yerEk = yer ? yer.hata : 0;
   while (m.ilerleme >= o.cycle) {
     m.ilerleme -= o.cycle;
     parcaBitti(m, o, p);
     if (m.arizaTur || !m.siparisId || o.bitti) { m.ilerleme = 0; break; }
   }
+  m.yerEk = 0;
   // Operatör tecrübe kazanır (çalıştığı her saat 1)
   p.xp += 1;
-  if (p.seviye < MAX_SEVIYE && p.xp >= SEVIYE_XP[p.seviye + 1]) {
+  if (!p.sorumluOp && p.seviye < MAX_SEVIYE && p.xp >= SEVIYE_XP[p.seviye + 1]) {
     p.seviye++;
     bildir(p.ad + ' seviye atladı! (Seviye ' + p.seviye + ')', 'iyi');
     S.olaylar.push({ tip: 'zam', id: p.id });
@@ -648,7 +657,6 @@ function kursaGonder(id) {
   if (e) { toast(e, 'uyari'); return; }
   paraEkle(-UZMAN_KURS_UCRET);
   p.kursBitis = S.gun + UZMAN_KURS_GUN; p.durum = 'kurs';
-  for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
   bildir(p.ad + ' 5 eksen kursuna gitti: ' + UZMAN_KURS_GUN + ' gün çalışamaz (' + tl(UZMAN_KURS_UCRET) + ').', 'bilgi');
   kaydet();
 }
@@ -911,6 +919,7 @@ function yeniGun() {
       p.kursBitis = 0; p.gorev = UZMAN_GOREV;
       bildir(p.ad + ' 5 eksen kursunu bitirdi: artık 5 eksen operatörü. Zam istiyor.', 'iyi');
       S.olaylar.push({ tip: 'zam', id: p.id, kurs: true });
+      kursSonrasiAta(p);
     }
     if (p.raporBitis && S.gun < p.raporBitis) { p.durum = 'rapor'; continue; }   // iş kazası raporu sürüyor
     p.raporBitis = 0;

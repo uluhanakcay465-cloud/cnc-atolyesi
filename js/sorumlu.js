@@ -160,6 +160,7 @@ function sorumluSaat(gece, srArg) {
 
 function sorumluSaatIc(sr, gece) {
   sr.xp += 1;
+  if (sr.opHs === S.gun * 100 + S.saat) return;           // bu saat tezgâhta çalışıyor
   if (sr.seviye < MAX_SEVIYE && sr.xp >= SEVIYE_XP[sr.seviye + 1]) {
     sr.seviye++;
     bildir('Sorumlu ' + sr.ad + ' seviye atladı (Seviye ' + sr.seviye + '): daha az hata yapacak.', 'iyi');
