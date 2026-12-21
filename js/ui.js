@@ -486,7 +486,7 @@ function personelSayfa() {
   if (sek === 'cnc') {
     ic = '<div class="kart vurgulu"><div class="kart-ust"><div><h3>Patron</h3><div class="alt">CAM programcısı · AR-GE</div></div><div class="rozet-patron">UA</div></div>' +
       '<div><div class="enerji-et"><span>Enerji</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div></div>' +
-      '<div class="alt-baslik">Operatörler, kalıpçı, 5 eksen</div>' + kartlar +
+      ihtiyacKarti() + '<div class="alt-baslik">Operatörler, 5 eksen</div>' + kartlar +
       (S.sanayi ? '<div class="alt-baslik">Kalıphane</div>' + kalipSorKarti() + (kalipKartlar || '<div class="bos-mesaj">Kalıpçın yok. Sanayi Sitesi\'nde işe alım listesinde kalıpçı adayları çıkar.</div>') : '') +
       '<div class="alt-baslik">Vardiya sorumlusu</div>' + sorumluBolumu() +
       '<div class="alt-baslik">CAM programcısı</div>' + camciBolumu() +
@@ -795,6 +795,13 @@ function modalIcerik() {
         '<button class="secenek" data-act="projekarar" data-s="red"><div><b>Reddet</b><small>Teklif başka atölyeye gider</small></div></button>' +
         '<div class="alt">Pencereyi kapatırsan teklif ' + Math.max(0, t.bitis - S.gun) + ' gün daha bekler (Siparişler sekmesi).</div>';
     }
+  } else if (md.tip === 'personelonay') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Personel kararı onayı';
+    ic = !o.k ? '<div class="bos-mesaj">Karar artık geçerli değil.</div>' : '<div class="defter-ip"><b>' + o.k.kim.unvan + ' ' + o.k.kim.ad + ' onay istiyor</b>' + o.k.metin + '.</div>' +
+      '<div class="satir"><span>Sınır aşımı</span><b>' + o.sebep + '</b></div><div class="satir"><span>Maliyet</span><b>' + tl(o.k.maliyet) + '</b></div><div class="satir"><span>Kasa</span><b>' + tl(S.para) + '</b></div>' +
+      '<button class="secenek" data-act="personelonay" data-s="evet"><div><b>Onayla</b><small>Sorumlu kararı uygular</small></div></button>' +
+      '<button class="secenek" data-act="personelonay" data-s="hayir"><div><b>Reddet</b><small>Birkaç gün aynı öneriyi sormaz</small></div></button>';
   } else if (md.tip === 'kalipuyari') {
     const o = S.olaylar[0] || {};
     baslik = 'Proje gecikme uyarısı';
@@ -1018,6 +1025,8 @@ function modalKapat() {
     const o = S.olaylar.shift();
     if (o && o.tip === 'mezun') mezunKarar(o.id, false);      // pencereyi kapatmak = işe almamak
     if (o && o.tip === 'zam') zamKarar(o.id, 'red');           // pencereyi kapatmak = zammı reddetmek
+    if (o && o.tip === 'personelonay') S.kadro.bekle[o.k.tur] = S.gun + 10;   // kapatmak = reddetmek
+    if (o && o.tip === 'kalipuyari') { /* kapatmak = böyle devam */ }
   }
   UI.modal = null;
 }
@@ -1056,6 +1065,9 @@ const EYLEMLER = {
   kalipuyari: d => { kalipUyariKarar(d.s); UI.modal = null; },
   dokumsor: d => dokumSorumluYap(+d.id),
   dokumsorbirak: () => dokumSorumluBirak(),
+  yetkiayar: d => yetkiAyar(d.a, +d.d || 0),
+  personelcikar: d => personelCikar(+d.id),
+  personelonay: d => { personelOnayKarar(d.s === 'evet'); UI.modal = null; },
   sorumlucikar: d => sorumluCikar(+d.id || 0),
   kuralkopya: d => kuralKopyala(d.k),
   vardayar: d => vardAyar(d.a),

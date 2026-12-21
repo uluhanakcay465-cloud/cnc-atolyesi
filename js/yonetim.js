@@ -9,6 +9,16 @@
 const VARD_GUN = 7;                 // rotasyon haftası
 const VARD_PRIM = 3000;             // iyi giden vardiyanın sorumlusuna ve ekibine prim
 const VARD_PRIM_MORAL = 10;
+// Türkçe hâl ekleri: yönelme (-e/-a), belirtme (-ı/-i/-u/-ü)
+function trEk(ad, tur) {
+  const sesli = 'aıoueiöü', ar = 'aıou';
+  let son = ''; for (let i = ad.length - 1; i >= 0; i--) if (sesli.includes(ad[i].toLowerCase())) { son = ad[i].toLowerCase(); break; }
+  const bitis = sesli.includes(ad[ad.length - 1].toLowerCase());
+  const kalin = son ? ar.includes(son) : false, yuvarlak = 'ouöü'.includes(son);
+  const ek = tur === 'e' ? (kalin ? 'a' : 'e') : (kalin ? (yuvarlak ? 'u' : 'ı') : (yuvarlak ? 'ü' : 'i'));
+  return ad + "'" + (bitis ? 'y' : '') + ek;
+}
+const yonelme = ad => trEk(ad, 'e'), belirtme = ad => trEk(ad, 'i');
 const HAFTA_GUNLERI = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 
 const vardBos = () => ({ gunduz: { parca: 0, hurda: 0, ariza: 0, uc: 0 }, gece: { parca: 0, hurda: 0, ariza: 0, uc: 0 } });
@@ -136,6 +146,7 @@ function yonetimGunluk() {
   if (!S.vard) S.vard = vardVarsayilan();
   if (haftaGunu() === 0 && S.gun > 1) haftaBasi();
   kalipSorGunluk();
+  personelKararlari();
 }
 function yonetimSaat(sr) {
   dokumSorumluSaat();
@@ -407,4 +418,227 @@ function turDolulukKarti() {
   }).join('');
   return '<div class="kart"><div class="kart-ust"><h3>Makine türü doluluğu</h3></div><div class="etiketler">' + et + '</div>' +
     '<div class="alt">Bir türün kuyruğu ' + TUR_KUYRUK_GUN + ' günü geçince sorumlu o türe yeni iş almaz; teklifte not düşer, karar sana kalır.</div></div>';
+}
+
+// =====================================================================
+// Kadro kuralı (4a) ve ihtiyaç hesabı
+// =====================================================================
+// Her açık vardiya için gerekli operatör = makine sayısı + 1 yedek
+function kadroGerek() {
+  const n = S.makineler.length;
+  const gunduz = n ? n + 1 : 0, gece = (S.mesai.gece && n) ? n + 1 : 0;
+  return { gunduz, gece, toplam: gunduz + gece, makine: n };
+}
+function kadroMevcut() {
+  const gece = S.personel.filter(p => p.vardiya === 'gece').length;
+  return { gunduz: S.personel.length - gece, gece };
+}
+// Kalıphane: projenin iş yüküne göre kalıpçı sayısı
+function kalipciGerek() {
+  if (!S.sanayi) return 0;
+  const P = S.proje;
+  if (P) return sinirla(1 + Math.ceil(projeMakineler(P.kopru, P.eksen).length / 2) + (projeGecikmeTahmin() > 0 ? 1 : 0), 2, 8);
+  return kalipciler().length ? 2 : 0;
+}
+
+// =====================================================================
+// 3. Sorumluların personel kararları
+// =====================================================================
+const personelAyi = () => Math.floor((S.gun - 1) / AYAR.odemeDongusu);
+function yetkiButceKalan() {
+  const Y = S.pYetki;
+  if (Y.ay !== personelAyi()) { Y.ay = personelAyi(); Y.harcanan = 0; }
+  return Y.butce - Y.harcanan;
+}
+const yetkiMax = () => S.pYetki.max || kadroGerek().toplam;
+
+// Aday seçimi sorumlunun karakterine göre: titiz tecrübeli ve pahalıyı, gevşek ilk gelen ucuzu, diğerleri verimliyi seçer
+function adaySec(liste, karakter) {
+  if (!liste.length) return null;
+  const s = liste.slice();
+  if (karakter === 'titiz') s.sort((a, b) => (b.seviye - a.seviye) || (b.maas - a.maas));
+  else if (karakter === 'gevsek') s.sort((a, b) => a.maas - b.maas);
+  else s.sort((a, b) => (b.seviye / b.maas) - (a.seviye / a.maas));
+  return s[0];
+}
+
+function kararVerici(tur) {
+  if (tur === 'kalipci' && S.kalipSor) return { ad: S.kalipSor.ad, karakter: S.kalipSor.karakter, unvan: 'Kalıphane sorumlusu', kalip: true };
+  const sr = (tur === 'gece' ? geceSorumlu() : null) || gunduzSorumlu() || S.sorumlu;
+  return sr ? { ad: sr.ad, karakter: sr.karakter, unvan: 'Sorumlu', sr } : null;
+}
+function kararLog(kim, metin, tip) {
+  if (kim.kalip) kalipLog(metin, tip || 'bilgi', { sev: 0, popup: false });
+  else { const once = SR_CUR; SR_CUR = kim.sr; try { sLog(metin, tip || 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; } }
+}
+
+function personelOtoIseAl(a, vardiya, makine) {
+  S.adaylar = S.adaylar.filter(x => x.id !== a.id);
+  const p = personelOlustur(a.ad, a.gorev, a.maas, a.seviye, a.ozellik, rastgeleTam(35, 65));
+  if (vardiya === 'gece') { p.vardiya = 'gece'; p.vardiyaBas = S.gun; }
+  S.personel.push(p);
+  if (makine) operatorAta(makine.id, p.id, vardiya === 'gece');
+  return p;
+}
+
+// Bir ihtiyaç bulur: { tur, aday | kursPersonel, makine, vardiya, maliyet, metin }
+function personelIhtiyaci() {
+  const kg = kadroGerek(), km = kadroMevcut();
+  const kimGunduz = kararVerici('gunduz'); if (!kimGunduz) return null;
+  const adaylar = tur => S.adaylar.filter(a => a.gorev === tur);
+  // 1. 5 eksen tezgâh uzman operatörsüz
+  for (const m of S.makineler) {
+    if (S.gun < m.kurulumGunu || !makineDef(m).uzman) continue;
+    const op = personelBul(m.operatorId);
+    if (op && op.gorev === UZMAN_GOREV) continue;
+    const a = adaySec(adaylar(UZMAN_GOREV), kimGunduz.karakter);
+    if (a) return { tur: 'uzman', aday: a, makine: m, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: m.ad + ' için 5 eksen operatörü ' + a.ad + ' (' + tl(a.maas) + '/ay)' };
+    const kursa = S.personel.filter(p => p.gorev === 'Operatör' && !kursEngeli(p) && p.durum !== 'kurs').sort((x, y) => (S.makineler.some(q => q.operatorId === x.id) - S.makineler.some(q => q.operatorId === y.id)) || (y.seviye - x.seviye))[0];
+    if (kursa) return { tur: 'kurs', personel: kursa, makine: m, vardiya: 'gunduz', maliyet: UZMAN_KURS_UCRET, kim: kimGunduz, metin: m.ad + ' operatörsüz: ' + kursa.ad + ' 5 eksen kursuna (' + tl(UZMAN_KURS_UCRET) + ', ' + UZMAN_KURS_GUN + ' gün)' };
+  }
+  // 2. operatörsüz sıradan makine
+  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman);
+  if (bos) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
+  // 3. kalıphane: proje yetişmeyecekse kalıpçı
+  if (S.sanayi && S.proje && kalipciler().length < kalipciGerek() && projeGecikmeTahmin() > 0) {
+    const kim = kararVerici('kalipci'), a = adaySec(adaylar('Kalıpçı'), kim.karakter);
+    if (a) return { tur: 'kalipci', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim, metin: 'kalıpçı ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay): proje yetişmeyecek' };
+  }
+  // 4. kadro eksiği (yedek dahil)
+  for (const v of ['gunduz', 'gece']) {
+    if (kg[v] > 0 && km[v] < kg[v]) {
+      const kim = kararVerici(v), a = kim && adaySec(adaylar('Operatör'), kim.karakter);
+      if (a) return { tur: 'kadro', aday: a, vardiya: v, maliyet: a.maas, kim, metin: (v === 'gece' ? 'gece' : 'gündüz') + ' vardiyası için operatör ' + a.ad + ' (' + tl(a.maas) + '/ay)' };
+    }
+  }
+  return null;
+}
+
+// Fazla personel: sadece öneri (işten çıkarma kararını sorumlu vermez)
+function fazlaPersonelOnerisi() {
+  const kg = kadroGerek(), km = kadroMevcut();
+  for (const v of ['gunduz', 'gece']) {
+    const fazla = km[v] - Math.max(kg[v], v === 'gece' && !S.mesai.gece ? 0 : 0);
+    if (kg.makine && fazla > 1 && (v === 'gunduz' || kg.gece)) {
+      const aday = S.personel.filter(p => (p.vardiya === 'gece' ? 'gece' : 'gunduz') === v && p.gorev === 'Operatör' && !S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id)).sort((a, b) => (a.seviye - b.seviye) || (b.maas - a.maas))[0];
+      if (aday) return { v, fazla: fazla - 1, p: aday };
+    }
+  }
+  return null;
+}
+
+function personelKararUygula(k) {
+  const kim = k.kim;
+  let p = null;
+  if (k.tur === 'kurs') {
+    const kp = personelBul(k.personel.id);
+    if (!kp || kursEngeli(kp)) return false;
+    kursaGonder(kp.id);
+    kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + kp.ad + ' 5 eksen kursuna gönderildi (' + tl(UZMAN_KURS_UCRET) + '), ' + k.makine.ad + ' operatörü için.');
+  } else {
+    if (!S.adaylar.some(x => x.id === k.aday.id)) return false;
+    const makine = k.makine && makineBul(k.makine.id);
+    p = personelOtoIseAl(k.aday, k.vardiya, makine && !(makineDef(makine).uzman && k.aday.gorev !== UZMAN_GOREV) ? makine : null);
+    if (k.tur === 'kalipci') kararLog(kim, kim.unvan + ' ' + kim.ad + ', kalıpçı ' + belirtme(p.ad) + ' işe aldı, maaş ' + tl(p.maas) + '.', 'iyi');
+    else kararLog(kim, kim.unvan + ' ' + kim.ad + ', ' + (k.tur === 'uzman' ? '5 eksen operatörü ' : 'operatör ') + belirtme(p.ad) + ' işe aldı' + (makine ? ', ' + yonelme(kisaAd(makine)) + ' atadı' : '') + ', maaş ' + tl(p.maas) + '.', 'iyi');
+    S.pYetki.harcanan += p.maas;
+  }
+  if (k.tur === 'kurs') S.pYetki.harcanan += UZMAN_KURS_UCRET;
+  yetkiButceKalan();
+  return true;
+}
+
+function personelKararlari() {
+  const Y = S.pYetki, K0 = S.kadro;
+  K0.bekle = K0.bekle || {};
+  yetkiButceKalan();
+  if (S.olaylar.some(o => o.tip === 'personelonay')) return;
+  const k = personelIhtiyaci();
+  if (!k) { fazlaOneri(); return; }
+  if (S.gun < (K0.bekle[k.tur] || 0)) return;
+  if (!Y.acik) {                                          // yetki verilmemiş: sadece öneri
+    K0.bekle[k.tur] = S.gun + 7;
+    kararLog(k.kim, k.kim.unvan + ' ' + k.kim.ad + ' öneriyor: ' + k.metin + '. Personel kararları sende.', 'bilgi');
+    return;
+  }
+  const asan = [];
+  if (S.personel.length >= yetkiMax() && k.tur !== 'kurs') asan.push('kadro sınırı (' + yetkiMax() + ' kişi) aşılıyor');
+  if (k.maliyet > yetkiButceKalan()) asan.push('aylık bütçe (' + tl(Y.butce) + ') aşılıyor');
+  if (asan.length) {                                      // sınırın dışı: patrona sor
+    K0.bekle[k.tur] = S.gun + 3;
+    S.olaylar.push({ tip: 'personelonay', k: { tur: k.tur, aday: k.aday, personel: k.personel && { id: k.personel.id, ad: k.personel.ad }, makine: k.makine && { id: k.makine.id, ad: k.makine.ad }, vardiya: k.vardiya, maliyet: k.maliyet, kim: { ad: k.kim.ad, karakter: k.kim.karakter, unvan: k.kim.unvan, kalip: !!k.kim.kalip, srId: k.kim.sr ? k.kim.sr.id : 0 }, metin: k.metin }, sebep: asan.join(', ') });
+    bildir(k.kim.unvan + ' ' + k.kim.ad + ' onay istiyor: ' + k.metin + ' (' + asan.join(', ') + ').', 'uyari', { sev: 1, popup: false });
+    return;
+  }
+  personelKararUygula(k);
+}
+
+function fazlaOneri() {
+  const f = fazlaPersonelOnerisi(), K0 = S.kadro;
+  if (!f || S.gun < (K0.bekle.fazla || 0)) return;
+  const kim = kararVerici('gunduz');
+  if (!kim) return;
+  K0.bekle.fazla = S.gun + 14;
+  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + (f.v === 'gece' ? 'gece' : 'gündüz') + ' kadrosunda ' + f.fazla + ' kişi fazla. İşten çıkarılabilecek: ' + f.p.ad + ' (seviye ' + f.p.seviye + '). Karar sende.', 'bilgi');
+}
+
+// Patron kararı (onay penceresi)
+function personelOnayKarar(onay) {
+  const o = S.olaylar[0];
+  if (!o || o.tip !== 'personelonay') return;
+  S.olaylar.shift();
+  const k = o.k;
+  if (!onay) { S.kadro.bekle[k.tur] = S.gun + 10; return; }
+  const kim = k.kim.kalip ? k.kim : Object.assign({}, k.kim, { sr: sorumlular().find(x => x.id === k.kim.srId) || S.sorumlu });
+  personelKararUygula(Object.assign({}, k, { kim, personel: k.personel && personelBul(k.personel.id) || k.personel, makine: k.makine && makineBul(k.makine.id) || k.makine }));
+}
+
+function personelCikar(id) {
+  const p = personelBul(id);
+  if (!p || S.personel.length <= 1) return;
+  S.personel = S.personel.filter(x => x.id !== id);
+  for (const m of S.makineler) { if (m.operatorId === id) m.operatorId = null; if (m.geceOperatorId === id) m.geceOperatorId = null; }
+  for (const st of S.stajyerler) if (st.ustaId === id) st.ustaId = null;
+  bildir(p.ad + ' işten çıkarıldı.', 'bilgi');
+  kaydet();
+}
+
+function yetkiAyar(alan, d) {
+  const Y = S.pYetki;
+  if (alan === 'acik') Y.acik = !Y.acik;
+  else if (alan === 'max') Y.max = sinirla((Y.max || kadroGerek().toplam) + d, 1, 80);
+  else if (alan === 'otomax') Y.max = 0;
+  else if (alan === 'butce') Y.butce = sinirla(Y.butce + d, 0, 400000);
+  kaydet();
+}
+
+// ---- Arayüz: ihtiyaç kartı ve yetki ayarları ----
+function ihtiyacKarti() {
+  if (!S.makineler.length) return '';
+  const kg = kadroGerek(), km = kadroMevcut(), Y = S.pYetki;
+  const satir = (ad, gerek, var_, birim) => {
+    const fark = var_ - gerek;
+    return '<div class="satir" style="flex-wrap:wrap"><span>' + ad + ': ' + gerek + (birim || '') + ' gerekli, ' + var_ + ' var</span><b class="' + (fark < 0 ? 'kotu' : fark > 1 ? 'sari' : 'iyi') + '">' + (fark < 0 ? (-fark) + ' eksik' : fark > 1 ? (fark - 1) + ' fazla' : 'Tam') + '</b></div>';
+  };
+  const f = fazlaPersonelOnerisi(), ih = personelIhtiyaci();
+  let h = '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Personel ihtiyacı</h3><span class="et ' + (Y.acik ? 'sari' : '') + '">Karar: ' + (Y.acik ? 'sorumlu' : 'patron') + '</span></div>' +
+    satir('Gündüz', kg.gunduz, km.gunduz) + (kg.gece ? satir('Gece', kg.gece, km.gece) : '') +
+    (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
+    '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + 1 yedek (' + kg.makine + ' makine).</div>';
+  if (ih && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
+  if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + (f.v === 'gece' ? 'Gece' : 'Gündüz') + ' kadrosunda ' + f.fazla + ' kişi fazla. İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';
+  return h + '</div>' + yetkiKarti();
+}
+
+function yetkiKarti() {
+  if (!S.sorumlu && !S.kalipSor) return '';
+  const Y = S.pYetki, kalan = yetkiButceKalan();
+  return '<div class="kart"><div class="kart-ust"><h3>Sorumlu yetkisi: personel</h3><span class="et ' + (Y.acik ? 'iyi' : '') + '">' + (Y.acik ? 'Açık' : 'Kapalı') + '</span></div>' +
+    '<div class="alt">Açıkken sorumlular boş tezgâh için operatör işe alır, 5 eksen kursuna gönderir, kalıpçı alır. Aşağıdaki sınırların dışına çıkan her karar sana sorulur. İşten çıkarma kararını sorumlu vermez.</div>' +
+    '<div class="butonlar"><button class="btn ' + (Y.acik ? 'birincil' : '') + '" data-act="yetkiayar" data-a="acik">Personel kararlarını sorumlu versin: ' + (Y.acik ? 'açık' : 'kapalı') + '</button></div>' +
+    '<div class="satir"><span>En fazla toplam personel' + (Y.max ? '' : ' (otomatik)') + '</span><b>' + yetkiMax() + ' kişi</b></div>' +
+    '<div class="segment"><button data-act="yetkiayar" data-a="max" data-d="-1">-1</button><button data-act="yetkiayar" data-a="max" data-d="1">+1</button><button data-act="yetkiayar" data-a="otomax">Otomatik</button></div>' +
+    '<div class="satir"><span>Aylık işe alım / kurs bütçesi</span><b>' + tl(Y.butce) + '</b></div>' +
+    '<div class="segment"><button data-act="yetkiayar" data-a="butce" data-d="-5000">-5.000</button><button data-act="yetkiayar" data-a="butce" data-d="5000">+5.000</button></div>' +
+    '<div class="alt">Bu ay kalan: ' + tl(Math.max(0, kalan)) + '. Aday seçimi sorumlunun karakterine göre: titiz tecrübeli (pahalı), gevşek ilk gelen ucuz adayı alır.</div></div>';
 }
