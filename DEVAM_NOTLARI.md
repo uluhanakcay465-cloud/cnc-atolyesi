@@ -362,3 +362,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Düzeltme: `uzmanYeterli()` (yonetim.js): kayıtlı gündüz uzman + kurstaki sayısı kurulu 5 eksen tezgâh sayısına yetiyorsa kural 1 işe alım/kurs üretmez. Kural 2 (operatörsüz sıradan makine) de yalnız kadro sayısı eksikse (`km.gunduz < kg.gunduz`) operatör alır.
 - Ayar adayı: `uzmanFazlaKume(v)` (robotkadro.js): vardiyadaki 5 eksen operatörlerinden tezgâh sayısını aşanlar (ayar görevlileri önce) "fazla uzman" sayılır ve düz operatör yoksa ayar operatörü olabilir (`ayarGorevUygun`); `ayarKisiler` uzmanı da sayar.
 - Aynı kayıtla doğrulama (6 makine seri yapılınca): eski kod ayar 0/2 + 62. uzman önerisi; yeni kod gündüz 2/2, gece 2/2 ayar, işe alım önerisi yok.
+
+## Gece ayar operatörü boşluğu (v70)
+- Eski kayıtla (gün 560, v69 kodu) seri iş simülasyonu (2 teklif gerçek `siparisKabul` ile, 150 saat ilerletme): gündüz ayar ataması çalışıyor ama `ayarYenile` yalnız `yonetimSaat`'ten (normal mesai saatleri) çağrıldığı için seri iş akşam/gece kabul edilince gece ayar operatörü ertesi sabaha kadar atanmıyordu (g560 s24–g561 s9: gerekli 1/1, hazır 0/0) ve gece robotları ilk gece duruyordu.
+- Düzeltme: `geceSaati()` içinde robot varsa `ayarYenile(); robotIsDagit();` çağrılır.
+- Not: yeni seri iş makineye geçmeden önce fikstür/program (CAM) gerekir; bu gecikme ayar ile ilgili değildir.
