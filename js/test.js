@@ -10,6 +10,7 @@ const TEST_SENARYOLAR = {
   sanayi: { ad: 'Sanayi sitesinden başla', aciklama: 'Taşınılmış, 8 makine yeri, 4 makine, ₺400.000.' },
   sube:   { ad: 'Şube açma aşamasından başla', aciklama: 'Sanayi Sitesi, 4 makine, ₺6.000.000, itibar 82, ISO 9001 var: Ofis > Şubeler hazır.' },
   anadolu: { ad: 'Anadolu Tezgâh aşamasından başla', aciklama: 'Sanayi Sitesi, hassas bölüm, 5 eksen tezgâh, ISO 9001, AR-GE ve tasarım uzmanı, ölçüm odası, ₺30 Mn: marka ihalesi açılır.' },
+  anadolu2: { ad: 'Tezgâh üreticisi aşamasından başla', aciklama: 'Anadolu Tezgâh prototipi hazır, montaj hattı ve 2 montajcı kurulu, 3 tezgâh stokta: üretim, satış, fuar ve servis denenir.' },
   dokum:  { ad: 'Dökümhaneden başla',      aciklama: 'Dökümhane kurulu, tüm ekipman ve ekip tam, ₺400.000.' }
 };
 
@@ -60,7 +61,7 @@ function testSenaryoKur(no, sehirId) {
 
   if (no === 'karar') {
     S.buyume.bekliyor = true;                          // karar ekranı hemen açılır
-  } else if (no === 'sanayi' || no === 'sube' || no === 'anadolu') {
+  } else if (no === 'sanayi' || no === 'sube' || no === 'anadolu' || no === 'anadolu2') {
     S.para = 150000; sanayiTasin();
     S.sanayi.tasinmaBitis = S.gun; S.sanayi.trafo = 1;
     testMakine('formosa850', S.yerler[yerNo++]);       // 4 makine
@@ -82,6 +83,7 @@ function testSenaryoKur(no, sehirId) {
   }
   if (no === 'sube') { S.para = 6000000; S.itibar = 82; S.kalite.belge.iso9001 = { durum: 'alindi', alis: S.gun, sonGozetim: S.gun }; S.kalite.kitap.iso9001 = { bitis: S.gun }; }
   if (no === 'anadolu') atTestKur();
+  if (no === 'anadolu2') atTest2Kur();
   adaylariYenile();
   S.hiz = 1;
   bildir('TEST: "' + TEST_SENARYOLAR[no].ad + '" senaryosu hazır.', 'bilgi', false);

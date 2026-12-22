@@ -70,5 +70,16 @@ Object.assign(ART, (() => {
       onTezgah(22, 150, 1.4, false, '1987 · Babanın VM-600\'ü') + onTezgah(198, 150, 1.4, true, 'Yeni Nesil · Prototip') +
       '</svg>';
   }
-  return { atProtoSvg, atMontajSvg, atTorenSvg, atOnTezgah: onTezgah };
+  // Müze köşesi: babanın VM-600'ü kaide üzerinde (restore edilmişse aydınlık, değilse tozlu)
+  function atMuzeSvg(bitti) {
+    return '<svg viewBox="0 0 320 130" width="100%" style="max-height:140px;border-radius:8px;display:block" role="img" aria-label="Müze köşesi">' +
+      '<rect width="320" height="130" fill="#24201c"/><rect y="104" width="320" height="26" fill="#3a342c"/>' +
+      (bitti ? '<polygon points="110,0 210,0 250,108 70,108" fill="#ffe3a3" opacity=".16"/>' : '') +
+      '<rect x="96" y="96" width="128" height="10" rx="2" fill="#6b5b45" stroke="#14110f" stroke-width="1.2"/>' +
+      '<g opacity="' + (bitti ? 1 : .55) + '">' + onTezgah(110, 96, 1.05, false, '') + '</g>' +
+      '<rect x="128" y="110" width="64" height="12" rx="2" fill="#b8a47a" stroke="#14110f"/><text x="160" y="119" font-size="6" fill="#2a2218" text-anchor="middle" font-family="sans-serif">' + (bitti ? 'VM-600 · 1987' : 'Restorasyon bekliyor') + '</text>' +
+      [60, 260].map(x => '<rect x="' + (x - 2) + '" y="84" width="4" height="22" fill="#9a7b2e"/><circle cx="' + x + '" cy="83" r="4" fill="#c9a23a"/>').join('') +
+      '<path d="M60 86Q90 98 96 92M260 86Q230 98 224 92" stroke="#a33" stroke-width="2" fill="none"/></svg>';
+  }
+  return { atMuzeSvg, atProtoSvg, atMontajSvg, atTorenSvg, atOnTezgah: onTezgah };
 })());

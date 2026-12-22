@@ -819,6 +819,8 @@ function ofisSayfa() {
     ['dept', 'Departmanlar', bekliyor, buyumeKartlari() + ofisKartlari() + disHizmetKarti()],
     ['sira', 'Sıralama', siraOfisOzeti(), siraOfisKarti()],
     ['anadolu', AT_ADI, atOfisOzet(), atOfisKarti()],
+    ['aturet', 'Tezgâh üretimi', S.at && S.at.tamam ? atUretimOzet() : '', S.at && S.at.tamam ? atUretimKarti() : ''],
+    ['atsatis', 'Tezgâh satışı ve servis', S.at && S.at.tamam ? atSatisOzet() : '', S.at && S.at.tamam ? atSatisKarti() : ''],
     ['hediye', 'Hediyeler', hediyeYeniSayi() ? hediyeYeniSayi() + ' yeni' : 'Yok', hediyeOfisKarti()],
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
     ['isg', 'İş güvenliği', 'İSG %' + isgPuan(), isgOfisKarti()],

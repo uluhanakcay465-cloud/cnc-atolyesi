@@ -554,6 +554,7 @@ function argeEngeli(id) {
   if (!A || !a) return 'Yok';
   if (A.biten[id]) return 'Tamamlandı';
   if (a.kilitli) return 'Kilitli';
+  if (a.at && !(S.at && S.at.tamam)) return 'Önce ilk tezgâhını geliştir';
   if (a.dokum && !S.dokum) return 'Dökümhane gerekir';
   if (!ofisUzman('arge')) return 'AR-GE uzmanı gerekir';
   if (A.aktif) return A.aktif.id === id ? 'Sürüyor' : 'Başka araştırma sürüyor';

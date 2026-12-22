@@ -260,6 +260,7 @@ function atGunluk() {
   atMontajAday();
   if (A.proje) atProjeGunluk();
   if (A.protoBekle && S.gun % 5 === 0) atPrototipYerles();
+  if (typeof at2Gunluk === 'function') at2Gunluk();
 }
 
 // Babanın defteri: final notu
@@ -327,6 +328,7 @@ function atOfisKarti() {
     h += atProjeHtml();
   } else if (A.tamam) {
     const o = A.ozet || {};
+    h += atMuzeKarti();
     h += '<div class="kart vurgulu"><div class="kart-ust"><div><h3>' + AT_MODEL_AD + '</h3><div class="alt">İlk prototip hazır · ' + (o.gun || 0) + ' günde, ' + tl(o.harcanan || 0) + ' yatırımla</div></div><span class="et iyi">CE</span></div>' +
       '<div class="satir"><span>Kontrol ünitesi</span><b>' + (o.kontrol === 'atkontrol' ? 'AT-Kontrol (yerli)' : 'Nordtakt') + '</b></div>' +
       '<div class="satir"><span>Revizyon / CE tekrarı</span><b>' + (o.rev || 0) + ' / ' + (o.ce || 0) + '</b></div>' +

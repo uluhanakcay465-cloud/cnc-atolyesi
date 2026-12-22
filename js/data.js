@@ -306,6 +306,24 @@ const MAKINELER = {
     yukseltUcret: 6000, maxYukselt: 3,
     satin: null
   },
+  at1000: {
+    ad: 'Anadolu Tezgâh AT-1000', gorsel: 'anadolu', eksen: 3, yil: 2028, aciklama: 'Büyük tablalı yerli 3 eksen',
+    hiz: 1.5, hassasiyet: 0.010, arizaTaban: 0.0012, kw: 28,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 700, onarimUcret: 2000,
+    yukseltUcret: 8000, maxYukselt: 3, satin: null
+  },
+  at32: {
+    ad: 'Anadolu Tezgâh AT-3+2', gorsel: 'anadolu', eksen: '3+2', eksenSeviye: 1, yil: 2029, aciklama: 'Yerli 3+2 eksen',
+    hiz: 1.65, hassasiyet: 0.008, arizaTaban: 0.0014, kw: 30, bolum: 'hassas', sadece: 'sanayi', hataEk: -0.02,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 900, onarimUcret: 2600,
+    yukseltUcret: 9000, maxYukselt: 3, satin: null
+  },
+  at5x: {
+    ad: 'Anadolu Tezgâh AT-5X', gorsel: 'anadolu', eksen: 5, eksenSeviye: 2, yil: 2030, aciklama: 'Yerli beş eksen',
+    hiz: 1.55, hassasiyet: 0.005, arizaTaban: 0.0018, kw: 45, bolum: 'hassas', sadece: 'sanayi', uzman: true, hataEk: -0.025,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 1400, onarimUcret: 4400,
+    yukseltUcret: 14000, maxYukselt: 3, satin: null
+  },
   formosa850: {
     ad: 'Formosa VMC 850', gorsel: 'modern', eksen: 3, yil: 2019, aciklama: 'Tayvan işi dikey işleme merkezi',
     hiz: 1.25, hassasiyet: 0.015, arizaTaban: 0.0015, kw: 18,
@@ -746,6 +764,9 @@ const ARGE_ARASTIRMALAR = {
   izlenebilir:{ dal: 'kalite',    ad: 'Barkodlu izlenebilirlik', ucret: 35000, sure: 25, on: [],       etki: 'Parça izlenebilirlik sistemi %60 ucuz kurulur.' },
   dokumsim:   { dal: 'dokum',     ad: 'Döküm simülasyon yazılımı',ucret: 70000,  sure: 40, on: [], dokum: true, etki: 'Döküm hatası %20 azalır.' },
   alasim:     { dal: 'dokum',     ad: 'Yeni alaşımlar',           ucret: 90000,  sure: 50, on: ['dokumsim'], dokum: true, etki: 'Döküm satış fiyatı %8 yükselir.' },
+  at1000:     { dal: 'kendi',     ad: 'AT-1000 (büyük 3 eksen)',  ucret: 350000, sure: 50, on: ['anadolu'], at: true, etki: 'Yeni model: Anadolu Tezgâh AT-1000 üretilebilir.' },
+  at32:       { dal: 'kendi',     ad: 'AT-3+2',                   ucret: 450000, sure: 60, on: ['at1000'], at: true, etki: 'Yeni model: Anadolu Tezgâh AT-3+2 üretilebilir.' },
+  at5x:       { dal: 'kendi',     ad: 'AT-5X (yerli 5 eksen)',    ucret: 800000, sure: 90, on: ['at32', 'titresim'], at: true, etki: 'Yeni model: Anadolu Tezgâh AT-5X üretilebilir.' },
   anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 120000, sure: 60, on: ['robot', 'kaliteyon'], etki: 'Anadolu Tezgâh hedefi: marka satışa çıkınca ihaleye girebilirsin, sonra kendi tezgâhını geliştirirsin.' }
 };
 const ARGE_UZMAN_HIZ = [0, 0.8, 1.0, 1.2, 1.4, 1.6];   // uzmanın günlük araştırma gücü (seviyeye göre)
