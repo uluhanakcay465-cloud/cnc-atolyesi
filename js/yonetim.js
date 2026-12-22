@@ -574,6 +574,12 @@ function personelOtoIseAl(a, vardiya, makine) {
   return p;
 }
 
+// Gündüz vardiyasında (kayıtlı) 5 eksen operatörü + kurstakiler, kurulu 5 eksen tezgâh sayısına yetiyor mu?
+function uzmanYeterli() {
+  const need = S.makineler.filter(m => S.gun >= m.kurulumGunu && makineDef(m).uzman).length;
+  const var_ = S.personel.filter(p => (p.gorev === UZMAN_GOREV || (p.kursBitis && p.kursTur !== 'robot')) && !p.ihbarGun && (p.vardiya || 'gunduz') !== 'gece').length;
+  return var_ >= need;
+}
 // Bir ihtiyaç bulur: { tur, aday | kursPersonel, makine, vardiya, maliyet, metin }
 function personelIhtiyaci() {
   const kg = kadroGerek(), km = kadroMevcut();
@@ -584,6 +590,8 @@ function personelIhtiyaci() {
     if (S.gun < m.kurulumGunu || !makineDef(m).uzman) continue;
     const op = personelBul(m.operatorId);
     if (op && op.gorev === UZMAN_GOREV) continue;
+    // 5 eksen operatörü sayısı tezgâh sayısına yetiyorsa yenisi alınmaz/kursa gönderilmez: boştaki uzman operatör tezgâhına geçer (iş yoksa operatörsüz kalması işe alım sebebi değildir)
+    if (uzmanYeterli()) break;
     const a = adaySec(adaylar(UZMAN_GOREV), kimGunduz.karakter);
     if (a) return { tur: 'uzman', aday: a, makine: m, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: m.ad + ' için 5 eksen operatörü ' + a.ad + ' (' + tl(a.maas) + '/ay)' };
     const kursa = S.personel.filter(p => p.gorev === 'Operatör' && !kursEngeli(p) && p.durum !== 'kurs').sort((x, y) => (S.makineler.some(q => q.operatorId === x.id) - S.makineler.some(q => q.operatorId === y.id)) || (y.seviye - x.seviye))[0];
@@ -606,7 +614,7 @@ function personelIhtiyaci() {
     if (rg.gunduz > rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: 'robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; } }
   // 2. operatörsüz sıradan makine
   const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !robotModu(m));
-  if (bos) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
+  if (bos && km.gunduz < kg.gunduz) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
   // 3. kalıphane: proje yetişmeyecekse kalıpçı
   if (S.sanayi && S.proje && kalipciler().length < kalipciGerek() && projeGecikmeTahmin() > 0) {
     const kim = kararVerici('kalipci'), a = adaySec(adaylar('Kalıpçı'), kim.karakter);

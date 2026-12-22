@@ -23,7 +23,15 @@ function ayarGerek() {
   const n = ayarModuMakineler().length, a = Math.ceil(n / ROBOT_AYAR_ORAN);
   return { gunduz: a, gece: (S.mesai.gece && n) ? a : 0, n };
 }
-const ayarKisiler = v => S.personel.filter(p => p.ayar && p.gorev === 'Operatör' && vardiyaOf(p) === v && operatorHazir(p));
+const ayarKisiler = v => S.personel.filter(p => p.ayar && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && vardiyaOf(p) === v && operatorHazir(p));
+// Kadroda 5 eksen tezgâh sayısından fazla birikmiş 5 eksen operatörleri (işe alım/kurs döngüsü yüzünden): düz operatör kalmadıysa ayar görevine bunlar atanır
+function uzmanFazlaKume(v) {
+  const need = S.makineler.filter(m => S.gun >= m.kurulumGunu && makineDef(m).uzman).length;
+  const uz = S.personel.filter(p => p.gorev === UZMAN_GOREV && vardiyaOf(p) === v && !p.ihbarGun && !p.kursBitis);
+  const sira = uz.slice().sort((a, b) => (!!a.ayar - !!b.ayar) || (b.seviye - a.seviye) || (String(a.id) < String(b.id) ? -1 : 1));
+  return new Set(sira.slice(need).map(p => p.id));
+}
+const ayarGorevUygun = (p, fazla) => p.gorev === 'Operatör' || (p.gorev === UZMAN_GOREV && !!fazla && fazla.has(p.id));
 // Kapsam: hazır ayar operatörü sayısı yetiyorsa kişi başı 3, eksikse (hasta/izinli/kursta ve yedek yok) kalanlar geçici olarak 5'e kadar
 function robotAyarDurum(m, v) {
   const i = ayarModuMakineler().indexOf(m), n = ayarKisiler(v).length, gerek = ayarGerek()[v];
@@ -75,7 +83,8 @@ function ayarYenile(zorla) {
   if (!zorla && !(kim && atamaOtoAcik())) return 0;
   const A = ayarGerek();
   let degisen = 0, serbestKaldi = false;
-  for (const p of S.personel) if (p.ayar && (p.gorev !== 'Operatör' || p.ihbarGun || (vardiyaOf(p) === 'gece' && !S.mesai.gece))) { p.ayar = false; degisen++; }
+  const uzF = { gunduz: uzmanFazlaKume('gunduz'), gece: uzmanFazlaKume('gece') };
+  for (const p of S.personel) if (p.ayar && (!ayarGorevUygun(p, uzF[vardiyaOf(p)]) || p.ihbarGun || (vardiyaOf(p) === 'gece' && !S.mesai.gece))) { p.ayar = false; degisen++; }
   const meshul = p => S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id);
   for (const v of ['gunduz', 'gece']) {
     const gerek = A[v];
@@ -83,7 +92,7 @@ function ayarYenile(zorla) {
     while (mevcut.length > gerek) { mevcut.pop().ayar = false; degisen++; }
     const yapisal = S.personel.filter(p => p.ayar && vardiyaOf(p) === v).length < gerek;   // hasta/izinli değil, gerçekten az
     while (mevcut.length < gerek) {
-      const aday = S.personel.filter(p => p.gorev === 'Operatör' && !p.ayar && vardiyaOf(p) === v && !p.ihbarGun && !p.kursBitis && p.durum !== 'kurs' && !S.makineler.some(m => atamaKilitli(m, p.id)))
+      const aday = S.personel.filter(p => ayarGorevUygun(p, uzF[v]) && !p.ayar && vardiyaOf(p) === v && !p.ihbarGun && !p.kursBitis && p.durum !== 'kurs' && !S.makineler.some(m => atamaKilitli(m, p.id)))
         .sort((a, b) => (meshul(a) - meshul(b)) || (meshul(a) ? a.seviye - b.seviye : b.seviye - a.seviye))[0];
       if (!aday || (meshul(aday) && !yapisal)) break;      // yedek yoksa makineden çekme: kalan ayar operatörleri geçici geniş kapsar
       if (meshul(aday)) { for (const m of S.makineler) { if (m.operatorId === aday.id) m.operatorId = null; if (m.geceOperatorId === aday.id) m.geceOperatorId = null; } serbestKaldi = true; }
