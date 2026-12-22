@@ -257,7 +257,8 @@ function gmOneriUret() {
   }
   for (const b of L) {   // yıllık seri sözleşme (robot hücreli tesis)
     const soz = subeIcinde(b.id, () => robotlar().length ? S.siparisler.teklif.find(t => t.seri && t.sozlesme) : null);
-    if (soz) adaylar.push({ skor: 2.7 * k.yatirim, o: { tip: 'sozlesme', sube: b.id, ek: String(soz.id), teklif: soz.id, metin: subeAd(b.id) + ' için ' + soz.musteri + ' yıllık seri sözleşmesi (' + soz.parca + ', ayda ' + soz.adet + ' adet)', gerekce: 'Robot hücreli makineler seri işi operatörsüz yapar; her ay yenilenen düzenli iş. Aylık ' + tlKisa(soz.fiyat) + ', ' + SERI_SOZLESME_AY + ' ay.', getiri: '≈ ' + tlKisa(soz.fiyat * 0.35) + '/ay net (tahmin)', maliyet: soz.seri.fiks } });
+    const kon = soz ? subeIcinde(b.id, () => seriKabulOn(soz)) : null;
+    if (soz) adaylar.push({ skor: 2.7 * k.yatirim * (kon.risk.length ? 0.9 : 1), o: { uyari: kon.engel, risk: kon.risk, tip: 'sozlesme', sube: b.id, ek: String(soz.id), teklif: soz.id, metin: subeAd(b.id) + ' için ' + soz.musteri + ' yıllık seri sözleşmesi (' + soz.parca + ', ayda ' + soz.adet + ' adet)', gerekce: 'Robot hücreli makineler seri işi operatörsüz yapar; her ay yenilenen düzenli iş. Aylık ' + tlKisa(soz.fiyat) + ', ' + SERI_SOZLESME_AY + ' ay.', getiri: '≈ ' + tlKisa(soz.fiyat * 0.35) + '/ay net (tahmin)', maliyet: soz.seri.fiks } });
   }
   for (const b of L) {
     const mt = M[b.id], bg = subeVeri(b);
@@ -315,7 +316,7 @@ function gmOneriUygula(id) {
       case 'borc': krediKapat(o.kredi); ok = S.para < para0; break;
       case 'belge': kaliteEylem('basvur', o.belge); ok = S.para < para0; break;
       case 'sektor': agAc(o.sektor); ok = S.para < para0; break;
-      case 'sozlesme': subeIcinde(o.sube, () => siparisKabul(o.teklif)); ok = !subeIcinde(o.sube, () => S.siparisler.teklif.some(t => t.id === o.teklif)); break;
+      case 'sozlesme': { const on = subeIcinde(o.sube, () => seriKabulOn(S.siparisler.teklif.find(t => t.id === o.teklif))); if (on.engel.length) { toast(on.engel[0], 'uyari'); if (on.engel[0].indexOf('Teklif artık yok') === 0) G.oneriler = G.oneriler.filter(x => x.id !== id); kaydet(); return; } } subeIcinde(o.sube, () => siparisKabul(o.teklif)); ok = !subeIcinde(o.sube, () => S.siparisler.teklif.some(t => t.id === o.teklif)); break;
       case 'kopya': kopyaAc(o.hedef, o.kaynak); ok = false; break;   // özet ekranında patron onaylar
       case 'makinetasi': subeIcinde(o.sube, () => makineTasi(o.makine, o.hedef)); ok = S.para < para0; break;
       case 'personeltasi': subeIcinde(o.sube, () => personelTasi(o.personel, o.hedef)); ok = true; break;
@@ -345,9 +346,10 @@ function gmAdayKartlari() {
 function gmOneriKartlari() {
   const G = S.gm;
   if (!G.oneriler.length) return '<div class="alt">Bekleyen öneri yok. Genel müdür haftada bir yeni öneri çıkarır.</div>';
-  return G.oneriler.map(o => '<div class="kart"><div class="kart-ust"><div><h3 style="font-size:14px">' + o.metin + '</h3><div class="alt">' + o.gerekce + '</div></div></div>' +
-    '<div class="satir"><span>Tahmini getiri</span><b class="iyi">' + o.getiri + '</b></div>' + (o.maliyet ? '<div class="satir"><span>Maliyet</span><b>' + tl(o.maliyet) + '</b></div>' : '') +
-    '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="gmoneri" data-id="' + o.id + '">Uygula</button><button class="btn" style="flex:1" data-act="gmred" data-id="' + o.id + '">Reddet</button></div></div>').join('');
+  return G.oneriler.map(o => { if (o.tip === 'sozlesme') { const on = subeIcinde(o.sube, () => seriKabulOn(S.siparisler.teklif.find(t => t.id === o.teklif))); o.uyari = on.engel; o.risk = on.risk; }   // kabul koşulları güncel gösterilir
+    return '<div class="kart"><div class="kart-ust"><div><h3 style="font-size:14px">' + o.metin + '</h3><div class="alt">' + o.gerekce + '</div></div></div>' +
+    (o.uyari || []).map(u => '<div class="alt" style="color:var(--kotu,#e5614f)"><b>Uygulanamaz: ' + u + '.</b></div>').join('') + (o.risk || []).map(u => '<div class="alt" style="color:var(--uyari)"><b>Risk: ' + u + '.</b></div>').join('') + '<div class="satir"><span>Tahmini getiri</span><b class="iyi">' + o.getiri + '</b></div>' + (o.maliyet ? '<div class="satir"><span>Maliyet</span><b>' + tl(o.maliyet) + '</b></div>' : '') +
+    '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="gmoneri" data-id="' + o.id + '">Uygula</button><button class="btn" style="flex:1" data-act="gmred" data-id="' + o.id + '">Reddet</button></div></div>'; }).join('');
 }
 function gmRaporKarti() {
   const G = S.gm, L = S.subeler.liste;

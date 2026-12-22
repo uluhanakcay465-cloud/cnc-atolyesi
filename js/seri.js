@@ -59,6 +59,7 @@ const isiksizAktif = m => !!(robotMu(m) && geceSaatiMi() && robotCalisma(m, true
 // makineSaat içinden: palet, ışıksız masraf. false = bu saat çalışamaz
 function robotHazirla(m, rb, gece) {
   const R = m.robot;
+  if (m.operatorId || m.geceOperatorId) { m.operatorId = null; m.geceOperatorId = null; }   // kurulum sürerken atanmış operatör serbest kalır
   m.rbKapsam = !!rb.kapsam; m.robotGozetimsiz = !!rb.gozetimsiz;
   if (R.kalan <= 0) {
     const dolduran = rb.kapsam || (!gece && S.stajyerler.some(st => stajIsbasi(st)));
@@ -92,13 +93,15 @@ function gizliUcAcikla(m) {
 }
 
 // ---- Satın alma ----
-function robotKur(mid) {
+function robotKur(mid, odendi) {
   const m = makineBul(mid);
   if (!m || m.robot) return;
   if (!argeVar('robot')) { toast('Önce AR-GE\'de "Robot kol yükleme" araştırmasını tamamla.', 'uyari'); return; }
-  if (S.sanayi && kwKullanim() + ROBOT_KW > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
-  if (!yatirimYeter(ROBOT_HUCRE_UCRET)) { toast('Yetersiz bakiye. ' + tl(ROBOT_HUCRE_UCRET) + ' lazım.', 'uyari'); return; }
-  yatirimOde(ROBOT_HUCRE_UCRET);
+  if (!odendi) {                                          // kopya planında ücret sipariş anında ödenmiş, kW payı ayrılmıştı
+    if (S.sanayi && kwKullanim() + ROBOT_KW > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
+    if (!yatirimYeter(ROBOT_HUCRE_UCRET)) { toast('Yetersiz bakiye. ' + tl(ROBOT_HUCRE_UCRET) + ' lazım.', 'uyari'); return; }
+    yatirimOde(ROBOT_HUCRE_UCRET);
+  }
   m.robot = { kurGun: S.gun + ROBOT_KURULUM_GUN, palet: 0, kalan: ROBOT_PALET[0] };
   m.operatorId = null; m.geceOperatorId = null;          // operatör serbest kalır (yedek/başka tezgâh)
   bildir(kisaAd(m) + ' tezgâhına robot hücresi kuruluyor (' + ROBOT_KURULUM_GUN + ' gün, ' + tl(ROBOT_HUCRE_UCRET) + '). Operatör gerekmez; her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 robot teknisyeni lazım.', 'iyi');
@@ -228,12 +231,24 @@ function seriKontrol(o, m) {
   if (S.gun >= s.sonraki) seriPartiTeslim(o, m);
   else seriDurakla(o, m);
 }
-const seriOlcumVar = () => !!(argeVar('cmm') || (S.kalite && S.kalite.olcum > -9000 && S.gun - S.kalite.olcum < KALITE_KALIBRASYON_GUN));
+// Seri partide örnekleme koruması 0-1: kalibre ölçüm aletleri / AR-GE ölçüm odası (kaliteSart 'olcum'), Kalite bölümündeki kalite teknisyeni elle numune ölçer
+function seriKoruma() {
+  if (!S.kalite) return argeVar('cmm') ? 0.2 : 0;
+  return Math.min(1, kaliteSart('olcum') + (kaliteKadroVar('teknisyen') ? 0.35 : 0));
+}
+const seriOlcumVar = () => seriKoruma() >= 0.5;
+function seriKorumaYazi() {
+  const k = seriKoruma(), tk = S.kalite && kaliteKadroVar('teknisyen');
+  if (k >= 0.85) return ' · numune ölçümü tam (iade riski düşük)';
+  if (k >= 0.5) return ' · numune ölçümü var' + (tk ? '' : ' (kalite teknisyeni riski daha da düşürür)');
+  if (k > 0) return ' · <b style="color:var(--uyari)">ölçüm yetersiz: iade riski yüksek</b>';
+  return ' · <b style="color:var(--uyari)">ölçüm yok: iade riski yüksek</b>';
+}
 function seriPartiTeslim(o, m) {
   const s = o.seri, n = Math.min(s.parti, o.adet - s.teslim), son = s.teslim + n >= o.adet;
   // kalite: parti örneklemeyle ölçülür; ölçüm yoksa hatalı parçalar müşteriye kaçabilir
-  const hp = Math.max(0, o.hurda - s.hurda0), oran = hp / Math.max(1, hp + n), olc = seriOlcumVar();
-  const risk = sinirla((olc ? SERI_IADE_OLCUMLU : SERI_IADE_OLCUMSUZ) + oran * (olc ? 0.4 : 2.5), 0, 0.65);
+  const hp = Math.max(0, o.hurda - s.hurda0), oran = hp / Math.max(1, hp + n), kor = seriKoruma(), olc = kor >= 0.5;
+  const risk = sinirla(SERI_IADE_OLCUMSUZ + (SERI_IADE_OLCUMLU - SERI_IADE_OLCUMSUZ) * kor + oran * (2.5 - 2.1 * kor), 0, 0.65);
   if (sansli(risk)) {
     const ceza = Math.round(o.fiyat * n / o.adet * SERI_IADE_CEZA / 10) * 10;
     paraEkle(-ceza); s.iade++; s.hurda0 = o.hurda; o.iyi -= n; s.sonraki += 3; o.sonGun = s.sonraki; o.gecUyari = false;
@@ -297,13 +312,15 @@ const seriOtoKabul = t => !t.seri || (!t.sozlesme && robotlar().length > 0);
 // Fabrika müdürü: büyük seri iş gelir ama robot hücresi yoksa öneri
 function seriFmYonet() {
   const fmu = fabrikaMuduru();
-  if (!fmu || robotlar().length || S.gun < (S.seriOneriGun || 0)) return;
+  S.seriOneriGunler = S.seriOneriGunler || {};
+  const tid = typeof SUBE_CUR !== 'undefined' && subedeMi() ? SUBE_CUR : 'ana';
+  if (!fmu || robotlar().length || S.gun < (S.seriOneriGunler[tid] || 0)) return;
   const buyuk = S.siparisler.teklif.concat(S.siparisler.aktif).find(o => o.seri && o.adet >= SERI_BUYUK_ADET);
   if (!buyuk) return;
-  S.seriOneriGun = S.gun + 15;
+  S.seriOneriGunler[tid] = S.gun + 15;
   const kim = kararVerici('gunduz');
   const metin = (kim ? kim.unvan + ' ' + kim.ad : 'Müdür') + ' öneriyor: ' + buyuk.musteri + ' ' + buyuk.adet + ' adetlik seri iş (' + buyuk.parca + ') için robot hücresi kuralım. ' + (argeVar('robot') ? 'Mağaza > Robot hücresi (' + tl(ROBOT_HUCRE_UCRET) + ').' : 'Önce AR-GE\'de Robot kol araştırması gerekli.');
-  bildir(metin, 'uyari', { sev: 1, popup: false, git: { sekme: 'magaza' } });
+  bildir(metin, 'uyari', { sev: 1, popup: false, onemli: true, git: { sekme: 'magaza' } });
   if (kim) kararLog(kim, kim.unvan + ' ' + kim.ad + ': büyük seri iş için robot hücresi öneriyor.', 'bilgi');
 }
 
@@ -319,7 +336,7 @@ function seriEtiket(o) {
 function seriAktifBlok(o) {
   if (!o.seri) return '';
   const s = o.seri, st = o.iyi - s.teslim, d = fiksturDurum(o), f = fiksturKayit(o);
-  let h = '<div class="alt">Parti ' + Math.min(s.n, s.k + 1) + '/' + s.n + ' · teslime ' + Math.max(0, s.sonraki - S.gun) + ' gün · stokta ' + st + '/' + Math.min(s.parti, o.adet - s.teslim) + (s.iade ? ' · ' + s.iade + ' iade' : '') + (!seriOlcumVar() ? ' · <b style="color:var(--uyari)">ölçüm yok: iade riski yüksek</b>' : ' · numune ölçümü var') + '</div>';
+  let h = '<div class="alt">Parti ' + Math.min(s.n, s.k + 1) + '/' + s.n + ' · teslime ' + Math.max(0, s.sonraki - S.gun) + ' gün · stokta ' + st + '/' + Math.min(s.parti, o.adet - s.teslim) + (s.iade ? ' · ' + s.iade + ' iade' : '') + seriKorumaYazi() + '</div>';
   if (d === 'hazir') h += '<div class="etiketler"><span class="et iyi">Fikstür hazır · bağlama %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' hızlı</span></div>';
   else if (d === 'yapiliyor') h += '<div class="alt">Fikstür yapılıyor: ' + Math.max(0, f.bitis - S.gun) + ' gün kaldı.</div>';
   else h += '<div class="butonlar"><button class="btn kucuk birincil" style="flex:1" data-act="fiksturyap" data-id="' + o.id + '">Fikstür yap · ' + tl(fiksturUcret(o)) + ' · ' + FIKSTUR_SURE + ' gün</button></div><div class="alt">Seri işe fikstür olmadan program yüklenmez.</div>';
@@ -363,3 +380,23 @@ teklifleriYenile = function (ilk) {
   S.siparisler.teklif.push(...seriler);
   if (!ilk) seriTeklifEkle();
 };
+
+// Teklif kabul edilirse reddedilir mi? Yan etkisiz önceden kontrol (genel müdür öneri kartı bunu gösterir). Şube bağlamında çağrılır.
+// { engel: kesin reddedilecek sebepler, risk: reddedilebilecek sebepler }
+function seriKabulOn(t) {
+  const R = { engel: [], risk: [] };
+  if (!t) { R.engel.push('Teklif artık yok (süresi doldu ya da kabul edildi)'); return R; }
+  if (sertifikaKilitli(t)) R.engel.push('Belge eksik: bu iş sertifika ister (Ofis > Kalite ve belgeler)');
+  const n = S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length;
+  if (n >= aktifLimit()) R.engel.push('Aktif iş sınırı dolu (' + n + '/' + aktifLimit() + ')');
+  const K = S.kalite, id = musteriBelgesi(t.kategori);
+  if (K && id && t.fiyat >= KALITE_MUSTERI_ESIK && !K.musteri[t.musteri]) {
+    if (K.musteriRed[t.musteri] && S.gun < K.musteriRed[t.musteri]) R.engel.push(t.musteri + ' önceki denetimde kaldığın için ' + (K.musteriRed[t.musteri] - S.gun) + ' gün çalışmaz');
+    else {
+      const ad = BELGELER[id].kisa || BELGELER[id].ad, skor = kaliteHazirlik(id).puan + (belgeGecerli(id) ? 15 : 0) + kaliteDenetimEk();
+      if (skor + 5 < KALITE_MUSTERI_GECER) R.engel.push('Müşteri denetimi (' + ad + ' hazırlığı %' + Math.round(skor) + ', gereken ' + KALITE_MUSTERI_GECER + ') büyük ihtimalle geçilemez; kalırsan teklif iptal olur, müşteri 30 gün çalışmaz');
+      else if (skor - 5 < KALITE_MUSTERI_GECER) R.risk.push('Müşteri denetimi sınırda (' + ad + ' hazırlığı %' + Math.round(skor) + ', gereken ' + KALITE_MUSTERI_GECER + '); kalırsan teklif iptal olur');
+    }
+  }
+  return R;
+}

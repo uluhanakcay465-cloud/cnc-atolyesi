@@ -22,12 +22,19 @@ function kopyaSatilik(tip) {
 function kopyaKaynak(sid) {
   return subeIcinde(sid, () => {
     const r = {};
-    for (const m of S.makineler) { const t = makineTur(m), x = (r[t] = r[t] || { n: 0, tipler: {} }); x.n++; x.tipler[m.tip] = (x.tipler[m.tip] || 0) + 1; }
+    for (const m of S.makineler) { const t = makineTur(m), x = (r[t] = r[t] || { n: 0, robot: 0, tipler: {} }); x.n++; if (m.robot) x.robot++; x.tipler[m.tip] = (x.tipler[m.tip] || 0) + 1; }
     return r;
   });
 }
 const kopyaYaz = (kay, adet) => TUR_SIRA.filter(t => kay[t] && (adet[t] || 0) > 0).map(t => TUR_AD[t] + ' x' + adet[t]).join(', ');
 const kopyaTurYaz = kay => TUR_SIRA.filter(t => kay[t]).map(t => TUR_AD[t] + ' x' + kay[t].n).join(', ');
+// "Robot hücreleriyle birlikte al": alınan makine sayısı kadar (türe göre kaynaktaki robot sayısıyla sınırlı) robot hücresi
+const kopyaRobotVar = kay => TUR_SIRA.some(t => kay[t] && kay[t].robot);
+const kopyaRobotToplam = kay => TUR_SIRA.reduce((s, t) => s + (kay[t] ? kay[t].robot : 0), 0);
+function kopyaRobotSayi(K, kay, adet) {
+  if (!K.robot) return 0;
+  return TUR_SIRA.reduce((s, t) => s + (kay[t] ? Math.min(adet[t] || 0, kay[t].robot) : 0), 0);
+}
 function kopyaAdetHesap(K, kay) {
   const a = {};
   for (const t of TUR_SIRA) {
@@ -55,13 +62,18 @@ function kopyaModeller(kay, adet) {
 }
 
 // ---- Hedef tesis analizi (okuma): fiyat, ön şartlar, elektrik, kadro ----
-function kopyaAnaliz(hedef, liste) {
+function kopyaAnaliz(hedef, liste, robotN) {
+  robotN = Math.min(robotN || 0, liste.length);
   return subeIcinde(hedef, () => {
     const b = subeBul(hedef), ana = hedef === 'ana', N = liste.length;
-    const A = { n: N, makine: 0, adimlar: [], engel: [], kadro: null, kw: null, yer: null, toplam: 0 };
+    const A = { n: N, robotN, robot: 0, makine: 0, adimlar: [], engel: [], kadro: null, kw: null, yer: null, toplam: 0 };
     if (!N) { A.engel.push('Alınacak makine seçilmedi'); return A; }
     const defs = liste.map(t => MAKINELER[t]);
     A.makine = defs.reduce((s, d) => s + d.satin.yeni.fiyat, 0);
+    if (robotN) {
+      A.robot = robotN * ROBOT_HUCRE_UCRET;
+      if (!argeVar('robot')) A.engel.push('Robot hücresi için AR-GE "Robot kol" araştırması gerekli');
+    }
     const toplamM = S.makineler.length + S.yerler.filter(y => y.gelen).length + N;
     const adim = x => { A.adimlar.push(x); };
     let sanayi = !!S.sanayi, donusum = false, sk = sanayi ? sanayiKademe() : -1;
@@ -93,7 +105,7 @@ function kopyaAnaliz(hedef, liste) {
       const sy = donusum ? {} : S.sanayi;
       const hassasVar = !donusum && bolumVar('hassas'), vincVar = !!sy.vinc, kompVar2 = !!sy.kompresor;
       const eklenenKw = (needHassas && !hassasVar ? SANAYI_HASSAS_KW : 0) + (defs.some(d => d.vinc) && !vincVar ? VINC_KW : 0) + (toplamM > SANAYI_KOMPRESOR_ESIK && !kompVar2 ? KOMPRESOR_KW : 0);
-      const gerekKw = kwKullanim() + defs.reduce((s, d) => s + (d.kw || 0), 0) + eklenenKw;
+      const gerekKw = kwKullanim() + defs.reduce((s, d) => s + (d.kw || 0), 0) + robotN * ROBOT_KW + eklenenKw;
       let cap = donusum ? SANAYI_TRAFO[0].kw : kwKapasite(), lvl = donusum ? 0 : sy.trafo, ek = donusum ? 0 : ekTrafoKw(), ekSay = donusum ? 0 : ekTrafolar().length;
       A.kw = { gerek: gerekKw, kapasite: cap, ekTrafo: [] };
       while (cap < gerekKw && lvl + 1 < SANAYI_TRAFO.length) { lvl++; cap = SANAYI_TRAFO[lvl].kw + ek; adim({ tur: 'trafo', l: lvl, ucret: SANAYI_TRAFO[lvl].ucret, ad: 'Ana trafo ' + SANAYI_TRAFO[lvl].kw + ' kW\'a yükselt' }); }
@@ -110,13 +122,13 @@ function kopyaAnaliz(hedef, liste) {
     }
     A.yer = { bos: S.yerler.filter(y => !y.makineId && !y.gelen).length, gerek: N };
     // 2) kadro (kadro kuralı: makine + her 10 makineye 1 yedek, her açık vardiya; CAM her 10 makineye 1)
-    const vs = S.mesai.gece ? 2 : 1, op = (toplamM + yedekGerek(toplamM)) * vs, cam = Math.ceil(toplamM / CAM_MAKINE_ORAN) * vs;
-    A.kadro = { op, yedek: yedekGerek(toplamM) * vs, cam, opMevcut: S.personel.length, camMevcut: camcilar().length, uzman: defs.filter(d => d.uzman).length };
+    const robotTop = S.makineler.filter(m => m.robot).length + robotN, opM = Math.max(0, toplamM - robotTop), vs = S.mesai.gece ? 2 : 1, op = (opM + yedekGerek(opM)) * vs, cam = Math.ceil(toplamM / CAM_MAKINE_ORAN) * vs;
+    A.kadro = { op, yedek: yedekGerek(opM) * vs, tek: robotN ? Math.ceil(robotTop / ROBOT_TEKNISYEN_ORAN) : 0, tekMevcut: S.personel.filter(p => p.gorev === ROBOT_GOREV).length, cam, opMevcut: S.personel.length, camMevcut: camcilar().length, uzman: defs.filter(d => d.uzman).length };
     A.kadro.opEksik = Math.max(0, op - A.kadro.opMevcut); A.kadro.camEksik = Math.max(0, cam - A.kadro.camMevcut);
     const fm = typeof fabrikaMuduru === 'function' ? fabrikaMuduru() : null;
     A.mudur = fm ? { ad: fm.ad, yetki: !!S.pYetki.acik } : null;
     A.adimUcret = A.adimlar.reduce((s, x) => s + x.ucret, 0);
-    A.toplam = A.makine + A.adimUcret;
+    A.toplam = A.makine + A.robot + A.adimUcret;
     A.kasa = S.para + (S.yatirimBakiye || 0);
     A.eksik = Math.max(0, A.toplam - A.kasa);
     return A;
@@ -133,7 +145,7 @@ function kopyaMakineEngeli(tip, p) {
   if (!S.yerler.some(y => !y.makineId && !y.gelen)) return 'Boş makine yeri yok';
   const e = altyapiEngeli(d);
   if (e) return e;
-  if (S.sanayi && p && kwKullanim() + (d.kw || 0) + kopyaRezervKw(p) > kwKapasite()) return 'Kapasite ön şartlara ayrıldı, ek trafo bekleniyor';
+  if (S.sanayi && p && kwKullanim() + (d.kw || 0) + (p.robotKalan > 0 ? ROBOT_KW : 0) + kopyaRezervKw(p) > kwKapasite()) return 'Kapasite ön şartlara ayrıldı, ek trafo bekleniyor';
   return null;
 }
 // Bir ön şart adımı: 'bitti' | 'bekle'
@@ -181,11 +193,12 @@ function kopyaIsle(p) {
   for (let i = 0; i < p.kuyruk.length && verilen < KOPYA_PARTI; ) {
     const tip = p.kuyruk[i], d = MAKINELER[tip];
     if (kopyaMakineEngeli(tip, p)) { i++; continue; }           // bu makinenin şartı henüz yok: sıradakini dene
-    const fiyat = d.satin.yeni.fiyat;
+    const robotlu = p.robotKalan > 0, fiyat = d.satin.yeni.fiyat + (robotlu ? ROBOT_HUCRE_UCRET : 0);
     if (!yatirimYeter(fiyat)) break;
     const yer = S.yerler.find(y => !y.makineId && !y.gelen);
     yatirimOde(fiyat);
-    yer.gelen = { tip, ikinciEl: false, gun: S.gun + AYAR.teslimatGun, kopya: p.id };
+    yer.gelen = { tip, ikinciEl: false, gun: S.gun + AYAR.teslimatGun, kopya: p.id, robot: robotlu };
+    if (robotlu) p.robotKalan--;
     p.kuyruk.splice(i, 1); p.siparis++; verilen++;
   }
   if (verilen) {
@@ -228,8 +241,10 @@ function kopyaDurum() {
   const K = UI.kopya;
   if (!K || !subeBul(K.hedef) || !subeBul(K.kaynak)) return null;
   const kay = kopyaKaynak(K.kaynak), adet = kopyaAdetHesap(K, kay), liste = kopyaModeller(kay, adet);
-  return { K, kay, adet, liste, A: kopyaAnaliz(K.hedef, liste) };
+  const robotN = kopyaRobotSayi(K, kay, adet);
+  return { K, kay, adet, liste, robotN, A: kopyaAnaliz(K.hedef, liste, robotN) };
 }
+function kopyaRobot() { const D = kopyaDurum(); if (D) D.K.robot = !D.K.robot; }
 function kopyaMod(m) { const D = kopyaDurum(); if (!D) return; if (m === 'sec') D.K.adet = D.adet; D.K.mod = m; }
 function kopyaAdetDegis(t, d) {
   const D = kopyaDurum(); if (!D || !D.kay[t]) return;
@@ -241,10 +256,10 @@ function kopyaOnayla() {
   const A = D.A;
   if (A.engel.length) { toast(A.engel[0], 'uyari'); return; }
   if (A.eksik > 0) { toast('Kasa ' + tl(A.eksik) + ' yetmiyor. Yatırım kredisi çekebilirsin.', 'uyari'); return; }
-  const p = { id: yeniId(), kaynak: D.K.kaynak, hedef: D.K.hedef, kuyruk: D.liste.slice(), adimlar: A.adimlar.map(x => Object.assign({}, x)), sonSip: -99, toplam: D.liste.length, siparis: 0, gun: S.gun };
+  const p = { id: yeniId(), kaynak: D.K.kaynak, hedef: D.K.hedef, kuyruk: D.liste.slice(), adimlar: A.adimlar.map(x => Object.assign({}, x)), sonSip: -99, toplam: D.liste.length, siparis: 0, gun: S.gun, robotKalan: D.robotN, robotToplam: D.robotN };
   kopyaListe().push(p);
   if (S.gm) S.gm.oneriler = S.gm.oneriler.filter(o => !(o.tip === 'kopya' && o.sube === p.hedef));
-  bildir(subeAd(p.kaynak) + ' parkından ' + p.toplam + ' makine ' + subeAd(p.hedef) + ' tesisi için planlandı' + (p.adimlar.length ? ' (' + p.adimlar.length + ' ön şart dahil)' : '') + '. Makineler partiler halinde gelecek.', 'iyi');
+  bildir(subeAd(p.kaynak) + ' parkından ' + p.toplam + ' makine ' + subeAd(p.hedef) + ' tesisi için planlandı' + (p.robotToplam ? ', ' + p.robotToplam + ' robot hücresi' : '') + (p.adimlar.length ? ' (' + p.adimlar.length + ' ön şart dahil)' : '') + '. Makineler partiler halinde gelecek.', 'iyi');
   UI.modal = null; UI.kopya = null;
   subeIcinde(p.hedef, () => kopyaIsle(p));
   kaydet();
@@ -284,12 +299,14 @@ function kopyaModalIc() {
   h += '<div class="kart"><div class="alt">' + subeAd(K.kaynak) + ' parkı: <b>' + (kopyaTurYaz(kay) || 'makine yok') + '</b></div></div>';
   if (!Object.keys(kay).length) return h;
   h += '<div class="segment">' + [['hepsi', 'Hepsini al'], ['yari', 'Yarısını al'], ['sec', 'Seçerek al']].map(([k, a]) => '<button data-act="kopyamod" data-m="' + k + '" class="' + (K.mod === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>';
+  if (kopyaRobotVar(kay)) h += '<div class="kart"><div class="satir"><span>Robot hücreleriyle birlikte al <small class="alt">(kaynakta ' + kopyaRobotToplam(kay) + ' robot hücresi' + (K.robot ? ', ' + A.robotN + ' tanesi kurulacak' : '') + ')</small></span><button class="btn kucuk ' + (K.robot ? 'birincil' : '') + '" data-act="kopyarobot">' + (K.robot ? 'Evet ✓' : 'Hayır') + '</button></div>' + (K.robot ? '<div class="alt">Her robot hücresi ' + tl(ROBOT_HUCRE_UCRET) + '; makine gelince kurulur, operatör gerekmez, palet standart başlar.</div>' : '') + '</div>';
   if (K.mod === 'sec') h += '<div class="kart">' + TUR_SIRA.filter(t => kay[t]).map(t => '<div class="satir"><span>' + TUR_AD[t] + ' (en çok ' + kay[t].n + ')</span><span style="display:flex;gap:8px;align-items:center"><button class="btn kucuk" data-act="kopyaadet" data-t="' + t + '" data-d="-1">-</button><b>' + (D.adet[t] || 0) + '</b><button class="btn kucuk" data-act="kopyaadet" data-t="' + t + '" data-d="1">+</button></span></div>').join('') + '</div>';
   h += '<div class="alt">Alınacak: <b>' + (kopyaYaz(kay, D.adet) || 'yok') + '</b> (' + A.n + ' makine)' + (D.liste.length && Object.keys(kay).some(t => Object.keys(kay[t].tipler).some(x => !satilikMi(x))) ? '. Mağazada satılmayan model aynı türdeki satılık modelle karşılanır.' : '') + '</div>';
   // özet
   const sat = (a, b, sn) => '<div class="satir" style="flex-wrap:wrap"><span>' + a + '</span><b' + (sn ? ' class="' + sn + '"' : '') + '>' + b + '</b></div>';
   h += '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Onay özeti</h3></div>';
   h += sat(A.n + ' makine (sıfır)', tl(A.makine));
+  if (A.robotN) h += sat(A.robotN + ' robot hücresi', tl(A.robot), 'sari');
   for (const x of A.adimlar) h += sat('Ön şart: ' + x.ad, tl(x.ucret), 'sari');
   h += sat('Toplam', tl(A.toplam));
   h += sat('Kasa + yatırım bakiyesi', tl(A.kasa), A.eksik > 0 ? 'kotu' : 'iyi');
@@ -299,6 +316,7 @@ function kopyaModalIc() {
   const KD = A.kadro;
   h += sat('Operatör (yedek dahil)', KD.op + ' gerekli, ' + KD.opMevcut + ' var' + (KD.opEksik ? ' → ' + KD.opEksik + ' alım' : ''), KD.opEksik ? 'sari' : 'iyi');
   h += sat('CAM programcısı', KD.cam + ' gerekli, ' + KD.camMevcut + ' var' + (KD.camEksik ? ' → ' + KD.camEksik + ' alım' : ''), KD.camEksik ? 'sari' : 'iyi');
+  if (A.robotN) h += sat('Robot teknisyeni', KD.tek + ' gerekli, ' + KD.tekMevcut + ' var' + (KD.tek > KD.tekMevcut ? ' → ' + (KD.tek - KD.tekMevcut) + ' alım' : ''), KD.tek > KD.tekMevcut ? 'sari' : 'iyi');
   if (KD.uzman) h += sat('5 eksen operatörü', KD.uzman + ' kişi (uzman)', 'sari');
   h += '<div class="alt">' + (A.mudur ? (A.mudur.yetki ? 'Müdür ' + A.mudur.ad + ' yetkisi açık: makineler gelirken operatörleri kendisi almaya başlar (bütçe aşılırsa sana sorar).' : 'Müdür ' + A.mudur.ad + ' var ama personel yetkisi kapalı: işe alımları sen yaparsın (müdür öneri yapar).') : 'Bu tesiste müdür yok: işe alımları sen yaparsın.') + '</div>';
   for (const e of A.engel) h += '<div class="alt" style="color:var(--kotu,#e5614f)"><b>' + e + '</b></div>';

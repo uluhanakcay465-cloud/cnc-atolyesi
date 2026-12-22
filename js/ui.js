@@ -1395,6 +1395,7 @@ const EYLEMLER = {
   fiksturyap: d => { const o = aktifSiparis(+d.id); if (o) fiksturBaslat(o); },
   kopyakaynak: d => { if (UI.kopya) { UI.kopya.kaynak = d.id; UI.kopya.adet = null; if (UI.kopya.mod === 'sec') UI.kopya.mod = 'yari'; } },
   kopyamod: d => kopyaMod(d.m),
+  kopyarobot: () => kopyaRobot(),
   kopyaadet: d => kopyaAdetDegis(d.t, +d.d),
   kopyaonay: () => kopyaOnayla(),
   kopyakredi: () => kopyaKredi(),

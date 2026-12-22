@@ -80,7 +80,7 @@ function fmSaat() {
 
 // Günlük: aday yenileme, ay/kayıt devri, vardiya dengesi
 function fmGunluk() {
-  if (subedeMi()) return;
+  if (subedeMi()) { seriFmYonet(); return; }          // şube müdürü de büyük seri iş için robot önerir
   fmAdaylariYenile(false);
   const fm = S.fm;
   if (!fm) return;

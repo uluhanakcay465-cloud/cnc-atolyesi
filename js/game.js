@@ -1083,13 +1083,13 @@ function makineTeslimGunluk() {
   // Teslimatlar ve devreye alma
   for (const y of S.yerler) {
     if (y.gelen && S.gun >= y.gelen.gun) {
-      const kopyaMi = !!y.gelen.kopya;
+      const kopyaMi = !!y.gelen.kopya, robotIste = !!y.gelen.robot;
       const m = y.gelen.tasi || makineOlustur(y.gelen.tip, y.id, y.gelen.ikinciEl);
       if (y.gelen.tasi) { m.yerId = y.id; m.operatorId = null; m.geceOperatorId = null; m.siparisId = null; }
       m.kurulumGunu = S.gun + (y.gelen.tasi ? 1 : AYAR.devreyeAlmaGun);
       S.makineler.push(m); y.makineId = m.id; y.gelen = null;
       bildir(m.ad + ' teslim edildi ve kuruldu. 1 gün devreye alma sürecek.', 'iyi', kopyaMi ? { sev: 0, popup: false } : undefined);
-      if (kopyaMi) kopyaOperatorAta(m);
+      if (robotIste) robotKur(m.id, true); else if (kopyaMi) kopyaOperatorAta(m);
     }
   }
   for (const m of S.makineler) {                         // ucuz servis geldi mi?
