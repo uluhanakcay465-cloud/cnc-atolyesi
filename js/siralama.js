@@ -107,7 +107,7 @@ function siraKur() {
     ciroAy: 0, ihrAy: 0, ihrToplam: 0, abAcik: false, rozet: {}, oduller: [], yil: 0, toren: null, torenBekle: false, bekleyen: [] };
   for (let i = 0; i < SIRA_TR_N; i++) S.sira.rakipler.push(siraFirmaUret('TR', true));
   for (let i = 0; i < SIRA_AB_N; i++) S.sira.rakipler.push(siraFirmaUret('AB', true));
-  S.sira.taban = { ay: siraAyKesir(), nv: krediNetVarlik() };
+  S.sira.taban = { ay: siraAyKesir(), nv: krediNetVarlik() + siraYatirimDegeri() };
   const d = siraDurum(); S.sira.rank = { tr: d.tr.girdi ? d.tr.sira : null, ab: d.ab.girdi ? d.ab.sira : null };
   return S.sira;
 }
@@ -198,8 +198,35 @@ function siraKarYillik(nv) {
   const k = (nv - ref.nv) * 12 / Math.max(6, m), t = Math.max(nv, 0);     // kısa dönemde dalgalanmasın: en az 6 aylık yıllıklandırma, uç değerler sınırlı
   return sinirla(k, -0.3 * t, 2 * t);
 }
+// Binalar, tesis yatırımları ve stok: krediNetVarlik'e (nakit+makine+döküm ekipmanı-borç) eklenir; yatırım yapınca değer düşmez
+function siraYatirimDegeri() {
+  let t = 0;
+  const L = S.subeler ? S.subeler.liste : null;
+  krediTesisleri().forEach((V, i) => {
+    let y = Math.max(0, (V.yerler || []).length - 4) * AYAR.yerFiyati;                                // açılan ek makine yerleri
+    const sa = V.sanayi;
+    if (sa) {
+      for (let k = 1; k <= (sa.kademe || 0); k++) y += SANAYI_KADEMELER[k].ucret;                       // yan bölme, arka hol
+      for (let k = 1; k <= (sa.trafo || 0); k++) y += SANAYI_TRAFO[k].ucret;                           // ana trafo yükseltmeleri
+      for (const e of (sa.ekTrafo || [])) if (e.asama === 'bitti') y += e.ucret || 0;                  // ek trafolar
+      if (sa.kompresor) y += SANAYI_KOMPRESOR_UCRET;
+      if (sa.vinc) y += SANAYI_VINC_UCRET;
+      if (sa.bolumler && sa.bolumler.hassas) y += SANAYI_HASSAS_UCRET;
+    }
+    const b = L && L[i];                                                                                // şube binası genişletmeleri
+    if (b && b.kademe) for (let k = 1; k <= b.kademe; k++) y += SUBE.kademeler[k].ucret || 0;
+    for (const m of (V.makineler || [])) if (m.robot) {                                               // robot hücresi, palet yükseltmeleri, sensör
+      y += ROBOT_HUCRE_UCRET; for (let k = 1; k <= (m.robot.palet || 0); k++) y += ROBOT_PALET_UCRET[k] || 0;
+    }
+    for (const m of (V.makineler || [])) if (m.sensor) y += SENSOR_UCRET;
+    t += y;                                                                                            // yatırım bedeli değerinde kalır: yatırım yapınca değer düşmez
+    const st = V.stok || {};
+    t += (st.ucuz || 0) * UCLAR.ucuz.fiyat + (st.pahali || 0) * UCLAR.pahali.fiyat;                    // uç stoku
+  });
+  return Math.round(t);
+}
 function siraOyuncu() {
-  const R = siraKur(), nv = krediNetVarlik(), kar = siraKarYillik(nv);
+  const R = siraKur(), nv = krediNetVarlik() + siraYatirimDegeri(), kar = siraKarYillik(nv);
   const deger = Math.max(0, Math.round(nv + SIRA_KAR_CARPAN * kar));
   const toplam = k => R.oy.reduce((t, x) => t + x[k], 0);
   const ay = Math.min(12, R.oy.length), kesir = Math.min(1, ((S.gun - 1) % 30 + 1) / 30), sure = Math.max(1, ay + kesir);
@@ -342,12 +369,18 @@ ofisGelir = function (tur, tutar, o) {
 // ---------------------------------------------------------------------
 // Arayüz
 // ---------------------------------------------------------------------
-const siraSatirDeger = (kat, t) => kat === 'buyume' ? (t.buyume === null ? '—' : '%' + Math.round(t.buyume * 100)) : kat === 'calisan' ? Math.round(t.calisan) + ' kişi' : tlKisa(t[kat]);
-function siraSatir(x, kat) {
+// Avrupa sekmesinde değerler euro (oyundaki kurla), altında TL karşılığı küçük yazılır
+function siraEuro(n) {
+  const v = Math.round(n / (S.kur || KUR_BAZ)), a = Math.abs(v), [bol, ek] = a >= 1e9 ? [1e9, ' Mr'] : a >= 1e6 ? [1e6, ' Mn'] : a >= 1e3 ? [1e3, ' bin'] : [1, ''];
+  return (v < 0 ? '-' : '') + '€' + (Math.round(a / bol * 10) / 10).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + ek;
+}
+const siraPara = (n, ab) => ab ? siraEuro(n) + '<small class="alt" style="display:block;font-weight:400;font-size:11px">' + tlKisa(n) + '</small>' : tlKisa(n);
+const siraSatirDeger = (kat, t, ab) => kat === 'buyume' ? (t.buyume === null ? '—' : '%' + Math.round(t.buyume * 100)) : kat === 'calisan' ? Math.round(t.calisan) + ' kişi' : siraPara(t[kat], ab);
+function siraSatir(x, kat, ab) {
   const st = x.oyuncu ? 'background:rgba(246,183,60,.16);border:1px solid #f6b73c;' : '';
   return '<div style="display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px;align-items:center;padding:5px 6px;border-radius:8px;' + st + '"><b>' + x.sira + '</b>' +
     '<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (x.oyuncu ? '<b>' + x.ad + ' (sen)</b>' : x.ad) + '</div><div class="alt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + x.alt + '</div></div>' +
-    '<b style="white-space:nowrap">' + siraSatirDeger(kat, x.t) + '</b></div>';
+    '<b style="white-space:nowrap;text-align:right">' + siraSatirDeger(kat, x.t, ab) + '</b></div>';
 }
 function siraOfisOzeti() {
   if (!S.sira) return '';
@@ -360,10 +393,11 @@ function siraOfisKarti() {
   const kat = SIRA_KAT.some(k => k.id === UI.siraKat) ? UI.siraKat : 'deger';
   const sehir = bolge === 'TR' && UI.siraSehir ? UI.siraSehir : '';
   const L = siraListe(bolge, kat, sehir), b = bolge === 'AB' ? d.ab : d.tr;
-  const sat = (a, v, s) => '<div class="satir"><span>' + a + '</span><b class="' + (s || '') + '">' + v + '</b></div>';
+  const ab = bolge === 'AB', P = n => siraPara(n, ab);
+  const sat = (a, v, s) => '<div class="satir"><span>' + a + '</span><b class="' + (s || '') + '" style="text-align:right">' + v + '</b></div>';
   let h = '<div class="kart vurgulu"><div class="kart-ust"><h3>' + siraFirmaAdi() + '</h3><span class="et ' + (d.tr.girdi ? 'sari' : '') + '">' + (d.tr.girdi ? 'Türkiye ' + d.tr.sira + '.' : 'Sıralamaya giremedi') + '</span></div>' +
-    sat('Şirket değeri', tlKisa(o.deger)) + sat('Net varlık', tlKisa(o.netVarlik)) + sat('Yıllık kâr (tahmin)', tlKisa(o.kar), o.kar >= 0 ? 'iyi' : 'kotu') +
-    sat('Yıllık ciro', tlKisa(o.ciro)) + sat('Çalışan', o.calisan + ' kişi') + (o.ihracat > 0 ? sat('İhracat (yıllık)', tlKisa(o.ihracat)) : '');
+    sat('Şirket değeri', P(o.deger)) + sat('Net varlık', P(o.netVarlik)) + sat('Yıllık kâr (tahmin)', P(o.kar), o.kar >= 0 ? 'iyi' : 'kotu') +
+    sat('Yıllık ciro', P(o.ciro)) + sat('Çalışan', o.calisan + ' kişi') + (o.ihracat > 0 ? sat('İhracat (yıllık)', P(o.ihracat)) : '') + (ab ? '<div class="alt">1 € = ₺' + (S.kur || KUR_BAZ).toFixed(2).replace('.', ',') + '</div>' : '');
   if (!d.tr.girdi) {
     const son = siraAktif('TR').sort((x, y) => y.v - x.v)[SIRA_TR_N - 1];
     h += '<div class="alt">İlk ' + SIRA_TR_N + '\'e girmek için şirket değerin en az <b>' + tlKisa(son ? son.v : 0) + '</b> olmalı. Şirket değeri = net varlık + yıllık kârın ' + SIRA_KAR_CARPAN + ' katı.</div>';
@@ -395,18 +429,18 @@ function siraOfisKarti() {
   else h += '<div class="alt">Sıralamaya giremedin.</div>';
   const rows = L.rows, N = 5, ben = L.ben;
   const ilk = rows.slice(0, 10);
-  h += '<div class="alt-baslik" style="margin:6px 0 2px">İlk 10</div>' + (ilk.length ? ilk.map(x => siraSatir(x, kat)).join('') : '<div class="alt">Liste boş.</div>');
+  h += '<div class="alt-baslik" style="margin:6px 0 2px">İlk 10</div>' + (ilk.length ? ilk.map(x => siraSatir(x, kat, ab)).join('') : '<div class="alt">Liste boş.</div>');
   if (L.girdi && ben && ben > 10) {
     const a = Math.max(10, ben - 1 - N), c = Math.min(rows.length, ben + N);
-    h += '<div class="alt-baslik" style="margin:8px 0 2px">Etrafında (üst ve alt 5 firma)</div>' + rows.slice(a, c).map(x => siraSatir(x, kat)).join('');
+    h += '<div class="alt-baslik" style="margin:8px 0 2px">Etrafında (üst ve alt 5 firma)</div>' + rows.slice(a, c).map(x => siraSatir(x, kat, ab)).join('');
   } else if (!L.girdi && !sehir && bolge === 'TR' && kat === 'deger') {
-    h += '<div class="alt-baslik" style="margin:8px 0 2px">Listenin sonu</div>' + rows.slice(-5).map(x => siraSatir(x, kat)).join('');
+    h += '<div class="alt-baslik" style="margin:8px 0 2px">Listenin sonu</div>' + rows.slice(-5).map(x => siraSatir(x, kat, ab)).join('');
   }
   h += '</div>';
   // haberler
   h += '<div class="kart"><div class="kart-ust"><h3 style="font-size:14px">Sektör haberleri</h3></div>' + (R.haberler.length ? R.haberler.slice(0, 8).map(x => '<div class="alt">Gün ' + x.gun + ': ' + x.metin + '</div>').join('') : '<div class="alt">Henüz haber yok.</div>') + '</div>';
   if (R.oduller.length) h += '<div class="kart"><div class="kart-ust"><h3 style="font-size:14px">Ödüllerin</h3></div>' + R.oduller.slice(-6).reverse().map(x => '<div class="alt">Yıl ' + x.yil + ': ' + x.ad + ' (' + x.sira + '. sıra, ' + tlKisa(x.para) + ')</div>').join('') + '</div>';
-  h += '<div class="alt">Rakipler oyun içinde simüle edilen hayali firmalardır; gerçek kişi ya da kurumlarla ilgisi yoktur. Değerler TL gösterilir.</div>';
+  h += '<div class="alt">Rakipler oyun içinde simüle edilen hayali firmalardır; gerçek kişi ya da kurumlarla ilgisi yoktur. Türkiye sekmesinde değerler TL, Avrupa sekmesinde euro (oyundaki kurla) gösterilir.</div>';
   return h;
 }
 function siraTorenIc() {
