@@ -68,20 +68,17 @@ function vardiyaDevir(v) {
 }
 
 // ---- Haftalık rotasyon (Pazartesi) ----
+// Rotasyon: ekipler BÜTÜN olarak yer değiştirir (gündüz ekibi geceye, gece ekibi gündüze). Önce vardiyalar dengelenir, böylece döndükten sonra da dengeli kalır.
 function ekipDondur() {
+  const dg = vardiyaDengeOneri(); if (dg) vardiyaDengele(dg, null);
   let n = 0;
+  for (const m of S.makineler) { const a = m.operatorId; m.operatorId = m.geceOperatorId || null; m.geceOperatorId = a || null; if (a || m.operatorId) n++; }
+  for (const p of S.personel) if (kadroOperatorMu(p)) { p.vardiya = vardiyaOf(p) === 'gece' ? 'gunduz' : 'gece'; p.vardiyaBas = S.gun; }
+  // slotu kayıtlı vardiyasına uymayanlar (eski kayıt tutarsızlığı) boşaltılır, yeniden atama doldurur
   for (const m of S.makineler) {
-    if (!m.operatorId || !m.geceOperatorId) continue;      // sadece iki vardiyası da dolu makineler
-    const a = m.operatorId; m.operatorId = m.geceOperatorId; m.geceOperatorId = a;
-    const pg = personelBul(m.operatorId), pe = personelBul(m.geceOperatorId);
-    if (pg) { pg.vardiya = 'gunduz'; pg.vardiyaBas = S.gun; }
-    if (pe) { pe.vardiya = 'gece'; pe.vardiyaBas = S.gun; }
-    n++;
-  }
-  // makinesi olmayan (yedek) personel de ekibiyle döner
-  for (const p of S.personel) {
-    if (S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id)) continue;
-    p.vardiya = p.vardiya === 'gece' ? 'gunduz' : 'gece'; p.vardiyaBas = S.gun;
+    const g = personelBul(m.operatorId), e = personelBul(m.geceOperatorId);
+    if (g && vardiyaOf(g) !== 'gunduz') m.operatorId = null;
+    if (e && vardiyaOf(e) !== 'gece') m.geceOperatorId = null;
   }
   if (camMevcut().gunduz && camMevcut().gece) for (const c of camcilar()) c.vardiya = c.vardiya === 'gece' ? 'gunduz' : 'gece';   // CAM programcıları da ekibiyle döner
   return n;
@@ -100,7 +97,7 @@ function haftaBasi() {
   V.ters = !V.ters;
   for (const sr of sorumlular()) if (sr.gorev) { if (sr.gorev.tip === 'program') bosYazici(sr.gorev); sr.gorev = null; }
   let ek = '';
-  if (V.ekipDon) { const n = ekipDondur(); ek = n ? ' Operatör ekipleri de döndü (' + n + ' makine).' : ''; }
+  if (V.ekipDon) { const n = ekipDondur(); ek = n < 0 ? ' Ekipler dönmedi: gündüz/gece kadrosu dengesiz (önce kadroyu dengele).' : n ? ' Operatör ekipleri de döndü (' + n + ' makine).' : ''; }
   const y = vardiyaDagilimi(false);
   if (V.ekipDon) vardiyaAtaTum(true);                    // rotasyon sonrası gündüz ve gece atamaları yeniden dağıtılır (kilitliler hariç)
   if (S.fm) { const once = SR_CUR; SR_CUR = S.fm; try { sLog('Fabrika müdürü ' + S.fm.ad + ' vardiyaları değiştirdi: ' + y.gunduz.ad + ' gündüz, ' + y.gece.ad + ' gece.', 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; } }
@@ -153,6 +150,8 @@ function yonetimGunluk() {
   vardiyaAtaTum(false);
   isgGunluk();
   fmGunluk();
+  vardiyaDengeKontrol();
+  fazlaTakip();
   fmTrafoOneri();
   personelKararlari();
 }
@@ -442,10 +441,54 @@ function kadroGerek() {
   const gunduz = n ? n + yedekGerek(n) : 0, gece = (S.mesai.gece && n) ? n + yedekGerek(n) : 0;
   return { gunduz, gece, toplam: gunduz + gece, makine: n };
 }
+// Sayım yalnızca operatörün KAYITLI vardiyasına (p.vardiya) göre yapılır: o an mesaide olması, yerine geçmesi ya da makinede olup olmaması sayımı değiştirmez.
+const kadroOperatorMu = p => p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV;
 function kadroMevcut() {
-  const op = S.personel.filter(p => p.gorev !== ROBOT_GOREV && p.gorev !== AT_MONTAJCI);       // robot teknisyenleri operatör kadrosuna sayılmaz
+  const op = S.personel.filter(kadroOperatorMu);       // kalıpçı, robot teknisyeni, montajcı, servis ayrı sayılır
   const gece = op.filter(p => p.vardiya === 'gece').length;
   return { gunduz: op.length - gece, gece };
+}
+// Vardiyalar arası dengesizlik: bir vardiyada fazla, diğerinde eksik varsa kaydırılacak kişi sayısı
+function vardiyaDengeOneri() {
+  if (!S.mesai.gece) return null;
+  const kg = kadroGerek(), km = kadroMevcut();
+  if (!kg.makine) return null;
+  for (const [k, h] of [['gunduz', 'gece'], ['gece', 'gunduz']]) {
+    const n = Math.min(km[k] - kg[k], kg[h] - km[h]);
+    if (n >= 1) return { kaynak: k, hedef: h, n };
+  }
+  return null;
+}
+// n kişiyi kaynak vardiyadan hedefe kaydır: önce makinesiz yedekler, sonra en düşük seviyeli; kilitli atamalar korunur. Kayıtlı vardiya KALICI değişir.
+function vardiyaDengele(d, kim) {
+  const kilit = p => S.makineler.some(m => atamaKilitli(m, p.id));
+  const adaylar = S.personel.filter(p => p.gorev === 'Operatör' && vardiyaOf(p) === d.kaynak && !kilit(p))
+    .sort((a, b) => (S.makineler.some(m => m.operatorId === a.id || m.geceOperatorId === a.id) - S.makineler.some(m => m.operatorId === b.id || m.geceOperatorId === b.id)) || (a.seviye - b.seviye) || (String(a.id) < String(b.id) ? -1 : 1));
+  let n = 0;
+  for (const p of adaylar) {
+    if (n >= d.n) break;
+    p.vardiya = d.hedef; p.vardiyaBas = S.gun; n++;
+    for (const m of S.makineler) { if (m.operatorId === p.id) m.operatorId = null; if (m.geceOperatorId === p.id) m.geceOperatorId = null; }
+  }
+  if (n) {
+    vardiyaAtaTum(false);
+    if (kim) { const once = SR_CUR; SR_CUR = kim.sr || kim; try { sLog((kim.unvan ? kim.unvan + ' ' : 'Fabrika müdürü ') + kim.ad + ': ' + (d.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + n + ' kişiyi ' + (d.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydırdı (kadro dengesi).', 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; } }
+    kaydet();
+  }
+  return n;
+}
+// Günlük: yetkili (fabrika müdürü ya da yetkisi açık sorumlu) kendisi dengeler; değilse patrona öneri yazar (7 günde bir)
+function vardiyaDengeKontrol() {
+  const d = vardiyaDengeOneri();
+  if (!d) return;
+  const fmu = S.fm && S.fm.fm ? S.fm : null;
+  if (fmu && !subedeMi()) return;                          // ana tesiste müdür fmVardiyaDengele ile yapar
+  const kim = kararVerici('gunduz'); if (!kim) return;
+  if (fmu || (S.pYetki.acik && S.sorumlu)) { vardiyaDengele(d, kim); return; }
+  const K0 = S.kadro; K0.bekle = K0.bekle || {};
+  if (S.gun < (K0.bekle.denge || 0)) return;
+  K0.bekle.denge = S.gun + 7;
+  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + (d.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + d.n + ' kişiyi ' + (d.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır (Personel ihtiyacı kartı). Önce dengeleme, sonra işe alım.', 'bilgi');
 }
 // Kalıphane: projenin iş yüküne göre kalıpçı sayısı
 function kalipciGerek() {
@@ -535,7 +578,9 @@ function personelIhtiyaci() {
     if (a) return { tur: 'kalipci', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim, metin: 'kalıpçı ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay): proje yetişmeyecek' };
   }
   // 4. kadro eksiği (yedek dahil)
-  for (const v of ['gunduz', 'gece']) {
+  // Yalnız ŞİRKET GENELİNDE toplam eksik varsa işe alım önerilir; vardiyalar arası dengesizlik önce dengelemeyle çözülür.
+  const toplamEksik = (kg.gunduz + kg.gece) - (km.gunduz + km.gece);
+  for (const v of (toplamEksik > 0 && !vardiyaDengeOneri() ? ['gunduz', 'gece'].sort((a, b) => (kg[b] - km[b]) - (kg[a] - km[a])) : [])) {
     if (kg[v] > 0 && km[v] < kg[v]) {
       const kim = kararVerici(v), a = kim && adaySec(adaylar('Operatör'), kim.karakter);
       if (a) return { tur: 'kadro', aday: a, vardiya: v, maliyet: a.maas, kim, metin: (v === 'gece' ? 'gece' : 'gündüz') + ' vardiyası için operatör ' + a.ad + ' (' + tl(a.maas) + '/ay)' };
@@ -545,16 +590,23 @@ function personelIhtiyaci() {
 }
 
 // Fazla personel: sadece öneri (işten çıkarma kararını sorumlu vermez)
+// Toplam fazlalık (iki vardiya birlikte, 1 kişi tolerans)
+const toplamFazla = () => { const kg = kadroGerek(), km = kadroMevcut(); return kg.makine ? (km.gunduz + km.gece) - (kg.gunduz + kg.gece) - 1 : 0; };
+// Günlük takip: fazlalık kesintisiz kaç gündür sürüyor
+function fazlaTakip() {
+  const K0 = S.kadro;
+  if (toplamFazla() > 0 && !vardiyaDengeOneri()) { if (!K0.fazlaBas) K0.fazlaBas = S.gun; }
+  else { K0.fazlaBas = 0; K0.fazlaKisi = null; }
+}
+// Fazla personel: yalnız toplam fazlalık en az 7 gün kesintisiz sürerse; önerilen kişi sabit (en düşük seviye, en yeni)
 function fazlaPersonelOnerisi() {
-  const kg = kadroGerek(), km = kadroMevcut();
-  for (const v of ['gunduz', 'gece']) {
-    const fazla = km[v] - Math.max(kg[v], v === 'gece' && !S.mesai.gece ? 0 : 0);
-    if (kg.makine && fazla > 1 && (v === 'gunduz' || kg.gece)) {
-      const aday = S.personel.filter(p => (p.vardiya === 'gece' ? 'gece' : 'gunduz') === v && p.gorev === 'Operatör' && !S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id)).sort((a, b) => (a.seviye - b.seviye) || (b.maas - a.maas))[0];
-      if (aday) return { v, fazla: fazla - 1, p: aday };
-    }
-  }
-  return null;
+  const K0 = S.kadro, f = toplamFazla();
+  if (f <= 0 || !K0.fazlaBas || S.gun - K0.fazlaBas < 7 || vardiyaDengeOneri()) return null;
+  const sirala = (a, b) => (a.seviye - b.seviye) || ((a.xp || 0) - (b.xp || 0)) || (String(a.id) < String(b.id) ? 1 : -1);
+  const bosta = S.personel.filter(p => p.gorev === 'Operatör' && !S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id));
+  let p = K0.fazlaKisi && bosta.find(x => x.id === K0.fazlaKisi);
+  if (!p) { p = bosta.slice().sort(sirala)[0]; if (p) K0.fazlaKisi = p.id; }
+  return p ? { v: vardiyaOf(p), fazla: f, p, gun: S.gun - K0.fazlaBas } : null;
 }
 
 function personelKararUygula(k) {
@@ -622,7 +674,7 @@ function fazlaOneri() {
   const kim = kararVerici('gunduz');
   if (!kim) return;
   K0.bekle.fazla = S.gun + 14;
-  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + (f.v === 'gece' ? 'gece' : 'gündüz') + ' kadrosunda ' + f.fazla + ' kişi fazla. İşten çıkarılabilecek: ' + f.p.ad + ' (seviye ' + f.p.seviye + '). Karar sende.', 'bilgi');
+  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: şirket genelinde ' + f.fazla + ' kişi fazla (' + f.gun + ' gündür). İşten çıkarılabilecek: ' + f.p.ad + ' (seviye ' + f.p.seviye + '). Karar sende.', 'bilgi');
 }
 
 // Patron kararı (onay penceresi)
@@ -663,14 +715,15 @@ function ihtiyacKarti() {
     const fark = var_ - gerek;
     return '<div class="satir" style="flex-wrap:wrap"><span>' + ad + ': ' + gerek + (birim || '') + ' gerekli, ' + var_ + ' var</span><b class="' + (fark < 0 ? 'kotu' : fark > 1 ? 'sari' : 'iyi') + '">' + (fark < 0 ? (-fark) + ' eksik' : fark > 1 ? (fark - 1) + ' fazla' : 'Tam') + '</b></div>';
   };
-  const f = fazlaPersonelOnerisi(), ih = personelIhtiyaci();
+  const f = fazlaPersonelOnerisi(), ih = personelIhtiyaci(), dn = vardiyaDengeOneri();
   let h = '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Personel ihtiyacı</h3><span class="et ' + (Y.acik ? 'sari' : '') + '">Karar: ' + (Y.acik ? 'sorumlu' : 'patron') + '</span></div>' +
     satir('Gündüz', kg.gunduz, km.gunduz) + (kg.gece ? satir('Gece', kg.gece, km.gece) : '') +
     satir('Gündüz CAM', camGerek().gunduz, camMevcut().gunduz, ' programcı') + (camGerek().gece ? satir('Gece CAM', camGerek().gece, camMevcut().gece, ' programcı') : '') +
     (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
     '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + her 10 makineye 1 yedek (' + kg.makine + ' makine, ' + yedekGerek(kg.makine) + ' yedek).</div>';
-  if (ih && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
-  if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + (f.v === 'gece' ? 'Gece' : 'Gündüz') + ' kadrosunda ' + f.fazla + ' kişi fazla. İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';
+  if (dn) h += '<div class="alt-baslik" style="margin:4px 0 0">Dengeleme önerisi</div><div class="alt">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır. Toplam kadro yeterli; işe alım ya da işten çıkarma gerekmez.</div><div class="butonlar"><button class="btn birincil" data-act="vardenge">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır</button></div>';
+  if (ih && !dn && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
+  if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + 'Toplamda ' + f.fazla + ' kişi fazla (' + f.gun + ' gündür sürüyor). İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';
   return h + '</div>' + yetkiKarti();
 }
 

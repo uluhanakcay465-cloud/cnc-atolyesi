@@ -1417,6 +1417,7 @@ const EYLEMLER = {
   gmred: d => gmOneriRed(+d.id),
   atamakilit: d => atamaKilitle(+d.m, +d.p),
   atamaoto: () => atamaOtoDegistir(),
+  vardenge: () => { const d = vardiyaDengeOneri(); if (d) { const n = vardiyaDengele(d, null); toast(n + ' kişi kaydırıldı.', 'bilgi'); } },
   atamayap: () => { const n = vardiyaAtaTum(true); toast(n ? n + ' makine yeniden atandı.' : 'Atamalar zaten uygun.', 'bilgi'); },
   isgegitim: () => isgEgitimVer(),
   isgoryant: () => isgOryantVer(),

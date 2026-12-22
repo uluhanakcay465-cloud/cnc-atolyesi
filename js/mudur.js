@@ -92,6 +92,10 @@ function fmGunluk() {
 
 // Operatörleri vardiyalara dağıt: bir vardiyada fazla, diğerinde eksik varsa makinesiz (yedek) operatörü kaydırır
 function fmVardiyaDengele(fm) {
+  const d = vardiyaDengeOneri();
+  if (d) vardiyaDengele(d, { ad: fm.ad, unvan: 'Fabrika müdürü', sr: fm });
+}
+function fmVardiyaDengeleEski(fm) {
   if (!S.mesai.gece) return;
   const kg = kadroGerek(), km = kadroMevcut();
   for (const [kaynak, hedef] of [['gunduz', 'gece'], ['gece', 'gunduz']]) {
