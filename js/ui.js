@@ -1221,7 +1221,7 @@ function testCiz() {
   let ic;
   if (t.adim === 'hile') {
     ic = '<h1>Test menüsü</h1><p>Hileler (sadece test kaydında).</p><div class="test-izgara">' +
-      [['para', '+₺100.000'], ['itibar', '+10 itibar'], ['gun1', '1 gün ileri'], ['gun7', '7 gün ileri']].map(([k, a]) => '<button class="btn birincil" data-act="testhilevur" data-h="' + k + '">' + a + '</button>').join('') +
+      [['para', '+₺100.000'], ['para1m', '+₺1.000.000'], ['para5m', '+₺5.000.000'], ['itibar', '+10 itibar'], ['gun1', '1 gün ileri'], ['gun7', '7 gün ileri']].map(([k, a]) => '<button class="btn birincil" data-act="testhilevur" data-h="' + k + '">' + a + '</button>').join('') +
       '</div><div class="butonlar"><button class="btn" data-act="testkapat">Kapat</button></div>';
   } else if (t.adim === 'onay') {
     ic = '<h1>Mevcut kayıt silinecek</h1><p>"' + TEST_SENARYOLAR[t.senaryo].ad + '" için kayıtlı oyunun silinir. Emin misin?</p><div class="butonlar"><button class="btn" data-act="testgeri">Vazgeç</button><button class="btn tehlike" data-act="testbasla">Evet, sil ve başla</button></div>';

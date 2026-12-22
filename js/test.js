@@ -94,6 +94,8 @@ function testSenaryoKur(no, sehirId) {
 function testHile(tur) {
   if (!testAcik() || !S.test) return;
   if (tur === 'para') { paraEkle(100000); }
+  else if (tur === 'para1m') { paraEkle(1000000); }
+  else if (tur === 'para5m') { paraEkle(5000000); }
   else if (tur === 'itibar') { S.itibar = sinirla(S.itibar + 10, 0, 100); }
   else if (tur === 'gun1' || tur === 'gun7') {
     const n = tur === 'gun7' ? 7 : 1, hedef = S.gun + n, hiz = S.hiz;
