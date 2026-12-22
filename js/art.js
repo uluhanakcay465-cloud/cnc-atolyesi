@@ -204,6 +204,14 @@ const ART = (() => {
       '<circle cx="135" cy="84" r="5.5" fill="#f5b83d" stroke="#222"/><circle cx="135" cy="84" r="3.6" fill="#c23a2b" stroke="#222" stroke-width=".6"/>';
     const eskilik = eski ?
       '<ellipse cx="30" cy="30" rx="7" ry="2.2" fill="#8a6a4a" opacity=".6"/><ellipse cx="104" cy="86" rx="6" ry="2" fill="#8a6a4a" opacity=".55"/><path d="M96 86l9-3M30 88l11-2M108 30l-4 6" stroke="#b6ae9c" stroke-width="1" opacity=".6"/><path d="M13 26l6 0-6 6z" fill="#9a8f7a" opacity=".9"/><path d="M113 91l-7 0 7-6z" fill="#9a8f7a" opacity=".9"/>' : '<path d="M13 88h100" stroke="#3f7cc0" stroke-width="3"/><path d="M13 30h100" stroke="#f5f7f8" stroke-width="1" opacity=".6"/>';
+    // robot hücresi: sarı güvenlik çiti + küçük turuncu robot kol + besleme paleti
+    const robotSvg = !o.robot ? '' :
+      '<g><rect x="3.500" y="17" width="153" height="83" rx="4" fill="none" stroke="#F5C400" stroke-width="2.200"/><rect x="3.500" y="22" width="153" height="73" rx="3" fill="none" stroke="#F5C400" stroke-width=".7" opacity=".7" stroke-dasharray="3 3"/>' +
+      [3.5, 43, 82, 121, 156.5].map(x => '<rect x="' + (x - 1.4) + '" y="15" width="2.8" height="7" fill="#F5C400" stroke="#14110f" stroke-width=".5"/>').join('') +
+      '<rect x="8" y="66" width="17" height="8" rx="1" fill="#6b645a" stroke="#14110f" stroke-width=".6"/><g fill="#cfc8bc"><circle cx="12" cy="70" r="1.800"/><circle cx="17" cy="70" r="1.800"/><circle cx="22" cy="70" r="1.800"/></g>' +
+      '<circle cx="22" cy="92" r="5" fill="#4a4f55" stroke="#14110f"/><g stroke-linecap="round" stroke="#F26B1D"><path d="M22 92L32 80" stroke-width="4"/>' +
+      '<g>' + (calis ? '<animateTransform attributeName="transform" type="rotate" values="-10 32 80;12 32 80;-10 32 80" dur="2.400s" repeatCount="indefinite"/>' : '') + '<path d="M32 80L46 86" stroke-width="3.400"/><rect x="44" y="83.500" width="6" height="5" rx="1" fill="#2a2a2a" stroke="#14110f" stroke-width=".6"/></g></g><circle cx="32" cy="80" r="2.800" fill="#FF9A4D" stroke="#14110f" stroke-width=".6"/></g>';
+    const karanlikSvg = o.karanlik ? '<rect x="0" y="0" width="160" height="104" fill="#03050a" opacity=".8"/>' : '';
     return '<svg class="mk-svg" viewBox="0 0 160 104" aria-hidden="true">' +
       '<defs><pattern id="hz' + id + '" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#191715"/><rect width="12" height="6" fill="#F5B83D"/></pattern>' +
       '<radialGradient id="kg' + id + '"><stop offset="0" stop-color="' + kuleIsik + '" stop-opacity=".9"/><stop offset="1" stop-color="' + kuleIsik + '" stop-opacity="0"/></radialGradient></defs>' +
@@ -223,6 +231,7 @@ const ART = (() => {
       '<path d="M22 40h50l-34 40H22z" fill="#fff" opacity=".1"/><path d="M95 40h11v40h-18z" fill="#fff" opacity=".05"/><rect x="102" y="55" width="3" height="12" rx="1" fill="#cfcfcf"/>' +
       // kontrol paneli
       '<rect x="118" y="26" width="35" height="66" rx="4" fill="' + pnl + '" stroke="#14110f" stroke-width="1.4"/>' + (eski ? eskiPanel : modernPanel) +
+      robotSvg + karanlikSvg +
       // ışık kulesi
       '<circle cx="147.500" cy="' + (kuleY + 4) + '" r="12" fill="url(#kg' + id + ')" opacity=".75"' + (kirmizi ? ' class="kule-yan" style="' + faz(.8) + '"' : '') + '/>' +
       '<rect x="140" y="0" width="15" height="29" rx="4" fill="#2a2a2a" stroke="#14110f"/>' + kule('#ff4d3d', kirmizi, 2) + kule('#ffc83d', !calis && !kirmizi, 10.5) + kule('#5be37d', calis, 19) +

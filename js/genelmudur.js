@@ -255,6 +255,10 @@ function gmOneriUret() {
     if (AN.engel.length || AN.toplam > S.para + (S.yatirimBakiye || 0) + krediMusait()) continue;
     adaylar.push({ skor: 2.9 * k.yatirim, o: { tip: 'kopya', sube: b.id, ek: a.id, hedef: b.id, kaynak: a.id, metin: yonelme(subeAd(b.id)) + ' ' + subeAd(a.id) + ' parkının yarısı kadar makine alalım (' + liste.length + ' makine)', gerekce: subeAd(b.id) + ' tesisinde ' + mb.kuyruk.length + ' iş kuyrukta, boş makine yok; ' + subeAd(a.id) + ' tesisi kârlı (performans ' + pa.puan + ', aylık net ' + tlKisa(pa.net) + ').', getiri: '≈ ' + ay(ciroOrt(a) * liste.length * 0.35) + ' · ' + Math.max(1, Math.round(AN.toplam / Math.max(1, ciroOrt(a) * liste.length * 0.35))) + ' ayda geri döner (tahmin)', maliyet: AN.toplam } });
   }
+  for (const b of L) {   // yıllık seri sözleşme (robot hücreli tesis)
+    const soz = subeIcinde(b.id, () => robotlar().length ? S.siparisler.teklif.find(t => t.seri && t.sozlesme) : null);
+    if (soz) adaylar.push({ skor: 2.7 * k.yatirim, o: { tip: 'sozlesme', sube: b.id, ek: String(soz.id), teklif: soz.id, metin: subeAd(b.id) + ' için ' + soz.musteri + ' yıllık seri sözleşmesi (' + soz.parca + ', ayda ' + soz.adet + ' adet)', gerekce: 'Robot hücreli makineler seri işi operatörsüz yapar; her ay yenilenen düzenli iş. Aylık ' + tlKisa(soz.fiyat) + ', ' + SERI_SOZLESME_AY + ' ay.', getiri: '≈ ' + tlKisa(soz.fiyat * 0.35) + '/ay net (tahmin)', maliyet: soz.seri.fiks } });
+  }
   for (const b of L) {
     const mt = M[b.id], bg = subeVeri(b);
     // yeni makine
@@ -311,6 +315,7 @@ function gmOneriUygula(id) {
       case 'borc': krediKapat(o.kredi); ok = S.para < para0; break;
       case 'belge': kaliteEylem('basvur', o.belge); ok = S.para < para0; break;
       case 'sektor': agAc(o.sektor); ok = S.para < para0; break;
+      case 'sozlesme': subeIcinde(o.sube, () => siparisKabul(o.teklif)); ok = !subeIcinde(o.sube, () => S.siparisler.teklif.some(t => t.id === o.teklif)); break;
       case 'kopya': kopyaAc(o.hedef, o.kaynak); ok = false; break;   // özet ekranında patron onaylar
       case 'makinetasi': subeIcinde(o.sube, () => makineTasi(o.makine, o.hedef)); ok = S.para < para0; break;
       case 'personeltasi': subeIcinde(o.sube, () => personelTasi(o.personel, o.hedef)); ok = true; break;

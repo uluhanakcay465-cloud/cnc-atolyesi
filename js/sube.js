@@ -114,13 +114,13 @@ ofisAyKapat = function () {
 // ---- Saat / gün akışı ----
 function subeUretim() {
   if (S.iflas) return;
-  if (geceAcikMi() && geceSaatiMi()) { subeDoluluk(true); geceSaati(); }
+  if ((geceAcikMi() || isiksizGeceVar()) && geceSaatiMi()) { subeDoluluk(true); geceSaati(); }
   else if (S.saat < mesaiBitisSaati()) { subeDoluluk(false); mesaiSaati(); }
   if (S.saat + 1 === mesaiBitisSaati()) vardiyaDevir('gunduz');
 }
 // Ana tesiste gece kapalıyken bir şubede açıksa gün gece boyunca sürer
 function subeGeceIstiyor() {
-  return !!(S.subeler && S.subeler.liste.some(b => b.id !== SUBE_CUR && b.ctx && b.ctx.mesai && b.ctx.mesai.gece && b.ctx.sorumlu && b.ctx.makineler.some(m => m.geceOperatorId)));
+  return !!(S.subeler && S.subeler.liste.some(b => b.id !== SUBE_CUR && b.ctx && ((b.ctx.mesai && b.ctx.mesai.gece && b.ctx.sorumlu && b.ctx.makineler.some(m => m.geceOperatorId)) || (argeVar('isikkapali') && b.ctx.makineler.some(m => m.robot && S.gun >= m.robot.kurGun && m.siparisId)))));
 }
 // Olay penceresi başka tesisin olayıysa o tesise geç (karar o tesiste uygulanır)
 // Karar penceresi başka tesisin olayıysa oyuncu bulunduğu tesiste KALIR: pencere o tesisin verisiyle çizilir ve karar o tesise uygulanır

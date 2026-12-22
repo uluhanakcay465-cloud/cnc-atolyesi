@@ -438,13 +438,14 @@ const yedekGerek = n => Math.ceil(n / 10);
 // Makine parkı kopyalama: yola çıkan makineler gelmeden kadroya sayılır (müdür operatörleri önceden alır)
 const kopyaGelen = () => S.yerler.filter(y => y.gelen && y.gelen.kopya && y.gelen.gun - S.gun <= KOPYA_ONCE_GUN).length;
 function kadroGerek() {
-  const n = S.makineler.length + kopyaGelen();
+  const n = S.makineler.filter(m => !robotMu(m)).length + kopyaGelen();   // robot hücreli makineler operatör/yedek hesabına girmez
   const gunduz = n ? n + yedekGerek(n) : 0, gece = (S.mesai.gece && n) ? n + yedekGerek(n) : 0;
   return { gunduz, gece, toplam: gunduz + gece, makine: n };
 }
 function kadroMevcut() {
-  const gece = S.personel.filter(p => p.vardiya === 'gece').length;
-  return { gunduz: S.personel.length - gece, gece };
+  const op = S.personel.filter(p => p.gorev !== ROBOT_GOREV);       // robot teknisyenleri operatör kadrosuna sayılmaz
+  const gece = op.filter(p => p.vardiya === 'gece').length;
+  return { gunduz: op.length - gece, gece };
 }
 // Kalıphane: projenin iş yüküne göre kalıpçı sayısı
 function kalipciGerek() {
@@ -522,8 +523,11 @@ function personelIhtiyaci() {
       const a = adaySecCam(), kim = kararVerici(v) || kimGunduz;
       if (a) return { tur: 'cam', aday: a, vardiya: v, maliyet: a.maas, kim, metin: (v === 'gece' ? 'gece' : 'gündüz') + ' CAM programcısı ' + a.ad + ' (CAM ' + a.cam + ', ' + tl(a.maas) + '/ay)' };
     } }
+  // 1c. robot teknisyeni eksiği (her 4 robot hücresine 1)
+  { const rg = robotTeknGerek();
+    if (rg.gunduz > rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: 'robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; } }
   // 2. operatörsüz sıradan makine
-  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman);
+  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !robotMu(m));
   if (bos) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
   // 3. kalıphane: proje yetişmeyecekse kalıpçı
   if (S.sanayi && S.proje && kalipciler().length < kalipciGerek() && projeGecikmeTahmin() > 0) {
@@ -578,7 +582,7 @@ function personelKararUygula(k) {
     const makine = k.makine && makineBul(k.makine.id);
     p = personelOtoIseAl(k.aday, k.vardiya, makine && !(makineDef(makine).uzman && k.aday.gorev !== UZMAN_GOREV) ? makine : null);
     if (k.tur === 'kalipci') kararLog(kim, kim.unvan + ' ' + kim.ad + ', kalıpçı ' + belirtme(p.ad) + ' işe aldı, maaş ' + tl(p.maas) + '.', 'iyi');
-    else kararLog(kim, kim.unvan + ' ' + kim.ad + ', ' + (k.tur === 'uzman' ? '5 eksen operatörü ' : 'operatör ') + belirtme(p.ad) + ' işe aldı' + (makine ? ', ' + yonelme(kisaAd(makine)) + ' atadı' : '') + ', maaş ' + tl(p.maas) + '.', 'iyi');
+    else kararLog(kim, kim.unvan + ' ' + kim.ad + ', ' + (k.tur === 'uzman' ? '5 eksen operatörü ' : k.tur === 'robotekn' ? 'robot teknisyeni ' : 'operatör ') + belirtme(p.ad) + ' işe aldı' + (makine ? ', ' + yonelme(kisaAd(makine)) + ' atadı' : '') + ', maaş ' + tl(p.maas) + '.', 'iyi');
     S.pYetki.harcanan += p.maas;
     if (kim.sr && kim.sr.fm) fmSay(kim.sr, 'ise');
   }

@@ -1,0 +1,365 @@
+// =====================================================================
+// SERİ ÜRETİM, ROBOT HÜCRESİ ve IŞIKSIZ ÜRETİM
+// Seri iş: yüksek adetli, partiler halinde teslim edilen, fikstür isteyen sipariş (bazıları yıllık sözleşme).
+// Robot hücresi: makineye eklenir, operatör gerektirmez; teknisyen, palet, ışıksız gece çalışma, takım kırılma sensörü.
+// =====================================================================
+
+// ---- Seri iş verisi ----
+const SERI_PARCALAR = [
+  { ad: 'Fren kaliper braketi', kategori: 'otomotiv',  malzeme: 'aluminyum', cycle: 0.060, fiyat: 16, mat: 6,  prog: 1.5, adet: [2000, 8000], fiks: 22000, musteriler: ['Yan Sanayici Oto', 'Tier-2 Tedarik A.Ş.', 'Turgut Otomotiv'] },
+  { ad: 'Piston pimi',          kategori: 'otomotiv',  malzeme: 'celik',     cycle: 0.045, fiyat: 11, mat: 4,  prog: 1,   adet: [3000, 10000], fiks: 16000, musteriler: ['Yan Sanayici Oto', 'Turgut Otomotiv'] },
+  { ad: 'Kompresör kapağı',     kategori: 'beyazesya', malzeme: 'aluminyum', cycle: 0.050, fiyat: 13, mat: 5,  prog: 1,   adet: [3000, 9000], fiks: 18000, musteriler: ['Arçoba Beyaz Eşya', 'Vestal Yan Sanayi'] },
+  { ad: 'Tambur mili',          kategori: 'beyazesya', malzeme: 'celik',     cycle: 0.070, fiyat: 18, mat: 7,  prog: 1.5, adet: [2000, 6000], fiks: 20000, musteriler: ['Arçoba Beyaz Eşya', 'Vestal Yan Sanayi'] },
+  { ad: 'Valf bloğu',           kategori: 'hidrolik',  malzeme: 'aluminyum', cycle: 0.080, fiyat: 24, mat: 9,  prog: 2,   adet: [2000, 6000], fiks: 26000, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri'] },
+  { ad: 'Piston başlığı',       kategori: 'hidrolik',  malzeme: 'celik',     cycle: 0.060, fiyat: 17, mat: 6,  prog: 1.5, adet: [2500, 7000], fiks: 19000, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri'] }
+];
+const SERI_KATEGORI_AD = { otomotiv: 'Otomotiv', beyazesya: 'Beyaz eşya', hidrolik: 'Hidrolik' };
+const SERI_OLASILIK = 0.16, SERI_SATIS_EK = 0.05;        // günlük yenilemede seri teklif ihtimali (+ satış departmanı seviyesi başına)
+const SERI_SOZLESME_ORAN = 0.3, SERI_SOZLESME_AY = 12;    // seri tekliflerin bu kadarı yıllık sözleşme
+const SERI_BUYUK_ADET = 3000;                             // fabrika müdürü bu adetten büyük seride robot önerir
+const FIKSTUR_SURE = 4, FIKSTUR_HIZ = 0.78;               // fikstür 4 günde yapılır; bağlama süresi %22 kısalır
+const SERI_IADE_OLCUMSUZ = 0.14, SERI_IADE_OLCUMLU = 0.02, SERI_IADE_CEZA = 0.05;   // örnekleme ölçümü yoksa hatalı parti iade riski
+const SERI_ASINMA = 0.6;                                  // küçük seri parçalar uca daha az yük bindirir
+
+// ---- Robot hücresi verisi ----
+const ROBOT_HUCRE_UCRET = 95000, ROBOT_KW = 8, ROBOT_KURULUM_GUN = 2;     // robot kol 55.000 + palet 18.000 + güvenlik çiti 22.000
+const ROBOT_PALET = [200, 400, 1200];                                     // ham parça kapasitesi
+const ROBOT_PALET_AD = ['Standart palet', 'Büyük palet', 'Otomatik besleme'];
+const ROBOT_PALET_UCRET = [0, 24000, 68000];
+const ROBOT_TEKNISYEN_ORAN = 4, ROBOT_GOREV = 'Robot Teknisyeni', ROBOT_TEKN_MAAS = 1.5;
+const SENSOR_UCRET = 16000;                               // takım kırılma sensörü / ölçüm probu
+const ISIKSIZ_KW_UCRET = 3.5, ISIKSIZ_ASINMA = 0.02;      // gözetimsiz saat başına kW başı ek elektrik (₺) ve ek bakım aşınması (gün)
+const ROBOT_KAPSAMSIZ_ARIZA = 1.8, ROBOT_KAPSAMSIZ_HATA = 0.04, ROBOT_KAPSAMLI_ARIZA = 0.85;
+const ROBOT_OP = { id: 'robot', sorumluOp: true, ad: 'Robot hücresi', seviye: 3, ozellik: 'dakik', gorev: 'Robot', xp: 0, maas: 0, moral: 100, durum: 'ok' };
+
+// ---------------------------------------------------------------------
+// Robot hücresi: durum
+// ---------------------------------------------------------------------
+const robotMu = m => !!(m && m.robot && S.gun >= m.robot.kurGun);
+const robotlar = () => S.makineler.filter(robotMu).sort((a, b) => a.id - b.id);
+const robotTeknisyenler = v => S.personel.filter(p => p.gorev === ROBOT_GOREV && (p.vardiya === 'gece' ? 'gece' : 'gunduz') === v && operatorHazir(p));
+const robotGeceTekn = () => S.personel.some(p => p.gorev === ROBOT_GOREV && p.vardiya === 'gece');
+function robotKapsamli(m, v) {
+  const idx = robotlar().indexOf(m);
+  return idx >= 0 && idx < robotTeknisyenler(v).length * ROBOT_TEKNISYEN_ORAN;
+}
+const robotTeknGerek = () => ({ gunduz: Math.ceil(robotlar().length / ROBOT_TEKNISYEN_ORAN), mevcut: S.personel.filter(p => p.gorev === ROBOT_GOREV && p.vardiya !== 'gece').length });
+// Işıksız gece: robot hücreli ve işi olan makine varsa gün gece boyu sürer (vardiya kapalı olsa bile)
+const isiksizGeceVar = () => !!(S && argeVar('isikkapali') && S.makineler.some(m => robotMu(m) && m.siparisId));
+// Bu saatte robot çalışabilir mi? gozetimsiz: gece ışıksız (kimse yok)
+function robotCalisma(m, gece) {
+  const kapsam = robotKapsamli(m, gece ? 'gece' : 'gunduz');
+  if (!gece) return { ok: true, kapsam, gozetimsiz: false };
+  const personelli = geceAcikMi() && kapsam;
+  if (argeVar('isikkapali')) return { ok: true, kapsam: personelli, gozetimsiz: !personelli };
+  return personelli ? { ok: true, kapsam: true, gozetimsiz: false } : { ok: false, kapsam: false, gozetimsiz: false };
+}
+const isiksizAktif = m => !!(robotMu(m) && geceSaatiMi() && robotCalisma(m, true).gozetimsiz && m.siparisId);
+
+// makineSaat içinden: palet, ışıksız masraf. false = bu saat çalışamaz
+function robotHazirla(m, rb, gece) {
+  const R = m.robot;
+  m.rbKapsam = !!rb.kapsam; m.robotGozetimsiz = !!rb.gozetimsiz;
+  if (R.kalan <= 0) {
+    const dolduran = rb.kapsam || (!gece && S.stajyerler.some(st => stajIsbasi(st)));
+    if (!dolduran) {
+      if (R.boslog !== S.gun) { R.boslog = S.gun; bildir(m.ad + ': robot paleti boş, dolduracak teknisyen ya da stajyer yok.', 'uyari', { sev: 1, popup: false, git: { sekme: 'atolye', makine: m.id } }); }
+      return false;
+    }
+    R.kalan = ROBOT_PALET[R.palet]; m.durSaat = 1; m.durSebep = 'Palet dolduruluyor';
+    return false;
+  }
+  if (rb.gozetimsiz) {                                  // ışıksız: ek elektrik + bakım aşınması
+    paraEkle(-Math.round(((makineDef(m).kw || 0) + ROBOT_KW) * ISIKSIZ_KW_UCRET));
+    m.ekAsinma = (m.ekAsinma || 0) + ISIKSIZ_ASINMA;
+  }
+  return true;
+}
+const robotArizaCarpan = m => (m.robot && robotMu(m)) ? (m.rbKapsam ? ROBOT_KAPSAMLI_ARIZA : ROBOT_KAPSAMSIZ_ARIZA) * (m.robotGozetimsiz ? 1.1 : 1) : 1;
+// Gece gözetimsiz uç kırığı: sensör yoksa makine durmaz, sabaha kadar hurda çıkar
+function gizliUcKirigi(m, o) {
+  m.ucKirikGizli = true; m.gizliHurda = 1;
+  o.hurda++; S.istat.hurda++; vardSay('hurda'); kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
+}
+function gizliHurdaParca(m, o) {
+  m.gizliHurda = (m.gizliHurda || 0) + 1;
+  o.hurda++; S.istat.hurda++; S.istat.parca++; vardSay('hurda'); kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
+}
+function gizliUcAcikla(m) {
+  const n = m.gizliHurda || 0;
+  m.ucKirikGizli = false; m.gizliHurda = 0; m.arizaTur = 'uc'; vardSay('uc'); m.ilerleme = 0;
+  bildir(m.ad + ': gece uç kırılmış, kimse fark etmedi; sabaha kadar ' + n + ' parça hurda çıktı. Takım kırılma sensörü bunu önlerdi.', 'kotu', { git: { sekme: 'atolye', makine: m.id }, sorumluCozer: 'uc' });
+}
+
+// ---- Satın alma ----
+function robotKur(mid) {
+  const m = makineBul(mid);
+  if (!m || m.robot) return;
+  if (!argeVar('robot')) { toast('Önce AR-GE\'de "Robot kol yükleme" araştırmasını tamamla.', 'uyari'); return; }
+  if (S.sanayi && kwKullanim() + ROBOT_KW > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
+  if (!yatirimYeter(ROBOT_HUCRE_UCRET)) { toast('Yetersiz bakiye. ' + tl(ROBOT_HUCRE_UCRET) + ' lazım.', 'uyari'); return; }
+  yatirimOde(ROBOT_HUCRE_UCRET);
+  m.robot = { kurGun: S.gun + ROBOT_KURULUM_GUN, palet: 0, kalan: ROBOT_PALET[0] };
+  m.operatorId = null; m.geceOperatorId = null;          // operatör serbest kalır (yedek/başka tezgâh)
+  bildir(kisaAd(m) + ' tezgâhına robot hücresi kuruluyor (' + ROBOT_KURULUM_GUN + ' gün, ' + tl(ROBOT_HUCRE_UCRET) + '). Operatör gerekmez; her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 robot teknisyeni lazım.', 'iyi');
+  kaydet();
+}
+function robotPaletYukselt(mid) {
+  const m = makineBul(mid);
+  if (!m || !m.robot || m.robot.palet >= ROBOT_PALET.length - 1) return;
+  const s = m.robot.palet + 1, c = ROBOT_PALET_UCRET[s];
+  if (!yatirimYeter(c)) { toast('Yetersiz bakiye. ' + tl(c) + ' lazım.', 'uyari'); return; }
+  yatirimOde(c);
+  m.robot.palet = s; m.robot.kalan = Math.max(m.robot.kalan, ROBOT_PALET[s]);
+  bildir(kisaAd(m) + ': ' + ROBOT_PALET_AD[s] + ' kuruldu, palet ' + ROBOT_PALET[s] + ' parça.', 'iyi', { sev: 0 });
+  kaydet();
+}
+function sensorAl(mid) {
+  const m = makineBul(mid);
+  if (!m || m.sensor) return;
+  if (S.para < SENSOR_UCRET) { toast('Sensör ' + tl(SENSOR_UCRET), 'uyari'); return; }
+  paraEkle(-SENSOR_UCRET); m.sensor = true;
+  bildir(kisaAd(m) + ': takım kırılma sensörü takıldı. Uç kırılınca makine durur, bildirim gelir.', 'iyi', { sev: 0 });
+  kaydet();
+}
+function robotDoldur(mid) {
+  const m = makineBul(mid);
+  if (!m || !m.robot) return;
+  if (!patronBurada()) { toast('Patron bu tesiste değil.', 'uyari'); return; }
+  m.robot.kalan = ROBOT_PALET[m.robot.palet]; m.durSaat = Math.max(m.durSaat || 0, 1); m.durSebep = 'Palet dolduruluyor';
+  toast('Palet dolduruluyor (1 saat).', 'bilgi');
+  kaydet();
+}
+// Aday havuzuna robot teknisyeni ekle
+function robotAdayEkle() {
+  if (!argeVar('robot') || S.adaylar.some(a => a.gorev === ROBOT_GOREV)) return;
+  if (!robotlar().length && !S.makineler.some(m => m.robot) && !sansli(0.35)) return;
+  const sv = sec([2, 2, 3]);
+  S.adaylar.push({ id: yeniId(), ad: sec(ISIMLER), gorev: ROBOT_GOREV, maas: Math.round(SEVIYE_MAAS[sv] * ROBOT_TEKN_MAAS * sehir().maasCarpan / 100) * 100, seviye: sv, ozellik: sec(['usta', 'dakik', 'usta']) });
+}
+
+// ---------------------------------------------------------------------
+// Seri iş: teklif, kabul, fikstür, partiler
+// ---------------------------------------------------------------------
+const fiksturKayit = o => (S.fikstur || {})[o.parca] || null;
+function fiksturDurum(o) { const f = fiksturKayit(o); return !f ? 'yok' : f.hazir ? 'hazir' : 'yapiliyor'; }
+const fiksturUcret = o => (o.seri && o.seri.fiks) || 18000;
+function seriFiksturEngeli(o) {
+  if (!o || !o.seri) return null;
+  const d = fiksturDurum(o);
+  return d === 'hazir' ? null : d === 'yapiliyor' ? 'Fikstür yapılıyor' : 'Seri iş için fikstür gerekli';
+}
+// Üretilecek parti stokta hazırsa makine serbest kalır (teslim gününü bekler)
+const seriUretimGerek = o => !o.seri || (o.iyi - o.seri.teslim) < Math.min(o.seri.parti, o.adet - o.seri.teslim);
+function fiksturBaslat(o, otomatik) {
+  if (!o || !o.seri || fiksturDurum(o) !== 'yok') return false;
+  const c = fiksturUcret(o);
+  if (S.para < c) { if (!otomatik) toast('Fikstür ' + tl(c), 'uyari'); return false; }
+  paraEkle(-c);
+  S.fikstur = S.fikstur || {};
+  S.fikstur[o.parca] = { hazir: false, bitis: S.gun + FIKSTUR_SURE };
+  bildir(o.parca + ' için fikstür yapılıyor (' + tl(c) + ', ' + FIKSTUR_SURE + ' gün). Bitince bağlama süresi %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' kısalır.', 'bilgi');
+  if (!otomatik) kaydet();
+  return true;
+}
+function seriTeklifUret(sozlesme) {
+  const sh = sehir(), sp = sec(SERI_PARCALAR), odeme = odemeSec();
+  const hafta = sansli(0.65);
+  const aralik = sozlesme ? 7 : hafta ? 7 : 30;
+  let adet = Math.round(rastgeleTam(sp.adet[0], sp.adet[1]) * (1 + satisAdetEk()));
+  const N = sozlesme ? 4 : aralik === 7 ? rastgeleTam(4, 10) : rastgeleTam(2, 5);
+  const parti = Math.max(250, Math.round(adet / N / 250) * 250);
+  adet = parti * N;
+  const fiyat = Math.round(adet * sp.fiyat * rastgele(0.95, 1.08) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * odeme.carpan / 10) * 10;
+  return {
+    id: yeniId(), musteri: sec(sp.musteriler), parca: sp.ad, malzeme: sp.malzeme, kategori: sp.kategori, sertifika: false, eksenGerek: 0,
+    adet, fiyat, vade: odeme.gun, sure: N * aralik + 3, acil: false, cycle: sp.cycle, mat: sp.mat, prog: sp.prog, geldi: S.gun, pazarlik: false,
+    ihr: null, nakliye: 0, kur0: S.kur || KUR_BAZ, tasarimli: false, tasarimPay: 0, temsil: false, ag: null, satisPay: 0,
+    seri: { parti, aralik, n: N, teslim: 0, odenen: 0, k: 0, sonraki: 0, hurda0: 0, iade: 0, fiks: sp.fiks }, sozlesme: !!sozlesme
+  };
+}
+// teklifleriYenile'den: günlük seri teklif ihtimali (satış departmanı artırır)
+function seriTeklifEkle() {
+  const L = S.siparisler.teklif, sv = (typeof ofisSeviye === 'function' ? ofisSeviye('satis') : 0) || 0;
+  const tavan = 1 + (sv >= 3 ? 1 : 0) + (sv >= 5 ? 1 : 0);
+  if (L.filter(o => o.seri).length >= tavan) return;
+  if (!sansli(SERI_OLASILIK + SERI_SATIS_EK * sv)) return;
+  L.push(seriTeklifUret(sansli(SERI_SOZLESME_ORAN)));
+}
+function seriBasla(o) {
+  const s = o.seri;
+  o.seri = Object.assign({}, s);
+  o.seri.sonraki = S.gun + o.seri.aralik + 3; o.sonGun = o.seri.sonraki; o.seri.hurda0 = 0;
+  o.cycle0 = o.cycle0 || o.cycle; o.asinma = SERI_ASINMA;
+  const f = fiksturKayit(o); o.cycle = (f && f.hazir) ? o.cycle0 * FIKSTUR_HIZ : o.cycle0;
+}
+// siparisKabul içinden: yeni aktif sipariş (y) teklif t'den oluştu
+function seriKabul(y, t) {
+  seriBasla(y);
+  if (t.sozlesme) {
+    S.sozlesmeler = S.sozlesmeler || [];
+    const c = { id: yeniId(), sube: (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : 'ana'), kalanAy: SERI_SOZLESME_AY - 1, sonAy: S.gun, aksama: 0, tmp: { musteri: y.musteri, parca: y.parca, malzeme: y.malzeme, kategori: y.kategori, adet: y.adet, fiyat: y.fiyat, vade: y.vade, cycle: y.cycle0, mat: y.mat, prog: y.prog, seri: Object.assign({}, t.seri, { teslim: 0, odenen: 0, k: 0 }) } };
+    y.sozId = c.id; S.sozlesmeler.push(c);
+    bildir(y.musteri + ' ile ' + SERI_SOZLESME_AY + ' aylık seri sözleşme yapıldı: her ay ' + y.adet + ' adet ' + y.parca + ' (aylık ' + tl(y.fiyat) + ').', 'iyi');
+  }
+}
+function seriAyUret(c) {
+  const t = c.tmp, aktif = S.siparisler.aktif;
+  if (aktif.some(x => x.sozId === c.id)) {                 // önceki ayın işi bitmedi: sözleşme aksadı
+    c.aksama++; S.itibar = sinirla(S.itibar - 2, 0, 100);
+    bildir(t.musteri + ' seri sözleşmesinde önceki ayın partileri hâlâ bitmedi (' + c.aksama + '/3). Müşteri memnun değil.', 'uyari');
+    if (c.aksama >= 3) { c.kalanAy = 0; S.itibar = sinirla(S.itibar - 6, 0, 100); bildir(t.musteri + ' seri sözleşmeyi feshetti.', 'kotu'); }
+    return;
+  }
+  const y = Object.assign({}, t, { id: yeniId(), geldi: S.gun, sure: t.seri.n * t.seri.aralik + 3, acil: false, pazarlik: false, ihr: null, nakliye: 0, kur0: S.kur || KUR_BAZ, tasarimli: false, tasarimPay: 0, temsil: false, ag: null, satisPay: 0, sertifika: false, eksenGerek: 0,
+    programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false, sozlesme: true, sozId: c.id, seri: Object.assign({}, t.seri) });
+  aktif.push(y);
+  seriBasla(y);
+  bildir(t.musteri + ' seri sözleşmesinin ' + (SERI_SOZLESME_AY - c.kalanAy) + '. ayı başladı: ' + t.adet + ' adet ' + t.parca + '.', 'bilgi', { sev: 0, popup: false });
+}
+function seriDurakla(o, m) {
+  if (m && m.siparisId === o.id) { m.siparisId = null; m.ilerleme = 0; }
+  o.makineId = null; o.programli = false;
+}
+// parcaBitti içinden (her iyi parçadan sonra)
+function seriKontrol(o, m) {
+  const s = o.seri, gerek = Math.min(s.parti, o.adet - s.teslim);
+  if (o.iyi - s.teslim < gerek) return;
+  if (S.gun >= s.sonraki) seriPartiTeslim(o, m);
+  else seriDurakla(o, m);
+}
+const seriOlcumVar = () => !!(argeVar('cmm') || (S.kalite && S.kalite.olcum > -9000 && S.gun - S.kalite.olcum < KALITE_KALIBRASYON_GUN));
+function seriPartiTeslim(o, m) {
+  const s = o.seri, n = Math.min(s.parti, o.adet - s.teslim), son = s.teslim + n >= o.adet;
+  // kalite: parti örneklemeyle ölçülür; ölçüm yoksa hatalı parçalar müşteriye kaçabilir
+  const hp = Math.max(0, o.hurda - s.hurda0), oran = hp / Math.max(1, hp + n), olc = seriOlcumVar();
+  const risk = sinirla((olc ? SERI_IADE_OLCUMLU : SERI_IADE_OLCUMSUZ) + oran * (olc ? 0.4 : 2.5), 0, 0.65);
+  if (sansli(risk)) {
+    const ceza = Math.round(o.fiyat * n / o.adet * SERI_IADE_CEZA / 10) * 10;
+    paraEkle(-ceza); s.iade++; s.hurda0 = o.hurda; o.iyi -= n; s.sonraki += 3; o.sonGun = s.sonraki; o.gecUyari = false;
+    S.itibar = sinirla(S.itibar - 3, 0, 100);
+    bildir(o.musteri + ' ' + n + ' adetlik ' + o.parca + ' partisini iade etti' + (olc ? ' (numune ölçümünde hata çıktı)' : ' (ölçüm yapılmadığı için hatalı parçalar kaçtı)') + '. Parti baştan işlenecek, ceza ' + tl(ceza) + (olc ? '' : '. Ölçüm odası ya da kalibre ölçüm aletleri riski düşürür.'), 'kotu');
+    if (m && m.siparisId !== o.id && !o.makineId) { /* makine serbest kalmıştı */ }
+    return;
+  }
+  const pay = son ? o.fiyat - s.odenen : Math.round(o.fiyat * n / o.adet / 10) * 10;
+  s.odenen += pay; s.teslim += n; s.k++; s.hurda0 = o.hurda;
+  if (son) { o.fiyat = pay; if (o.sozId) { const c = (S.sozlesmeler || []).find(x => x.id === o.sozId); if (c) c.aksama = Math.max(0, c.aksama - 1); } teslimEt(o, m || (o.makineId ? makineBul(o.makineId) : null)); return; }
+  const parti = Object.assign({}, o, { id: yeniId(), adet: n, iyi: n, hurda: 0, fiyat: pay, parca: o.parca + ' · parti ' + s.k + '/' + s.n, seri: null, ceza: 0, makineId: null, montaj: null, sozId: null });
+  teslimEt(parti, null);
+  s.sonraki += s.aralik; o.sonGun = s.sonraki; o.gecUyari = false;
+  if (seriUretimGerek(o) === false) { const mm = o.makineId ? makineBul(o.makineId) : null; seriDurakla(o, mm); }
+}
+// Yeni gün (ana tesiste çağrılır): fikstürler, vadesi gelen partiler, sözleşme ayları
+function seriGunluk() {
+  const tesisler = S.subeler ? S.subeler.liste.map(b => b.id) : [null];
+  const f = S.fikstur;
+  if (f) {
+    const biten = Object.keys(f).filter(k => !f[k].hazir && S.gun >= f[k].bitis);
+    for (const k of biten) {
+      f[k].hazir = true;
+      const hizla = () => { for (const o of S.siparisler.aktif) if (o.seri && o.parca === k) o.cycle = (o.cycle0 || o.cycle) * FIKSTUR_HIZ; };
+      for (const id of tesisler) (id ? subeIcinde(id, hizla) : hizla());
+      bildir(k + ' fikstürü hazır: bağlama süresi %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' kısaldı.', 'iyi');
+    }
+  }
+  for (const id of tesisler) {
+    const is = () => {
+      for (const o of S.siparisler.aktif.slice()) {
+        if (!o.seri || S.gun < o.seri.sonraki) continue;
+        const gerek = Math.min(o.seri.parti, o.adet - o.seri.teslim);
+        if (o.iyi - o.seri.teslim >= gerek) seriPartiTeslim(o, o.makineId ? makineBul(o.makineId) : null);
+      }
+    };
+    id ? subeIcinde(id, is) : is();
+  }
+  for (const c of (S.sozlesmeler || [])) {
+    if (c.kalanAy > 0 && S.gun - c.sonAy >= 30) {
+      c.sonAy = S.gun; c.kalanAy--;
+      const yap = () => seriAyUret(c);
+      if (c.sube && c.sube !== 'ana' && S.subeler && subeBul(c.sube)) subeIcinde(c.sube, yap); else yap();
+    }
+  }
+  S.sozlesmeler = (S.sozlesmeler || []).filter(c => c.kalanAy > 0 || S.siparisler.aktif.some(o => o.sozId === c.id) || (S.subeler && S.subeler.liste.some(b => b.id !== 'ana' && subeVeri(b).siparisler.aktif.some(o => o.sozId === c.id))));
+}
+// Seri işleri öncelikle robot hücreli makineye ata; seri bekliyorsa robot dışı işler robotu kapmasın
+function seriMakineSirala(musait, o) {
+  if (!musait.some(robotMu)) return;
+  if (o.seri) musait.sort((a, b) => (robotMu(b) ? 1 : 0) - (robotMu(a) ? 1 : 0));
+  else if (S.siparisler.aktif.some(x => x.seri && !x.makineId && seriUretimGerek(x))) musait.sort((a, b) => (robotMu(a) ? 1 : 0) - (robotMu(b) ? 1 : 0));
+}
+// Fikstürü olmayan seri işler için sorumlu/müdür fikstürü başlatır
+function seriOnHazirlik() {
+  for (const o of S.siparisler.aktif) if (o.seri && !o.makineId && fiksturDurum(o) === 'yok' && S.para >= fiksturUcret(o) * 3) fiksturBaslat(o, true);
+}
+// Sorumlu seri teklifleri yalnızca robot hücresi varsa ve sözleşme değilse kendi alır
+const seriOtoKabul = t => !t.seri || (!t.sozlesme && robotlar().length > 0);
+// Fabrika müdürü: büyük seri iş gelir ama robot hücresi yoksa öneri
+function seriFmYonet() {
+  const fmu = fabrikaMuduru();
+  if (!fmu || robotlar().length || S.gun < (S.seriOneriGun || 0)) return;
+  const buyuk = S.siparisler.teklif.concat(S.siparisler.aktif).find(o => o.seri && o.adet >= SERI_BUYUK_ADET);
+  if (!buyuk) return;
+  S.seriOneriGun = S.gun + 15;
+  const kim = kararVerici('gunduz');
+  const metin = (kim ? kim.unvan + ' ' + kim.ad : 'Müdür') + ' öneriyor: ' + buyuk.musteri + ' ' + buyuk.adet + ' adetlik seri iş (' + buyuk.parca + ') için robot hücresi kuralım. ' + (argeVar('robot') ? 'Mağaza > Robot hücresi (' + tl(ROBOT_HUCRE_UCRET) + ').' : 'Önce AR-GE\'de Robot kol araştırması gerekli.');
+  bildir(metin, 'uyari', { sev: 1, popup: false, git: { sekme: 'magaza' } });
+  if (kim) kararLog(kim, kim.unvan + ' ' + kim.ad + ': büyük seri iş için robot hücresi öneriyor.', 'bilgi');
+}
+
+// ---------------------------------------------------------------------
+// Arayüz parçaları
+// ---------------------------------------------------------------------
+function seriEtiket(o) {
+  if (!o.seri) return '';
+  const s = o.seri;
+  return '<span class="et sari">SERİ İŞ</span>' + (o.sozlesme ? '<span class="et iyi">YILLIK SÖZLEŞME · ' + SERI_SOZLESME_AY + ' ay</span>' : '') +
+    '<span class="et">Her ' + (s.aralik === 7 ? 'hafta ' : 'ay ') + s.parti + ' adet · ' + s.n + ' parti</span><span class="et">Parça ₺' + (o.fiyat / o.adet).toFixed(1).replace('.', ',') + '</span>' + (SERI_KATEGORI_AD[o.kategori] ? '<span class="et">' + SERI_KATEGORI_AD[o.kategori] + '</span>' : '');
+}
+function seriAktifBlok(o) {
+  if (!o.seri) return '';
+  const s = o.seri, st = o.iyi - s.teslim, d = fiksturDurum(o), f = fiksturKayit(o);
+  let h = '<div class="alt">Parti ' + Math.min(s.n, s.k + 1) + '/' + s.n + ' · teslime ' + Math.max(0, s.sonraki - S.gun) + ' gün · stokta ' + st + '/' + Math.min(s.parti, o.adet - s.teslim) + (s.iade ? ' · ' + s.iade + ' iade' : '') + (!seriOlcumVar() ? ' · <b style="color:var(--uyari)">ölçüm yok: iade riski yüksek</b>' : ' · numune ölçümü var') + '</div>';
+  if (d === 'hazir') h += '<div class="etiketler"><span class="et iyi">Fikstür hazır · bağlama %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' hızlı</span></div>';
+  else if (d === 'yapiliyor') h += '<div class="alt">Fikstür yapılıyor: ' + Math.max(0, f.bitis - S.gun) + ' gün kaldı.</div>';
+  else h += '<div class="butonlar"><button class="btn kucuk birincil" style="flex:1" data-act="fiksturyap" data-id="' + o.id + '">Fikstür yap · ' + tl(fiksturUcret(o)) + ' · ' + FIKSTUR_SURE + ' gün</button></div><div class="alt">Seri işe fikstür olmadan program yüklenmez.</div>';
+  return h;
+}
+function robotSheetBlok(m) {
+  if (!m.robot) return m.sensor ? '<div class="alt">Takım kırılma sensörü takılı.</div>' : '';
+  const R = m.robot, kap = ROBOT_PALET[R.palet], hazir = robotMu(m);
+  const yuzde = Math.round(Math.max(0, R.kalan) / kap * 100);
+  return '<div class="kart" style="margin:8px 0 0"><div class="kart-ust"><h3 style="font-size:14px">Robot hücresi</h3><span class="et ' + (hazir ? 'iyi' : 'sari') + '">' + (hazir ? (m.robotGozetimsiz && geceSaatiMi() ? 'Işıksız çalışıyor' : 'Hazır') : 'Kuruluyor ' + Math.max(0, R.kurGun - S.gun) + ' gün') + '</span></div>' +
+    '<div class="satir"><span>Palet (' + ROBOT_PALET_AD[R.palet] + ')</span><b>' + Math.max(0, R.kalan) + '/' + kap + '</b></div><div class="cubuk ' + (yuzde < 15 ? 'uyari' : 'iyi') + '"><i style="width:' + yuzde + '%"></i></div>' +
+    '<div class="alt">' + (hazir ? (robotKapsamli(m, 'gunduz') ? 'Teknisyen kapsamında.' : 'Teknisyen kapsamı dışında: arıza ve hata artar, paleti stajyer ya da sen doldurursun.') : '') + (m.sensor ? ' Takım sensörü takılı.' : '') + '</div>' +
+    '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="robotdoldur" data-id="' + m.id + '">Paleti doldur</button></div></div>';
+}
+function robotMagazaKarti() {
+  const ar = argeVar('robot'), tek = S.personel.filter(p => p.gorev === ROBOT_GOREV).length, rg = robotTeknGerek();
+  let h = '<div class="alt-baslik">Robot hücresi</div><div class="kart"><div class="kart-ust"><div><h3>Robot hücresi</h3><div class="alt">Robot kol + parça besleme paleti + güvenlik çiti. Makine operatörsüz çalışır, kadro hesabından düşer.</div></div><div class="fiyat" style="font-size:15px">' + tl(ROBOT_HUCRE_UCRET) + '</div></div>' +
+    '<div class="etiketler"><span class="et ' + (ar ? 'iyi' : 'uyari') + '">' + (ar ? '✓' : '✗') + ' AR-GE: Robot kol</span><span class="et">Palet ' + ROBOT_PALET[0] + ' parça</span><span class="et sari">' + ROBOT_KW + ' kW</span><span class="et">Teknisyen: ' + tek + ' / ' + rg.gunduz + ' gerekli</span>' + (argeVar('isikkapali') ? '<span class="et iyi">Işıksız üretim açık</span>' : '<span class="et">AR-GE: Işıksız üretim yok</span>') + '</div>' +
+    '<div class="alt">Her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 ' + ROBOT_GOREV + ' (aday havuzundan alınır, vardiyası olur). Kapsam dışı hücre daha çok arıza yapar. Palet bitince teknisyen ya da stajyer doldurur; büyük palet ve otomatik besleme ile daha uzun çalışır.' + (argeVar('isikkapali') ? ' Işıksız üretimde gece kimse olmadan çalışır; uç kırılırsa sensör yoksa sabaha kadar hurda çıkar.' : '') + '</div><div class="liste-sabit">';
+  for (const m of S.makineler) {
+    if (!m.robot) {
+      h += '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + (makineDef(m).eksen ? ' · ' + makineDef(m).eksen + ' eksen' : '') + '</span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
+        '<button class="btn kucuk ' + (ar ? 'birincil' : 'pasif') + '" data-act="robotkur" data-id="' + m.id + '">Robot ekle</button>' +
+        (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + '</span></div>';
+    } else {
+      const R = m.robot, sonraki = R.palet < ROBOT_PALET.length - 1 ? R.palet + 1 : -1;
+      h += '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + ' · robot · ' + Math.max(0, R.kalan) + '/' + ROBOT_PALET[R.palet] + '</span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
+        (sonraki >= 0 ? '<button class="btn kucuk" data-act="robotpalet" data-id="' + m.id + '">' + ROBOT_PALET_AD[sonraki] + ' ' + tlKisa(ROBOT_PALET_UCRET[sonraki]) + '</button>' : '<span class="et iyi">Otomatik besleme ✓</span>') +
+        (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + '</span></div>';
+    }
+  }
+  return h + (S.makineler.length ? '' : '<div class="alt">Makine yok.</div>') + '</div></div>';
+}
+
+// Seri teklifler normal teklif sayısına ve kırpmaya girmez: ayrı yönetilir
+const _teklifleriYenileSeri = teklifleriYenile;
+teklifleriYenile = function (ilk) {
+  const seriler = S.siparisler.teklif.filter(o => o.seri && (ilk || o.geldi + AYAR.teklifOmru >= S.gun));
+  S.siparisler.teklif = S.siparisler.teklif.filter(o => !o.seri);
+  _teklifleriYenileSeri(ilk);
+  S.siparisler.teklif.push(...seriler);
+  if (!ilk) seriTeklifEkle();
+};

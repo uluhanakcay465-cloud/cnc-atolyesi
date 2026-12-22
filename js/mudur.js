@@ -86,6 +86,7 @@ function fmGunluk() {
   if (!fm) return;
   fm.dun = fm.log; fm.log = [];
   fmSay(fm, 'kabul', 0);
+  seriFmYonet();                                          // büyük seri iş + robot hücresi yoksa öneri
   fmVardiyaDengele(fm);
 }
 
@@ -187,7 +188,7 @@ function vardiyaAta(v, tam) {
   const gecerli = (m, p) => !!p && vardiyaOf(p) === v && (!makineDef(m).uzman || p.gorev === UZMAN_GOREV);
   const sabit = new Set(), serbest = [], onceki = new Map();
   for (const m of S.makineler) {
-    if (S.gun < m.kurulumGunu) continue;
+    if (S.gun < m.kurulumGunu || robotMu(m)) continue;   // robot hücreli makineye operatör atanmaz
     const p = personelBul(m[slot]);
     onceki.set(m.id, m[slot] || null);
     if (p && (atamaKilitli(m, p.id) || p.gorev === 'Kalıpçı')) { sabit.add(p.id); continue; }

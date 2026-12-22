@@ -237,7 +237,7 @@ function sorumluKova(sr) {
   sLog('Sorumlu ' + sr.ad + ' kovayı stajyer ' + st.ad + "'e boşalttırdı: " + tl(kazanc) + ' hurda geliri.', 'bilgi');
 }
 
-const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && !!(personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId)));
+const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && (robotMu(m) || !!(personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId))));
 
 // Müşteri ile pazarlık: sorumlunun seviyesi ve karakteri başarıyı etkiler
 function sorumluPazarlik(sr, t) {
@@ -275,7 +275,7 @@ function sorumluSiparis(sr, fmCagri) {
     } else delete t.turNot;
   }
   const turOnce = t => { const q = kq[etkinTur(t)]; return q === undefined || q < 1.5 ? 0 : q < 3.5 ? 1 : 2; };
-  const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && !t.turNot);
+  const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && !t.turNot && seriOtoKabul(t));
 
   // Tecrübesiz sorumlu arada kurala uymayan iş alır
   if (sansli(sorumluHata(sr))) {
@@ -314,8 +314,9 @@ function sorumluKabul(sr, t, kotu) {
 
 // Boş makineye iş ata ve programı başlat
 function sorumluIsAta(sr) {
+  seriOnHazirlik();                                        // fikstürsüz seri işlere fikstür yaptır
   const musait = S.makineler.filter(makineMusait);
-  const isler = S.siparisler.aktif.filter(o => !o.makineId && musait.some(m => makineUygunIs(m, o))).sort((a, b) => a.sonGun - b.sonGun);
+  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => a.sonGun - b.sonGun);
   if (!musait.length || !isler.length) return;
   const o = isler[0];
   musait.splice(0, musait.length, ...musait.filter(m => makineUygunIs(m, o)));
@@ -332,6 +333,7 @@ function sorumluIsAta(sr) {
   // Gereğinden yetenekli tezgâh (3+2 / 5 eksen) sıradan işe en son verilir; önce en hızlı uygun tezgâh
   const fazla = m => Math.max(0, (makineDef(m).eksenSeviye || 0) - (o.eksenGerek || 0));
   musait.sort((a, b) => (fazla(a) - fazla(b)) || (makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz));
+  seriMakineSirala(musait, o);                             // seri iş önce robot hücreli makineye
   let m = musait[0];
   if (sansli(sorumluHata(sr))) {                           // yanlış planlama: iş yavaş makineye gider, kurulum zaman kaybettirir
     m = musait[musait.length - 1];
