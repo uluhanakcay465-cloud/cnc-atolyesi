@@ -196,3 +196,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Genel müdür:** hedefte ≥3 iş kuyrukta+boş makine yok ve kaynak tesis kârlı (net>0, puan≥55) ise `kopya` önerisi ("İzmir'e Bursa parkının yarısı kadar makine alalım"); "Uygula" özet ekranını açar, onay patronda.
 - **Sürüm:** `tools/surum.sh` artık max(önceki sürüm, commit sayısı)+1 yazar: her commit'te kesin artar.
 - Testler: t500 (14 makine Konya→Bursa, 70 gün, hata 0, 16 makine+18 personel), t501/t502 (yarısı/seçerek; ek trafo zinciri; engel), t503 (GM önerisi), UI 390/360 taşma yok; t40/t300/t302/t450/t451/t200 hata yok.
+
+## Kopyalama planı: ön şartlar paralel (güncelleme)
+- Ön şartlar artık birbirini beklemez (`kopyaIsle`): her adım kendi şartı (yapı zinciri, kW payı) hazır olunca ilerler, günde 4 tura kadar zincirler. Sıra: genişletme/yer → trafo → **ek trafo başvurusu hemen** → kompresör → vinç → hassas bölüm.
+- Makineler, bekleyen ön şartların kW'ını ayırdıktan sonra mevcut kapasiteye sığıyorsa trafo beklemeden sipariş edilir (`kopyaMakineEngeli(tip, p)`, `kopyaRezervKw`); sadece kapasiteyi aşanlar trafoyu bekler.
+- Ölçüm (t504, ek trafo gerektiren 11-12 makinelik plan): ilk sipariş gün 11 → gün 1, tüm makineler gelene kadar gün 23 → gün 13 (kalan süre ek trafo onay+kurulum süresi).

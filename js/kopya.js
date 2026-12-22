@@ -104,9 +104,9 @@ function kopyaAnaliz(hedef, liste) {
         adim({ tur: 'ektrafo', i, ucret: k.ucret, gun: KOPYA_EKTRAFO_GUN, ad: k.kva + ' kVA ek trafo (başvuru + kurulum ~' + KOPYA_EKTRAFO_GUN + ' gün)' });
       }
       A.kw.yeniKapasite = cap;
-      if (needHassas && !hassasVar) adim({ tur: 'bolum', ucret: SANAYI_HASSAS_UCRET, ad: 'Hassas işleme bölümü' });
-      if (defs.some(d => d.vinc) && !vincVar) adim({ tur: 'vinc', ucret: SANAYI_VINC_UCRET, ad: 'Tavan vinci' });
       if (toplamM > SANAYI_KOMPRESOR_ESIK && !kompVar2) adim({ tur: 'kompresor', ucret: SANAYI_KOMPRESOR_UCRET, ad: 'Kompresör odası' });
+      if (defs.some(d => d.vinc) && !vincVar) adim({ tur: 'vinc', ucret: SANAYI_VINC_UCRET, ad: 'Tavan vinci' });
+      if (needHassas && !hassasVar) adim({ tur: 'bolum', ucret: SANAYI_HASSAS_UCRET, ad: 'Hassas işleme bölümü' });
     }
     A.yer = { bos: S.yerler.filter(y => !y.makineId && !y.gelen).length, gerek: N };
     // 2) kadro (kadro kuralı: makine + her 10 makineye 1 yedek, her açık vardiya; CAM her 10 makineye 1)
@@ -124,23 +124,29 @@ function kopyaAnaliz(hedef, liste) {
 }
 
 // ---- Plan yürütme (hedef tesiste, her yeni gün) ----
-function kopyaMakineEngeli(tip) {
+// Bekleyen ön şartların (kompresör, vinç, hassas bölüm) elektrik yükü: makineler bunu yutmasın
+const KOPYA_ON_KW = { kompresor: KOMPRESOR_KW, vinc: VINC_KW, bolum: SANAYI_HASSAS_KW };
+const kopyaRezervKw = p => p ? p.adimlar.reduce((s, a) => s + (KOPYA_ON_KW[a.tur] || 0), 0) : 0;
+function kopyaMakineEngeli(tip, p) {
   const d = MAKINELER[tip];
   if (d.sadece === 'sanayi' && !S.sanayi) return 'Sanayi tesisi gerekli';
   if (!S.yerler.some(y => !y.makineId && !y.gelen)) return 'Boş makine yeri yok';
-  return altyapiEngeli(d);
+  const e = altyapiEngeli(d);
+  if (e) return e;
+  if (S.sanayi && p && kwKullanim() + (d.kw || 0) + kopyaRezervKw(p) > kwKapasite()) return 'Kapasite ön şartlara ayrıldı, ek trafo bekleniyor';
+  return null;
 }
 // Bir ön şart adımı: 'bitti' | 'bekle'
 function kopyaAdim(a) {
   const para = c => S.para >= c;
   switch (a.tur) {
-    case 'genislet': { const b = subeBul(SUBE_CUR); if (b.kademe >= a.k) return 'bitti'; if (!para(a.ucret)) return 'bekle'; subeGenislet(SUBE_CUR); return 'bekle'; }
+    case 'genislet': { const b = subeBul(SUBE_CUR); if (b.kademe >= a.k) return 'bitti'; if (b.kademe < a.k - 1 || !para(a.ucret)) return 'bekle'; subeGenislet(SUBE_CUR); return b.kademe >= a.k ? 'bitti' : 'bekle'; }
     case 'yer': {
       while (S.yerler.length < a.hedefYer && S.yerler.length < maxYer()) { if (!yatirimYeter(AYAR.yerFiyati)) return 'bekle'; yerSatinAl(); }
       return S.yerler.length >= a.hedefYer ? 'bitti' : 'bekle';
     }
-    case 'sanayigen': { if (!S.sanayi) return 'bekle'; if (sanayiKademe() >= a.k) return 'bitti'; if (!para(a.ucret)) return 'bekle'; sanayiGenislet(); return sanayiKademe() >= a.k ? 'bitti' : 'bekle'; }
-    case 'trafo': { if (!S.sanayi) return 'bekle'; if (S.sanayi.trafo >= a.l) return 'bitti'; if (!para(SANAYI_TRAFO[S.sanayi.trafo + 1].ucret)) return 'bekle'; altyapiAl('trafo'); return S.sanayi.trafo >= a.l ? 'bitti' : 'bekle'; }
+    case 'sanayigen': { if (!S.sanayi) return 'bekle'; if (sanayiKademe() >= a.k) return 'bitti'; if (sanayiKademe() < a.k - 1 || !para(a.ucret)) return 'bekle'; sanayiGenislet(); return sanayiKademe() >= a.k ? 'bitti' : 'bekle'; }
+    case 'trafo': { if (!S.sanayi) return 'bekle'; if (S.sanayi.trafo >= a.l) return 'bitti'; if (S.sanayi.trafo < a.l - 1) return 'bekle'; if (!para(SANAYI_TRAFO[S.sanayi.trafo + 1].ucret)) return 'bekle'; altyapiAl('trafo'); return S.sanayi.trafo >= a.l ? 'bitti' : 'bekle'; }
     case 'ektrafo': {
       if (!S.sanayi) return 'bekle';
       if (!a.id) {
@@ -163,16 +169,18 @@ function kopyaAdim(a) {
   return 'bitti';
 }
 function kopyaIsle(p) {
-  // ön şartlar sırayla; biri beklerken sonrakine geçilmez
-  while (p.adimlar.length) {
-    if (kopyaAdim(p.adimlar[0]) === 'bitti') p.adimlar.shift(); else break;
+  // ön şartlar birbirini beklemez: her biri kendi şartı (yapı, kW payı) hazır olunca ilerler; zincirler aynı gün içinde birkaç tur döner
+  for (let tur = 0; tur < 4 && p.adimlar.length; tur++) {
+    const once = p.adimlar.length;
+    p.adimlar = p.adimlar.filter(a => kopyaAdim(a) !== 'bitti');
+    if (p.adimlar.length === once && tur > 0) break;
   }
   // makineler partiler halinde
   if (!p.kuyruk.length || S.gun < p.sonSip + KOPYA_ARALIK) return;
   let verilen = 0;
   for (let i = 0; i < p.kuyruk.length && verilen < KOPYA_PARTI; ) {
     const tip = p.kuyruk[i], d = MAKINELER[tip];
-    if (kopyaMakineEngeli(tip)) { i++; continue; }           // bu makinenin şartı henüz yok: sıradakini dene
+    if (kopyaMakineEngeli(tip, p)) { i++; continue; }           // bu makinenin şartı henüz yok: sıradakini dene
     const fiyat = d.satin.yeni.fiyat;
     if (!yatirimYeter(fiyat)) break;
     const yer = S.yerler.find(y => !y.makineId && !y.gelen);
@@ -185,7 +193,7 @@ function kopyaIsle(p) {
     bildir(subeAd(p.kaynak) + ' parkından ' + verilen + ' makine sipariş edildi (' + p.siparis + '/' + p.toplam + '). ' + AYAR.teslimatGun + ' gün sonra gelir.', 'iyi', { sev: 0, popup: false });
   } else if (S.gun - (p.sonUyari || 0) >= 7) {
     p.sonUyari = S.gun;
-    const neden = p.adimlar.length ? p.adimlar[0].ad + ' bekleniyor' : (kopyaMakineEngeli(p.kuyruk[0]) || 'kasa yetmiyor');
+    const neden = p.adimlar.length ? p.adimlar.map(a => a.ad).join(', ') + ' bekleniyor' : (kopyaMakineEngeli(p.kuyruk[0], p) || 'kasa yetmiyor');
     bildir('Makine parkı planı (' + subeAd(p.kaynak) + ' → ' + subeAd(p.hedef) + ') bekliyor: ' + neden + '.', 'uyari', { sev: 1, popup: false });
   }
 }
@@ -259,7 +267,7 @@ function kopyaPlanKarti(hedef) {
   const l = kopyaListe().filter(p => !hedef || p.hedef === hedef);
   if (!l.length) return '';
   return l.map(p => '<div class="kart vurgulu"><div class="kart-ust"><div><h3 style="font-size:14px">Makine parkı planı</h3><div class="alt">' + subeAd(p.kaynak) + ' → ' + subeAd(p.hedef) + '</div></div><span class="et sari">' + p.siparis + '/' + p.toplam + '</span></div>' +
-    (p.adimlar.length ? '<div class="alt">Şu an: ' + p.adimlar[0].ad + (p.adimlar.length > 1 ? ' (+' + (p.adimlar.length - 1) + ' ön şart daha)' : '') + '</div>' : '<div class="alt">Ön şartlar tamam; makineler partiler halinde sipariş ediliyor.</div>') +
+    (p.adimlar.length ? '<div class="alt">Yürüyen ön şartlar: ' + p.adimlar.map(a => a.ad).join(', ') + '</div>' : '<div class="alt">Ön şartlar tamam; makineler partiler halinde sipariş ediliyor.</div>') +
     '<div class="butonlar"><button class="btn kucuk" data-act="kopyaiptal" data-id="' + p.id + '">Planı iptal et</button></div></div>').join('');
 }
 function kopyaKartDugmesi(hedef) {
