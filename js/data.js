@@ -166,8 +166,19 @@ const CAM_HATA = [0, 0.30, 0.20, 0.12, 0.06, 0.02];             // CAM becerisin
 const CAMCI_MAAS_CARPAN = 1.2;      // CAM programcısı maaşı = SEVIYE_MAAS[CAM becerisi] x bu
 const CAMCI_SURE_CARPAN = 0.85, CAMCI_HATA_CARPAN = 0.7;        // uzman CAM programcısı daha hızlı, daha az hatalı
 const SORUMLU_CAMCILI_BONUS = 0.25, SORUMLU_CAMCILI_HATA = 0.75; // CAM programcısı varsa sorumlu yönetime odaklanır
-// Gizli test menüsü (açılışta oyun adına 5 kez hızlı dokun). Yayına çıkarken false yap: menü ve hileler tamamen kapanır.
-const TEST_MENUSU_ACIK = true;
+// YAYIN MODU: mağazaya çıkarken true yap. Test menüsü, hileler, hata ayıklama kutusu ve sahte reklamlar tamamen kapanır.
+const YAYIN_MODU = false;
+// Gizli test menüsü (açılışta oyun adına 5 kez hızlı dokun). YAYIN_MODU = true olunca kapanır.
+const TEST_MENUSU_ACIK = !YAYIN_MODU;
+// Gerçek reklam (AdMob) bağlanınca true yap. Yayın modunda gerçek reklam yoksa reklam düğmeleri gizlenir.
+const REKLAM_GERCEK = false;
+// Yasal bağlantılar (şimdilik boş = "Yakında"). Yayından önce gerçek adresleri yaz.
+const YAYIN_LINKLER = {
+  gizlilik: '',     // Gizlilik politikası sayfası
+  kvkk: '',         // KVKK aydınlatma metni sayfası
+  iletisim: '',     // İletişim sayfası / mailto:
+  hesapSilme: ''    // Hesap silme web sayfası (mağaza formları için gerekli)
+};
 
 // ---- Gece vardiyası (22:00 - 06:00) ----
 const GECE_BASLANGIC = 22;           // saat 22'de gece vardiyası başlar

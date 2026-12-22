@@ -355,7 +355,7 @@ function siraDegisimYazi() {
 }
 
 // Eski kayıtlar ve sağlayıcı arayüzü
-const SIRA_SANAL = { ad: 'sanal', hazirla: siraKur, aylikIlerlet: siraGunluk, firmalar: siraAktif, oyuncuYolla: () => {}, haber: () => (S.sira ? S.sira.haberler : []) };
+const SIRA_SANAL = { ad: 'sanal', hazirla: siraKur, aylikIlerlet: siraGunluk, firmalar: siraAktif, oyuncuYolla: () => {}, oyuncuSil: kod => {}, haber: () => (S.sira ? S.sira.haberler : []) };
 let SIRA_KAYNAK = SIRA_SANAL;
 
 // Gelir kaydı: ofisGelir her teslimatta çağrılır (ciro ve ihracat buradan sayılır)
@@ -378,9 +378,10 @@ const siraPara = (n, ab) => ab ? siraEuro(n) + '<small class="alt" style="displa
 const siraSatirDeger = (kat, t, ab) => kat === 'buyume' ? (t.buyume === null ? '—' : '%' + Math.round(t.buyume * 100)) : kat === 'calisan' ? Math.round(t.calisan) + ' kişi' : siraPara(t[kat], ab);
 function siraSatir(x, kat, ab) {
   const st = x.oyuncu ? 'background:rgba(246,183,60,.16);border:1px solid #f6b73c;' : '';
-  return '<div style="display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px;align-items:center;padding:5px 6px;border-radius:8px;' + st + '"><b>' + x.sira + '</b>' +
+  const bildir = x.oyuncu || !x.r ? '' : '<button class="bildir-dugme" data-act="sirabildir" data-id="' + x.r.i + '" data-b="' + (ab ? 'AB' : 'TR') + '" aria-label="Firmayı bildir">Bildir</button>';
+  return '<div style="display:grid;grid-template-columns:34px minmax(0,1fr) auto' + (bildir ? ' auto' : '') + ';gap:6px;align-items:center;padding:5px 6px;border-radius:8px;' + st + '"><b>' + x.sira + '</b>' +
     '<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (x.oyuncu ? '<b>' + x.ad + ' (sen)</b>' : x.ad) + '</div><div class="alt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + x.alt + '</div></div>' +
-    '<b style="white-space:nowrap;text-align:right">' + siraSatirDeger(kat, x.t, ab) + '</b></div>';
+    '<b style="white-space:nowrap;text-align:right">' + siraSatirDeger(kat, x.t, ab) + '</b>' + bildir + '</div>';
 }
 function siraOfisOzeti() {
   if (!S.sira) return '';

@@ -934,6 +934,7 @@ function yeniGun() {
   siraGunluk();
   hediyeGunluk();
   atGunluk();
+  if (S.raporlar && S.raporlar.length) raporGonder();
 
   personelOlaylari();
 

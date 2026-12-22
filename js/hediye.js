@@ -85,7 +85,8 @@ const HEDIYE_YEREL = {
   ad: 'yerel',
   oyuncuHediyeleri: () => [],                                                       // sunucuda: koda ait hediyeler
   herkeseAcik: () => { const t = bugunTarih(); return HEDIYE_HERKESE.filter(h => (!h.baslangic || h.baslangic <= t) && (!h.bitis || h.bitis >= t)); },
-  kodDogrula: ozet => HEDIYE_KODLARI.find(k => k.ozet === ozet) || null
+  kodDogrula: ozet => HEDIYE_KODLARI.find(k => k.ozet === ozet) || null,
+  oyuncuSil: kod => {}                                                              // sunucuda: bu oyuncuya ait hediye kayıtlarını sil
 };
 let HEDIYE_KAYNAK = HEDIYE_YEREL;
 
@@ -94,6 +95,7 @@ function hediyeKutuyaEkle(h, kaynak) {
   const H = hediyeKur();
   if (!h || !h.id || H.alinan[h.id] || H.kutu.some(x => x.id === h.id)) return false;      // aynı hediye ikinci kez girmez
   if (h.son && h.son < bugunTarih()) return false;
+  if (!hediyeIcerikGuvenli(h.icerik)) return false;                                         // yalnız ücretsiz oyun içi ödül (yayin.js)
   H.kutu.unshift({ id: h.id, kimden: h.kimden || 'CNC Atölyesi', neden: h.neden || 'Hediye', icerik: h.icerik || [], gun: S.gun, kaynak: kaynak || 'sistem', yeni: true });
   if (H.kutu.length > HEDIYE_KUTU_MAX) H.kutu.length = HEDIYE_KUTU_MAX;
   H.bekle.push(h.id);

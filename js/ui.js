@@ -697,7 +697,7 @@ function magazaSayfa() {
     '<div class="kart-ust"><div><h3>Talaş konveyörü</h3><div class="alt">Talaş otomatik konteynere gider. Daha ileride açılacak.</div></div><span class="et">Kilitli</span></div>' +
     '<div class="butonlar"><button class="btn pasif" disabled>Kilitli</button></div></div>' +
     '<div class="alt-baslik">Freze uçları</div>' + uclar +
-    '<div class="kart"><h3>Bedava uç</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('uc') + '/' + REKLAM_LIMIT.uc + '</b></div>' +
+    '<div class="kart reklam-kart"><h3>Bedava uç</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('uc') + '/' + REKLAM_LIMIT.uc + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('uc') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="uc">Reklam izle: 1 bedava uç</button></div></div></div>';
 }
 
@@ -798,7 +798,7 @@ function ofisSayfa() {
     '<div class="alt">Haftalık ' + tl(HURDACI_UCRET) + ' karşılığı hurdacı ' + HURDACI_GUN + ' günde bir gelir, kovayı boşaltır ve hurdayı ' + (HURDACI_FIYAT_CARPANI * 100) + '% fiyata alır (kova şu an ' + tl(S.kova * AYAR.kovaKgFiyat * HURDACI_FIYAT_CARPANI) + ').' + (S.hurdaci.aktif ? ' Sonraki ziyaret ' + Math.max(0, HURDACI_GUN - (S.gun - S.hurdaci.sonGel)) + ' gün sonra.' : '') + '</div>' +
     '<div class="butonlar"><button class="btn ' + (S.hurdaci.aktif ? 'tehlike' : 'birincil') + '" data-act="hurdaci">' + (S.hurdaci.aktif ? 'Anlaşmayı bitir' : 'Anlaş') + '</button></div></div>' +
     krediKarti() +
-    '<div class="kart"><h3>Reklam ödülü</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('para') + '/' + REKLAM_LIMIT.para + '</b></div>' +
+    '<div class="kart reklam-kart"><h3>Reklam ödülü</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('para') + '/' + REKLAM_LIMIT.para + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('para') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="para">Reklam izle: ' + tl(reklamPara('para')) + ' kazan</button></div>' +
     '<div class="alt">İsteğe bağlı. Reklam izlemeden de oyun oynanır.</div></div>' +
     '';
@@ -873,9 +873,10 @@ function ayarlarKart() {
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
-    '<div class="kart-ust" style="margin-top:10px"><b>Kaydırma hata ayıklama</b><span class="et ' + (S.ayarlar.kayDebug ? 'sari' : '') + '">' + (S.ayarlar.kayDebug ? 'Açık' : 'Kapalı') + '</span></div>' +
+    (YAYIN_MODU ? '' : '<div class="kart-ust" style="margin-top:10px"><b>Kaydırma hata ayıklama</b><span class="et ' + (S.ayarlar.kayDebug ? 'sari' : '') + '">' + (S.ayarlar.kayDebug ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken ekranın köşesinde sekme, kaydırma konumu ve son ekran güncellemesinin sebebi görünür; 100 px üstü ani atlama kırmızı yanar.</div>' +
-    '<div class="butonlar"><button class="btn" data-act="kaydebug">' + (S.ayarlar.kayDebug ? 'Kapat' : 'Aç') + '</button></div>' +
+    '<div class="butonlar"><button class="btn" data-act="kaydebug">' + (S.ayarlar.kayDebug ? 'Kapat' : 'Aç') + '</button></div>') +
+    yayinAyarBlogu() +
     '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div>' +
     '<div class="surum"><span>Sürüm ' + OYUN_SURUM.no + ' · ' + OYUN_SURUM.tarih + '</span><button class="btn" data-act="surumdenetle">Güncellemeyi denetle</button></div></div>';
 }
@@ -1105,6 +1106,15 @@ function modalIcerik() {
       '<div class="hak">Günlük hak: <b>' + reklamKalan('cift') + '/' + REKLAM_LIMIT.cift + '</b></div>' +
       '<button class="btn ' + (reklamKalan('cift') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="cift" data-tutar="' + o.tutar + '">Reklam izle: +' + tl(o.tutar) + ' ekstra</button>' +
       '<button class="btn" data-act="modalkapat">Hayır, teşekkürler</button>';
+  } else if (md.tip === 'hesapsil') {
+    baslik = 'Hesabımı ve verilerimi sil';
+    ic = hesapSilModalIc();
+  } else if (md.tip === 'hesapsilindi') {
+    baslik = 'Hesap silindi';
+    ic = '<div class="alt">Oyun kaydın, oyuncu kodun ve ilgili veriler silindi. İstersen yeni bir oyun başlatabilirsin.</div><div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
+  } else if (md.tip === 'sirarapor') {
+    baslik = 'Firmayı bildir';
+    ic = raporModalIc();
   } else if (md.tip === 'yenioyun') {
     baslik = 'Yeni oyun';
     ic = '<div class="alt">Kayıtlı oyun silinir ve baştan başlarsın. Emin misin?</div>' +
@@ -1328,6 +1338,7 @@ function reklamIzle(tip, ekstra, bitti) {
 
 const EYLEMLER = {
   ...ANADOLU_EYLEM,
+  ...YAYIN_EYLEM,
   hiz: d => hizAyarla(+d.h),
   sekme: d => { const e0 = kaydirAnahtar(); UI.sekme = d.s; if (d.s !== 'atolye') { UI.secili = null; UI.dokumSecili = null; } kaydirGec(e0); },
   psekme: d => { const e0 = kaydirAnahtar(); UI.personelSekme = d.s; kaydirGec(e0); },
@@ -1586,6 +1597,8 @@ function dokunmaKur() {
     KD.onceki = top;
     kdYaz();
   }, { passive: true });
+  if (YAYIN_MODU && !REKLAM_GERCEK) document.body.classList.add('yayin-modu');
+  if (YAYIN_MODU && S && S.ayarlar) S.ayarlar.kayDebug = false;
   { const k = document.createElement('div'); k.id = 'kaydebug'; k.className = 'gizli'; $('telefon').appendChild(k); setInterval(kdYaz, 300); }
   document.addEventListener('pointerdown', e => { bx = e.clientX; by = e.clientY; aktif = true; });
   document.addEventListener('pointercancel', () => { aktif = false; });

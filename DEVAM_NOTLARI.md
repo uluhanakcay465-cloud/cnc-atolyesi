@@ -274,3 +274,26 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Görseller:** `atMontajSvg` (üretim kartı), `atMuzeSvg` (müze). **Test menüsü:** "Tezgâh üreticisi aşamasından başla" (`atTest2Kur`).
 - **Testler:** t610 (üretim zinciri, kusur, kendine kurma, sipariş, fuar+euro, servis/tazminat, rozet, müze, model açılışı, 20 gün genel akış hata 0), t600/t601 (1. parça) yeniden geçti; ux s610 390/360 taşan 0.
 - Sınırlar: tek ana tesiste üretim; satış sonrası arıza yalnızca servis kuyruğunda modellenir (müşteri tezgâhı oyun içinde çizilmez); rakip üretici listesi basit yıllık rastgele büyür; yalnızca bir 5 eksen tezgâh proje için ayrılır.
+
+## Yayın uyumluluğu (js/yayin.js, data.js, ads.js)
+- **YAYIN_MODU (data.js):** tek anahtar. `true` olunca: `TEST_MENUSU_ACIK=false` (test menüsü, TEST rozeti, `testHile` hileleri), "Kaydırma hata ayıklama" ayarı/kutusu kapanır, sahte reklam çalışmaz (`reklamSunulur()`), reklam düğmeleri ve "Bugünkü hak" satırları gizlenir (`body.yayin-modu` CSS; `REKLAM_GERCEK=true` olursa reklamlar geri gelir). Şu an `false` (geliştirme). **Mağazaya çıkarken `true` yap.**
+- **Hesabımı ve verilerimi sil:** Ayarlar > Gizlilik ve veriler. İki adımlı onay penceresi → `hesapSil()`: önce `HESAP_KAYNAK.sil(oyuncuKodu)` (şimdilik yerel, `true`; sunucuya geçince Promise<bool> döndür), başarısızsa yerel kayıt durur ve hata gösterilir; başarılıysa `SIRA_KAYNAK.oyuncuSil` / `HEDIYE_KAYNAK.oyuncuSil` (boş kancalar) çağrılır, `YAYIN_ANAHTARLAR()` içindeki tüm localStorage anahtarları (kayıt, oyuncu kodu, reklam izni, rapor kuyruğu) silinir, oyun sıfırlanır (yeni oyun şehir seçimi). Yeni localStorage anahtarı eklersen `YAYIN_ANAHTARLAR`'a yaz.
+- **Firma bildirme:** Sıralamadaki her rakip satırında "Bildir" (sebep: uygunsuz ad / hile şüphesi / diğer). Kayıt `S.raporlar` ({id, firma, bolge, sebep, gun, tarih, bildiren(oyuncu kodu), gonderildi}); aynı firma+sebep bir kez. `RAPOR_KAYNAK.gonder(rapor)` arayüzü (şimdilik false → kuyrukta kalır); her gün `raporGonder()` yeniden dener.
+- **Bağlantılar:** `YAYIN_LINKLER {gizlilik, kvkk, iletisim, hesapSilme}` data.js'de, şimdilik boş ("Yakında" görünür). Doldurunca Ayarlar'da "Aç" bağlantısı olur.
+- **Reklam izinleri (ads.js, yer tutucu):** `REKLAM_IZIN`, `reklamRizaGerekli/Iste` (Avrupa UMP/CMP), `reklamIzlemeGerekli/Iste` (iOS ATT), `reklamIzinleri()` ilk reklamdan önce sırayla çalışır; şimdi hepsi "gerekmiyor" döner. Gerçek AdMob bağlanırken burayı doldur.
+- **Hediye güvenliği:** `hediyeIcerikGuvenli` (yayin.js): yalnız para/itibar/uc/makine/robot/reklam/rozet; fiyat/ödeme/premium/ürün alanı olan ya da bilinmeyen türlü içerik kutuya girmez (`hediyeKutuyaEkle`). Oyunda zaten uygulama içi satın alma yok; hiçbir kod ücretli bir şey açmaz.
+- **Testler:** t620 (güvenlik süzgeci, rapor, hesap silme başarılı/başarısız, bağlantılar), t621 (YAYIN_MODU=true kopyasında test menüsü/hile/reklam kapalı), ux s620 (yayın modunda 390/360 taşan 0).
+
+## Yayın öncesi kontrol listesi
+- [ ] `YAYIN_MODU = true` yap, sürümü artır, yayın modunda tüm akışı bir kez elle dene.
+- [ ] **Gizlilik politikası** yaz ve yayınla; adresini `YAYIN_LINKLER.gizlilik`'e yaz (mağaza formlarında da bu adres istenir).
+- [ ] **KVKK aydınlatma metni** (veri sorumlusu, işlenen veri: oyuncu kodu/oyun kaydı/reklam kimliği, amaç, haklar, başvuru yolu) → `YAYIN_LINKLER.kvkk`.
+- [ ] İletişim adresi/e-posta → `YAYIN_LINKLER.iletisim`.
+- [ ] **Hesap silme web sayfası** (uygulama dışından da silme talebi; Google Play ve Apple zorunlu tutar) → `YAYIN_LINKLER.hesapSilme`; sunucu gelince `HESAP_KAYNAK.sil` ile bağla.
+- [ ] **Mağaza veri formları:** Google Play "Veri güvenliği" ve Apple "App Privacy" (toplanan veri: oyuncu kodu, oyun kaydı, reklam kimliği/kullanım verisi; paylaşım: reklam ağı; silme yolu).
+- [ ] **Gerçek AdMob:** hesap, uygulama/reklam birimi kimlikleri, `showRewardedAd` içine SDK, `REKLAM_GERCEK = true`; test kimlikleriyle dene, yayında test reklamı kalmasın.
+- [ ] **Avrupa rıza penceresi (UMP/CMP)** ve **iOS izleme izni (ATT)**: `ads.js` yer tutucu adımlarını doldur; Info.plist kullanım açıklaması.
+- [ ] **Apple ile giriş** (hesap/sunucu girişi eklenirse Apple kuralı gereği zorunlu) ve hesap silme akışına bağla.
+- [ ] **Yaş derecelendirmesi** (IARC / Apple yaş anketi): şiddet yok, simüle kumar yok, reklam var, kullanıcı içeriği var (firma adı + bildirme) → buna göre cevapla.
+- [ ] Kullanıcı içeriği: firma adı süzgeci + bildirme var; sunucu sıralamaya geçince `RAPOR_KAYNAK` ve yönetici inceleme sürecini kur.
+- [ ] Hediye kodlarındaki test kodunu (`HOSGELDIN`) ve örnek "Yılbaşı hediyesi"ni yayın öncesi gözden geçir.

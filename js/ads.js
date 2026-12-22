@@ -12,7 +12,27 @@
    Oyunun geri kalanı bu iki çağrıdan başka bir şeye bağlı değildir.
    ===================================================================== */
 
+// ---- İzin adımları (YER TUTUCU) ----
+// Gerçek reklam bağlanırken sırayla doldurulacak:
+//  1. Avrupa (EEA/UK) rıza penceresi: Google UMP SDK ya da onaylı bir CMP. Rıza yoksa kişiselleştirilmemiş reklam ya da reklam yok.
+//  2. iOS 14.5+ izleme izni (App Tracking Transparency): NSUserTrackingUsageDescription metni + requestTrackingAuthorization.
+//  3. Reklam SDK'sı ancak izin adımlarından sonra başlatılır; çocuklara yönelik etiket / yaş derecelendirmesi ile uyumlu olmalı.
+let REKLAM_IZIN_HAZIR = false;
+const REKLAM_IZIN = { riza: 'bilinmiyor', izleme: 'bilinmiyor' };      // 'bilinmiyor' | 'verildi' | 'reddedildi' | 'gerekmiyor'
+function reklamRizaGerekli() { return false; }                          // TODO: UMP sonucu (Avrupa'da true)
+function reklamIzlemeGerekli() { return false; }                        // TODO: yalnız iOS'ta true
+function reklamRizaIste() { REKLAM_IZIN.riza = 'gerekmiyor'; return Promise.resolve(REKLAM_IZIN.riza); }     // TODO: UMP penceresi
+function reklamIzlemeIste() { REKLAM_IZIN.izleme = 'gerekmiyor'; return Promise.resolve(REKLAM_IZIN.izleme); } // TODO: ATT penceresi
+function reklamIzinleri() {
+  const a = reklamRizaGerekli() ? reklamRizaIste() : Promise.resolve('gerekmiyor');
+  return a.then(() => reklamIzlemeGerekli() ? reklamIzlemeIste() : 'gerekmiyor');
+}
+// Reklam sunulabilir mi? Yayın modunda yalnız gerçek reklam varsa; test kayıtlarında sahte reklam çalışır.
+const reklamSunulur = () => !YAYIN_MODU || REKLAM_GERCEK;
+
 function showRewardedAd(onReward, onClose) {
+  if (!reklamSunulur()) { if (typeof onClose === 'function') onClose(); return; }      // yayın modu: sahte reklam yok
+  if (!REKLAM_IZIN_HAZIR) { REKLAM_IZIN_HAZIR = true; reklamIzinleri().then(() => showRewardedAd(onReward, onClose)); return; }
   const kap = document.getElementById('telefon') || document.body;
   const el = document.createElement('div');
   el.className = 'reklam';
