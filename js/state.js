@@ -201,7 +201,7 @@ function kritikPencereHakki(sec) {
 function subeGunOzeti(metin, sev) {
   const ad = SUBE_CUR;
   let b = S.bildirimler.slice(0, 40).find(x => x.grup === 'subegun' && x.gun === S.gun && x.ad === ad);
-  if (!b) { b = { id: yeniId(), gun: S.gun, saat: S.saat, metin: '', tip: 'uyari', sev: 1, okundu: false, grup: 'subegun', n: 0, tutar: 0, ad, ayrinti: [] }; S.bildirimler.unshift(b); }
+  if (!b) { b = { id: yeniId(), gun: S.gun, saat: S.saat, metin: '', tip: 'uyari', sev: 1, okundu: false, grup: 'subegun', n: 0, tutar: 0, ad, sube: ad, ayrinti: [] }; S.bildirimler.unshift(b); }
   else { S.bildirimler.splice(S.bildirimler.indexOf(b), 1); S.bildirimler.unshift(b); b.okundu = false; }
   b.n++; b.saat = S.saat; if (sev > b.sev) b.sev = sev;
   if (b.ayrinti.length < 8) b.ayrinti.push(metin);
@@ -229,6 +229,7 @@ function bildir(metin, tip = 'bilgi', secenek) {
     }
   }
   const b = { id: yeniId(), gun: S.gun, saat: S.saat, metin, tip, sev, okundu: sev === 0 || !popup };
+  if (S.subeler) b.sube = SUBE_CUR;
   if (sec.grup) { b.grup = sec.grup; b.n = 1; b.tutar = sec.tutar || 0; b.ad = sec.ad; }
   S.bildirimler.unshift(b);
   if (S.bildirimler.length > BILDIRIM_LIMIT) S.bildirimler.length = BILDIRIM_LIMIT;

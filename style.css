@@ -480,3 +480,6 @@ body { background: #191715; }
 .atama-h.kilit{color:var(--vurgu,#f5b83d);font-weight:700}
 .atama-h.bos{color:#ff6b57;font-weight:700}
 .atama-h.bos-gri{opacity:.45}
+
+.nokta-k{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5412d;margin-left:5px;vertical-align:middle}
+.sube-et{font-size:11px;padding:1px 6px;margin-right:4px}

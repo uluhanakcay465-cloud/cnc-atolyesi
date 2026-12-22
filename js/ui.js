@@ -142,7 +142,7 @@ const okunmamisKritik = () => S.bildirimler.some(b => !b.okundu && b.sev === 2);
 // Kritik (ya da ayardan açıldıysa uyarı) bildirim: ekranın ortasında sırayla gösterilecek
 function kritikEkle(b, git, sev) {
   if (UI.kritik.some(k => k.metin === b.metin)) return;
-  UI.kritik.push({ id: b.id, metin: b.metin, sev, git });
+  UI.kritik.push({ id: b.id, metin: b.metin, sev, git, sube: b.sube });
   if (UI.kritik.length > 6) UI.kritik.shift();       // kutuda zaten duruyor
 }
 function okunduYap(id) { const b = S.bildirimler.find(x => x.id === id); if (b) b.okundu = true; }
@@ -882,12 +882,14 @@ function modalIcerik() {
   let baslik = '', ic = '';
   if (md.tip === 'bildirim') {
     baslik = 'Bildirimler';
-    const f = UI.bfiltre, liste = S.bildirimler.filter(b => f === 'tumu' || (f === 'uyari' ? b.sev === 1 : b.sev === 2));
+    const f = UI.bfiltre, tumSube = !subeVar() || UI.bsube === 'tum';
+    const liste = S.bildirimler.filter(b => (f === 'tumu' || (f === 'uyari' ? b.sev === 1 : b.sev === 2)) && (tumSube || (b.sube || 'ana') === SUBE_CUR));
+    const subeSeg = subeVar() ? '<div class="bfiltre"><button data-act="bsube" data-s="bu" class="' + (tumSube ? '' : 'secili') + '">Bu şube</button><button data-act="bsube" data-s="tum" class="' + (tumSube ? 'secili' : '') + '">Tüm şubeler</button></div>' : '';
     const sekme = [['tumu', 'Tümü'], ['uyari', 'Uyarılar'], ['kritik', 'Kritik']].map(([k, a]) => '<button data-act="bfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('');
-    ic = '<div class="bfiltre">' + sekme + '</div>' +
+    ic = subeSeg + '<div class="bfiltre">' + sekme + '</div>' +
       (okunmamis() ? '<button class="btn" data-act="hepsioku">Hepsini okundu yap</button>' : '') +
       (liste.length ? liste.map(b =>
-        '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + b.metin + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
+        '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + (subeVar() ? '<span class="et sube-et">' + subeAd(b.sube || 'ana') + '</span> ' : '') + b.metin.replace(/^\[[^\]]+\] /, '') + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
   } else if (md.tip === 'ayarlar') {
     baslik = 'Ayarlar';
@@ -1103,7 +1105,9 @@ function modalIcerik() {
       '<div class="alt">' + (r.sorumlu ? 'Vardiya sorumlusu kurallarına göre atölyeyi yönetti.' : 'Vardiya sorumlusu olmadığı için makineler eldeki işi sürdürdü, yeni iş alınmadı.') + ' Patron evde dinlendi (enerji %100); program yazma gerektiren işler seni bekliyor.' + (r.bekleyen ? ' Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak.' : '') + '</div>' +
       '<button class="btn birincil" data-act="modalkapat">Tamam</button>';
   } else return null;
-  return '<div class="modal-kutu" data-act="modalic"><div class="modal-bas"><h3>' + (md.olay && S.olaylar[0] && S.olaylar[0].sube && subeVar() ? '[' + subeAd(S.olaylar[0].sube) + '] ' : '') + baslik + '</h3><button class="kapat" data-act="modalkapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="modal-ic">' + ic + '</div></div>';
+  const oSube = md.olay && S.olaylar[0] && S.olaylar[0].sube && subeVar() ? S.olaylar[0].sube : null;
+  if (oSube && oSube !== (GORUNEN_SUBE || SUBE_CUR)) ic += '<div class="butonlar"><button class="btn" data-act="olaygit" data-id="' + oSube + '">' + subeYone(subeAd(oSube)) + ' git</button></div>';
+  return '<div class="modal-kutu" data-act="modalic"><div class="modal-bas"><h3>' + (oSube ? '[' + subeAd(oSube) + '] ' : '') + baslik + '</h3><button class="kapat" data-act="modalkapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="modal-ic">' + ic + '</div></div>';
 }
 
 const BILDIRIM_IKON = ['bilgi', 'uyari', 'kritik'];
@@ -1117,14 +1121,15 @@ function kritikCiz() {
   if (!k || engel) { el.className = 'gizli'; son.kritik = ''; el.innerHTML = ''; return; }
   el.className = '';
   const gitVar = k.git && (k.git.sekme !== 'atolye' || k.git.makine);
-  htmlYaz(el, '<div class="kritik-kutu s' + k.sev + '"><div class="kritik-bas">' + ik(k.sev === 2 ? 'kritik' : 'uyari') + '<b>' + (k.sev === 2 ? 'Kritik uyarı' : 'Uyarı') + '</b>' +
+  const baskaSube = !!(k.sube && S.subeler && k.sube !== SUBE_CUR && subeBul(k.sube));
+  htmlYaz(el, '<div class="kritik-kutu s' + k.sev + '"><div class="kritik-bas">' + ik(k.sev === 2 ? 'kritik' : 'uyari') + '<b>' + (baskaSube ? '[' + subeAd(k.sube) + '] ' : '') + (k.sev === 2 ? 'Kritik uyarı' : 'Uyarı') + '</b>' +
     (UI.kritik.length > 1 ? '<span>+' + (UI.kritik.length - 1) + ' bekliyor</span>' : '') + '</div>' +
     '<p>' + k.metin + '</p><div class="butonlar"><button class="btn" data-act="kritiktamam">Tamam</button>' +
-    '<button class="btn birincil" data-act="kritikgit">Git</button></div></div>');
+    '<button class="btn birincil" data-act="kritikgit">' + (baskaSube ? subeYone(subeAd(k.sube)) + ' git' : 'Git') + '</button></div></div>');
 }
 
 function modalCiz() {
-  const h = modalIcerik();
+  const h = olayIcinde(modalIcerik);
   const el = $('modal');
   if (!h) { el.className = 'gizli'; son.modal = ''; el.innerHTML = ''; return; }
   el.className = '';
@@ -1228,7 +1233,7 @@ function arayuzCiz(zorla) {
   if (!zorla && dokunuyor()) { htmlYaz($('ust'), ustCiz()); return; }   // dokunurken yalnızca üst bar (sayılar) güncellenir
   buyumeEkraniKontrol();
   olayAyikla();
-  if (!UI.modal && S.olaylar.length && !S.iflas) { subeOlayaGec(S.olaylar[0]); UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
+  if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
   const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa }[UI.sekme];
@@ -1269,6 +1274,7 @@ function yeniOyunBaslat() {
 
 // Modalı kapat; olay penceresiyse kuyruktan düş
 function modalKapat() {
+  if (UI.modal && UI.modal.olay && S.olaylar[0] && S.olaylar[0].sube && S.olaylar[0].sube !== SUBE_CUR && S.subeler && subeBul(S.olaylar[0].sube)) { olayIcinde(modalKapat); return; }
   if (UI.modal && UI.modal.tip === 'rapor' && UI.raporHiz) { const h = UI.raporHiz; UI.raporHiz = 0; S.hiz = h; zamanlamaYap(); }   // rapor açıkken duran oyun devam eder
   if (UI.modal && UI.modal.olay) {
     const o = S.olaylar.shift();
@@ -1434,6 +1440,8 @@ const EYLEMLER = {
   gitofispers: () => { UI.sekme = 'personel'; UI.personelSekme = 'ofis'; UI.secili = null; },
   zil: () => { UI.bfiltre = 'tumu'; UI.modal = { tip: 'bildirim' }; },
   bfiltre: d => { UI.bfiltre = d.f; },
+  bsube: d => { UI.bsube = d.s; },
+  olaygit: d => subeGor(d.id),
   hepsioku: () => { S.bildirimler.forEach(b => { b.okundu = true; }); },
   uyariayar: () => { S.ayarlar.uyariEkranda = !S.ayarlar.uyariEkranda; },
   kritiktamam: () => { const k = UI.kritik.shift(); if (k) okunduYap(k.id); },
@@ -1441,6 +1449,7 @@ const EYLEMLER = {
     const k = UI.kritik.shift();
     if (!k) return;
     okunduYap(k.id);
+    if (k.sube && S.subeler && k.sube !== SUBE_CUR && subeBul(k.sube)) subeGor(k.sube);      // şubeye yalnızca "git"e basınca geçilir
     const g = k.git || { sekme: 'atolye' }, e0 = kaydirAnahtar();
     UI.sekme = g.sekme; UI.secili = (g.sekme === 'atolye' && g.makine && makineBul(g.makine)) ? g.makine : null;
     if (g.sekme === 'atolye') UI.atolyeSekme = g.bolum || 'atolye';
@@ -1526,7 +1535,7 @@ function dokunmaKur() {
     const eylem = hedef.dataset.act;
     if (eylem === 'modalic') return;
     UI.sonEylem = eylem;
-    EYLEMLER[eylem] && EYLEMLER[eylem](hedef.dataset);
+    if (EYLEMLER[eylem]) { if (eylem === 'olaygit' || eylem === 'subegor') EYLEMLER[eylem](hedef.dataset); else olayIcinde(() => EYLEMLER[eylem](hedef.dataset)); }   // başka tesisin kararı o tesiste uygulanır
     kaydet();
     arayuzCiz(true);
   });

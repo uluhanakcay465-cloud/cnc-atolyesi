@@ -123,7 +123,25 @@ function subeGeceIstiyor() {
   return !!(S.subeler && S.subeler.liste.some(b => b.id !== SUBE_CUR && b.ctx && b.ctx.mesai && b.ctx.mesai.gece && b.ctx.sorumlu && b.ctx.makineler.some(m => m.geceOperatorId)));
 }
 // Olay penceresi başka tesisin olayıysa o tesise geç (karar o tesiste uygulanır)
-function subeOlayaGec(o) { if (o && o.sube && S.subeler && o.sube !== SUBE_CUR && subeBul(o.sube)) subeGor(o.sube); }
+// Karar penceresi başka tesisin olayıysa oyuncu bulunduğu tesiste KALIR: pencere o tesisin verisiyle çizilir ve karar o tesise uygulanır
+// (şubeye ancak "X'e git" düğmesine basınca geçilir). fn, olayın tesisinde geçici olarak çalıştırılır.
+let GORUNEN_SUBE = null;
+function olayIcinde(fn) {
+  const o = S.olaylar[0];
+  if (!(UI.modal && UI.modal.olay) || !o || !o.sube || !S.subeler || o.sube === SUBE_CUR || !subeBul(o.sube)) return fn();
+  GORUNEN_SUBE = SUBE_CUR;
+  try { return subeIcinde(o.sube, fn); } finally { GORUNEN_SUBE = null; }
+}
+// Tesis adına yönelme eki: Bursa'ya, İzmir'e, Kocaeli'ye
+function subeYone(ad) {
+  const son = (ad.toLowerCase().match(/[aıoueöüi]/g) || ['a']).pop(), ince = 'eiöü'.includes(son), unlu = 'aıoueöüi'.includes(ad.toLowerCase().slice(-1));
+  return ad + "'" + (unlu ? 'y' : '') + (ince ? 'e' : 'a');
+}
+// Başka tesislerde bekleyen okunmamış uyarı/kritik ve karar sayısı (üstteki tesis seçicide kırmızı nokta)
+function subeBekleyen(id) {
+  return S.olaylar.filter(o => (o.sube || SUBE_CUR) === id && o.tip !== 'teslim').length + S.bildirimler.filter(b => !b.okundu && b.sev >= 1 && (b.sube || 'ana') === id).length;
+}
+const digerSubeBekliyor = () => !!(S.subeler && S.subeler.liste.some(b => b.id !== SUBE_CUR && subeBekleyen(b.id) > 0));
 function subeGunluk() {
   if (geceAcikMi()) vardiyaDevir('gece');
   subeHurdaGuncelle(subeBul(SUBE_CUR));
@@ -443,7 +461,7 @@ function subeSecModal() {
   return A.liste.map(b => '<button class="secenek ' + (b.id === SUBE_CUR ? 'secili' : '') + '" data-act="subegor" data-id="' + b.id + '"><div><b>' + b.ad + (b.id === 'ana' ? ' (ana)' : '') + '</b><small>' + (A.patron === b.id ? 'Patron burada · ' : '') + subeVeri(b).makineler.length + ' makine, ' + subeVeri(b).personel.length + ' kişi</small></div></button>').join('');
 }
 function sehirYazi() {
-  return subeVar() ? '<span class="sehir-yazi" data-act="subesec" style="cursor:pointer">· ' + sehir().ad + ' ▾</span>' : '<span class="sehir-yazi">· ' + sehir().ad + '</span>';
+  return subeVar() ? '<span class="sehir-yazi" data-act="subesec" style="cursor:pointer">· ' + sehir().ad + (digerSubeBekliyor() ? '<i class="nokta-k" aria-label="Başka şubede bekleyen var"></i>' : '') + ' ▾</span>' : '<span class="sehir-yazi">· ' + sehir().ad + '</span>';
 }
 
 // =====================================================================

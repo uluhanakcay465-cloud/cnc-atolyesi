@@ -170,3 +170,11 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Rapor/izin:** yerine adam koyma (`yerineAdam`) gece de aynen çalışır (testte gece operatörü raporlu → vardiya yedeği geçti).
 - **Tablo:** makine × gündüz × gece; boş gündüz ve işli ama gece operatörsüz makine kırmızı "BOŞ" (+ satır vurgusu), gece kapalıysa "kapalı", işsizse "iş yok".
 - Testler: 8 makine (3 eksen, köprülü, 5 eksen), köprülüye seviye 5, 5 eksen tezgâhına uzman, basit işe seviye 1, gece sadece işli 2 makine, kilit korundu, aynı kişi iki makinede yok, otomatik kapalı/müdürsüz → dokunmaz; t40/t300/t302/t200 regresyonları temiz; 390/360 px taşma yok.
+
+## Şubeler arası bildirim/karar: şube otomatik değişmez
+- **Hata:** `arayuzCiz` başka tesisin olayı gelince `subeOlayaGec` ile oyuncuyu o şubeye geçiriyordu. Kaldırıldı; hiçbir bildirim, kritik uyarı ya da kuyruktaki karar şube değiştirmez (kapalıyken biriken kararlar sırayla sorulurken de).
+- **Karar penceresi:** başka tesisin olayı bulunulan ekranda açılır, başlık `[Bursa] Proje teklifi`. Pencere o tesisin verisiyle çizilir ve her düğme o tesiste uygulanır: `olayIcinde(fn)` (sube.js) geçici `subeIcinde(o.sube)` yapar; çizim (`modalCiz`), eylem dağıtımı (`dokunmaKur`) ve `modalKapat` bunun içinden geçer. Pencerede "Bursa'ya git" düğmesi (`olaygit`, `subeYone` ek uyumu: Bursa'ya, İzmir'e) yalnızca ona basınca geçiş yapar (`subeGor`).
+- **Kritik uyarı:** kritik kutu bildirimin şubesini taşır (`b.sube`); başka şubedeyse başlıkta `[Ad]` ve düğme "Ad'a git"; `kritikgit` ancak basınca şubeyi değiştirir.
+- **Bildirim kutusu:** her bildirim `sube` etiketi taşır (`bildir`, `subeGunOzeti`); kutuda "Bu şube / Tüm şubeler" (varsayılan Bu şube, `UI.bsube`) ve her satırda şube etiketi.
+- **Kırmızı nokta:** üstteki şube seçicide ve şube listesinde, başka şubede okunmamış uyarı/kritik ya da bekleyen karar varsa (`subeBekleyen`, `digerSubeBekliyor`).
+- Testler: İzmir'deyken Bursa olayı: pencere Bursa verisini gösterdi, zam kararı Bursa personeline uygulandı, görünür şube değişmedi; bekleyen sayacı/nokta doğru; 390/360 px taşma yok.
