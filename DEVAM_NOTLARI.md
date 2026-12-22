@@ -297,3 +297,7 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - [ ] **Yaş derecelendirmesi** (IARC / Apple yaş anketi): şiddet yok, simüle kumar yok, reklam var, kullanıcı içeriği var (firma adı + bildirme) → buna göre cevapla.
 - [ ] Kullanıcı içeriği: firma adı süzgeci + bildirme var; sunucu sıralamaya geçince `RAPOR_KAYNAK` ve yönetici inceleme sürecini kur.
 - [ ] Hediye kodlarındaki test kodunu (`HOSGELDIN`) ve örnek "Yılbaşı hediyesi"ni yayın öncesi gözden geçir.
+
+### Hesap silme onayı (güncelleme)
+- 1. pencere: silinecekleri somut gösterir (firma adı, oyun günü, şirket değeri, tesis sayısı, rozet sayısı) + "Bu işlem geri alınamaz"; büyük öne çıkan "Vazgeç", küçük kırmızı "Devam et".
+- 2. pencere: kutuya "SİL" (büyük/küçük harf, İ/I fark etmez) yazılmadan ve 5 sn geçmeden silme düğmesi kapalı (`hesapSilHazir`; düğme 250 ms'de bir güncellenir; eylem de aynı koşulu kontrol eder). Vazgeç büyük ve öndedir; pencere dışına dokunma iptal eder; geri tuşu (`popstate`) iptal eder. Test: t622; ux s630 390/360 taşan 0.

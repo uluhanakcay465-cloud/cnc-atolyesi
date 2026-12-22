@@ -19,7 +19,7 @@ function hesapSil() {
   const kod = (S && S.oyuncuKodu) || '';
   UI.hesapSil = { adim: 3, mesaj: '' };
   const bitir = ok => {
-    if (!ok) { UI.hesapSil = { adim: 2, mesaj: 'Sunucudaki veri silinemedi. Bağlantını kontrol edip tekrar dene; cihazdaki kayıt şimdilik duruyor.' }; if (typeof arayuzCiz === 'function') arayuzCiz(true); return; }
+    if (!ok) { UI.hesapSil = { adim: 2, yazi: '', baslangic: Date.now(), mesaj: 'Sunucudaki veri silinemedi. Bağlantını kontrol edip tekrar dene; cihazdaki kayıt şimdilik duruyor.' }; if (typeof arayuzCiz === 'function') arayuzCiz(true); return; }
     // kaynaklarda varsa oyuncuyu sil (sıralama / hediye sağlayıcıları)
     try { if (typeof SIRA_KAYNAK !== 'undefined' && SIRA_KAYNAK.oyuncuSil) SIRA_KAYNAK.oyuncuSil(kod); } catch (e) { }
     try { if (typeof HEDIYE_KAYNAK !== 'undefined' && HEDIYE_KAYNAK.oyuncuSil) HEDIYE_KAYNAK.oyuncuSil(kod); } catch (e) { }
@@ -33,13 +33,50 @@ function hesapSil() {
   try { r = HESAP_KAYNAK.sil(kod); } catch (e) { r = false; }
   if (r && typeof r.then === 'function') r.then(bitir, () => bitir(false)); else bitir(r !== false);
 }
+const HESAP_SIL_BEKLEME = 5000;
+function hesapSilOzet() {
+  let deger = 0, tesis = 1, rozet = 0;
+  try { deger = siraOyuncuDeger(); } catch (e) { }
+  try { tesis = 1 + (S.subeler && S.subeler.liste ? S.subeler.liste.length : 0); } catch (e) { }
+  try { rozet = Object.keys((S.hediye && S.hediye.rozetler) || {}).length + Object.keys((S.at && S.at.rozet) || {}).length + ((S.sira && S.sira.rozetler) ? Object.keys(S.sira.rozetler).length : 0); } catch (e) { }
+  return { ad: typeof firmaTamAd === 'function' ? firmaTamAd() : '', gun: S.gun, deger, tesis, rozet };
+}
+function hesapSilKalan() { const H = UI.hesapSil; return H && H.baslangic ? Math.max(0, Math.ceil((HESAP_SIL_BEKLEME - (Date.now() - H.baslangic)) / 1000)) : 5; }
+const hesapSilYazildi = () => !!(UI.hesapSil && typeof hediyeKodNormal === 'function' && hediyeKodNormal(UI.hesapSil.yazi || '') === 'SIL');
+const hesapSilHazir = () => hesapSilYazildi() && hesapSilKalan() === 0;
+function hesapSilDugmeYaz() {
+  const b = document.querySelector('[data-act="hesapsil3"]');
+  if (!b) return;
+  const hazir = hesapSilHazir(), k = hesapSilKalan();
+  b.disabled = !hazir; b.classList.toggle('pasif', !hazir);
+  b.textContent = hazir ? 'Evet, hesabımı ve verilerimi sil' : (k > 0 ? 'Sil (' + k + ')' : 'Sil (kutuya SİL yaz)');
+}
 function hesapSilModalIc() {
-  const a = (UI.hesapSil && UI.hesapSil.adim) || 1, m = UI.hesapSil && UI.hesapSil.mesaj;
+  const H = UI.hesapSil || {}, a = H.adim || 1, m = H.mesaj;
   if (a === 3) return '<div class="alt">Siliniyor...</div>';
-  const liste = '<div class="alt" style="line-height:1.5">Silinenler: bu cihazdaki oyun kaydı, oyuncu kodun, hediye ve rapor geçmişin. Sunucu bağlandığında sunucudaki verilerin de silinir. Bu işlem geri alınamaz.</div>';
-  if (a === 1) return liste + '<div class="butonlar"><button class="btn" data-act="modalkapat">Vazgeç</button><button class="btn tehlike" data-act="hesapsil2">Devam et</button></div>';
-  return (m ? '<div class="alt" style="color:var(--uyari)">' + m + '</div>' : '') + '<div class="alt"><b>Son onay:</b> her şey silinecek ve oyun baştan başlayacak.</div>' +
-    '<div class="butonlar"><button class="btn" data-act="modalkapat">Vazgeç</button><button class="btn tehlike" data-act="hesapsil3">Evet, hesabımı ve verilerimi sil</button></div>';
+  if (a === 1) {
+    const o = hesapSilOzet();
+    return '<div class="alt" style="margin-bottom:6px">Şunlar kalıcı olarak silinecek:</div>' +
+      '<div class="kart"><div class="satir"><span>Firma</span><b style="text-align:right">' + (typeof firmaEsc === 'function' ? firmaEsc(o.ad) : o.ad) + '</b></div>' +
+      '<div class="satir"><span>Oyun günü</span><b>' + o.gun + '</b></div>' +
+      '<div class="satir"><span>Şirket değeri</span><b>' + tlKisa(o.deger) + '</b></div>' +
+      '<div class="satir"><span>Tesis sayısı</span><b>' + o.tesis + '</b></div>' +
+      '<div class="satir"><span>Rozetler</span><b>' + o.rozet + '</b></div></div>' +
+      '<div class="alt">Ayrıca oyuncu kodun, hediye ve rapor geçmişin; sunucu bağlandığında sunucudaki verilerin de silinir.</div>' +
+      '<div class="alt" style="color:var(--uyari);font-weight:700;margin:6px 0">Bu işlem geri alınamaz.</div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:2;min-height:56px;font-size:17px" data-act="modalkapat">Vazgeç</button><button class="btn tehlike kucuk" data-act="hesapsil2">Devam et</button></div>';
+  }
+  return (m ? '<div class="alt" style="color:var(--uyari)">' + m + '</div>' : '') +
+    '<div class="alt">Son onay: her şey silinecek ve oyun baştan başlayacak. Devam etmek için kutuya <b>SİL</b> yaz ve ' + HESAP_SIL_BEKLEME / 1000 + ' saniye bekle.</div>' +
+    '<input type="text" data-hesap-onay="1" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SİL" value="' + (H.yazi || '').replace(/"/g, '') + '" style="width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--kenar);background:var(--panel2);color:var(--yazi);box-sizing:border-box">' +
+    '<div class="butonlar"><button class="btn birincil" style="flex:2;min-height:56px;font-size:17px" data-act="modalkapat">Vazgeç</button>' +
+    '<button class="btn tehlike kucuk pasif" data-act="hesapsil3" disabled>Sil (' + hesapSilKalan() + ')</button></div>';
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.hesapOnay && UI.hesapSil) { UI.hesapSil.yazi = t.value; hesapSilDugmeYaz(); } });
+  setInterval(() => { if (UI && UI.modal && UI.modal.tip === 'hesapsil' && UI.hesapSil && UI.hesapSil.adim === 2) hesapSilDugmeYaz(); }, 250);
+  // geri tuşu pencereyi kapatır (iptal)
+  window.addEventListener('popstate', () => { if (UI && UI.modal && UI.modal.tip === 'hesapsil') { UI.modal = null; UI.hesapSil = null; if (typeof arayuzCiz === 'function') arayuzCiz(true); } });
 }
 
 // ---- Firma bildirme ----
@@ -91,9 +128,9 @@ function hediyeIcerikGuvenli(icerik) {
 }
 
 const YAYIN_EYLEM = {
-  hesapsil: () => { UI.hesapSil = { adim: 1, mesaj: '' }; UI.modal = { tip: 'hesapsil' }; },
-  hesapsil2: () => { UI.hesapSil = { adim: 2, mesaj: '' }; },
-  hesapsil3: () => hesapSil(),
+  hesapsil: () => { UI.hesapSil = { adim: 1, mesaj: '', yazi: '' }; UI.modal = { tip: 'hesapsil' }; try { history.pushState({ hesapsil: 1 }, ''); } catch (e) { } },
+  hesapsil2: () => { UI.hesapSil = { adim: 2, mesaj: '', yazi: '', baslangic: Date.now() }; },
+  hesapsil3: () => { if (hesapSilHazir()) hesapSil(); },
   sirabildir: d => { const f = (S.sira && S.sira.rakipler || []).find(r => String(r.i) === String(d.id)); UI.rapor = { firma: f ? f.a : (d.ad || ''), bolge: d.b || '', bitti: false }; UI.modal = { tip: 'sirarapor' }; },
   raporsebep: d => { const R = UI.rapor || {}; raporEkle(R.firma, R.bolge, d.s); UI.rapor = { firma: R.firma, bitti: true }; }
 };
