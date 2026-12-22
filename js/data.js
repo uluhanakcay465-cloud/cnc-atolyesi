@@ -999,3 +999,14 @@ const SUBE_BILGI = {
 };
 
 const PROG_KUTUP_GUN = 90, PROG_KUTUP_CARPAN = 0.5;   // program kütüphanesi: aynı parça tekrar gelince program süresi yarıya iner
+
+// İşten çıkarma tazminatı ve robot sonrası fazla personel
+const TAZMINAT = {
+  YIL_GUN: 360, DENEME_GUN: 60,               // 1 oyun yılı = 360 gün; ilk 2 ay deneme süresi: tazminat/ihbar yok
+  KIDEM_TAVAN: 45000,                         // kıdem tazminatında yıl başına en çok bu kadar brüt maaş esas alınır (yasal tavan benzeri)
+  IHBAR: [[0.5, 2], [1.5, 4], [3, 6], [1e9, 8]],   // kıdem (yıl) altında -> ihbar haftası
+  IZIN_YIL: 14, ESKI_KAYIT_GUN: 180,          // yıllık izin günü; eski kayıtlarda işe giriş bilinmiyorsa varsayılan kıdem
+  MORAL_KISI: 2, MORAL_SINIR: 8, IHBAR_MORAL: 45,   // çıkarılan kişi başı kalanların moral kaybı (üst sınır) ve ihbardaki kişinin morali
+  COK_CIKARMA: 10, ITIBAR: 2, ADAY_GUN: 90,   // bir ayda bu kadar çıkarma: itibar kaybı ve kötü aday dönemi
+  KURS_UCRET: 12000, KURS_GUN: 8, DOGAL_ORAN: 0.04   // robot teknisyeni kursu; doğal azalmada günlük ayrılma ihtimali
+};

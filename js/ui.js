@@ -764,6 +764,7 @@ function giderKarti() {
     bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (camcilar().length ? s('CAM programcıları (' + camcilar().length + ')', camciMaasToplam()) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
     (D ? bas('Dökümhane', 'bolum-dokum', dokum) + s('Dökümhane ekibi maaşları', dokumMaas()) + s('Dökümhane kira payı', k.dokum) + s('Bu ay elektrik (tahmini)', Math.round(D.kwhAy * DOKUM_ELEKTRIK)) : '') +
     (ofisKurulu() ? bas('Ofis', 'bolum-ofis', ofisMaas() + k.ofis) + s('Ofis uzmanları maaşları', ofisMaas()) + s('Ofis kirası', k.ofis) : '') +
+    bas('Tazminat', 'bolum-ofis', tzAy()) + s('Son 30 günde ödenen kıdem, ihbar ve izin', tzAy()) + (tzBekleyenTutar() ? s('İhbarda çalışanlara ayrılırken ödenecek', tzBekleyenTutar()) : '') +
     bas('Ortak giderler', 'bolum-ofis', ortak) + s('Atölye kirası', k.cnc) + s('Kredi taksitleri', taksit) + (S.dis.musavir ? s('Mali müşavir', disHizmetUcret()) : '') +
     '<div class="satir toplam"><span>Toplam (tahmini)</span><b>' + tl(cnc + dokum + ortak + (ofisKurulu() ? ofisMaas() + k.ofis : 0)) + '</b></div>' +
     '<div class="satir"><span>Sonraki ödeme</span><b>' + maasaKalan() + ' gün sonra</b></div></div>';
@@ -1106,6 +1107,12 @@ function modalIcerik() {
       '<div class="hak">Günlük hak: <b>' + reklamKalan('cift') + '/' + REKLAM_LIMIT.cift + '</b></div>' +
       '<button class="btn ' + (reklamKalan('cift') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="cift" data-tutar="' + o.tutar + '">Reklam izle: +' + tl(o.tutar) + ' ekstra</button>' +
       '<button class="btn" data-act="modalkapat">Hayır, teşekkürler</button>';
+  } else if (md.tip === 'cikar') {
+    baslik = 'İşten çıkarma';
+    ic = tzModalIc(md);
+  } else if (md.tip === 'fazlayonet') {
+    baslik = 'Fazla personel';
+    ic = fazlaModalIc();
   } else if (md.tip === 'hesapsil') {
     baslik = 'Hesabımı ve verilerimi sil';
     ic = hesapSilModalIc();
@@ -1337,6 +1344,7 @@ function reklamIzle(tip, ekstra, bitti) {
 }
 
 const EYLEMLER = {
+  ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,
   hiz: d => hizAyarla(+d.h),
@@ -1356,15 +1364,15 @@ const EYLEMLER = {
   stajustasec: d => { stajGorev(UI.modal.stajId, 'usta', +d.id); UI.modal = null; },
   sorumlual: d => sorumluAl(+d.id),
   kalipsoral: d => kalipSorAl(+d.id),
-  kalipsorcikar: () => kalipSorCikar(),
+  kalipsorcikar: () => cikarAc([{ tur: 'kalipsor' }]),
   kalipuyari: d => { kalipUyariKarar(d.s); UI.modal = null; },
   dokumsor: d => dokumSorumluYap(+d.id),
   dokumsorbirak: () => dokumSorumluBirak(),
   yetkiayar: d => yetkiAyar(d.a, +d.d || 0),
-  personelcikar: d => personelCikar(+d.id),
+  personelcikar: d => cikarAc([{ tur: 'personel', id: +d.id }]),
   kalite: d => { kaliteEylem(d.i, d.b); },
   belgeac: d => { UI.belgeAcik = UI.belgeAcik === d.b ? null : d.b; },
-  kalitekadro: d => { if (d.s === 'al') kaliteKadroAl(d.k); else kaliteKadroCikar(d.k); },
+  kalitekadro: d => { if (d.s === 'al') kaliteKadroAl(d.k); else cikarAc([{ tur: 'kalite', k: d.k }]); },
   aktarhedef: d => { UI.aktarHedef = d.id; },
   aktarsekme: d => { UI.aktarSekme = d.s; },
   isaktar: d => isAktar(+d.id, UI.aktarHedef),
@@ -1378,17 +1386,17 @@ const EYLEMLER = {
   subeac: d => subeAc(d.id),
   subepatron: d => patronGit(d.id),
   mudural: d => mudurAl(d.s, +d.id),
-  mudurcikar: d => mudurCikar(d.s),
+  mudurcikar: d => cikarAc([{ tur: 'mudur', s: d.s }]),
   subegenislet: d => subeGenislet(d.s),
   subekapsam: d => subeKapsamBaslat(d.s),
   subesavunma: d => subeSavunmaBaslat(d.s),
   personelonay: d => { personelOnayKarar(d.s === 'evet'); UI.modal = null; },
-  sorumlucikar: d => sorumluCikar(+d.id || 0),
+  sorumlucikar: d => cikarAc([{ tur: 'sorumlu', id: +d.id || 0 }]),
   kuralkopya: d => kuralKopyala(d.k),
   vardayar: d => vardAyar(d.a),
   vardprim: () => vardPrimVer(),
   camcial: d => camciAl(+d.id, d.v),
-  camcicikar: d => camciCikar(+d.id),
+  camcicikar: d => cikarAc([{ tur: 'cam', id: +d.id }]),
   kurallar: d => { UI.modal = { tip: 'kurallar', sr: +d.id || 0 }; },
   kural: d => kuralDegistir(d.a, ['minKar', 'vade', 'harcamaLimit', 'maxPersonel', 'personelButce'].includes(d.a) ? +d.d : d.d, d.h),
   projeincele: () => { UI.modal = { tip: 'proje' }; },
@@ -1410,7 +1418,7 @@ const EYLEMLER = {
   altyapi: d => altyapiAl(d.t),
   isgal: d => isgAl(d.id),
   gmal: d => gmAl(+d.id),
-  gmcikar: () => gmCikar(),
+  gmcikar: () => cikarAc([{ tur: 'gm' }]),
   gmbutce: d => gmButceAyar(+d.d),
   gmaktar: () => gmAktarAyar(),
   gmoneri: d => gmOneriUygula(+d.id),
@@ -1484,7 +1492,7 @@ const EYLEMLER = {
   dokumekip: d => dokumEkipmanAl(d.id),
   dokumguvenlik: () => dokumGuvenlikAl(),
   dokumise: d => dokumIseAl(d.rol, +d.id),
-  dokumcikar: d => dokumIstenCikar(+d.id),
+  dokumcikar: d => cikarAc([{ tur: 'dokum', id: +d.id }]),
   dokumteklif: d => dokumTeklifKabul(+d.id),
   dokumic: d => dokumIcIs(d.m),
   dokumiptal: d => dokumIsIptal(+d.id),
@@ -1503,7 +1511,7 @@ const EYLEMLER = {
   ofiskur: () => ofisKur(),
   ofisdepac: d => ofisDepAc(d.id),
   ofisise: d => ofisIseAl(d.dep, +d.id),
-  oficikar: d => ofisCikar(d.id, +d.uid),
+  oficikar: d => cikarAc([{ tur: 'ofis', id: d.id, uid: +d.uid }]),
   argebas: d => argeBaslat(d.id),
   dishiz: d => disHizmetDegistir(d.id),
   topluAl: d => topluAl(+d.n),
@@ -1563,7 +1571,7 @@ const EYLEMLER = {
   cekkirdir: d => cekKirdir(+d.id),
   kredial: d => krediAl(d.tur, +d.tutar, +d.ay),
   fmal: d => fmAl(+d.id || d.id),
-  fmcikar: () => fmCikar(),
+  fmcikar: () => cikarAc([{ tur: 'fm' }]),
   hacizsec: d => { const b = S.borclar.find(x => x.id === (+d.k || d.k)); if (b) b.hacizMakine = +d.m || d.m; },
   hacizode: d => { const b = S.borclar.find(x => x.id === (+d.k || d.k)); if (b && S.para >= b.geciken) { paraEkle(-b.geciken); b.geciken = 0; b.gecikme = 0; b.uyarildi = false; b.hacizMakine = null; bildir('Gecikmiş kredi borcu ödendi.', 'iyi', { sev: 0 }); modalKapat(); } },
   kreditur: d => { UI.krediTur = d.t; },

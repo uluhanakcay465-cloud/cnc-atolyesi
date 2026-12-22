@@ -208,7 +208,7 @@ function makineOlustur(tip, yerId, ikinciEl) {
 }
 
 function personelOlustur(ad, gorev, maas, seviye, ozellik, sadakat) {
-  return { id: yeniId(), bolum: 'cnc', vardiya: 'gunduz', vardiyaBas: 0, ad, gorev, maas, seviye, xp: SEVIYE_XP[seviye] || 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
+  return { id: yeniId(), iseGun: S.gun, bolum: 'cnc', vardiya: 'gunduz', vardiyaBas: 0, ad, gorev, maas, seviye, xp: SEVIYE_XP[seviye] || 0, ozellik, sadakat: sadakat === undefined ? 60 : sadakat, durum: 'ok', gecSaat: 0, moral: 100, mesaiBugun: false, ardisikMesai: 0, mesaisizGun: 0, mesaiUcret: 0 };
 }
 
 function yeniOyunKur(sehirId) {
@@ -848,6 +848,7 @@ function hurdaciDegistir() {
 // ---------------------------------------------------------------------
 function adayUret() {
   let seviye = sec([1, 1, 2, 2, 3]);
+  if (tzKotuAday() && sansli(0.5)) seviye = Math.max(1, seviye - 1);   // çok işten çıkarma: adaylar seni tercih etmiyor
   if (sansli(ikSeviyeEk())) seviye = Math.min(MAX_SEVIYE, seviye + 1);   // İK: daha kaliteli aday
   let maas = Math.round((SEVIYE_MAAS[seviye] + rastgeleTam(-400, 600)) * sehir().maasCarpan * (1 - ikEtki('maas')) / 100) * 100;   // İK: maaş pazarlığı
   if (S.sanayi && bolumVar('hassas') && sansli(UZMAN_ADAY_OLASILIK)) {   // 5 eksen operatörü: nadir ve pahalı
@@ -933,6 +934,7 @@ function yeniGun() {
   seriGunluk();
   siraGunluk();
   hediyeGunluk();
+  tazminatGunluk();
   atGunluk();
   if (S.raporlar && S.raporlar.length) raporGonder();
 
@@ -1046,6 +1048,7 @@ function personelOlaylari() {
   for (const p of S.personel) {
     if (p.kursBitis) {                                      // 5 eksen kursu
       if (S.gun < p.kursBitis) { p.durum = 'kurs'; continue; }
+      if (p.kursTur === 'robot') { robotKursBitti(p); p.durum = 'ok'; continue; }
       p.kursBitis = 0; p.gorev = UZMAN_GOREV;
       bildir(p.ad + ' 5 eksen kursunu bitirdi: artık 5 eksen operatörü. Zam istiyor.', 'iyi');
       S.olaylar.push({ tip: 'zam', id: p.id, kurs: true });

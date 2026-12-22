@@ -473,7 +473,7 @@ function kadroGerek() {
   return { gunduz, gece, toplam: gunduz + gece, makine: n };
 }
 // Sayım yalnızca operatörün KAYITLI vardiyasına (p.vardiya) göre yapılır: o an mesaide olması, yerine geçmesi ya da makinede olup olmaması sayımı değiştirmez.
-const kadroOperatorMu = p => p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV;
+const kadroOperatorMu = p => (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ihbarGun && p.kursTur !== 'robot';
 function kadroMevcut() {
   const op = S.personel.filter(kadroOperatorMu);       // kalıpçı, robot teknisyeni, montajcı, servis ayrı sayılır
   const gece = op.filter(p => p.vardiya === 'gece').length;
@@ -681,6 +681,7 @@ function personelKararlari() {
   if (S.olaylar.some(o => o.tip === 'personelonay')) return;
   const k = personelIhtiyaci();
   if (!k) { fazlaOneri(); return; }
+  if (robotDogalAktif() && robotFazla() > 0 && ['kurs', 'cam', 'sorumlu', 'uzman', 'robotekn', 'kalipci'].indexOf(k.tur) < 0) return;   // doğal azalma: işe alım donduruldu
   if (S.gun < (K0.bekle[k.tur] || 0)) return;
   if (!Y.acik) {                                          // yetki verilmemiş: sadece öneri
     K0.bekle[k.tur] = S.gun + 7;
@@ -754,6 +755,7 @@ function ihtiyacKarti() {
     '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + her 10 makineye 1 yedek (' + kg.makine + ' makine, ' + yedekGerek(kg.makine) + ' yedek).</div>';
   if (dn) h += '<div class="alt-baslik" style="margin:4px 0 0">Dengeleme önerisi</div><div class="alt">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır. Toplam kadro yeterli; işe alım ya da işten çıkarma gerekmez.</div><div class="butonlar"><button class="btn birincil" data-act="vardenge">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır</button></div>';
   if (ih && !dn && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
+  h += robotFazlaKart();
   if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + 'Toplamda ' + f.fazla + ' kişi fazla (' + f.gun + ' gündür sürüyor). İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';
   return h + '</div>' + yetkiKarti();
 }
