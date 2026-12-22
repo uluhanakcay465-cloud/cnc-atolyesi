@@ -38,7 +38,7 @@ function duzenliMusteriler() {
 // Kapasite ve analiz
 // ---------------------------------------------------------------------
 const projeGunSaat = () => AYAR.mesaiBit - AYAR.mesaiBas;
-const projeMakineler = (kopru, eksen) => S.makineler.filter(m => S.gun >= m.kurulumGunu && (!kopru || makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (eksen || 0));
+const projeMakineler = (kopru, eksen) => S.makineler.filter(m => !m.atRezerve && S.gun >= m.kurulumGunu && (!kopru || makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (eksen || 0));
 const kopruVar = () => projeMakineler(true).length > 0;
 const makineHizi = m => makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt);
 

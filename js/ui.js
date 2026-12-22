@@ -818,6 +818,7 @@ function ofisSayfa() {
     ['vardiya', 'Vardiyalar', S.mesai.acik ? 'Mesai açık' : 'Mesai kapalı', vardiyaIc],
     ['dept', 'Departmanlar', bekliyor, buyumeKartlari() + ofisKartlari() + disHizmetKarti()],
     ['sira', 'Sıralama', siraOfisOzeti(), siraOfisKarti()],
+    ['anadolu', AT_ADI, atOfisOzet(), atOfisKarti()],
     ['hediye', 'Hediyeler', hediyeYeniSayi() ? hediyeYeniSayi() + ' yeni' : 'Yok', hediyeOfisKarti()],
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
     ['isg', 'İş güvenliği', 'İSG %' + isgPuan(), isgOfisKarti()],
@@ -903,6 +904,9 @@ function modalIcerik() {
   } else if (md.tip === 'hediye') {
     baslik = ik('hediye') + ' Hediye geldi!';
     ic = hediyeModalIc(md.id);
+  } else if (md.tip === 'attoren') {
+    baslik = AT_ADI;
+    ic = atTorenIc();
   } else if (md.tip === 'sirayil') {
     baslik = 'Yıl sonu töreni';
     ic = siraTorenIc();
@@ -915,7 +919,7 @@ function modalIcerik() {
   } else if (md.tip === 'defter') {
     baslik = 'Babanın defteri';
     const ipuclari = DEFTER_IPUCLARI.filter(i => i.kosul(S));
-    const notlar = DEFTER_NOTLARI.filter(n => n.gun <= S.gun).reverse();
+    const notlar = DEFTER_NOTLARI.filter(n => n.gun <= S.gun).concat(atDefterEk()).reverse();
     ic = (ipuclari.length ? ipuclari.map(i => '<div class="defter-ip"><b>' + i.ad + '</b>' + i.metin + '</div>').join('') : '<div class="bos-mesaj">Şimdilik söyleyecek yeni bir şey yok. İşine bak.</div>') +
       '<div class="alt-baslik">Hatıra notları</div>' + notlar.map(n => '<div class="defter-not">' + n.metin + '</div>').join('');
   } else if (md.tip === 'uc' && m) {
@@ -1254,6 +1258,7 @@ function arayuzCiz(zorla) {
   olayAyikla();
   if (!UI.modal && !UI.acilis && S.hediye && S.hediye.bekle && S.hediye.bekle.length && !S.iflas && !S.olaylar.length) { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: S.hediye.bekle.shift() }; }
   if (!UI.modal && S.sira && S.sira.torenBekle && !S.iflas && !S.olaylar.length) { S.sira.torenBekle = false; UI.modal = { tip: 'sirayil' }; }
+  if (!UI.modal && S.at && S.at.torenBekle && !S.iflas && !S.olaylar.length) { S.at.torenBekle = false; UI.modal = { tip: 'attoren' }; }
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
@@ -1320,6 +1325,7 @@ function reklamIzle(tip, ekstra, bitti) {
 }
 
 const EYLEMLER = {
+  ...ANADOLU_EYLEM,
   hiz: d => hizAyarla(+d.h),
   sekme: d => { const e0 = kaydirAnahtar(); UI.sekme = d.s; if (d.s !== 'atolye') { UI.secili = null; UI.dokumSecili = null; } kaydirGec(e0); },
   psekme: d => { const e0 = kaydirAnahtar(); UI.personelSekme = d.s; kaydirGec(e0); },

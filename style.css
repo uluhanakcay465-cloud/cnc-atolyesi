@@ -483,3 +483,12 @@ body { background: #191715; }
 
 .nokta-k{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5412d;margin-left:5px;vertical-align:middle}
 .sube-et{font-size:11px;padding:1px 6px;margin-right:4px}
+
+/* Anadolu Tezgâh */
+.at-hat { display: flex; gap: 4px; margin-top: 6px; }
+.at-ad { flex: 1; min-width: 0; text-align: center; font-size: 10px; color: var(--yazi2); }
+.at-ad i { display: block; width: 24px; height: 24px; line-height: 24px; margin: 0 auto 2px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--kenar); font-style: normal; font-size: 12px; font-weight: 700; }
+.at-ad.bitti i { background: var(--iyi); color: #14110f; border-color: var(--iyi); }
+.at-ad.simdi i { border-color: var(--vurgu); color: var(--vurgu); }
+.at-ad span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-sahne { border-radius: 10px; overflow: hidden; border: 1px solid var(--kenar); }

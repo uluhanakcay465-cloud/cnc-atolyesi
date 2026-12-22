@@ -298,6 +298,14 @@ const MAKINELER = {
     yukseltUcret: 3500, maxYukselt: 3,
     satin: null
   },
+  // Kendi tezgâhımız (Anadolu Tezgâh projesi): mağazada satılmaz, proje bitince prototip gelir
+  vm600yn: {
+    ad: 'Anadolu Tezgâh VM-600 Yeni Nesil', gorsel: 'anadolu', eksen: 3, yil: 2027, aciklama: 'Kendi tezgâhımız',
+    hiz: 1.3, hassasiyet: 0.012, arizaTaban: 0.0013, kw: 15,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 450, onarimUcret: 1300,
+    yukseltUcret: 6000, maxYukselt: 3,
+    satin: null
+  },
   formosa850: {
     ad: 'Formosa VMC 850', gorsel: 'modern', eksen: 3, yil: 2019, aciklama: 'Tayvan işi dikey işleme merkezi',
     hiz: 1.25, hassasiyet: 0.015, arizaTaban: 0.0015, kw: 18,
@@ -583,6 +591,7 @@ const DEFTER_IPUCLARI = [
 // ---- Babadan hatıra notları (gun: bu günden sonra açılır) ----
 const DEFTER_NOTLARI = [
   { gun: 1,  metin: "Bu dükkân bana ekmek verdi, inşallah sana da verir. — Baban" },
+  { gun: 120, metin: "Bu VM-600'ü Anadolu Tezgâh yapmıştı. Markası kapandı ama ustaları hâlâ bu sokaklarda. Bir gün kendi tezgâhımızı yapacağız. — Baban" },
   { gun: 2,  metin: "Hasan'ın burçlarına iyi bak, yıllardır müşterimiz." },
   { gun: 3,  metin: "Ben de bu dükkâna çırak olarak girdim." },
   { gun: 4,  metin: "Uçta tasarruf eden, parçada kaybeder." },
@@ -693,7 +702,7 @@ const HASSAS_SEHIR_AGIRLIK = { ankara: 4, istanbul: 2.5, bursa: 2.5, konya: 1.6 
 const TESIS_BOLUMLERI = {
   hassas:   { ad: 'Hassas işleme bölümü', hazir: true,  ucret: SANAYI_HASSAS_UCRET, kw: SANAYI_HASSAS_KW, kira: SANAYI_HASSAS_KIRA, minKademe: SANAYI_HASSAS_KADEME },
   tesviye:  { ad: 'Kalıp tesviye hattı',  hazir: false },
-  montaj:   { ad: 'Montaj hattı',         hazir: false },
+  montaj:   { ad: 'Montaj hattı',         hazir: true, ucret: 180000, kw: 12, kira: 1.08, minKademe: 1 },
   seri:     { ad: 'Seri üretim hattı',    hazir: false }
 };
 // ---- Ofis bölümü ve departmanlar (büyüme kararından sonra) ----
@@ -737,7 +746,7 @@ const ARGE_ARASTIRMALAR = {
   izlenebilir:{ dal: 'kalite',    ad: 'Barkodlu izlenebilirlik', ucret: 35000, sure: 25, on: [],       etki: 'Parça izlenebilirlik sistemi %60 ucuz kurulur.' },
   dokumsim:   { dal: 'dokum',     ad: 'Döküm simülasyon yazılımı',ucret: 70000,  sure: 40, on: [], dokum: true, etki: 'Döküm hatası %20 azalır.' },
   alasim:     { dal: 'dokum',     ad: 'Yeni alaşımlar',           ucret: 90000,  sure: 50, on: ['dokumsim'], dokum: true, etki: 'Döküm satış fiyatı %8 yükselir.' },
-  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 0,      sure: 0,  on: ['robot', 'kaliteyon'], kilitli: true, etki: 'Anadolu Tezgâh hedefi. İleride açılacak.' }
+  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 120000, sure: 60, on: ['robot', 'kaliteyon'], etki: 'Anadolu Tezgâh hedefi: marka satışa çıkınca ihaleye girebilirsin, sonra kendi tezgâhını geliştirirsin.' }
 };
 const ARGE_UZMAN_HIZ = [0, 0.8, 1.0, 1.2, 1.4, 1.6];   // uzmanın günlük araştırma gücü (seviyeye göre)
 const PROJE_TASARIM_GUN = 5, PROJE_REVIZYON_OLASILIK = 0.30, PROJE_REVIZYON_GUN = 3;   // kalıp projesi tasarım aşaması

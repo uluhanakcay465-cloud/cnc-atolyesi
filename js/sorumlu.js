@@ -237,7 +237,7 @@ function sorumluKova(sr) {
   sLog('Sorumlu ' + sr.ad + ' kovayı stajyer ' + st.ad + "'e boşalttırdı: " + tl(kazanc) + ' hurda geliri.', 'bilgi');
 }
 
-const makineMusait = m => !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && (robotMu(m) || !!(personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId))));
+const makineMusait = m => !m.atRezerve && !m.siparisId && !m.arizaTur && !m.durSaat && S.gun >= m.kurulumGunu && (robotMu(m) || !!(personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId))));
 
 // Müşteri ile pazarlık: sorumlunun seviyesi ve karakteri başarıyı etkiler
 function sorumluPazarlik(sr, t) {

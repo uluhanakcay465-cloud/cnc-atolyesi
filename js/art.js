@@ -176,7 +176,7 @@ const ART = (() => {
   // Makine: üstten görünüş (eski = Anadolu VM-600 tarzı, modern = beyaz-gri)
   // ---------------------------------------------------------------
   function makine(o) {
-    const id = o.id, eski = o.gorsel !== 'modern' && o.gorsel !== 'kopru' && o.gorsel !== 'hassas';
+    const id = o.id, eski = o.gorsel !== 'modern' && o.gorsel !== 'kopru' && o.gorsel !== 'hassas' && o.gorsel !== 'anadolu';
     const k = o.k;
     const calis = k === 'calisiyor';
     const kirmizi = k === 'ariza' || k === 'uc';

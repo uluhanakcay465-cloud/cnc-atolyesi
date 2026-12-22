@@ -443,7 +443,7 @@ function kadroGerek() {
   return { gunduz, gece, toplam: gunduz + gece, makine: n };
 }
 function kadroMevcut() {
-  const op = S.personel.filter(p => p.gorev !== ROBOT_GOREV);       // robot teknisyenleri operatör kadrosuna sayılmaz
+  const op = S.personel.filter(p => p.gorev !== ROBOT_GOREV && p.gorev !== AT_MONTAJCI);       // robot teknisyenleri operatör kadrosuna sayılmaz
   const gece = op.filter(p => p.vardiya === 'gece').length;
   return { gunduz: op.length - gece, gece };
 }

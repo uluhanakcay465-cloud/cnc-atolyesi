@@ -20,8 +20,8 @@ function kiraParcalari() {
 const aktifLimit = () => (S && S.sanayi) ? SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0] : AYAR.maxAktifSiparis;
 const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].yer : AYAR.maxYer;
 // İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
-const makineUygunIs = (m, o) => (!o.kopru || !!makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (o.eksenGerek || 0);
-const eksenMakineVar = sev => S.makineler.some(m => S.gun >= m.kurulumGunu && (makineDef(m).eksenSeviye || 0) >= sev);
+const makineUygunIs = (m, o) => !m.atRezerve && (!o.kopru || !!makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (o.eksenGerek || 0);
+const eksenMakineVar = sev => S.makineler.some(m => !m.atRezerve && S.gun >= m.kurulumGunu && (makineDef(m).eksenSeviye || 0) >= sev);
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
 const sertifikaKilitli = o => !!o.sertifika && !sertifikaAcik(o.kategori);
 const makineBul = id => S.makineler.find(m => m.id === id) || null;
@@ -623,6 +623,7 @@ function programBaslat(makineId, siparisId) {
   if (!camci && !patronBurada()) { toast('Patron bu şubede değil. Şubeye git ya da CAM programcısı al.', 'uyari'); return; }
   if (!camci && S.patron.gorev) { toast('Patron zaten CAM masasında meşgul.', 'uyari'); return; }
   if (!camci && patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
+  if (m.atRezerve) { toast('Bu tezgâh Anadolu Tezgâh projesine ayrıldı.', 'uyari'); return; }
   if (m.siparisId) { toast('Bu makinede zaten bir iş var.', 'uyari'); return; }
   if (o.kopru && !makineDef(m).kopru) { toast('Dev kalıp sadece köprülü tezgâhta işlenir.', 'uyari'); return; }
   if ((o.eksenGerek || 0) > (makineDef(m).eksenSeviye || 0)) { toast('Bu iş ' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' tezgâh ister.', 'uyari'); return; }
@@ -932,6 +933,7 @@ function yeniGun() {
   seriGunluk();
   siraGunluk();
   hediyeGunluk();
+  atGunluk();
 
   personelOlaylari();
 
