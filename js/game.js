@@ -1525,7 +1525,7 @@ function fmMezun(st) {
   const mm = stajMezunMaas(st);
   if (!S.pYetki.acik) { kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + st.ad + ' mezun oldu, önce yedek operatör olarak (' + tl(mm) + '/ay) alın. Karar sende.', 'bilgi'); return false; }
   yetkiButceKalan();
-  if (kadroToplamMevcut() >= yetkiMax() || mm > yetkiButceKalan()) { kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + st.ad + " mezun oldu, yedek operatör olarak almak istiyorum ama kadro/bütçe sınırı dolu. Karar sende.", 'bilgi'); return false; }
+  if ((S.pYetki.max && kadroToplamMevcut() >= yetkiMax()) || mm > yetkiButceKalan()) { kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + st.ad + " mezun oldu, yedek operatör olarak almak istiyorum ama kadro/bütçe sınırı dolu. Karar sende.", 'bilgi'); return false; }
   S.olaylar = S.olaylar.filter(o => !(o.tip === 'mezun' && o.id === st.id));
   S.pYetki.harcanan += mm;
   mezunKarar(st.id, true);

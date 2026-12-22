@@ -43,7 +43,7 @@ function robotKapsamli(m, v) {
   const idx = robotlar().indexOf(m);
   return idx >= 0 && idx < robotTeknisyenler(v).length * ROBOT_TEKNISYEN_ORAN;
 }
-const robotTeknGerek = () => { const a = Math.ceil(robotlar().length / ROBOT_TEKNISYEN_ORAN), t = S.personel.filter(p => p.gorev === ROBOT_GOREV); return { gunduz: a, gece: (S.mesai.gece && a) ? a : 0, mevcut: t.filter(p => p.vardiya !== 'gece').length, geceMevcut: t.filter(p => p.vardiya === 'gece').length }; };
+const robotTeknGerek = () => { const a = Math.ceil(robotlar().length / ROBOT_TEKNISYEN_ORAN), t = S.personel.filter(p => p.gorev === ROBOT_GOREV); return { gunduz: a, gece: (S.mesai.gece && a) ? a : 0, mevcut: t.filter(p => p.vardiya !== 'gece').length + S.personel.filter(p => p.kursTur === 'robot' && p.kursBitis && p.vardiya !== 'gece').length, geceMevcut: t.filter(p => p.vardiya === 'gece').length + S.personel.filter(p => p.kursTur === 'robot' && p.kursBitis && p.vardiya === 'gece').length }; };
 // Işıksız gece: robot hücreli ve işi olan makine varsa gün gece boyu sürer (vardiya kapalı olsa bile)
 const isiksizGeceVar = () => !!(S && argeVar('isikkapali') && S.makineler.some(m => robotMu(m) && m.siparisId));
 // Robot çalışma durumu (robotCalisma) ve durma sebepleri: robotkadro.js
@@ -52,6 +52,7 @@ const isiksizAktif = m => !!(robotMu(m) && geceSaatiMi() && robotCalisma(m, true
 // makineSaat içinden: palet, ışıksız masraf. false = bu saat çalışamaz
 function robotHazirla(m, rb, gece) {
   const R = m.robot;
+  if (R.kalan < ROBOT_PALET[R.palet] * 0.2 && R.kalan > 0 && rb.ayar && !rb.gozetimsiz) R.kalan = ROBOT_PALET[R.palet];   // ayar operatörü paleti makine durmadan değiştirir
   if (m.operatorId || m.geceOperatorId) { m.operatorId = null; m.geceOperatorId = null; }   // kurulum sürerken atanmış operatör serbest kalır
   m.rbKapsam = !!rb.kapsam; m.robotGozetimsiz = !!rb.gozetimsiz;
   if (R.kalan <= 0) {
@@ -216,7 +217,7 @@ function seriAyUret(c) {
 }
 function seriDurakla(o, m) {
   if (m && m.siparisId === o.id) { m.siparisId = null; m.ilerleme = 0; }
-  o.makineId = null; o.programli = false;
+  o.makineId = null; o.programli = false; o.seriProg = true;   // program yazıldı: sonraki partide yeniden yazılmaz, boşalan makineye hemen verilir
 }
 // parcaBitti içinden (her iyi parçadan sonra)
 function seriKontrol(o, m) {

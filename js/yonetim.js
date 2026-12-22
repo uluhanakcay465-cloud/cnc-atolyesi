@@ -187,7 +187,7 @@ function uzmanTakip() {
 }
 function yonetimSaat(sr) {
   uzmanGeriDon();
-  if (S.makineler.some(m => m.robot)) ayarYenile();
+  if (S.makineler.some(m => m.robot)) { ayarYenile(); robotIsDagit(); }
   fmSaat();
   dokumSorumluSaat();
   yedekSaat(false);
@@ -693,7 +693,8 @@ function personelKararlari() {
     return;
   }
   const asan = [];
-  if (kadroToplamMevcut() >= yetkiMax() && k.tur !== 'kurs') asan.push('kadro sınırı (' + yetkiMax() + ' kişi) aşılıyor');
+  if (S.pYetki.max && kadroToplamMevcut() >= yetkiMax() && k.tur !== 'kurs')   // otomatik sınırda rol bazlı eksik işe alımı engellemez; elle sınır tüm rolleri sayar
+    asan.push('kadro sınırı (' + yetkiMax() + ' kişi) aşılıyor');
   if (k.maliyet > yetkiButceKalan()) asan.push('aylık bütçe (' + tl(Y.butce) + ') aşılıyor');
   if (asan.length) {                                      // sınırın dışı: patrona sor
     K0.bekle[k.tur] = S.gun + 3;
@@ -759,6 +760,7 @@ function ihtiyacKarti() {
     (kg.robot ? satir('Ayar operatörü (robot)', kg.ayar.gunduz, ayarKisiler('gunduz').length, ' kişi') + (kg.ayar.gece ? satir('Gece ayar operatörü', kg.ayar.gece, ayarKisiler('gece').length, ' kişi') : '') + satir('Robot teknisyeni', robotTeknGerek().gunduz, robotTeknGerek().mevcut, ' kişi') + (robotTeknGerek().gece ? satir('Gece robot teknisyeni', robotTeknGerek().gece, robotTeknGerek().geceMevcut, ' kişi') : '') : '') +
     '<div class="alt">Gerekli kadro = her açık vardiyada operatör isteyen makine sayısı + her 10 makineye 1 yedek' + (kg.robot ? ' + her 3 robotlu makineye 1 ayar operatörü (robot sadece seri işte operatörsüz çalışır)' : '') + ' (' + kg.makine + ' makine' + (kg.robot ? ', ' + kg.robot + ' robotlu' : '') + ', ' + yedekGerek(kg.makine) + ' yedek).</div>';
   if (dn) h += '<div class="alt-baslik" style="margin:4px 0 0">Dengeleme önerisi</div><div class="alt">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır. Toplam kadro yeterli; işe alım ya da işten çıkarma gerekmez.</div><div class="butonlar"><button class="btn birincil" data-act="vardenge">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır</button></div>';
+  h += ayarKartBlok();
   if (ih && !dn && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
   h += robotFazlaKart();
   if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + 'Toplamda ' + f.fazla + ' kişi fazla (' + f.gun + ' gündür sürüyor). İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';

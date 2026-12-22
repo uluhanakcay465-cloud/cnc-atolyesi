@@ -339,3 +339,10 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Robot teknisyeni gece vardiyası da kadroda (`robotTeknGerek` gece/geceMevcut; müdür gece teknisyeni önerir/alır).
 - `yetkiMax()` otomatik = `kadroToplamGerek()`: operatör+ayar+yedek, robot teknisyeni, CAM, kalıpçı, montaj/servis, kalite, ofis. Sınır karşılaştırması `kadroToplamMevcut()` ile (tüm roller).
 - Testler: scratchpad t810 (20 robotlu 7 gün; MOD=ik|yok|gece OP= TK=), t811 (modlar, ponte), s810 (390/360).
+
+### Robot kullanım oranı (ek)
+- Ayar operatörü ataması (`ayarYenile`) yalnız vardiya ataması yapan müdür/sorumlu (otomatik açıkken) ya da "Fazla operatörlerden ayar operatörü ata" düğmesiyle yapılır; hasta/raporlu ayar operatörünün yerine hemen başkası atanır. Yetmezse normal kadro eksiği kuralıyla işe alınır (otomatik sınır artık rol bazlı eksiği engellemez; sadece elle girilen sınır tüm rolleri sayar).
+- Seri işte program bir kez yazılır (`o.seriProg`); parti bitip makine boşalınca `robotIsDagit` (saatlik) programı hazır seri işi beklemeden boş robotlu makineye verir.
+- Ayar operatörü paleti %20'nin altına inince makineyi durdurmadan doldurur.
+- Palet geceye yetmiyorsa müdür/sorumlu üst palet önerir (`robotPaletOneri`, 7 günde bir).
+- Testler: t810 (MOD=ik|yok|gece OP= TK= JOBS=), t812/t813 (gece açık, robot teknisyeni + ayar operatörü işe alımı uçtan uca).

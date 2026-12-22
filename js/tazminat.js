@@ -335,5 +335,6 @@ const TAZMINAT_EYLEM = {
   fazlakurstoplu: () => { let n = 0; for (const p of robotFazlaKisiler()) if (!robotKursEngeli(p) && robotKursaGonder(p.id, true)) n++; if (!n) toast('Kursa gönderilebilecek kimse yok.', 'uyari'); },
   fazlakaydirtoplu: () => { let n = 0; for (const p of robotFazlaKisiler()) if (robotKaydir(p.id, true)) n++; if (!n) toast('Kaydırılabilecek kimse yok (uygun yer ya da razı olan yok).', 'uyari'); },
   fazladogal: () => robotDogal(),
+  ayaratama: () => { const n = ayarYenile(true); toast(n ? 'Ayar operatörleri atandı.' : 'Atanacak fazla operatör yok (işe alım gerekir).', n ? 'iyi' : 'uyari'); kaydet(); },
   fazlacikartoplu: () => cikarAc(robotFazlaKisiler().map(p => ({ tur: 'personel', id: p.id })))
 };

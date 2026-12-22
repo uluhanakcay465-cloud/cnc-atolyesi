@@ -375,7 +375,7 @@ function programTamam(g, kim, bitir) {
   bitir();
   const o = aktifSiparis(g.siparisId), m = makineBul(g.makineId);
   if (!o || !m) return;
-  o.programli = true;
+  o.programli = true; if (o.seri) o.seriProg = true;
   malzemeGecikme(m, o); tasarimRevizyon(m, o);
   if (g.hata) o.ilkHurda = true;
   bildir(kim + ' ' + o.parca + ' programını bitirdi. ' + m.ad + ' işe başlıyor.' + (g.hata ? ' (Programda hata olabilir.)' : ''), 'iyi', false);

@@ -65,14 +65,17 @@ function robotCalisma(m, gece) {
 }
 
 // ---- Ayar operatörü ataması: her vardiyada ceil(robot/3) operatör ayar görevinde ----
-function ayarYenile() {
+// zorla: patron düğmeyle atıyor. Aksi halde yalnız vardiya ataması yapan müdür/sorumlu (otomatik açıkken) fazla operatörlerden atar.
+function ayarYenile(zorla) {
+  const kim = atamaYapan('gunduz') || atamaYapan('gece');
+  if (!zorla && !(kim && atamaOtoAcik())) return 0;
   const A = ayarGerek();
   let degisen = 0, serbestKaldi = false;
   for (const p of S.personel) if (p.ayar && (p.gorev !== 'Operatör' || p.ihbarGun || (vardiyaOf(p) === 'gece' && !S.mesai.gece))) { p.ayar = false; degisen++; }
   const meshul = p => S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id);
   for (const v of ['gunduz', 'gece']) {
     const gerek = A[v];
-    const mevcut = S.personel.filter(p => p.ayar && vardiyaOf(p) === v);
+    const mevcut = S.personel.filter(p => p.ayar && vardiyaOf(p) === v && operatorHazir(p));   // hasta/raporlu/geç kalan ayar operatörünün yerine hemen başkası atanır
     while (mevcut.length > gerek) { mevcut.pop().ayar = false; degisen++; }
     while (mevcut.length < gerek) {
       const aday = S.personel.filter(p => p.gorev === 'Operatör' && !p.ayar && vardiyaOf(p) === v && !p.ihbarGun && !p.kursBitis && p.durum !== 'kurs' && !S.makineler.some(m => atamaKilitli(m, p.id)))
@@ -83,6 +86,7 @@ function ayarYenile() {
     }
   }
   if (serbestKaldi && typeof vardiyaAtaTum === 'function') vardiyaAtaTum(false);
+  if (degisen && kim && !zorla && S.gun !== (S.kadro.ayarLog || 0)) { S.kadro.ayarLog = S.gun; kararLog(kararVerici('gunduz') || { ad: kim.ad, unvan: kim.fm ? 'Fabrika müdürü' : 'Sorumlu', sr: kim }, 'Robot hücreleri için fazla operatörlerden ayar operatörü atandı (gündüz ' + ayarKisiler('gunduz').length + '/' + A.gunduz + (A.gece ? ', gece ' + ayarKisiler('gece').length + '/' + A.gece : '') + '). Yetmeyenler için işe alım önerilir.', 'bilgi'); }
   return degisen;
 }
 
@@ -103,6 +107,7 @@ function robotPaletGunSonu() {
     if (R.kalan < gerek) yetmez.push(kisaAd(m) + ' (' + Math.max(0, R.kalan) + '/' + gerek + ')');
   }
   if (doldu) bildir('Mesai bitmeden ' + doldu + ' robot hücresinin paleti tam dolduruldu.', 'bilgi', { sev: 0 });
+  if (yetmez.length) robotPaletOneri(yetmez);
   if (yetmez.length) bildir('Palet gece için yetmeyecek: ' + yetmez.slice(0, 4).join(', ') + (yetmez.length > 4 ? ' +' + (yetmez.length - 4) : '') + ' (kalan/gereken parça). Robotlar gece paletin bittiği saatte durur; büyük palet ya da otomatik besleme düşün.', 'uyari', { sev: 1, popup: false });
 }
 
@@ -141,4 +146,39 @@ function ayarSatiri() {
   if (!A.n) return '';
   const ad = v => ayarKisiler(v).map(p => p.ad.split(' ')[0]).join(', ') || 'yok';
   return '<div class="alt">Ayar operatörleri (' + A.n + ' robotlu makine): gündüz ' + ad('gunduz') + ' (' + ayarKisiler('gunduz').length + '/' + A.gunduz + ')' + (S.mesai.gece ? ' · gece ' + ad('gece') + ' (' + ayarKisiler('gece').length + '/' + A.gece + ')' : '') + '</div>';
+}
+
+// Palet geceye yetmiyorsa müdür/sorumlu büyük palet ya da otomatik besleme önerir (karar patronda)
+function robotPaletOneri(yetmez) {
+  const K0 = S.kadro; K0.bekle = K0.bekle || {};
+  if (S.gun < (K0.bekle.palet || 0)) return;
+  const kim = kararVerici('gunduz'); if (!kim) return;
+  let top = 0, n = 0;
+  for (const m of ayarModuMakineler()) { const R = m.robot; if (R.palet < ROBOT_PALET.length - 1) { top += ROBOT_PALET_UCRET[R.palet + 1] - ROBOT_PALET_UCRET[R.palet]; n++; } }
+  if (!n) return;
+  K0.bekle.palet = S.gun + 7;
+  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + yetmez.length + ' robot hücresinin paleti geceye yetmiyor. Bir üst palet (büyük palet / otomatik besleme) kuralım: ' + n + ' hücre için yaklaşık ' + tl(top) + '. Karar sende (Mağaza > Robot hücresi).', 'bilgi');
+}
+// Boşalan robotlu makineye hemen yeni seri iş: programı yazılmış seri işler beklemeden atanır
+function robotIsDagit() {
+  if (!(S.sorumlu || fabrikaMuduru())) return;
+  const bos = S.makineler.filter(m => makineMusait(m) && robotUygun(m));
+  if (!bos.length) return;
+  const isler = S.siparisler.aktif.filter(o => o.seri && o.seriProg && !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o)).sort((a, b) => a.sonGun - b.sonGun);
+  for (const o of isler) {
+    const adaylar = bos.filter(m => makineUygunIs(m, o));
+    if (!adaylar.length) continue;
+    const m = adaylar[0]; bos.splice(bos.indexOf(m), 1);
+    m.siparisId = o.id; o.makineId = m.id; o.programli = true; o.onayBekler = false; m.ilerleme = 0;
+    if (!bos.length) break;
+  }
+}
+function ayarKartBlok() {
+  const A = ayarGerek();
+  if (!A.n) return '';
+  const eks = (A.gunduz - ayarKisiler('gunduz').length) + (A.gece - ayarKisiler('gece').length);
+  if (eks <= 0) return '';
+  const kim = atamaYapan('gunduz') || atamaYapan('gece');
+  return '<div class="alt-baslik" style="margin:4px 0 0">Ayar operatörü eksik: ' + eks + '</div><div class="alt">' + (kim && atamaOtoAcik() ? kim.ad + ' önce fazla operatörlerden atar, yetmezse işe alım önerilir/yapılır.' : 'Fazla operatörlerden ata; yetmezse işe al.') + '</div>' +
+    '<div class="butonlar"><button class="btn" data-act="ayaratama">Fazla operatörlerden ayar operatörü ata</button></div>';
 }
