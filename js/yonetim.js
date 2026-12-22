@@ -148,6 +148,7 @@ function yonetimGunluk() {
   kalipSorGunluk();
   ekTrafoGunluk();
   vardiyaAtaTum(false);
+  uzmanTakip();
   isgGunluk();
   fmGunluk();
   vardiyaDengeKontrol();
@@ -155,7 +156,37 @@ function yonetimGunluk() {
   fmTrafoOneri();
   personelKararlari();
 }
+// 5 eksen operatörü 3 eksende çalışıyorsa ve 5 eksen/3+2 tezgâhta iş geldiyse (operatörsüz) saatlik olarak kendi makinesine döner
+function uzmanGeriDon() {
+  if (!atamaOtoAcik() || S.saat === S.uzmanSaat) return;
+  S.uzmanSaat = S.saat;
+  for (const v of ['gunduz', 'gece']) {
+    if (v === 'gece' && !S.mesai.gece) continue;
+    const slot = v === 'gece' ? 'geceOperatorId' : 'operatorId';
+    const bosOzel = S.makineler.some(m => S.gun >= m.kurulumGunu && atamaOzel(m) && atamaOzelHazir(m) && !personelBul(m[slot]));
+    if (!bosOzel) continue;
+    const baska = S.personel.some(p => p.gorev === UZMAN_GOREV && vardiyaOf(p) === v && !atamaUzunYok(p) && (() => { const m = S.makineler.find(x => x[slot] === p.id); return !m ? !S.makineler.some(x => x.operatorId === p.id || x.geceOperatorId === p.id) : (!atamaOzel(m) && !atamaKilitli(m, p.id)); })());
+    if (baska) vardiyaAta(v, false);
+  }
+}
+// 5 eksen operatörü kaç gündür 3 eksen/köprülü makinede? 7+ gün sürerse müdür/sorumlu öneri verir
+function uzmanTakip() {
+  const K0 = S.kadro; K0.bekle = K0.bekle || {};
+  let uzun = 0;
+  for (const p of S.personel) {
+    if (p.gorev !== UZMAN_GOREV) continue;
+    const m = S.makineler.find(x => x.operatorId === p.id || x.geceOperatorId === p.id);
+    if (m && !atamaOzel(m)) { if (!p.disiBas) p.disiBas = S.gun; if (S.gun - p.disiBas >= 7) uzun++; } else p.disiBas = 0;
+  }
+  if (!uzun || S.gun < (K0.bekle.uzmanBos || 0)) return;
+  const kim = kararVerici('gunduz'); if (!kim) return;
+  K0.bekle.uzmanBos = S.gun + 14;
+  const metin = '5 eksen operatörü boşa harcanıyor (' + uzun + ' kişi 7+ gündür 3 eksende çalışıyor): 5 eksen iş alalım ya da operatör azaltalım';
+  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + metin + '.', 'bilgi');
+  bildir(kim.unvan + ' ' + kim.ad + ' öneriyor: ' + metin + '.', 'bilgi', { sev: 1, popup: false, git: { sekme: 'personel' } });
+}
 function yonetimSaat(sr) {
+  uzmanGeriDon();
   fmSaat();
   dokumSorumluSaat();
   yedekSaat(false);

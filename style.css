@@ -496,3 +496,4 @@ body { background: #191715; }
 /* Yayın uyumluluğu */
 .bildir-dugme { font-size: 11px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--kenar); background: var(--panel2); color: var(--yazi2); min-height: 24px; }
 .yayin-modu .reklam-kart, .yayin-modu [data-act^="reklam"], .yayin-modu .teslim-2x, .yayin-modu .btn-2x, .yayin-modu .hak { display: none !important; }
+.atama-h .x5 { font-size: 9px; font-weight: 700; padding: 0 3px; border-radius: 4px; background: var(--vurgu); color: #14110f; vertical-align: middle; }

@@ -164,6 +164,9 @@ function fmOfisKarti() {
 const atamaOtoAcik = () => !!(S.vard && S.vard.oto !== false);
 const atamaYapan = v => fabrikaMuduru() || (v === 'gece' ? geceSorumlu() : gunduzSorumlu());
 const atamaKilitli = (m, pid) => !!pid && !!m.kilit && m.kilit.includes(pid);
+const atamaUzunYok = p => !!p && (p.durum === 'hasta' || p.durum === 'rapor' || p.durum === 'kurs');
+const atamaOzel = m => (makineDef(m).eksenSeviye || 0) >= 1;                        // 5 eksen ve 3+2
+const atamaOzelHazir = m => makineIsli(m) && !m.arizaTur && !(m.durSaat > 0) && !m.atRezerve;   // işi var, arızalı/bakımda değil
 const makineIsli = m => { const o = m.siparisId ? aktifSiparis(m.siparisId) : null; return !!(o && !o.bitti); };
 
 // Makinenin işinin zorluk puanı (yüksek = tecrübeli operatör)
@@ -196,25 +199,30 @@ function vardiyaAta(v, tam) {
     const p = personelBul(m[slot]);
     onceki.set(m.id, m[slot] || null);
     if (p && (atamaKilitli(m, p.id) || p.gorev === 'Kalıpçı')) { sabit.add(p.id); continue; }
-    if (!tam && gecerli(m, p)) {
+    // 5 eksen operatörü hiçbir yerde 'sabit' sayılmaz: her atamada önceliğe göre yeniden yerleşir (5 eksen iş gelince kendi makinesine döner). Uzun süre yok olan (hasta/rapor/kurs) operatörün makinesi de yeniden dağıtılır.
+    if (!tam && gecerli(m, p) && p.gorev !== UZMAN_GOREV && !atamaUzunYok(p)) {
       const uretimde = makineIsli(m) && !makineBosMu(m);
       const zayifZor = !uretimde && atamaZor(m) >= 4 && p.seviye < 3;
       if (!zayifZor && (!gece || makineIsli(m))) { sabit.add(p.id); continue; }
     }
     serbest.push(m);
   }
-  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !sabit.has(p.id));
+  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !sabit.has(p.id) && !atamaUzunYok(p));
   const hedef = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => atamaZor(b) - atamaZor(a));
   const yeni = new Map();
-  for (const m of serbest) yeni.set(m.id, null);
+  // 5 eksen operatörü önceliği: (1) işi olan 5 eksen tezgâhı, (2) işi olan 3+2 tezgâh; (3) normal operatörler kalanı doldurur;
+  // (4) normal operatör yetmeyen/boş işli makineye artan 5 eksen operatörü geçici gider; (5) kalanlar boş 5 eksen/3+2 tezgâhta bekler.
   const uzmanOp = havuz.filter(p => p.gorev === UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
-  for (const m of hedef.filter(x => makineDef(x).uzman)) yeni.set(m.id, uzmanOp.shift() || null);
-  const alinan = new Set([...yeni.values()].filter(Boolean).map(p => p.id));
-  const genel = havuz.filter(p => !alinan.has(p.id)).sort((a, b) => b.seviye - a.seviye);
-  for (const m of hedef.filter(x => !makineDef(x).uzman)) {
+  for (const m of serbest) yeni.set(m.id, null);
+  for (const m of hedef.filter(x => makineDef(x).uzman && atamaOzelHazir(x))) yeni.set(m.id, uzmanOp.shift() || null);
+  for (const m of hedef.filter(x => atamaOzel(x) && !makineDef(x).uzman && atamaOzelHazir(x))) { const p = uzmanOp.shift(); if (p) yeni.set(m.id, p); }
+  const genel = havuz.filter(p => p.gorev !== UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
+  for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id)).sort((x, y) => (makineIsli(y) ? 1 : 0) - (makineIsli(x) ? 1 : 0))) {      // önce işi olan makineler
     const p = atamaZor(m) >= 2 ? genel.shift() : genel.pop();          // zor: en tecrübeli; basit: en yeni
     yeni.set(m.id, p || null);
   }
+  for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id) && makineIsli(x))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
+  for (const m of hedef.filter(x => atamaOzel(x) && !yeni.get(x.id)).sort((a, b) => (makineDef(b).uzman ? 1 : 0) - (makineDef(a).uzman ? 1 : 0))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
   let degisen = 0;
   for (const m of serbest) {
     const y = yeni.get(m.id), yid = y ? y.id : null;
@@ -250,8 +258,8 @@ function vardiyaAtamaKarti() {
   const hucre = (m, slot) => {
     const gece = slot === 'geceOperatorId', p = personelBul(m[slot]);
     if (p) {
-      const kil = atamaKilitli(m, p.id);
-      return '<button class="atama-h' + (kil ? ' kilit' : '') + '" data-act="atamakilit" data-m="' + m.id + '" data-p="' + p.id + '">' + p.ad.split(' ')[0] + (kil ? ' ◆' : '') + '</button>';
+      const kil = atamaKilitli(m, p.id), x5 = p.gorev === UZMAN_GOREV && !atamaOzel(m);
+      return '<button class="atama-h' + (kil ? ' kilit' : '') + '" data-act="atamakilit" data-m="' + m.id + '" data-p="' + p.id + '">' + p.ad.split(' ')[0] + (kil ? ' ◆' : '') + (x5 ? ' <small class="x5">5X</small>' : '') + '</button>';
     }
     if (gece && !geceAcik) return '<span class="atama-h bos-gri">kapalı</span>';
     if (gece && !makineIsli(m)) return '<span class="atama-h bos-gri">iş yok</span>';
