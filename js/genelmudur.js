@@ -243,6 +243,18 @@ function gmOneriUret() {
       if (p) adaylar.push({ skor: 2.2, o: { tip: 'personeltasi', sube: a.id, ek: b.id + ':' + p.id, hedef: b.id, personel: p.id, metin: p.ad + ' operatörünü ' + subeAd(a.id) + ' → ' + subeAd(b.id) + ' taşı', gerekce: subeAd(a.id) + ' kadrosunda ' + ma.fazla + ' kişi fazla; ' + subeAd(b.id) + ' tesisinde operatör eksik.', getiri: 'maaş boşa gitmez, iş aksamaz', maliyet: 0 } });
     }
   }
+  // makine parkı kopyalama: kapasitesi yetmeyen tesise, iyi kazanan tesisin parkının yarısı
+  for (const a of L) for (const b of L) {
+    if (a.id === b.id || typeof kopyaKaynak !== 'function') continue;
+    const pa = gmPerfHesap(a), ma = M[a.id], mb = M[b.id];
+    if (!pa || pa.net <= 0 || pa.puan < 55 || ma.mak < 4 || mb.kuyruk.length < 3 || mb.bos > 0) continue;
+    if (kopyaListe().some(p => p.hedef === b.id)) continue;
+    const kay = kopyaKaynak(a.id), liste = kopyaModeller(kay, kopyaAdetHesap({ mod: 'yari' }, kay));
+    if (!liste.length) continue;
+    const AN = kopyaAnaliz(b.id, liste);
+    if (AN.engel.length || AN.toplam > S.para + (S.yatirimBakiye || 0) + krediMusait()) continue;
+    adaylar.push({ skor: 2.9 * k.yatirim, o: { tip: 'kopya', sube: b.id, ek: a.id, hedef: b.id, kaynak: a.id, metin: yonelme(subeAd(b.id)) + ' ' + subeAd(a.id) + ' parkının yarısı kadar makine alalım (' + liste.length + ' makine)', gerekce: subeAd(b.id) + ' tesisinde ' + mb.kuyruk.length + ' iş kuyrukta, boş makine yok; ' + subeAd(a.id) + ' tesisi kârlı (performans ' + pa.puan + ', aylık net ' + tlKisa(pa.net) + ').', getiri: '≈ ' + ay(ciroOrt(a) * liste.length * 0.35) + ' · ' + Math.max(1, Math.round(AN.toplam / Math.max(1, ciroOrt(a) * liste.length * 0.35))) + ' ayda geri döner (tahmin)', maliyet: AN.toplam } });
+  }
   for (const b of L) {
     const mt = M[b.id], bg = subeVeri(b);
     // yeni makine
@@ -299,6 +311,7 @@ function gmOneriUygula(id) {
       case 'borc': krediKapat(o.kredi); ok = S.para < para0; break;
       case 'belge': kaliteEylem('basvur', o.belge); ok = S.para < para0; break;
       case 'sektor': agAc(o.sektor); ok = S.para < para0; break;
+      case 'kopya': kopyaAc(o.hedef, o.kaynak); ok = false; break;   // özet ekranında patron onaylar
       case 'makinetasi': subeIcinde(o.sube, () => makineTasi(o.makine, o.hedef)); ok = S.para < para0; break;
       case 'personeltasi': subeIcinde(o.sube, () => personelTasi(o.personel, o.hedef)); ok = true; break;
       case 'prim': if (o.sube === 'ana') { if (S.para < SUBE.primUcret) { toast('Prim ' + tl(SUBE.primUcret), 'uyari'); ok = false; } else { paraEkle(-SUBE.primUcret); if (S.fm) S.fm.xp += 25; bildir('Fabrika müdürü prim aldı.', 'iyi', { sev: 0 }); } } else { subePrimVer(o.sube); ok = S.para < para0; } break;

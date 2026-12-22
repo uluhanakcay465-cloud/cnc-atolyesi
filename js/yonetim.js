@@ -435,8 +435,10 @@ function turDolulukKarti() {
 // =====================================================================
 // Her açık vardiya için gerekli operatör = makine sayısı + her 10 makineye 1 yedek (yukarı yuvarla)
 const yedekGerek = n => Math.ceil(n / 10);
+// Makine parkı kopyalama: yola çıkan makineler gelmeden kadroya sayılır (müdür operatörleri önceden alır)
+const kopyaGelen = () => S.yerler.filter(y => y.gelen && y.gelen.kopya && y.gelen.gun - S.gun <= KOPYA_ONCE_GUN).length;
 function kadroGerek() {
-  const n = S.makineler.length;
+  const n = S.makineler.length + kopyaGelen();
   const gunduz = n ? n + yedekGerek(n) : 0, gece = (S.mesai.gece && n) ? n + yedekGerek(n) : 0;
   return { gunduz, gece, toplam: gunduz + gece, makine: n };
 }
@@ -826,7 +828,7 @@ const camcilar = () => (S && S.camcilar) || [];
 const camVardiya = c => (c.vardiya === 'gece' && S.mesai.gece) ? 'gece' : 'gunduz';
 const suCamVardiya = () => geceSaatiMi() ? 'gece' : 'gunduz';
 function camGerek() {
-  const n = S.makineler.length, g = n ? Math.ceil(n / CAM_MAKINE_ORAN) : 0, ge = (S.mesai.gece && n) ? g : 0;
+  const n = S.makineler.length + kopyaGelen(), g = n ? Math.ceil(n / CAM_MAKINE_ORAN) : 0, ge = (S.mesai.gece && n) ? g : 0;
   return { gunduz: g, gece: ge, toplam: g + ge };
 }
 function camMevcut() {

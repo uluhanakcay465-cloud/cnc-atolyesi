@@ -189,6 +189,7 @@ function subeGunSonu() {
   if (A.yol && S.gun >= A.yol.varis) { A.patron = A.yol.hedef; bildir('Patron ' + subeAd(A.patron) + ' tesisine ulaştı.', 'iyi', false); A.yol = null; }
   yoldakiler();
   montajGunluk();                                        // ana tesiste biten montajlar
+  if (typeof kopyaGunluk === 'function') kopyaGunluk();   // makine parkı kopyalama planları
   if (typeof gmGunluk === 'function') gmGunluk();        // genel müdür: denge, paket, bütçe, öneri
 }
 
@@ -436,7 +437,7 @@ function subeTesisKarti(b) {
       '<div class="satir"><span>Savunma tesis belgesi</span><b class="' + (K.belge['savunma@' + b.id] && K.belge['savunma@' + b.id].durum === 'alindi' ? 'iyi' : '') + '">' + (K.belge['savunma@' + b.id] ? (K.belge['savunma@' + b.id].durum === 'alindi' ? 'Var' : 'Askıda') : 'Yok') + '</b></div>' +
       (K.belge['savunma@' + b.id] ? '' : '<button class="btn kucuk ' + (savE ? 'pasif' : '') + '" data-act="subesavunma" data-s="' + b.id + '">' + (savE || ('Savunma denetimi ' + tl(BELGELER.savunma.basvuru))) + '</button>');
   }
-  h += '<div class="butonlar">' + (b.id === SUBE_CUR ? '<span class="et sari">Görüntüleniyor</span>' : '<button class="btn" data-act="subegor" data-id="' + b.id + '">Görüntüle</button>') +
+  h += '<div class="butonlar">' + '<button class="btn" data-act="kopyaac" data-s="' + b.id + '">Başka şubenin makinelerini al</button>' + (b.id === SUBE_CUR ? '<span class="et sari">Görüntüleniyor</span>' : '<button class="btn" data-act="subegor" data-id="' + b.id + '">Görüntüle</button>') +
     (A.patron !== b.id && !A.yol ? '<button class="btn" data-act="subepatron" data-id="' + b.id + '">Patron git (' + tl(SUBE.yolUcret) + ', 1 gün)</button>' : '') +
     (!ana && SUBE.kademeler[b.kademe + 1] ? '<button class="btn" data-act="subegenislet" data-s="' + b.id + '">' + (SUBE.kademeler[b.kademe + 1].sanayi ? 'Sanayi tesisine dönüştür' : SUBE.kademeler[b.kademe + 1].yer + ' yere genişlet') + ' ' + tlKisa(SUBE.kademeler[b.kademe + 1].ucret) + '</button>' : '') + '</div></div>';
   return h;
@@ -455,6 +456,7 @@ function subeSayfaKarti() {
     h += mevcut ? subeTesisKarti(mevcut) : (S.sehir === UI.subeSehir && !A ? '<div class="kart"><div class="alt">Ana tesisin burada.</div></div>' : subeSehirKarti(UI.subeSehir));
   }
   if (A) h += A.liste.filter(b => !(UI.subeSehir && b.sehir === UI.subeSehir)).map(subeTesisKarti).join('');
+  if (A && typeof kopyaPlanKarti === 'function') h += kopyaPlanKarti();
   return h + subeAktarimKarti() + subeRaporKarti();
 }
 function subeSecModal() {

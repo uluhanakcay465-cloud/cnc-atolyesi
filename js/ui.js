@@ -683,7 +683,7 @@ function magazaSayfa() {
     '<div class="etiketler"><span class="et sari">Stok: ' + S.stok[tur] + '</span><span class="et">Ömür x' + u.omur + '</span></div>' +
     '<div class="butonlar"><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="1">+1 al</button><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="5">+5 al · ' + tl(Math.round(u.fiyat * 5 * (1 - ofisIndirim()) * (ofisTedarikci() ? ofisTedarikci().fiyat : 1))) + '</button></div></div>').join('');
   return '<div class="sayfa"><h2>Mağaza</h2>' +
-    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + makineKartlari + altyapiKartlari() + isgMagazaKartlari() +
+    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + kopyaKartDugmesi(SUBE_CUR) + makineKartlari + altyapiKartlari() + isgMagazaKartlari() +
     (S.sanayi ? '' : '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + maxYer() + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.yerler.length >= maxYer() ? 'pasif' : '') + '" data-act="yeral">Yer aç</button></div></div>') +
     '<div class="alt-baslik">Talaş ekipmanı</div>' +
@@ -892,6 +892,9 @@ function modalIcerik() {
       (liste.length ? liste.map(b =>
         '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + (subeVar() ? '<span class="et sube-et">' + subeAd(b.sube || 'ana') + '</span> ' : '') + b.metin.replace(/^\[[^\]]+\] /, '') + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
+  } else if (md.tip === 'kopya') {
+    baslik = 'Makine parkı kopyala';
+    ic = kopyaModalIc();
   } else if (md.tip === 'ayarlar') {
     baslik = 'Ayarlar';
     ic = ayarlarKart() + '<button class="btn" data-act="modalkapat">Kapat</button>';
@@ -1383,6 +1386,13 @@ const EYLEMLER = {
   isgoryant: () => isgOryantVer(),
   isgekip: d => isgEkipAyar(d.k),
   trafomodal: () => { UI.modal = { tip: 'trafo' }; },
+  kopyaac: d => kopyaAc(d.s),
+  kopyakaynak: d => { if (UI.kopya) { UI.kopya.kaynak = d.id; UI.kopya.adet = null; if (UI.kopya.mod === 'sec') UI.kopya.mod = 'yari'; } },
+  kopyamod: d => kopyaMod(d.m),
+  kopyaadet: d => kopyaAdetDegis(d.t, +d.d),
+  kopyaonay: () => kopyaOnayla(),
+  kopyakredi: () => kopyaKredi(),
+  kopyaiptal: d => kopyaIptal(+d.id),
   ektrafobasvur: d => ekTrafoBasvur(+d.i),
   ektrafokur: () => ekTrafoKurulum(),
   kurs: d => kursaGonder(+d.id || d.id),
