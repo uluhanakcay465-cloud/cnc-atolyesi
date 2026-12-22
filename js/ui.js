@@ -162,7 +162,7 @@ function ustCiz() {
   return '' +
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
-      '<div class="ust-ad"><b class="ust-baslik"><span class="ad-yazi">' + S.atolyeAdi + '</span>' + sehirYazi() + '</b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
+      '<div class="ust-ad"><b class="ust-baslik">' + firmaUstHtml() + sehirYazi() + '</b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say' + (okunmamisKritik() ? ' kritik' : '') + '">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
@@ -863,7 +863,7 @@ function krediKarti() {
 }
 
 function ayarlarKart() {
-  return '<div class="kart"><h3>Ayarlar</h3>' + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
+  return '<div class="kart"><h3>Ayarlar</h3>' + firmaAyarBlogu() + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -896,6 +896,10 @@ function modalIcerik() {
       (liste.length ? liste.map(b =>
         '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + (subeVar() ? '<span class="et sube-et">' + subeAd(b.sube || 'ana') + '</span> ' : '') + b.metin.replace(/^\[[^\]]+\] /, '') + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
+  } else if (md.tip === 'firmaad') {
+    baslik = 'Firma adı ve görünüm';
+    if (!UI.firmaKurulum) { UI.modal = null; return null; }
+    ic = firmaEditorIc();
   } else if (md.tip === 'hediye') {
     baslik = ik('hediye') + ' Hediye geldi!';
     ic = hediyeModalIc(md.id);
@@ -1131,7 +1135,7 @@ function kritikCiz() {
   const el = $('kritik');
   UI.kritik = UI.kritik.filter(k => S.bildirimler.some(b => b.id === k.id));   // yeni oyunda eskiler düşer
   const k = UI.kritik[0];
-  const engel = UI.modal || UI.buyume || UI.acilis || UI.sehirSecimi || S.iflas || UI.testMenu;
+  const engel = UI.modal || UI.buyume || UI.acilis || UI.sehirSecimi || firmaEkraniAcik() || S.iflas || UI.testMenu;
   if (!k || engel) { el.className = 'gizli'; son.kritik = ''; el.innerHTML = ''; return; }
   el.className = '';
   const gitVar = k.git && (k.git.sekme !== 'atolye' || k.git.makine);
@@ -1172,8 +1176,9 @@ function iflasCiz() {
 
 function sehirCiz() {
   const el = $('sehir');
-  if (!UI.sehirSecimi) { el.className = 'gizli'; son.sehir = ''; el.innerHTML = ''; return; }
+  if (!UI.sehirSecimi && !firmaEkraniAcik()) { el.className = 'gizli'; son.sehir = ''; el.innerHTML = ''; return; }
   el.className = '';
+  if (!UI.sehirSecimi) { htmlYaz(el, firmaEkraniIc()); return; }
   htmlYaz(el, '<div class="sehir-ic"><h1>Babanın dükkânı hangi şehirde?</h1>' +
     '<p>Şehir; müşterileri, parça türlerini, kira, maaş ve fiyatları değiştirir. Oyun boyunca değişmez.</p>' +
     Object.entries(SEHIRLER).filter(([, c]) => c.secilebilir).map(([id, c]) =>
@@ -1406,6 +1411,14 @@ const EYLEMLER = {
   fiksturyap: d => { const o = aktifSiparis(+d.id); if (o) fiksturBaslat(o); },
   kopyakaynak: d => { if (UI.kopya) { UI.kopya.kaynak = d.id; UI.kopya.adet = null; if (UI.kopya.mod === 'sec') UI.kopya.mod = 'yari'; } },
   kopyamod: d => kopyaMod(d.m),
+  firmaoner: () => { const K = UI.firmaKurulum; if (K) { K.ad = firmaOneri(K.tur); K.mesaj = ''; } },
+  firmatur: d => { const K = UI.firmaKurulum; if (K) { K.tur = d.t; K.mesaj = ''; } },
+  firmarenk: d => { const K = UI.firmaKurulum; if (K) K.renk = d.r; },
+  firmalogo: d => { const K = UI.firmaKurulum; if (K) K.logo = d.l; },
+  firmakaydet: () => firmaKaydet(),
+  firmavarsayilan: () => { const K = UI.firmaKurulum; if (K) { K.ad = FIRMA_VARSAYILAN.ad; K.tur = FIRMA_VARSAYILAN.tur; K.renk = FIRMA_VARSAYILAN.renk; K.logo = FIRMA_VARSAYILAN.logo; firmaKaydet(); } },
+  firmaduzen: () => { UI.modal = null; firmaKurulumAc('degis'); },
+  firmaholding: () => { if (S.firma) { S.firma.holding = !S.firma.holding; kaydet(); } },
   kodkopyala: () => hediyeKopyala(),
   hediyeac: d => { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: d.id }; },
   hediyeal: d => { const r = hediyeAl(d.id); if (r.ok) { UI.modal = null; UI.hediyeAlMesaj = null; } else UI.hediyeAlMesaj = { id: d.id, metin: r.metin }; },
@@ -1456,7 +1469,7 @@ const EYLEMLER = {
   dokumic: d => dokumIcIs(d.m),
   dokumiptal: d => dokumIsIptal(+d.id),
   servis: d => { const o = S.olaylar[0]; if (o && o.tip === 'servis') servisKarar(o.makineId, d.s); S.olaylar.shift(); UI.modal = null; },
-  acilisdevam: () => { UI.acilis = false; hizAyarla(UI.acilisHiz || 1); },
+  acilisdevam: () => { UI.acilis = false; if (!S.firma) firmaKurulumAc('eski', UI.acilisHiz || 1); else hizAyarla(UI.acilisHiz || 1); },
   acilisyeni: () => { if (UI.acilisKayit) UI.acilisOnay = true; else UI.acilis = false; },
   acilisvazgec: () => { UI.acilisOnay = false; },
   acilisonay: () => { yeniOyunBaslat(); UI.acilis = false; UI.acilisOnay = false; UI.acilisKayit = false; },
@@ -1525,7 +1538,7 @@ const EYLEMLER = {
   patronmesai: () => patronMesaiDegistir(),
   yenioyun: () => { UI.modal = { tip: 'yenioyun' }; },
   yenioyunonay: () => { yeniOyunBaslat(); },
-  sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; hizAyarla(1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
+  sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; firmaKurulumAc('yeni', 1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
   modalkapat: () => { modalKapat(); },
   cekkirdir: d => cekKirdir(+d.id),
   kredial: d => krediAl(d.tur, +d.tutar, +d.ay),
@@ -1551,7 +1564,7 @@ const EYLEMLER = {
 function dokunmaKur() {
   let bx = 0, by = 0, aktif = false;
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.siraSehir) { UI.siraSehir = t.value; arayuzCiz(true); } });
-  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.hediyeKod) { UI.hediyeKod = t.value; return; } if (t && t.dataset && t.dataset.kredi) { UI.krediTutar = +t.value; arayuzCiz(true); } });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.firmaAd && UI.firmaKurulum) { UI.firmaKurulum.ad = t.value; UI.firmaKurulum.mesaj = ''; const o = document.getElementById('firmaOnizleme'); if (o) o.textContent = firmaBirlestir(firmaTemiz(t.value) || '...', UI.firmaKurulum.tur); return; } if (t && t.dataset && t.dataset.hediyeKod) { UI.hediyeKod = t.value; return; } if (t && t.dataset && t.dataset.kredi) { UI.krediTutar = +t.value; arayuzCiz(true); } });
   const dok = () => { UI.sonDokunma = performance.now(); };
   ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(t => document.addEventListener(t, dok, { passive: true, capture: true }));
   ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', () => { UI.sonKaydirma = kdSimdi(); dok(); }, { passive: true }); });

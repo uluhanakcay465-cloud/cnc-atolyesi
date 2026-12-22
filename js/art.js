@@ -299,9 +299,8 @@ const ART = (() => {
       // yan pencere
       '<rect x="302" y="190" width="56" height="64" rx="3" fill="#1f1a17" stroke="#3d2a22" stroke-width="5"/><rect x="306" y="194" width="48" height="56" fill="#ffd98a" opacity=".55"/><path d="M330 194v56M306 222h48" stroke="#3d2a22" stroke-width="3"/>' +
       // tabela
-      '<g class="tabela"><path d="M60 100V152M330 100V152" stroke="#2a2420" stroke-width="3"/><rect x="40" y="62" width="310" height="52" rx="6" fill="#23201d" stroke="#f5b83d" stroke-width="3"/><rect x="46" y="68" width="298" height="40" rx="3" fill="#2f2b27"/>' +
-        '<text x="195" y="86" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="22" fill="#f5b83d">Akçay Hassas İşleme</text>' +
-        '<text x="195" y="102" text-anchor="middle" font-family="Inter, sans-serif" font-weight="500" font-size="10.5" letter-spacing="3" fill="#b8afa3">TORNA · FREZE · TALAŞLI İMALAT</text></g>' +
+      '<g class="tabela"><path d="M60 100V152M330 100V152" stroke="#2a2420" stroke-width="3"/><rect x="40" y="62" width="310" height="52" rx="6" fill="#23201d" stroke="' + firmaRenk() + '" stroke-width="3"/><rect x="46" y="68" width="298" height="40" rx="3" fill="#2f2b27"/>' +
+        firmaTabelaSvg() + '</g>' +
       '<g fill="#ffd98a"><circle cx="48" cy="58" r="3"/><circle cx="195" cy="58" r="3"/><circle cx="342" cy="58" r="3"/></g><ellipse cx="195" cy="120" rx="130" ry="26" fill="url(#ac-i)" opacity=".35"/>' +
       // kepenk açıklığı ve içerisi
       '<rect x="56" y="150" width="278" height="188" rx="4" fill="#120f0d"/><rect x="62" y="206" width="266" height="132" fill="#2a1d14"/><ellipse cx="195" cy="290" rx="130" ry="46" fill="url(#ac-i)" class="ic-isik"/>' +

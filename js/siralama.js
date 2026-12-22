@@ -81,7 +81,7 @@ function siraIsim(u) {
     if (u === 'TR') ad = srRnd() < 0.62 ? srPick(SIRA_TR_SOYAD) + ' ' + srPick(SIRA_TR_SON) : srPick(SIRA_TR_ON) + ' ' + srPick(SIRA_TR_SON);
     else { const c = SIRA_AB_ULKELER[S.sira._ulke]; ad = srPick(c.soy) + ' ' + srPick(c.son); if (t > 12) ad += c.hk; }
     if (t > 25) ad += ' ' + (t - 24) + '.';
-    if (!S.sira.adlar[ad]) { S.sira.adlar[ad] = 1; return ad; }
+    if (!S.sira.adlar[ad] && firmaCompact(ad) !== firmaCompact(firmaAdi())) { S.sira.adlar[ad] = 1; return ad; }      // oyuncunun adıyla aynı olamaz
   }
   const e = 'Firma ' + Math.floor(srRnd() * 99999); S.sira.adlar[e] = 1; return e;
 }
@@ -272,7 +272,7 @@ function siraListe(bolge, kat, sehir) {
   const me = rows.find(x => x.oyuncu);
   return { rows, ben: me ? me.sira : null, girdi: oyuncuVar, toplam: rows.length };
 }
-const siraFirmaAdi = () => S.atolyeAdi || 'Senin firman';
+const siraFirmaAdi = () => firmaAdi();
 function siraOyuncuSehirleri() {
   const a = [SEHIRLER[S.sehir || VARSAYILAN_SEHIR].ad];
   if (S.subeler) for (const b of S.subeler.liste) { const ad = SEHIRLER[b.sehir] && SEHIRLER[b.sehir].ad; if (ad && a.indexOf(ad) < 0) a.push(ad); }
@@ -396,7 +396,7 @@ function siraOfisKarti() {
   const ab = bolge === 'AB', P = n => siraPara(n, ab);
   const hr = Object.keys((S.hediye && S.hediye.rozetler) || {}).map(k => S.hediye.rozetler[k].ad);
   const sat = (a, v, s) => '<div class="satir"><span>' + a + '</span><b class="' + (s || '') + '" style="text-align:right">' + v + '</b></div>';
-  let h = '<div class="kart vurgulu"><div class="kart-ust"><h3>' + siraFirmaAdi() + '</h3><span class="et ' + (d.tr.girdi ? 'sari' : '') + '">' + (d.tr.girdi ? 'Türkiye ' + d.tr.sira + '.' : 'Sıralamaya giremedi') + '</span></div>' +
+  let h = '<div class="kart vurgulu" style="border-color:' + firmaRenk() + '"><div class="kart-ust"><h3 style="color:' + firmaRenk() + '">' + firmaLogoSvg(16) + ' ' + firmaEsc(firmaTamAd()) + '</h3><span class="et ' + (d.tr.girdi ? 'sari' : '') + '">' + (d.tr.girdi ? 'Türkiye ' + d.tr.sira + '.' : 'Sıralamaya giremedi') + '</span></div>' +
     '<div class="satir"><span>Oyuncu kodu</span><b style="letter-spacing:1px">' + oyuncuKodu() + '</b></div><div class="butonlar" style="margin:2px 0 6px"><button class="btn kucuk" data-act="kodkopyala">' + hediyeKopyaYazi() + '</button></div>' + sat('Şirket değeri', P(o.deger)) + sat('Net varlık', P(o.netVarlik)) + sat('Yıllık kâr (tahmin)', P(o.kar), o.kar >= 0 ? 'iyi' : 'kotu') +
     sat('Yıllık ciro', P(o.ciro)) + sat('Çalışan', o.calisan + ' kişi') + (o.ihracat > 0 ? sat('İhracat (yıllık)', P(o.ihracat)) : '') + (ab ? '<div class="alt">1 € = ₺' + (S.kur || KUR_BAZ).toFixed(2).replace('.', ',') + '</div>' : '');
   if (!d.tr.girdi) {
@@ -406,7 +406,7 @@ function siraOfisKarti() {
     const dg = siraDegisimYazi(); if (dg) h += '<div class="alt">' + dg + '.</div>';
   }
   const rz = SIRA_ROZETLER.filter(z => R.rozet[z.id]);
-  h += '<div class="alt-baslik" style="margin:6px 0 2px">Rozetler</div><div>' + (rz.length || hr.length ? rz.map(z => '<span class="et sari">★ ' + z.ad + '</span>').concat(hr.map(a => '<span class="et sari">★ ' + a + '</span>')).join(' ') : '<span class="alt">Henüz rozet yok: İlk 100, İlk 10, Türkiye birincisi, Avrupa ilk 100, Avrupa birincisi.</span>') + '</div>';
+  h += '<div class="alt-baslik" style="margin:6px 0 2px">Rozetler</div><div>' + (rz.length || hr.length ? rz.map(z => '<span class="et" style="color:' + firmaRenk() + ';border-color:' + firmaRenk() + '">★ ' + z.ad + '</span>').concat(hr.map(a => '<span class="et" style="color:' + firmaRenk() + ';border-color:' + firmaRenk() + '">★ ' + a + '</span>')).join(' ') : '<span class="alt">Henüz rozet yok: İlk 100, İlk 10, Türkiye birincisi, Avrupa ilk 100, Avrupa birincisi.</span>') + '</div>';
   if (R.toren) h += '<div class="butonlar"><button class="btn" data-act="siratoren">Son yıl töreni (yıl ' + R.toren.yil + ')</button></div>';
   h += '</div>';
   // bölge ve kategori seçimi
@@ -446,7 +446,7 @@ function siraOfisKarti() {
 }
 function siraTorenIc() {
   const T = S.sira && S.sira.toren; if (!T) return '<div class="bos-mesaj">Henüz tören yok.</div>';
-  let h = '<div class="alt">Oyun yılı <b>' + T.yil + '</b> bitti. Şirket değerin <b>' + tlKisa(T.deger) + '</b>' + (T.tr ? ', Türkiye sıran <b>' + T.tr + '</b>' : ', Türkiye sıralamasına giremedin') + (T.ab ? ', Avrupa sıran <b>' + T.ab + '</b>' : '') + '.</div>';
+  let h = '<div class="satir"><span>Firma</span><b style="text-align:right;color:' + firmaRenk() + '">' + firmaLogoSvg(14) + ' ' + firmaEsc(firmaTamAd()) + '</b></div><div class="alt">Oyun yılı <b>' + T.yil + '</b> bitti. Şirket değerin <b>' + tlKisa(T.deger) + '</b>' + (T.tr ? ', Türkiye sıran <b>' + T.tr + '</b>' : ', Türkiye sıralamasına giremedin') + (T.ab ? ', Avrupa sıran <b>' + T.ab + '</b>' : '') + '.</div>';
   h += '<div class="kart"><div class="alt-baslik" style="margin:0 0 4px">Yılın en büyük 3 imalatçısı</div>' + T.ilk3.map((x, i) => '<div class="satir"><span>' + (i + 1) + '. ' + x.ad + '</span><b>' + tlKisa(x.v) + '</b></div>').join('') + '</div>';
   h += T.sonuc.map(x => '<div class="kart ' + (x.kazandi ? 'vurgulu' : '') + '"><div class="kart-ust"><div><h3 style="font-size:14px">' + (x.kazandi ? '★ ' : '') + x.ad + '</h3><div class="alt">' + (x.sira ? 'Senin sıran: ' + x.sira : 'Listeye giremedin') + ' (ilk ' + x.n + ' ödül alır)</div></div></div>' +
     (x.kazandi ? '<div class="satir"><span>Ödül</span><b class="iyi">' + tl(x.para) + ' · itibar +' + x.itibar + '</b></div>' : '') + '</div>').join('');

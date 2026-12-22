@@ -359,7 +359,7 @@ function gmRaporKarti() {
   const borc = krediKullanilan() + S.borclar.filter(x => x.tur !== 'kredi').reduce((t, x) => t + (x.tutar || 0), 0);
   const olay = G.log.filter(l => S.gun - l.gun <= 30).slice(0, 6);
   const satirKV = (a, d, s) => '<div class="satir"><span>' + a + '</span><b class="' + (s || '') + '">' + d + '</b></div>';
-  return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Genel müdür raporu</h3><span class="et">son ay</span></div>' +
+  return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Genel müdür raporu</h3><span class="et">son ay</span></div><div class="alt" style="color:' + firmaRenk() + '">' + firmaEsc(firmaTamAd()) + '</div>' +
     satirKV('Şirket cirosu', tl(ciro)) + satirKV('Şirket kârı (net)', tl(net), net >= 0 ? 'iyi' : 'kotu') + satirKV('Nakit', tl(S.para)) + satirKV('Borç (kredi + diğer)', tl(borc), borc ? 'sari' : '') +
     '<table style="width:100%;table-layout:fixed;font-size:12px;text-align:right;border-collapse:collapse;margin-top:6px"><thead><tr><th style="width:34%;text-align:left">Tesis</th><th>Ciro</th><th>Net</th><th>Puan</th></tr></thead><tbody>' + satir + '</tbody></table>' +
     '<div class="alt">Puan = müdürün aylık performansı (kâr, doluluk, hurda). ' + L.map(b => { const p = G.perf[b.id]; return p && p.mudur ? b.ad + ': ' + p.mudur : ''; }).filter(Boolean).join(' · ') + '</div>' +
