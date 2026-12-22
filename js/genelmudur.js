@@ -130,7 +130,7 @@ function gmAyDevri() {
   }
   if (G.ozetAy !== G.ay) {
     G.ozetAy = G.ay;
-    bildir('Genel müdür aylık özeti: şirket cirosu ' + tlKisa(top.ciro) + ', net ' + tlKisa(top.net) + ', nakit ' + tlKisa(S.para) + '. ' + G.oneriler.length + ' öneri seni bekliyor. (Ofis > Genel müdür)', 'bilgi', { sev: 0, git: { sekme: 'ofis' } });
+    bildir('Genel müdür aylık özeti: şirket cirosu ' + tlKisa(top.ciro) + ', net ' + tlKisa(top.net) + ', nakit ' + tlKisa(S.para) + '. ' + (siraDegisimYazi() ? siraDegisimYazi() + '. ' : '') + G.oneriler.length + ' öneri seni bekliyor. (Ofis > Genel müdür)', 'bilgi', { sev: 0, git: { sekme: 'ofis' } });
   }
 }
 
@@ -363,7 +363,7 @@ function gmRaporKarti() {
     satirKV('Şirket cirosu', tl(ciro)) + satirKV('Şirket kârı (net)', tl(net), net >= 0 ? 'iyi' : 'kotu') + satirKV('Nakit', tl(S.para)) + satirKV('Borç (kredi + diğer)', tl(borc), borc ? 'sari' : '') +
     '<table style="width:100%;table-layout:fixed;font-size:12px;text-align:right;border-collapse:collapse;margin-top:6px"><thead><tr><th style="width:34%;text-align:left">Tesis</th><th>Ciro</th><th>Net</th><th>Puan</th></tr></thead><tbody>' + satir + '</tbody></table>' +
     '<div class="alt">Puan = müdürün aylık performansı (kâr, doluluk, hurda). ' + L.map(b => { const p = G.perf[b.id]; return p && p.mudur ? b.ad + ': ' + p.mudur : ''; }).filter(Boolean).join(' · ') + '</div>' +
-    '<div class="alt-baslik">Bu ayın önemli olayları</div>' + (olay.length ? olay.map(l => '<div class="alt">Gün ' + l.gun + ': ' + l.metin + '</div>').join('') : '<div class="alt">Henüz kayıt yok.</div>') +
+    (siraDegisimYazi() ? '<div class="satir"><span>Sıralama</span><b>' + siraDegisimYazi() + '</b></div>' : '') + '<div class="alt-baslik">Bu ayın önemli olayları</div>' + (olay.length ? olay.map(l => '<div class="alt">Gün ' + l.gun + ': ' + l.metin + '</div>').join('') : '<div class="alt">Henüz kayıt yok.</div>') +
     '<div class="alt-baslik">Bekleyen öneriler (' + G.oneriler.length + ')</div>' + gmOneriKartlari() + '</div>';
 }
 function gmOfisKarti() {

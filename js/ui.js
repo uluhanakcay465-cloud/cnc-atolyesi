@@ -816,6 +816,7 @@ function ofisSayfa() {
     ['kasa', 'Kasa ve nakit', tl(S.para) + (S.cekler.length ? ' · ' + S.cekler.length + ' çek' : ''), kasaIc],
     ['vardiya', 'Vardiyalar', S.mesai.acik ? 'Mesai açık' : 'Mesai kapalı', vardiyaIc],
     ['dept', 'Departmanlar', bekliyor, buyumeKartlari() + ofisKartlari() + disHizmetKarti()],
+    ['sira', 'Sıralama', siraOfisOzeti(), siraOfisKarti()],
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
     ['isg', 'İş güvenliği', 'İSG %' + isgPuan(), isgOfisKarti()],
     ['kalite', 'Kalite ve belgeler', '', kaliteSayfaKarti()],
@@ -893,6 +894,9 @@ function modalIcerik() {
       (liste.length ? liste.map(b =>
         '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + (subeVar() ? '<span class="et sube-et">' + subeAd(b.sube || 'ana') + '</span> ' : '') + b.metin.replace(/^\[[^\]]+\] /, '') + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
+  } else if (md.tip === 'sirayil') {
+    baslik = 'Yıl sonu töreni';
+    ic = siraTorenIc();
   } else if (md.tip === 'kopya') {
     baslik = 'Makine parkı kopyala';
     ic = kopyaModalIc();
@@ -1238,6 +1242,7 @@ function arayuzCiz(zorla) {
   if (!zorla && dokunuyor()) { htmlYaz($('ust'), ustCiz()); return; }   // dokunurken yalnızca üst bar (sayılar) güncellenir
   buyumeEkraniKontrol();
   olayAyikla();
+  if (!UI.modal && S.sira && S.sira.torenBekle && !S.iflas && !S.olaylar.length) { S.sira.torenBekle = false; UI.modal = { tip: 'sirayil' }; }
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
@@ -1395,6 +1400,9 @@ const EYLEMLER = {
   fiksturyap: d => { const o = aktifSiparis(+d.id); if (o) fiksturBaslat(o); },
   kopyakaynak: d => { if (UI.kopya) { UI.kopya.kaynak = d.id; UI.kopya.adet = null; if (UI.kopya.mod === 'sec') UI.kopya.mod = 'yari'; } },
   kopyamod: d => kopyaMod(d.m),
+  sirabolge: d => { UI.siraBolge = d.b; },
+  sirakat: d => { UI.siraKat = d.k; },
+  siratoren: () => { UI.modal = { tip: 'sirayil' }; },
   kopyarobot: () => kopyaRobot(),
   kopyaadet: d => kopyaAdetDegis(d.t, +d.d),
   kopyaonay: () => kopyaOnayla(),
@@ -1532,6 +1540,7 @@ const EYLEMLER = {
 
 function dokunmaKur() {
   let bx = 0, by = 0, aktif = false;
+  document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.siraSehir) { UI.siraSehir = t.value; arayuzCiz(true); } });
   document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.kredi) { UI.krediTutar = +t.value; arayuzCiz(true); } });
   const dok = () => { UI.sonDokunma = performance.now(); };
   ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(t => document.addEventListener(t, dok, { passive: true, capture: true }));

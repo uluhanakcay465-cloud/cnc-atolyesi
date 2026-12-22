@@ -469,7 +469,7 @@ function odemeSec() {
 function parcaSec(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
-    .filter(p => p.minItibar <= S.itibar + 10 && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
+    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
     .map(p => ({ p, agirlik: (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) * turAgirlik(p) }));
   return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
 }
@@ -502,7 +502,7 @@ function teklifUret(kilitsiz) {
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0) + satisTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0) + satisTeklifEk() + siraTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());
   if (S.siparisler.teklif.length > AYAR.maxTeklif + ek) S.siparisler.teklif.length = AYAR.maxTeklif + ek;
@@ -930,6 +930,7 @@ function yeniGun() {
   ofisGunluk();
   kaliteGunluk();
   seriGunluk();
+  siraGunluk();
 
   personelOlaylari();
 
