@@ -471,9 +471,9 @@ const kopyaGelen = () => S.yerler.filter(y => y.gelen && y.gelen.kopya && y.gele
 // Operatör ister: robotsuz makineler + robotlu ama seri dışı işteki makineler (+ yedek). Seri modundaki robotlu makineler: her 3'e 1 ayar operatörü (her açık vardiyada).
 function kadroGerek() {
   const n = S.makineler.filter(m => !robotModu(m)).length + kopyaGelen();
-  const A = ayarGerek(), y = n ? n + yedekGerek(n) : 0;
-  const gunduz = y + A.gunduz, gece = S.mesai.gece ? y + A.gece : 0;
-  return { gunduz, gece, toplam: gunduz + gece, makine: n, robot: A.n, ayar: A };
+  const A = ayarGerek(), yd = (n + A.n) ? yedekGerek(n + A.n) : 0, y = n ? n + yd : 0;   // yedek: robotlu makineler dahil her 10 makineye 1 (ayar operatörünün de yerine geçer)
+  const gunduz = y + (n ? 0 : yd) + A.gunduz, gece = S.mesai.gece ? y + (n ? 0 : yd) + A.gece : 0;
+  return { gunduz, gece, toplam: gunduz + gece, makine: n, robot: A.n, ayar: A, yedek: yd };
 }
 // Sayım yalnızca operatörün KAYITLI vardiyasına (p.vardiya) göre yapılır: o an mesaide olması, yerine geçmesi ya da makinede olup olmaması sayımı değiştirmez.
 const kadroOperatorMu = p => (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ihbarGun && p.kursTur !== 'robot';
@@ -758,7 +758,7 @@ function ihtiyacKarti() {
     satir('Gündüz CAM', camGerek().gunduz, camMevcut().gunduz, ' programcı') + (camGerek().gece ? satir('Gece CAM', camGerek().gece, camMevcut().gece, ' programcı') : '') +
     (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
     (kg.robot ? satir('Ayar operatörü (robot)', kg.ayar.gunduz, ayarKisiler('gunduz').length, ' kişi') + (kg.ayar.gece ? satir('Gece ayar operatörü', kg.ayar.gece, ayarKisiler('gece').length, ' kişi') : '') + satir('Robot teknisyeni', robotTeknGerek().gunduz, robotTeknGerek().mevcut, ' kişi') + (robotTeknGerek().gece ? satir('Gece robot teknisyeni', robotTeknGerek().gece, robotTeknGerek().geceMevcut, ' kişi') : '') : '') +
-    '<div class="alt">Gerekli kadro = her açık vardiyada operatör isteyen makine sayısı + her 10 makineye 1 yedek' + (kg.robot ? ' + her 3 robotlu makineye 1 ayar operatörü (robot sadece seri işte operatörsüz çalışır)' : '') + ' (' + kg.makine + ' makine' + (kg.robot ? ', ' + kg.robot + ' robotlu' : '') + ', ' + yedekGerek(kg.makine) + ' yedek).</div>';
+    '<div class="alt">Gerekli kadro = her açık vardiyada operatör isteyen makine sayısı + her 10 makineye 1 yedek' + (kg.robot ? ' + her 3 robotlu makineye 1 ayar operatörü (robot sadece seri işte operatörsüz çalışır)' : '') + ' (' + kg.makine + ' makine' + (kg.robot ? ', ' + kg.robot + ' robotlu' : '') + ', ' + kg.yedek + ' yedek).</div>';
   if (dn) h += '<div class="alt-baslik" style="margin:4px 0 0">Dengeleme önerisi</div><div class="alt">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır. Toplam kadro yeterli; işe alım ya da işten çıkarma gerekmez.</div><div class="butonlar"><button class="btn birincil" data-act="vardenge">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır</button></div>';
   h += ayarKartBlok();
   if (ih && !dn && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
@@ -794,7 +794,7 @@ const vardiyaOf = q => q.vardiya === 'gece' ? 'gece' : 'gunduz';
 const atanmisMi = (q, gece) => S.makineler.some(x => (gece ? x.geceOperatorId : x.operatorId) === q.id);
 function yedekler(v) {
   const gece = v === 'gece';
-  return S.personel.filter(q => vardiyaOf(q) === v && q.gorev === 'Operatör' && !atanmisMi(q, gece));
+  return S.personel.filter(q => vardiyaOf(q) === v && q.gorev === 'Operatör' && !q.ayar && !atanmisMi(q, gece));   // ayar görevindeki operatör yedek sayılmaz
 }
 let YEDEK_ONBELLEK = { hs: 0, gunduz: 1, gece: 1 };
 function yedekHiz(gece) {

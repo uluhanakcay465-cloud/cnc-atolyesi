@@ -346,3 +346,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Ayar operatörü paleti %20'nin altına inince makineyi durdurmadan doldurur.
 - Palet geceye yetmiyorsa müdür/sorumlu üst palet önerir (`robotPaletOneri`, 7 günde bir).
 - Testler: t810 (MOD=ik|yok|gece OP= TK= JOBS=), t812/t813 (gece açık, robot teknisyeni + ayar operatörü işe alımı uçtan uca).
+
+### Ayar operatörü yedeği
+- Yeni rol yok. Yedek kuralı artık robotlu makineleri de sayar: `yedekGerek(operatör isteyen makine + robot modundaki makine)` (`kadroGerek().yedek`). Ayar görevindeki operatör `yedekler()` içinde sayılmaz.
+- Ayar operatörü hasta/raporlu/kursta/geç ise `ayarYenile` önce boştaki (makinesiz) operatörü ayar görevine alır; yedek yoksa makineden çekmez, kalan ayar operatörleri `AYAR_GENIS_ORAN`=5 robota kadar geçici kapsar (kapsam dışı kalan robotlar %10 yavaş, `AYAR_YAVASLAMA`). Yapısal eksikte (gerçekten az kişi) eskisi gibi makineden çeker, işe alım kuralı çalışır.
+- Test: t814 (OP=12 yedekli, OP=8 yedeksiz).

@@ -392,7 +392,7 @@ function makineSaat(m, gece) {
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
   }
   const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
-  m.ilerleme += hiz;
+  m.ilerleme += hiz * ((rb && rb.yavas) ? AYAR_YAVASLAMA : 1);   // ayar operatörü eksikken geniş kapsamdaki robot biraz yavaş
   m.yerEk = yer ? yer.hata : 0;
   while (m.ilerleme >= o.cycle && !(rb && m.robot.kalan <= 0)) {
     m.ilerleme -= o.cycle;

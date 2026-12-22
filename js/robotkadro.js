@@ -8,7 +8,7 @@
    - Toplam personel sınırı (otomatik) tüm rolleri içerir.
    ===================================================================== */
 
-const ROBOT_AYAR_ORAN = 3;
+const ROBOT_AYAR_ORAN = 3, AYAR_GENIS_ORAN = 5, AYAR_YAVASLAMA = 0.9;   // ayar eksikken kalan ayar operatörü en çok 5 robotu birden kapsar, robot %10 yavaşlar
 const robotKopruMu = m => !!(m && makineDef(m).kopru);
 const robotKurEngeli = m => robotKopruMu(m) ? 'Köprülü tezgâhlara robot hücresi kurulamaz: büyük kalıp blokları elle bağlanır.' : null;
 // Robot bu makinede seri işe uygun mu (ya da iş yoksa robot modunda sayılır)
@@ -24,10 +24,14 @@ function ayarGerek() {
   return { gunduz: a, gece: (S.mesai.gece && n) ? a : 0, n };
 }
 const ayarKisiler = v => S.personel.filter(p => p.ayar && p.gorev === 'Operatör' && vardiyaOf(p) === v && operatorHazir(p));
-function robotAyarKapsam(m, v) {
-  const i = ayarModuMakineler().indexOf(m);
-  return i >= 0 && i < ayarKisiler(v).length * ROBOT_AYAR_ORAN;
+// Kapsam: hazır ayar operatörü sayısı yetiyorsa kişi başı 3, eksikse (hasta/izinli/kursta ve yedek yok) kalanlar geçici olarak 5'e kadar
+function robotAyarDurum(m, v) {
+  const i = ayarModuMakineler().indexOf(m), n = ayarKisiler(v).length, gerek = ayarGerek()[v];
+  if (i < 0) return { ok: false, yavas: false };
+  if (i < n * ROBOT_AYAR_ORAN) return { ok: true, yavas: false };
+  return n > 0 && n < gerek && i < n * AYAR_GENIS_ORAN ? { ok: true, yavas: true } : { ok: false, yavas: false };
 }
+const robotAyarKapsam = (m, v) => robotAyarDurum(m, v).ok;
 
 // Durma sebebi (null = çalışabilir)
 const ROBOT_NEDEN = {
@@ -57,11 +61,11 @@ const robotNedenKisa = (m, gece) => { const k = robotNedenK(m, gece); return k ?
 
 // Robot çalışma durumu (makineSaat ve durum etiketi kullanır)
 function robotCalisma(m, gece) {
-  const v = gece ? 'gece' : 'gunduz', kapsam = robotKapsamli(m, v), ayar = robotAyarKapsam(m, v);
-  if (!gece) return { ok: ayar, kapsam, ayar, gozetimsiz: false };
+  const v = gece ? 'gece' : 'gunduz', kapsam = robotKapsamli(m, v), ad = robotAyarDurum(m, v), ayar = ad.ok, yavas = ad.yavas;
+  if (!gece) return { ok: ayar, kapsam, ayar, yavas, gozetimsiz: false };
   const personelli = geceAcikMi() && kapsam && ayar;
-  if (argeVar('isikkapali')) return { ok: true, kapsam: personelli, ayar, gozetimsiz: !personelli };
-  return personelli ? { ok: true, kapsam: true, ayar, gozetimsiz: false } : { ok: false, kapsam: false, ayar, gozetimsiz: false };
+  if (argeVar('isikkapali')) return { ok: true, kapsam: personelli, ayar, yavas: personelli && yavas, gozetimsiz: !personelli };
+  return personelli ? { ok: true, kapsam: true, ayar, yavas, gozetimsiz: false } : { ok: false, kapsam: false, ayar, yavas: false, gozetimsiz: false };
 }
 
 // ---- Ayar operatörü ataması: her vardiyada ceil(robot/3) operatör ayar görevinde ----
@@ -77,10 +81,11 @@ function ayarYenile(zorla) {
     const gerek = A[v];
     const mevcut = S.personel.filter(p => p.ayar && vardiyaOf(p) === v && operatorHazir(p));   // hasta/raporlu/geç kalan ayar operatörünün yerine hemen başkası atanır
     while (mevcut.length > gerek) { mevcut.pop().ayar = false; degisen++; }
+    const yapisal = S.personel.filter(p => p.ayar && vardiyaOf(p) === v).length < gerek;   // hasta/izinli değil, gerçekten az
     while (mevcut.length < gerek) {
       const aday = S.personel.filter(p => p.gorev === 'Operatör' && !p.ayar && vardiyaOf(p) === v && !p.ihbarGun && !p.kursBitis && p.durum !== 'kurs' && !S.makineler.some(m => atamaKilitli(m, p.id)))
         .sort((a, b) => (meshul(a) - meshul(b)) || (meshul(a) ? a.seviye - b.seviye : b.seviye - a.seviye))[0];
-      if (!aday) break;
+      if (!aday || (meshul(aday) && !yapisal)) break;      // yedek yoksa makineden çekme: kalan ayar operatörleri geçici geniş kapsar
       if (meshul(aday)) { for (const m of S.makineler) { if (m.operatorId === aday.id) m.operatorId = null; if (m.geceOperatorId === aday.id) m.geceOperatorId = null; } serbestKaldi = true; }
       aday.ayar = true; mevcut.push(aday); degisen++;
     }
@@ -137,7 +142,8 @@ function robotSheetNeden(m) {
   if (!robotMu(m)) return '';
   if (!robotModu(m)) return '<div class="alt">Şu anki iş seri değil (az adetli, kalıp ya da 5 eksen): robot devre dışı, operatör gerekir.</div>';
   const g = geceSaatiMi(), nd = robotNeden(m, g), nd2 = g ? null : robotNeden(m, true);
-  return (nd ? '<div class="alt kotu"><b>Durma sebebi:</b> ' + nd + '</div>' : '<div class="alt iyi">Çalışabilir durumda.</div>') +
+  const yv = g ? 'gece' : 'gunduz', yavas = !nd && robotAyarDurum(m, yv).yavas;
+  return (yavas ? '<div class="alt">Ayar operatörü eksik: geçici geniş kapsamda, robot biraz yavaş.</div>' : '') + (nd ? '<div class="alt kotu"><b>Durma sebebi:</b> ' + nd + '</div>' : '<div class="alt iyi">Çalışabilir durumda.</div>') +
     (nd2 && !nd ? '<div class="alt">Gece için: ' + nd2 + '</div>' : '') +
     '<div class="alt">Ayar operatörü: her vardiyada her ' + ROBOT_AYAR_ORAN + ' robotlu makineye 1 (bağlama, sıfır noktası, ilk parça, palet).</div>';
 }
