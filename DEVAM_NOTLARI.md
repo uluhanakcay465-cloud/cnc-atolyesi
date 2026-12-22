@@ -329,3 +329,13 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Muhasebe: "Aylık giderler" kartında ayrı "Tazminat" başlığı (son 30 gün ödenen + ihbarda bekleyen); toplam satırına katılmaz (düzenli gider değil).
 - Sınırlama: kaydırılan kişi kalıpçı/montajcı olur (seviye aynı kalır); yedek kadro seçeneği yok.
 - Testler: scratchpad t800/t801/t802 (hesap, modal, ihbar, deneme, itibar, müdür yetkisi, doğal azalma), s800 (390/360 taşma yok).
+
+## Robot kadrosu (js/robotkadro.js)
+- `robotModu(m)`: robot hücresi sadece SERİ işte (ya da iş yokken) operatörsüz çalışır. Az adetli iş, kalıp işi, 5 eksen/3+2 makine ve köprülü tezgâhta robot devre dışı → operatör ister (`kadroGerek`, `vardiyaAta`, `makineSaat`, `makineDurum` hep `robotModu` kullanır; `robotMu` sadece "kurulu mu").
+- Ayar operatörü: her vardiyada `ceil(robotModundaki makine / 3)` kişi (`p.ayar`, `ayarYenile` saatlik, boştakilerden/en düşük seviyeliden seçer). Ayar kapsamı olmayan robot gündüz başlayamaz ("Ayar operatörü yok").
+- Köprülü tezgâha (kopru:true) robot kurulamaz; eski kayıtlarda varsa günlük `robotKadroGunluk` söker, ücreti iade eder.
+- Durma sebebi: `robotNeden(m, gece)` (ayar yok, palet boş, gece kapalı + ışıksız yok, gece sorumlusu yok, gece robot teknisyeni yok/yetmiyor, gece ayar yok). Makine durumu, robot kartı, vardiya atamaları tablosu (kısa metin) gösterir.
+- Palet: gündüz vardiyası biterken (`robotPaletGunSonu`) tam dolar; gece yetmeyecekse uyarı.
+- Robot teknisyeni gece vardiyası da kadroda (`robotTeknGerek` gece/geceMevcut; müdür gece teknisyeni önerir/alır).
+- `yetkiMax()` otomatik = `kadroToplamGerek()`: operatör+ayar+yedek, robot teknisyeni, CAM, kalıpçı, montaj/servis, kalite, ofis. Sınır karşılaştırması `kadroToplamMevcut()` ile (tüm roller).
+- Testler: scratchpad t810 (20 robotlu 7 gün; MOD=ik|yok|gece OP= TK=), t811 (modlar, ponte), s810 (390/360).

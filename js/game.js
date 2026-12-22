@@ -92,14 +92,15 @@ function makineDurum(m) {
   if (m.arizaTur === 'ariza') return { k: 'ariza', ad: m.servisBitis ? 'Ucuz servis yolda' : 'Arızalı', sinif: 'kotu' };
   if (m.durSaat > 0) return { k: 'servis', ad: m.durSebep || 'Serviste', sinif: 'bekle' };
   const gece = geceSaatiMi();
-  if (gece ? !((geceAcikMi() && m.geceOperatorId) || (robotMu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) return { k: 'gece', ad: 'Mesai dışı', sinif: 'bekle' };
+  if (gece ? !((geceAcikMi() && m.geceOperatorId) || (robotModu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) { const nd = (gece && robotModu(m)) ? robotNeden(m, true) : null; return { k: 'gece', ad: nd || 'Mesai dışı', sinif: nd ? 'uyari' : 'bekle' }; }
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (!o) return { k: 'bos', ad: 'Boşta', sinif: 'bekle' };
   if (o.bitti) return { k: 'teslim', ad: 'Teslim bekliyor', sinif: 'bekle' };
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
-  if (robotMu(m)) {
-    if (m.robot.kalan <= 0) return { k: 'bekle', ad: 'Palet boş', sinif: 'uyari' };
+  if (robotModu(m)) {
+    const nd = robotNeden(m, gece);
+    if (nd) return { k: 'bekle', ad: nd, sinif: 'uyari' };
     const rb = robotCalisma(m, gece);
     return { k: 'calisiyor', ad: rb.gozetimsiz ? 'Işıksız çalışıyor' : 'Robot çalışıyor', sinif: 'iyi' };
   }
@@ -263,6 +264,7 @@ function saatIlerlet() {
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
   S.saat++;
+  if (S.saat === mesaiBitisSaati()) robotPaletGunSonu();                         // gündüz vardiyası biterken paletler tam dolar, gece yetmezse uyarı
   if (S.saat === GECE_BASLANGIC - 1 && geceAcikMi()) vardiyaAta('gece', false);     // gece vardiyasından önce gece atamaları yenilenir
   kaliteSaat();
   if (S.saat === mesaiBitisSaati()) vardiyaDevir('gunduz');
@@ -354,7 +356,8 @@ function makineSaat(m, gece) {
   if (S.sanayi) { elektrikSaat(); if (elektrikYok()) return; }
   if (isgDurdu(m)) return;                               // iş müfettişi geçici durdurma (hassas işleme bölümü)   // elektrik kesintisi (jeneratör yoksa üretim durur)
   if (!gece && m.ucKirikGizli) { gizliUcAcikla(m); return; }   // gece fark edilmeyen uç kırığı sabah ortaya çıkar
-  const rb = robotMu(m) ? robotCalisma(m, gece) : null;
+  const rb = robotModu(m) ? robotCalisma(m, gece) : null;
+  if (rb && !gece && !rb.ok) return;                           // ayar operatörü yok: robot hücresi başlayamaz
   if (gece && !m.geceOperatorId && !(rb && rb.ok)) return;     // gece vardiyasında operatörü yoksa makine durur (robot hücresi hariç)
   if (m.arizaTur) return;
   if (m.durSaat > 0) { m.durSaat--; return; }
@@ -935,6 +938,7 @@ function yeniGun() {
   siraGunluk();
   hediyeGunluk();
   tazminatGunluk();
+  robotKadroGunluk();
   atGunluk();
   if (S.raporlar && S.raporlar.length) raporGonder();
 
@@ -1521,7 +1525,7 @@ function fmMezun(st) {
   const mm = stajMezunMaas(st);
   if (!S.pYetki.acik) { kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + st.ad + ' mezun oldu, önce yedek operatör olarak (' + tl(mm) + '/ay) alın. Karar sende.', 'bilgi'); return false; }
   yetkiButceKalan();
-  if (S.personel.length >= yetkiMax() || mm > yetkiButceKalan()) { kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + st.ad + " mezun oldu, yedek operatör olarak almak istiyorum ama kadro/bütçe sınırı dolu. Karar sende.", 'bilgi'); return false; }
+  if (kadroToplamMevcut() >= yetkiMax() || mm > yetkiButceKalan()) { kararLog(kim, kim.unvan + ' ' + kim.ad + ': ' + st.ad + " mezun oldu, yedek operatör olarak almak istiyorum ama kadro/bütçe sınırı dolu. Karar sende.", 'bilgi'); return false; }
   S.olaylar = S.olaylar.filter(o => !(o.tip === 'mezun' && o.id === st.id));
   S.pYetki.harcanan += mm;
   mezunKarar(st.id, true);

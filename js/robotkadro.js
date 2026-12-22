@@ -1,0 +1,144 @@
+/* =====================================================================
+   ROBOT HÜCRESİ KADROSU
+   - Robot sadece SERİ işte operatörsüz çalışır; tek/az adetli iş, kalıp işi ve 5 eksen/3+2 işinde robot devre dışıdır, operatör gerekir.
+   - Seri işte bile ayar operatörü gerekir: her vardiyada her 3 robotlu makineye 1 (bağlama, sıfır noktası, ilk parça, palet değişimi).
+   - Köprülü tezgâhlara (Ponte) robot hücresi kurulamaz.
+   - Robotun durma sebebi (ayar operatörü yok, palet boş, gece kapalı, gece teknisyeni yok...) kartlarda yazar.
+   - Gündüz bitmeden paletler tam doldurulur; gece yetmeyecekse akşam uyarı gelir.
+   - Toplam personel sınırı (otomatik) tüm rolleri içerir.
+   ===================================================================== */
+
+const ROBOT_AYAR_ORAN = 3;
+const robotKopruMu = m => !!(m && makineDef(m).kopru);
+const robotKurEngeli = m => robotKopruMu(m) ? 'Köprülü tezgâhlara robot hücresi kurulamaz: büyük kalıp blokları elle bağlanır.' : null;
+// Robot bu makinede seri işe uygun mu (ya da iş yoksa robot modunda sayılır)
+const robotUygun = m => !!(m && robotMu(m) && !makineDef(m).uzman && !robotKopruMu(m));
+function robotModu(m) {
+  if (!robotUygun(m)) return false;
+  const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
+  return !o || (!!o.seri && o.kategori !== 'kalip');
+}
+const ayarModuMakineler = () => S.makineler.filter(m => S.gun >= m.kurulumGunu && robotModu(m)).sort((a, b) => a.id - b.id);
+function ayarGerek() {
+  const n = ayarModuMakineler().length, a = Math.ceil(n / ROBOT_AYAR_ORAN);
+  return { gunduz: a, gece: (S.mesai.gece && n) ? a : 0, n };
+}
+const ayarKisiler = v => S.personel.filter(p => p.ayar && p.gorev === 'Operatör' && vardiyaOf(p) === v && operatorHazir(p));
+function robotAyarKapsam(m, v) {
+  const i = ayarModuMakineler().indexOf(m);
+  return i >= 0 && i < ayarKisiler(v).length * ROBOT_AYAR_ORAN;
+}
+
+// Durma sebebi (null = çalışabilir)
+const ROBOT_NEDEN = {
+  ayar: ['Ayar operatörü yok', 'Ayar yok'],
+  palet: ['Palet boş', 'Palet boş'],
+  gecekapali: ['Gece vardiyası kapalı ve ışıksız üretim (AR-GE) yok', 'Gece kapalı'],
+  gecesor: ['Gece nöbetçi sorumlu yok, gece vardiyası açılamıyor', 'Gece sor. yok'],
+  geceteknyok: ['Gece robot teknisyeni yok', 'Gece tekn. yok'],
+  gecekapsam: ['Gece robot teknisyeni kapsamı yetmiyor', 'Gece tekn. az'],
+  geceayar: ['Gece ayar operatörü yok', 'Gece ayar yok'],
+  gecevard: ['Gece vardiyası açılamadı', 'Gece kapalı']
+};
+function robotNedenK(m, gece) {
+  if (!robotModu(m)) return null;
+  const R = m.robot, ik = argeVar('isikkapali');
+  if (!gece) return !robotAyarKapsam(m, 'gunduz') ? 'ayar' : R.kalan <= 0 ? 'palet' : null;
+  if (!S.mesai.gece && !ik) return 'gecekapali';
+  if (!ik) {
+    if (!geceAcikMi()) return !S.sorumlu ? 'gecesor' : !robotGeceTekn() ? 'geceteknyok' : 'gecevard';
+    if (!robotKapsamli(m, 'gece')) return robotGeceTekn() ? 'gecekapsam' : 'geceteknyok';
+    if (!robotAyarKapsam(m, 'gece')) return 'geceayar';
+  }
+  return R.kalan <= 0 ? 'palet' : null;
+}
+const robotNeden = (m, gece) => { const k = robotNedenK(m, gece); return k ? ROBOT_NEDEN[k][0] : null; };
+const robotNedenKisa = (m, gece) => { const k = robotNedenK(m, gece); return k ? ROBOT_NEDEN[k][1] : null; };
+
+// Robot çalışma durumu (makineSaat ve durum etiketi kullanır)
+function robotCalisma(m, gece) {
+  const v = gece ? 'gece' : 'gunduz', kapsam = robotKapsamli(m, v), ayar = robotAyarKapsam(m, v);
+  if (!gece) return { ok: ayar, kapsam, ayar, gozetimsiz: false };
+  const personelli = geceAcikMi() && kapsam && ayar;
+  if (argeVar('isikkapali')) return { ok: true, kapsam: personelli, ayar, gozetimsiz: !personelli };
+  return personelli ? { ok: true, kapsam: true, ayar, gozetimsiz: false } : { ok: false, kapsam: false, ayar, gozetimsiz: false };
+}
+
+// ---- Ayar operatörü ataması: her vardiyada ceil(robot/3) operatör ayar görevinde ----
+function ayarYenile() {
+  const A = ayarGerek();
+  let degisen = 0, serbestKaldi = false;
+  for (const p of S.personel) if (p.ayar && (p.gorev !== 'Operatör' || p.ihbarGun || (vardiyaOf(p) === 'gece' && !S.mesai.gece))) { p.ayar = false; degisen++; }
+  const meshul = p => S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id);
+  for (const v of ['gunduz', 'gece']) {
+    const gerek = A[v];
+    const mevcut = S.personel.filter(p => p.ayar && vardiyaOf(p) === v);
+    while (mevcut.length > gerek) { mevcut.pop().ayar = false; degisen++; }
+    while (mevcut.length < gerek) {
+      const aday = S.personel.filter(p => p.gorev === 'Operatör' && !p.ayar && vardiyaOf(p) === v && !p.ihbarGun && !p.kursBitis && p.durum !== 'kurs' && !S.makineler.some(m => atamaKilitli(m, p.id)))
+        .sort((a, b) => (meshul(a) - meshul(b)) || (meshul(a) ? a.seviye - b.seviye : b.seviye - a.seviye))[0];
+      if (!aday) break;
+      if (meshul(aday)) { for (const m of S.makineler) { if (m.operatorId === aday.id) m.operatorId = null; if (m.geceOperatorId === aday.id) m.geceOperatorId = null; } serbestKaldi = true; }
+      aday.ayar = true; mevcut.push(aday); degisen++;
+    }
+  }
+  if (serbestKaldi && typeof vardiyaAtaTum === 'function') vardiyaAtaTum(false);
+  return degisen;
+}
+
+// ---- Palet: gündüz bitmeden tam doldur, gece yetmeyecekse uyar ----
+function robotPaletGunSonu() {
+  const robs = ayarModuMakineler();
+  if (!robs.length) return;
+  const geceCalisir = S.mesai.gece || argeVar('isikkapali');
+  let doldu = 0; const yetmez = [];
+  for (const m of robs) {
+    const R = m.robot, cap = ROBOT_PALET[R.palet];
+    const dolduran = robotKapsamli(m, 'gunduz') || S.stajyerler.some(st => stajIsbasi(st));
+    if (R.kalan < cap && dolduran) { R.kalan = cap; doldu++; }
+    if (!geceCalisir) continue;
+    const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
+    if (!o || !o.programli) continue;
+    const parcaSaat = makineDef(m).hiz * m.carp.hiz / o.cycle, gerek = Math.ceil(parcaSaat * (GECE_BITIS - GECE_BASLANGIC));
+    if (R.kalan < gerek) yetmez.push(kisaAd(m) + ' (' + Math.max(0, R.kalan) + '/' + gerek + ')');
+  }
+  if (doldu) bildir('Mesai bitmeden ' + doldu + ' robot hücresinin paleti tam dolduruldu.', 'bilgi', { sev: 0 });
+  if (yetmez.length) bildir('Palet gece için yetmeyecek: ' + yetmez.slice(0, 4).join(', ') + (yetmez.length > 4 ? ' +' + (yetmez.length - 4) : '') + ' (kalan/gereken parça). Robotlar gece paletin bittiği saatte durur; büyük palet ya da otomatik besleme düşün.', 'uyari', { sev: 1, popup: false });
+}
+
+// Günlük: Ponte gibi köprülü tezgâhtaki eski robot hücreleri sökülür ve ücreti iade edilir
+function robotKadroGunluk() {
+  for (const m of S.makineler) {
+    if (!m.robot || !robotKopruMu(m)) continue;
+    let iade = ROBOT_HUCRE_UCRET; for (let k = 1; k <= (m.robot.palet || 0); k++) iade += ROBOT_PALET_UCRET[k] || 0;
+    m.robot = null; m.rbKapsam = false; m.robotGozetimsiz = false;
+    paraEkle(iade);
+    bildir(m.ad + ': köprülü tezgâhta robot hücresi çalışmaz, söküldü. Ücret iade edildi: ' + tl(iade) + '.', 'bilgi');
+  }
+  if (S.makineler.some(m => m.robot)) ayarYenile();
+}
+
+// ---- Toplam kadro (tüm roller) ----
+const kaliteKadroSay = () => S.kalite && S.kalite.kadro ? Object.keys(S.kalite.kadro).filter(k => S.kalite.kadro[k]).length : 0;
+const ofisKadroSay = () => { if (!ofisKurulu()) return 0; let n = 0; for (const id in S.ofis.dep) { const d = S.ofis.dep[id]; n += (d.uzman ? 1 : 0) + (d.ekip ? d.ekip.length : 0); } return n; };
+const kadroToplamMevcut = () => S.personel.length + (S.camcilar || []).length + kaliteKadroSay() + ofisKadroSay();
+function kadroToplamGerek() {
+  const kg = kadroGerek(), rt = robotTeknGerek(), cg = camGerek();
+  const diger = S.personel.filter(p => p.gorev !== 'Operatör' && p.gorev !== UZMAN_GOREV && p.gorev !== ROBOT_GOREV && p.gorev !== 'Kalıpçı').length;   // montajcı, servis...
+  return kg.toplam + rt.gunduz + rt.gece + cg.gunduz + cg.gece + kalipciGerek() + diger + kaliteKadroSay() + ofisKadroSay();
+}
+
+function robotSheetNeden(m) {
+  if (!robotMu(m)) return '';
+  if (!robotModu(m)) return '<div class="alt">Şu anki iş seri değil (az adetli, kalıp ya da 5 eksen): robot devre dışı, operatör gerekir.</div>';
+  const g = geceSaatiMi(), nd = robotNeden(m, g), nd2 = g ? null : robotNeden(m, true);
+  return (nd ? '<div class="alt kotu"><b>Durma sebebi:</b> ' + nd + '</div>' : '<div class="alt iyi">Çalışabilir durumda.</div>') +
+    (nd2 && !nd ? '<div class="alt">Gece için: ' + nd2 + '</div>' : '') +
+    '<div class="alt">Ayar operatörü: her vardiyada her ' + ROBOT_AYAR_ORAN + ' robotlu makineye 1 (bağlama, sıfır noktası, ilk parça, palet).</div>';
+}
+function ayarSatiri() {
+  const A = ayarGerek();
+  if (!A.n) return '';
+  const ad = v => ayarKisiler(v).map(p => p.ad.split(' ')[0]).join(', ') || 'yok';
+  return '<div class="alt">Ayar operatörleri (' + A.n + ' robotlu makine): gündüz ' + ad('gunduz') + ' (' + ayarKisiler('gunduz').length + '/' + A.gunduz + ')' + (S.mesai.gece ? ' · gece ' + ad('gece') + ' (' + ayarKisiler('gece').length + '/' + A.gece + ')' : '') + '</div>';
+}

@@ -180,7 +180,7 @@ function robotFazla() {
   const rob = S.makineler.filter(robotMu).length;
   if (!rob) return 0;
   const kg = kadroGerek(), km = kadroMevcut();
-  if (!kg.makine) return 0;
+  if (!kg.makine && !kg.robot) return 0;
   const sur = (km.gunduz + km.gece) - (kg.gunduz + kg.gece);
   return Math.max(0, Math.min(sur, rob * (S.mesai.gece ? 2 : 1)));
 }
@@ -188,7 +188,7 @@ function robotFazla() {
 function robotFazlaKisiler() {
   const n = robotFazla();
   if (!n) return [];
-  const mesgul = p => S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id);
+  const mesgul = p => !!p.ayar || S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id);
   return S.personel.filter(p => p.gorev === 'Operatör' && !p.kursBitis && !p.ihbarGun)
     .sort((a, b) => (mesgul(a) - mesgul(b)) || (a.seviye - b.seviye) || ((a.xp || 0) - (b.xp || 0)) || (String(a.id) < String(b.id) ? -1 : 1)).slice(0, n);
 }

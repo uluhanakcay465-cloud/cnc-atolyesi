@@ -195,7 +195,7 @@ function vardiyaAta(v, tam) {
   const gecerli = (m, p) => !!p && vardiyaOf(p) === v && (!makineDef(m).uzman || p.gorev === UZMAN_GOREV);
   const sabit = new Set(), serbest = [], onceki = new Map();
   for (const m of S.makineler) {
-    if (S.gun < m.kurulumGunu || robotMu(m)) continue;   // robot hücreli makineye operatör atanmaz
+    if (S.gun < m.kurulumGunu || robotModu(m)) continue;   // seri modundaki robot hücresine operatör atanmaz (ayar operatörü ayrı)
     const p = personelBul(m[slot]);
     onceki.set(m.id, m[slot] || null);
     if (p && (atamaKilitli(m, p.id) || p.gorev === 'Kalıpçı')) { sabit.add(p.id); continue; }
@@ -207,7 +207,7 @@ function vardiyaAta(v, tam) {
     }
     serbest.push(m);
   }
-  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !sabit.has(p.id) && !atamaUzunYok(p));
+  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ayar && !sabit.has(p.id) && !atamaUzunYok(p));
   const hedef = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => atamaZor(b) - atamaZor(a));
   const yeni = new Map();
   // 5 eksen operatörü önceliği: (1) işi olan 5 eksen tezgâhı, (2) işi olan 3+2 tezgâh; (3) normal operatörler kalanı doldurur;
@@ -257,6 +257,7 @@ function vardiyaAtamaKarti() {
   const geceAcik = !!S.mesai.gece;
   const hucre = (m, slot) => {
     const gece = slot === 'geceOperatorId', p = personelBul(m[slot]);
+    if (robotModu(m)) { const nk = robotNedenKisa(m, gece); return nk ? '<span class="atama-h bos" title="' + robotNeden(m, gece) + '">' + nk + '</span>' : '<span class="atama-h bos-gri">Robot</span>'; }
     if (p) {
       const kil = atamaKilitli(m, p.id), x5 = p.gorev === UZMAN_GOREV && !atamaOzel(m);
       return '<button class="atama-h' + (kil ? ' kilit' : '') + '" data-act="atamakilit" data-m="' + m.id + '" data-p="' + p.id + '">' + p.ad.split(' ')[0] + (kil ? ' ◆' : '') + (x5 ? ' <small class="x5">5X</small>' : '') + '</button>';
@@ -266,11 +267,11 @@ function vardiyaAtamaKarti() {
     return '<span class="atama-h bos">BOŞ</span>';
   };
   const satirlar = S.makineler.filter(m => S.gun >= m.kurulumGunu).map(m => {
-    const bosGun = !m.operatorId, bosGece = geceAcik && makineIsli(m) && !m.geceOperatorId;
+    const rbm = robotModu(m), bosGun = !m.operatorId && !rbm, bosGece = geceAcik && makineIsli(m) && !m.geceOperatorId && !rbm;
     return '<div class="atama-s' + ((bosGun || bosGece) ? ' bosvar' : '') + '"><span class="atama-m">' + (S.makineler.indexOf(m) + 1) + '. ' + kisaAd(m) + '</span>' + hucre(m, 'operatorId') + hucre(m, 'geceOperatorId') + '</div>';
   }).join('');
   return '<div class="kart"><div class="kart-ust"><div><h3>Vardiya atamaları</h3><div class="alt">' + (yapan && atamaOtoAcik() ? (yapan.fm ? 'Fabrika müdürü' : 'Sorumlu') + ' ' + yapan.ad + ' otomatik atıyor' : yapan ? 'Otomatik atama kapalı: elle atanır' : 'Müdür/sorumlu yok: elle atanır') + '</div></div></div>' +
-    '<div class="atama-s baslik"><span class="atama-m">Makine</span><span class="atama-h">Gündüz</span><span class="atama-h">Gece</span></div>' + satirlar +
+    '<div class="atama-s baslik"><span class="atama-m">Makine</span><span class="atama-h">Gündüz</span><span class="atama-h">Gece</span></div>' + satirlar + ayarSatiri() +
     '<div class="alt">Bir isme dokunarak atamayı kilitle (◆): otomatik atama kilitli kişilere dokunmaz.</div>' +
     (yapan ? '<div class="butonlar"><button class="btn kucuk ' + (atamaOtoAcik() ? 'birincil' : '') + '" style="flex:1" data-act="atamaoto">Otomatik: ' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</button><button class="btn kucuk" style="flex:1" data-act="atamayap">Şimdi dağıt</button></div>' : '') + '</div>';
 }

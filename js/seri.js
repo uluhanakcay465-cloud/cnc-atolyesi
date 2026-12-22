@@ -43,17 +43,10 @@ function robotKapsamli(m, v) {
   const idx = robotlar().indexOf(m);
   return idx >= 0 && idx < robotTeknisyenler(v).length * ROBOT_TEKNISYEN_ORAN;
 }
-const robotTeknGerek = () => ({ gunduz: Math.ceil(robotlar().length / ROBOT_TEKNISYEN_ORAN), mevcut: S.personel.filter(p => p.gorev === ROBOT_GOREV && p.vardiya !== 'gece').length });
+const robotTeknGerek = () => { const a = Math.ceil(robotlar().length / ROBOT_TEKNISYEN_ORAN), t = S.personel.filter(p => p.gorev === ROBOT_GOREV); return { gunduz: a, gece: (S.mesai.gece && a) ? a : 0, mevcut: t.filter(p => p.vardiya !== 'gece').length, geceMevcut: t.filter(p => p.vardiya === 'gece').length }; };
 // Işıksız gece: robot hücreli ve işi olan makine varsa gün gece boyu sürer (vardiya kapalı olsa bile)
 const isiksizGeceVar = () => !!(S && argeVar('isikkapali') && S.makineler.some(m => robotMu(m) && m.siparisId));
-// Bu saatte robot çalışabilir mi? gozetimsiz: gece ışıksız (kimse yok)
-function robotCalisma(m, gece) {
-  const kapsam = robotKapsamli(m, gece ? 'gece' : 'gunduz');
-  if (!gece) return { ok: true, kapsam, gozetimsiz: false };
-  const personelli = geceAcikMi() && kapsam;
-  if (argeVar('isikkapali')) return { ok: true, kapsam: personelli, gozetimsiz: !personelli };
-  return personelli ? { ok: true, kapsam: true, gozetimsiz: false } : { ok: false, kapsam: false, gozetimsiz: false };
-}
+// Robot çalışma durumu (robotCalisma) ve durma sebepleri: robotkadro.js
 const isiksizAktif = m => !!(robotMu(m) && geceSaatiMi() && robotCalisma(m, true).gozetimsiz && m.siparisId);
 
 // makineSaat içinden: palet, ışıksız masraf. false = bu saat çalışamaz
@@ -76,7 +69,7 @@ function robotHazirla(m, rb, gece) {
   }
   return true;
 }
-const robotArizaCarpan = m => (m.robot && robotMu(m)) ? (m.rbKapsam ? ROBOT_KAPSAMLI_ARIZA : ROBOT_KAPSAMSIZ_ARIZA) * (m.robotGozetimsiz ? 1.1 : 1) : 1;
+const robotArizaCarpan = m => (m.robot && robotModu(m)) ? (m.rbKapsam ? ROBOT_KAPSAMLI_ARIZA : ROBOT_KAPSAMSIZ_ARIZA) * (m.robotGozetimsiz ? 1.1 : 1) : 1;
 // Gece gözetimsiz uç kırığı: sensör yoksa makine durmaz, sabaha kadar hurda çıkar
 function gizliUcKirigi(m, o) {
   m.ucKirikGizli = true; m.gizliHurda = 1;
@@ -96,6 +89,7 @@ function gizliUcAcikla(m) {
 function robotKur(mid, odendi) {
   const m = makineBul(mid);
   if (!m || m.robot) return;
+  { const e = robotKurEngeli(m); if (e) { toast(e, 'uyari'); return; } }
   if (!argeVar('robot')) { toast('Önce AR-GE\'de "Robot kol yükleme" araştırmasını tamamla.', 'uyari'); return; }
   if (!odendi) {                                          // kopya planında ücret sipariş anında ödenmiş, kW payı ayrılmıştı
     if (S.sanayi && kwKullanim() + ROBOT_KW > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
@@ -104,7 +98,7 @@ function robotKur(mid, odendi) {
   }
   m.robot = { kurGun: S.gun + ROBOT_KURULUM_GUN, palet: 0, kalan: ROBOT_PALET[0] };
   m.operatorId = null; m.geceOperatorId = null;          // operatör serbest kalır (yedek/başka tezgâh)
-  bildir(kisaAd(m) + ' tezgâhına robot hücresi kuruluyor (' + ROBOT_KURULUM_GUN + ' gün, ' + tl(ROBOT_HUCRE_UCRET) + '). Operatör gerekmez; her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 robot teknisyeni lazım.', 'iyi');
+  bildir(kisaAd(m) + ' tezgâhına robot hücresi kuruluyor (' + ROBOT_KURULUM_GUN + ' gün, ' + tl(ROBOT_HUCRE_UCRET) + '). Sadece seri işte operatörsüz çalışır (her 3 robotlu makineye 1 ayar operatörü gerekir); her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 robot teknisyeni lazım.', 'iyi');
   kaydet();
 }
 function robotPaletYukselt(mid) {
@@ -300,8 +294,8 @@ function seriGunluk() {
 // Seri işleri öncelikle robot hücreli makineye ata; seri bekliyorsa robot dışı işler robotu kapmasın
 function seriMakineSirala(musait, o) {
   if (!musait.some(robotMu)) return;
-  if (o.seri) musait.sort((a, b) => (robotMu(b) ? 1 : 0) - (robotMu(a) ? 1 : 0));
-  else if (S.siparisler.aktif.some(x => x.seri && !x.makineId && seriUretimGerek(x))) musait.sort((a, b) => (robotMu(a) ? 1 : 0) - (robotMu(b) ? 1 : 0));
+  if (o.seri) musait.sort((a, b) => (robotUygun(b) ? 1 : 0) - (robotUygun(a) ? 1 : 0));
+  else musait.sort((a, b) => (robotMu(a) ? 1 : 0) - (robotMu(b) ? 1 : 0));   // seri olmayan iş robotlu makinede operatör ister: son tercih
 }
 // Fikstürü olmayan seri işler için sorumlu/müdür fikstürü başlatır
 function seriOnHazirlik() {
@@ -349,15 +343,17 @@ function robotSheetBlok(m) {
   return '<div class="kart" style="margin:8px 0 0"><div class="kart-ust"><h3 style="font-size:14px">Robot hücresi</h3><span class="et ' + (hazir ? 'iyi' : 'sari') + '">' + (hazir ? (m.robotGozetimsiz && geceSaatiMi() ? 'Işıksız çalışıyor' : 'Hazır') : 'Kuruluyor ' + Math.max(0, R.kurGun - S.gun) + ' gün') + '</span></div>' +
     '<div class="satir"><span>Palet (' + ROBOT_PALET_AD[R.palet] + ')</span><b>' + Math.max(0, R.kalan) + '/' + kap + '</b></div><div class="cubuk ' + (yuzde < 15 ? 'uyari' : 'iyi') + '"><i style="width:' + yuzde + '%"></i></div>' +
     '<div class="alt">' + (hazir ? (robotKapsamli(m, 'gunduz') ? 'Teknisyen kapsamında.' : 'Teknisyen kapsamı dışında: arıza ve hata artar, paleti stajyer ya da sen doldurursun.') : '') + (m.sensor ? ' Takım sensörü takılı.' : '') + '</div>' +
+    robotSheetNeden(m) +
     '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="robotdoldur" data-id="' + m.id + '">Paleti doldur</button></div></div>';
 }
 function robotMagazaKarti() {
   const ar = argeVar('robot'), tek = S.personel.filter(p => p.gorev === ROBOT_GOREV).length, rg = robotTeknGerek();
-  let h = '<div class="alt-baslik">Robot hücresi</div><div class="kart"><div class="kart-ust"><div><h3>Robot hücresi</h3><div class="alt">Robot kol + parça besleme paleti + güvenlik çiti. Makine operatörsüz çalışır, kadro hesabından düşer.</div></div><div class="fiyat" style="font-size:15px">' + tl(ROBOT_HUCRE_UCRET) + '</div></div>' +
-    '<div class="etiketler"><span class="et ' + (ar ? 'iyi' : 'uyari') + '">' + (ar ? '✓' : '✗') + ' AR-GE: Robot kol</span><span class="et">Palet ' + ROBOT_PALET[0] + ' parça</span><span class="et sari">' + ROBOT_KW + ' kW</span><span class="et">Teknisyen: ' + tek + ' / ' + rg.gunduz + ' gerekli</span>' + (argeVar('isikkapali') ? '<span class="et iyi">Işıksız üretim açık</span>' : '<span class="et">AR-GE: Işıksız üretim yok</span>') + '</div>' +
+  let h = '<div class="alt-baslik">Robot hücresi</div><div class="kart"><div class="kart-ust"><div><h3>Robot hücresi</h3><div class="alt">Robot kol + parça besleme paleti + güvenlik çiti. Sadece seri işte operatörsüz çalışır; az adetli, kalıp ve 5 eksen işlerde operatör gerekir. Her 3 robotlu makineye 1 ayar operatörü. Köprülü tezgâha kurulamaz.</div></div><div class="fiyat" style="font-size:15px">' + tl(ROBOT_HUCRE_UCRET) + '</div></div>' +
+    '<div class="etiketler"><span class="et ' + (ar ? 'iyi' : 'uyari') + '">' + (ar ? '✓' : '✗') + ' AR-GE: Robot kol</span><span class="et">Palet ' + ROBOT_PALET[0] + ' parça</span><span class="et sari">' + ROBOT_KW + ' kW</span><span class="et">Teknisyen: ' + tek + ' / ' + (rg.gunduz + rg.gece) + ' gerekli</span>' + (argeVar('isikkapali') ? '<span class="et iyi">Işıksız üretim açık</span>' : '<span class="et">AR-GE: Işıksız üretim yok</span>') + '</div>' +
     '<div class="alt">Her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 ' + ROBOT_GOREV + ' (aday havuzundan alınır, vardiyası olur). Kapsam dışı hücre daha çok arıza yapar. Palet bitince teknisyen ya da stajyer doldurur; büyük palet ve otomatik besleme ile daha uzun çalışır.' + (argeVar('isikkapali') ? ' Işıksız üretimde gece kimse olmadan çalışır; uç kırılırsa sensör yoksa sabaha kadar hurda çıkar.' : '') + '</div><div class="liste-sabit">';
   for (const m of S.makineler) {
-    if (!m.robot) {
+    if (!m.robot && robotKopruMu(m)) { h += '<div class="satir"><span>' + kisaAd(m) + '</span><span class="alt">Köprülü tezgâh: robot kurulamaz</span></div>'; }
+    else if (!m.robot) {
       h += '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + (makineDef(m).eksen ? ' · ' + makineDef(m).eksen + ' eksen' : '') + '</span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
         '<button class="btn kucuk ' + (ar ? 'birincil' : 'pasif') + '" data-act="robotkur" data-id="' + m.id + '">Robot ekle</button>' +
         (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + '</span></div>';

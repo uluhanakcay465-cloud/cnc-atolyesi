@@ -187,6 +187,7 @@ function uzmanTakip() {
 }
 function yonetimSaat(sr) {
   uzmanGeriDon();
+  if (S.makineler.some(m => m.robot)) ayarYenile();
   fmSaat();
   dokumSorumluSaat();
   yedekSaat(false);
@@ -467,10 +468,12 @@ function turDolulukKarti() {
 const yedekGerek = n => Math.ceil(n / 10);
 // Makine parkı kopyalama: yola çıkan makineler gelmeden kadroya sayılır (müdür operatörleri önceden alır)
 const kopyaGelen = () => S.yerler.filter(y => y.gelen && y.gelen.kopya && y.gelen.gun - S.gun <= KOPYA_ONCE_GUN).length;
+// Operatör ister: robotsuz makineler + robotlu ama seri dışı işteki makineler (+ yedek). Seri modundaki robotlu makineler: her 3'e 1 ayar operatörü (her açık vardiyada).
 function kadroGerek() {
-  const n = S.makineler.filter(m => !robotMu(m)).length + kopyaGelen();   // robot hücreli makineler operatör/yedek hesabına girmez
-  const gunduz = n ? n + yedekGerek(n) : 0, gece = (S.mesai.gece && n) ? n + yedekGerek(n) : 0;
-  return { gunduz, gece, toplam: gunduz + gece, makine: n };
+  const n = S.makineler.filter(m => !robotModu(m)).length + kopyaGelen();
+  const A = ayarGerek(), y = n ? n + yedekGerek(n) : 0;
+  const gunduz = y + A.gunduz, gece = S.mesai.gece ? y + A.gece : 0;
+  return { gunduz, gece, toplam: gunduz + gece, makine: n, robot: A.n, ayar: A };
 }
 // Sayım yalnızca operatörün KAYITLI vardiyasına (p.vardiya) göre yapılır: o an mesaide olması, yerine geçmesi ya da makinede olup olmaması sayımı değiştirmez.
 const kadroOperatorMu = p => (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ihbarGun && p.kursTur !== 'robot';
@@ -483,7 +486,7 @@ function kadroMevcut() {
 function vardiyaDengeOneri() {
   if (!S.mesai.gece) return null;
   const kg = kadroGerek(), km = kadroMevcut();
-  if (!kg.makine) return null;
+  if (!kg.makine && !kg.robot) return null;
   for (const [k, h] of [['gunduz', 'gece'], ['gece', 'gunduz']]) {
     const n = Math.min(km[k] - kg[k], kg[h] - km[h]);
     if (n >= 1) return { kaynak: k, hedef: h, n };
@@ -538,7 +541,7 @@ function yetkiButceKalan() {
   if (Y.ay !== personelAyi()) { Y.ay = personelAyi(); Y.harcanan = 0; }
   return Y.butce - Y.harcanan;
 }
-const yetkiMax = () => S.pYetki.max || kadroGerek().toplam;
+const yetkiMax = () => S.pYetki.max || kadroToplamGerek();   // otomatik sınır tüm rolleri içerir
 
 // Aday seçimi sorumlunun karakterine göre: titiz tecrübeli ve pahalıyı, gevşek ilk gelen ucuzu, diğerleri verimliyi seçer
 function adaySec(liste, karakter) {
@@ -599,9 +602,10 @@ function personelIhtiyaci() {
     } }
   // 1c. robot teknisyeni eksiği (her 4 robot hücresine 1)
   { const rg = robotTeknGerek();
+    if (rg.gece > rg.geceMevcut && rg.gunduz <= rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gece', maliyet: a.maas, kim: kimGunduz, metin: 'GECE robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; }
     if (rg.gunduz > rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: 'robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; } }
   // 2. operatörsüz sıradan makine
-  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !robotMu(m));
+  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !robotModu(m));
   if (bos) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
   // 3. kalıphane: proje yetişmeyecekse kalıpçı
   if (S.sanayi && S.proje && kalipciler().length < kalipciGerek() && projeGecikmeTahmin() > 0) {
@@ -622,7 +626,7 @@ function personelIhtiyaci() {
 
 // Fazla personel: sadece öneri (işten çıkarma kararını sorumlu vermez)
 // Toplam fazlalık (iki vardiya birlikte, 1 kişi tolerans)
-const toplamFazla = () => { const kg = kadroGerek(), km = kadroMevcut(); return kg.makine ? (km.gunduz + km.gece) - (kg.gunduz + kg.gece) - 1 : 0; };
+const toplamFazla = () => { const kg = kadroGerek(), km = kadroMevcut(); return (kg.makine || kg.robot) ? (km.gunduz + km.gece) - (kg.gunduz + kg.gece) - 1 : 0; };
 // Günlük takip: fazlalık kesintisiz kaç gündür sürüyor
 function fazlaTakip() {
   const K0 = S.kadro;
@@ -689,7 +693,7 @@ function personelKararlari() {
     return;
   }
   const asan = [];
-  if (S.personel.length >= yetkiMax() && k.tur !== 'kurs') asan.push('kadro sınırı (' + yetkiMax() + ' kişi) aşılıyor');
+  if (kadroToplamMevcut() >= yetkiMax() && k.tur !== 'kurs') asan.push('kadro sınırı (' + yetkiMax() + ' kişi) aşılıyor');
   if (k.maliyet > yetkiButceKalan()) asan.push('aylık bütçe (' + tl(Y.butce) + ') aşılıyor');
   if (asan.length) {                                      // sınırın dışı: patrona sor
     K0.bekle[k.tur] = S.gun + 3;
@@ -733,7 +737,7 @@ function personelCikar(id) {
 function yetkiAyar(alan, d) {
   const Y = S.pYetki;
   if (alan === 'acik') Y.acik = !Y.acik;
-  else if (alan === 'max') Y.max = sinirla((Y.max || kadroGerek().toplam) + d, 1, 80);
+  else if (alan === 'max') Y.max = sinirla((Y.max || kadroToplamGerek()) + d, 1, 120);
   else if (alan === 'otomax') Y.max = 0;
   else if (alan === 'butce') Y.butce = sinirla(Y.butce + d, 0, 400000);
   kaydet();
@@ -752,7 +756,8 @@ function ihtiyacKarti() {
     satir('Gündüz', kg.gunduz, km.gunduz) + (kg.gece ? satir('Gece', kg.gece, km.gece) : '') +
     satir('Gündüz CAM', camGerek().gunduz, camMevcut().gunduz, ' programcı') + (camGerek().gece ? satir('Gece CAM', camGerek().gece, camMevcut().gece, ' programcı') : '') +
     (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
-    '<div class="alt">Gerekli kadro = her açık vardiyada makine sayısı + her 10 makineye 1 yedek (' + kg.makine + ' makine, ' + yedekGerek(kg.makine) + ' yedek).</div>';
+    (kg.robot ? satir('Ayar operatörü (robot)', kg.ayar.gunduz, ayarKisiler('gunduz').length, ' kişi') + (kg.ayar.gece ? satir('Gece ayar operatörü', kg.ayar.gece, ayarKisiler('gece').length, ' kişi') : '') + satir('Robot teknisyeni', robotTeknGerek().gunduz, robotTeknGerek().mevcut, ' kişi') + (robotTeknGerek().gece ? satir('Gece robot teknisyeni', robotTeknGerek().gece, robotTeknGerek().geceMevcut, ' kişi') : '') : '') +
+    '<div class="alt">Gerekli kadro = her açık vardiyada operatör isteyen makine sayısı + her 10 makineye 1 yedek' + (kg.robot ? ' + her 3 robotlu makineye 1 ayar operatörü (robot sadece seri işte operatörsüz çalışır)' : '') + ' (' + kg.makine + ' makine' + (kg.robot ? ', ' + kg.robot + ' robotlu' : '') + ', ' + yedekGerek(kg.makine) + ' yedek).</div>';
   if (dn) h += '<div class="alt-baslik" style="margin:4px 0 0">Dengeleme önerisi</div><div class="alt">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır. Toplam kadro yeterli; işe alım ya da işten çıkarma gerekmez.</div><div class="butonlar"><button class="btn birincil" data-act="vardenge">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır</button></div>';
   if (ih && !dn && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
   h += robotFazlaKart();

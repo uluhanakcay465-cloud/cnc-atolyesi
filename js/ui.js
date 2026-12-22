@@ -183,7 +183,7 @@ function ustCiz() {
 // ---------------------------------------------------------------------
 function operatorRozeti(m) {
   const p = personelBul(m.operatorId);
-  if (robotMu(m)) return '<div class="mk-op" style="background:#F26B1D;color:#1b1511;font-weight:800;font-size:13px" title="Robot hücresi">R</div>';
+  if (robotModu(m)) return '<div class="mk-op" style="background:#F26B1D;color:#1b1511;font-weight:800;font-size:13px" title="Robot hücresi">R</div>';
   if (!p) return '<div class="mk-op yok">?</div>';
   const du = makineDurum(m);
   return '<div class="mk-op' + (!operatorHazir(p) ? ' yok-hasta' : '') + '">' + ART.kisi('operator', du.k === 'calisiyor', 34, !operatorHazir(p)) + '</div>';
@@ -198,7 +198,7 @@ function makineKarti(m) {
   let et = '';
   if (m.arizaTur === 'uc') et = '<span class="mk-et">UÇ KIRIK</span>';
   else if (m.arizaTur === 'ariza') et = '<span class="mk-et">ARIZA</span>';
-  else if (!p && !robotMu(m)) et = '<span class="mk-et">OPERATÖR YOK</span>';
+  else if (!p && !robotModu(m)) et = '<span class="mk-et">OPERATÖR YOK</span>';
   else if (m.ucOmru < 25) et = '<span class="mk-et">UÇ %' + Math.round(m.ucOmru) + '</span>';
   else if (bakimKalan(m) < 0) et = '<span class="mk-et sari">BAKIM GEÇTİ</span>';
   const patronBurada = m.durSaat > 0 && !m.arizaTur;
@@ -219,7 +219,7 @@ function makineSatiri(m) {
   const yuzde = o ? Math.min(100, Math.round(o.iyi / o.adet * 100)) : 0;
   const nokta = du.sinif === 'iyi' ? 'iyi' : du.sinif === 'kotu' ? 'kotu' : du.sinif === 'uyari' ? 'uyari' : 'bekle';
   return '<div class="lr ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '"><i class="ld ' + nokta + '"></i>' +
-    '<div class="lr-ad"><b>' + m.ad + '</b><small>' + du.ad + ' · ' + (robotMu(m) ? 'robot hücresi' : p ? p.ad : 'operatör yok') + (o ? ' · ' + o.parca : '') + '</small></div>' +
+    '<div class="lr-ad"><b>' + m.ad + '</b><small>' + du.ad + ' · ' + (robotModu(m) ? 'robot hücresi' : p ? p.ad : 'operatör yok') + (o ? ' · ' + o.parca : '') + '</small></div>' +
     '<div class="lr-yuzde"><span>' + (o ? '%' + yuzde : '—') + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div></div>';
 }
 function atolyeListe() {
