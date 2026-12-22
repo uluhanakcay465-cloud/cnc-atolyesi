@@ -351,3 +351,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Yeni rol yok. Yedek kuralı artık robotlu makineleri de sayar: `yedekGerek(operatör isteyen makine + robot modundaki makine)` (`kadroGerek().yedek`). Ayar görevindeki operatör `yedekler()` içinde sayılmaz.
 - Ayar operatörü hasta/raporlu/kursta/geç ise `ayarYenile` önce boştaki (makinesiz) operatörü ayar görevine alır; yedek yoksa makineden çekmez, kalan ayar operatörleri `AYAR_GENIS_ORAN`=5 robota kadar geçici kapsar (kapsam dışı kalan robotlar %10 yavaş, `AYAR_YAVASLAMA`). Yapısal eksikte (gerçekten az kişi) eskisi gibi makineden çeker, işe alım kuralı çalışır.
 - Test: t814 (OP=12 yedekli, OP=8 yedeksiz).
+
+## Kayıt dışa/içe aktarma ve inceleme aracı
+- Ayarlar'da (YAYIN_MODU kapalıyken) "Kaydı dışa / içe aktar" (js/kayitaktar.js): dışa aktarma kaydı panoya kopyalar ve iPhone'da paylaş menüsüyle (Web Share, dosya) ya da .json indirme olarak verir. İçe aktarma: yapıştır ya da dosya seç → özet göster → onayla → mevcut kaydın yerine yazıp sayfayı yeniler. Biçim uyumsuzsa (`SURUM`) reddeder.
+- `tools/kayit-incele.js`: `kayitlar/` içindeki (en yeni ya da verilen) kaydı Node'da yükler; robotlar, seri işler, ayar ihtiyacı, fazla operatör, atamayı yapan müdür/sorumlu, otomatik atama, kilitler, operatör adaylığı nedenleri, ayarYenile denemesi ve yonetimSaat hata kontrolü yazdırır. `kayitlar/*.json` .gitignore'da (kişisel veri).
+- Not: ayar ataması yalnız atamayı yapan müdür/sorumlu VE "Otomatik atama" açıkken kendiliğinden çalışır; aksi halde Personel ihtiyacı kartındaki düğmeyle atanır.

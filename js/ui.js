@@ -877,7 +877,7 @@ function ayarlarKart() {
     (YAYIN_MODU ? '' : '<div class="kart-ust" style="margin-top:10px"><b>Kaydırma hata ayıklama</b><span class="et ' + (S.ayarlar.kayDebug ? 'sari' : '') + '">' + (S.ayarlar.kayDebug ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken ekranın köşesinde sekme, kaydırma konumu ve son ekran güncellemesinin sebebi görünür; 100 px üstü ani atlama kırmızı yanar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="kaydebug">' + (S.ayarlar.kayDebug ? 'Kapat' : 'Aç') + '</button></div>') +
-    yayinAyarBlogu() +
+    kayitAktarBlogu() + yayinAyarBlogu() +
     '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div>' +
     '<div class="surum"><span>Sürüm ' + OYUN_SURUM.no + ' · ' + OYUN_SURUM.tarih + '</span><button class="btn" data-act="surumdenetle">Güncellemeyi denetle</button></div></div>';
 }
@@ -1107,6 +1107,9 @@ function modalIcerik() {
       '<div class="hak">Günlük hak: <b>' + reklamKalan('cift') + '/' + REKLAM_LIMIT.cift + '</b></div>' +
       '<button class="btn ' + (reklamKalan('cift') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="cift" data-tutar="' + o.tutar + '">Reklam izle: +' + tl(o.tutar) + ' ekstra</button>' +
       '<button class="btn" data-act="modalkapat">Hayır, teşekkürler</button>';
+  } else if (md.tip === 'kayitaktar') {
+    baslik = 'Kayıt dışa / içe aktar';
+    ic = kayitAktarModalIc();
   } else if (md.tip === 'cikar') {
     baslik = 'İşten çıkarma';
     ic = tzModalIc(md);
@@ -1344,6 +1347,7 @@ function reklamIzle(tip, ekstra, bitti) {
 }
 
 const EYLEMLER = {
+  ...KAYITAKTAR_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,
