@@ -189,6 +189,7 @@ function subeGunSonu() {
   if (A.yol && S.gun >= A.yol.varis) { A.patron = A.yol.hedef; bildir('Patron ' + subeAd(A.patron) + ' tesisine ulaştı.', 'iyi', false); A.yol = null; }
   yoldakiler();
   montajGunluk();                                        // ana tesiste biten montajlar
+  if (typeof gmGunluk === 'function') gmGunluk();        // genel müdür: denge, paket, bütçe, öneri
 }
 
 // ---- Açılma ----

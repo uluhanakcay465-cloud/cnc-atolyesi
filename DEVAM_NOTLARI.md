@@ -178,3 +178,11 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Bildirim kutusu:** her bildirim `sube` etiketi taşır (`bildir`, `subeGunOzeti`); kutuda "Bu şube / Tüm şubeler" (varsayılan Bu şube, `UI.bsube`) ve her satırda şube etiketi.
 - **Kırmızı nokta:** üstteki şube seçicide ve şube listesinde, başka şubede okunmamış uyarı/kritik ya da bekleyen karar varsa (`subeBekleyen`, `digerSubeBekliyor`).
 - Testler: İzmir'deyken Bursa olayı: pencere Bursa verisini gösterdi, zam kararı Bursa personeline uygulandı, görünür şube değişmedi; bekleyen sayacı/nokta doğru; 390/360 px taşma yok.
+
+## Genel müdür (js/genelmudur.js)
+- **Açılma:** en az 2 tesis (`subeVar()`) olunca Ofis > Genel müdür'den işe alınır (`gmAl`); adaylar `gmAdaylariYenile`; maaş en yüksek (`GM_MAAS_CARPAN`), `ekMaas` içinde `gmMaas()` (yalnız ana tesiste). Karakter: büyümeci / temkinli / maliyetçi (`GM_KARAKTERLER`; öneri ağırlıkları, maliyetçi aylık tasarruf + biraz moral düşüşü). Durum `S.gm` (şubeye göre değişmez, `SUBE_ALANLAR` dışında).
+- **Günlük (`gmGunluk`, `subeGunSonu`'ndan):** `gmPatronsuz` (şubelerde program/bakım sorumlusu zorunlu, onay beklemez), `gmDenge` (kuyruk/boş makine dengesi, günde ≤2 `isAktar`, nakliye ≤%6 fiyat), `gmPaket` (işleme+montaj iki tesis; fiyat ≥60k, nakliye ≤%4), haftalık `gmOneriUret`. Aylık `gmAyDevri`: performans puanı (`gmPerfHesap`), kötüye uyarı, iyiye prim önerisi, bütçe dağıtımı (`gmDagit` → tesis `pYetki.butce`), ay sonu BİLGİ özeti.
+- **Öneriler (yalnız öneri, "Uygula" patronda):** makine, trafo, şube, kredi, borç kapat, belge, yeni sektör, makine/personel taşıma, prim. Gerekçe + tahmini getiri; reddedilen 30 gün tekrarlanmaz. Personel/makine taşıma hiçbir zaman otomatik yapılmaz.
+- **Yetki:** aylık şirket bütçesi (±50.000; %15 rezerv GM'de), iş aktarımı aç/kapa. Büyük kararlar daima patrona.
+- **Ofis:** "Genel müdür" akordiyonu (aday/aktif kart, yetki, rapor: ciro/kâr/nakit/borç, tesis karşılaştırma, olaylar, öneriler).
+- GM yokken eski davranış aynen. Testler: t450 (6 koşu x45 gün, hata 0, aktarım 1-5, bütçe dağıtımı, öneriler karaktere göre), t451 (paket, borç kapatma, yetki kapalı), 390/360 taşma yok, t40/t300/t302 hata 0.
