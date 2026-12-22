@@ -931,6 +931,7 @@ function yeniGun() {
   kaliteGunluk();
   seriGunluk();
   siraGunluk();
+  hediyeGunluk();
 
   personelOlaylari();
 
@@ -1320,7 +1321,7 @@ function bugunTarih() {
 function reklamKontrol() {                               // gerçek takvim günü değişince haklar sıfırlanır
   if (!S.reklam || S.reklam.tarih !== bugunTarih()) S.reklam = { tarih: bugunTarih(), sayac: {} };
 }
-function reklamKalan(tip) { reklamKontrol(); return Math.max(0, REKLAM_LIMIT[tip] - (S.reklam.sayac[tip] || 0)); }
+function reklamKalan(tip) { reklamKontrol(); return Math.max(0, REKLAM_LIMIT[tip] - (S.reklam.sayac[tip] || 0)) + ((S.hediye && S.hediye.reklamEk && S.hediye.reklamEk[tip]) || 0); }   // hediye ile gelen ek haklar günlük sınırın üstüne eklenir
 // Atölye büyüdükçe (makine, personel) ödüller artar
 const reklamOlcek = () => 1 + 0.5 * (S.makineler.length - 1) + 0.25 * (S.personel.length - 1);
 const reklamPara = tip => Math.round((tip === 'acil' ? REKLAM_ACIL_PARA : REKLAM_PARA) * reklamOlcek() / 100) * 100;
@@ -1328,7 +1329,7 @@ const reklamPara = tip => Math.round((tip === 'acil' ? REKLAM_ACIL_PARA : REKLAM
 // Reklam izlendi: hakkı düş, ödülü ver
 function reklamOdulVer(tip, ekstra) {
   if (reklamKalan(tip) <= 0) return;
-  S.reklam.sayac[tip] = (S.reklam.sayac[tip] || 0) + 1;
+  if (Math.max(0, REKLAM_LIMIT[tip] - (S.reklam.sayac[tip] || 0)) > 0) S.reklam.sayac[tip] = (S.reklam.sayac[tip] || 0) + 1; else if (S.hediye && S.hediye.reklamEk && S.hediye.reklamEk[tip] > 0) S.hediye.reklamEk[tip]--;   // önce günlük hak, bitince hediye hakkı
   if (tip === 'uc') { S.stok.ucuz++; bildir('Reklam ödülü: 1 bedava ucuz freze ucu.', 'iyi'); }
   else if (tip === 'cift') { paraEkle(ekstra); bildir('Reklam ödülü: ödeme 2 katına çıktı, ekstra ' + tl(ekstra) + '.', 'iyi'); }
   else { const t = reklamPara(tip); paraEkle(t); bildir('Reklam ödülü: ' + tl(t) + ' kasaya girdi.', 'iyi'); }

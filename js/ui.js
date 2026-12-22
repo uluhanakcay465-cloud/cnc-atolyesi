@@ -11,6 +11,7 @@ const UI = { sekme: 'atolye', secili: null, modal: null, siparisSekme: 'teklif',
 // İkonlar (basit inline SVG)
 // ---------------------------------------------------------------------
 const IKONLAR = {
+  hediye: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
   anahtar: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   kisi: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   program: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M10 13l-2 2 2 2"/><path d="M14 13l2 2-2 2"/>',
@@ -817,6 +818,7 @@ function ofisSayfa() {
     ['vardiya', 'Vardiyalar', S.mesai.acik ? 'Mesai açık' : 'Mesai kapalı', vardiyaIc],
     ['dept', 'Departmanlar', bekliyor, buyumeKartlari() + ofisKartlari() + disHizmetKarti()],
     ['sira', 'Sıralama', siraOfisOzeti(), siraOfisKarti()],
+    ['hediye', 'Hediyeler', hediyeYeniSayi() ? hediyeYeniSayi() + ' yeni' : 'Yok', hediyeOfisKarti()],
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
     ['isg', 'İş güvenliği', 'İSG %' + isgPuan(), isgOfisKarti()],
     ['kalite', 'Kalite ve belgeler', '', kaliteSayfaKarti()],
@@ -861,7 +863,7 @@ function krediKarti() {
 }
 
 function ayarlarKart() {
-  return '<div class="kart"><h3>Ayarlar</h3>' + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
+  return '<div class="kart"><h3>Ayarlar</h3>' + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -894,6 +896,9 @@ function modalIcerik() {
       (liste.length ? liste.map(b =>
         '<div class="bildirim s' + b.sev + (b.okundu ? '' : ' yeni') + '"><span class="b-ik">' + ik(BILDIRIM_IKON[b.sev]) + '</span><div><b>' + (subeVar() ? '<span class="et sube-et">' + subeAd(b.sube || 'ana') + '</span> ' : '') + b.metin.replace(/^\[[^\]]+\] /, '') + '</b>' + (b.ayrinti ? b.ayrinti.map(a => '<small>' + a + '</small>').join('') : '') + '<small>Gün ' + b.gun + ' · ' + saatYaz(b.saat) + '</small></div>' + (b.rk && reklamTeslimGecerli(b.rk) ? reklam2xDugme(b.rk) : '') + '</div>').join('')
         : '<div class="bos-mesaj">Bildirim yok.</div>');
+  } else if (md.tip === 'hediye') {
+    baslik = ik('hediye') + ' Hediye geldi!';
+    ic = hediyeModalIc(md.id);
   } else if (md.tip === 'sirayil') {
     baslik = 'Yıl sonu töreni';
     ic = siraTorenIc();
@@ -1242,6 +1247,7 @@ function arayuzCiz(zorla) {
   if (!zorla && dokunuyor()) { htmlYaz($('ust'), ustCiz()); return; }   // dokunurken yalnızca üst bar (sayılar) güncellenir
   buyumeEkraniKontrol();
   olayAyikla();
+  if (!UI.modal && !UI.acilis && S.hediye && S.hediye.bekle && S.hediye.bekle.length && !S.iflas && !S.olaylar.length) { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: S.hediye.bekle.shift() }; }
   if (!UI.modal && S.sira && S.sira.torenBekle && !S.iflas && !S.olaylar.length) { S.sira.torenBekle = false; UI.modal = { tip: 'sirayil' }; }
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
@@ -1400,6 +1406,10 @@ const EYLEMLER = {
   fiksturyap: d => { const o = aktifSiparis(+d.id); if (o) fiksturBaslat(o); },
   kopyakaynak: d => { if (UI.kopya) { UI.kopya.kaynak = d.id; UI.kopya.adet = null; if (UI.kopya.mod === 'sec') UI.kopya.mod = 'yari'; } },
   kopyamod: d => kopyaMod(d.m),
+  kodkopyala: () => hediyeKopyala(),
+  hediyeac: d => { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: d.id }; },
+  hediyeal: d => { const r = hediyeAl(d.id); if (r.ok) { UI.modal = null; UI.hediyeAlMesaj = null; } else UI.hediyeAlMesaj = { id: d.id, metin: r.metin }; },
+  hediyekod: () => { UI.hediyeMesaj = hediyeKodGir(UI.hediyeKod || ''); if (UI.hediyeMesaj.ok) UI.hediyeKod = ''; },
   sirabolge: d => { UI.siraBolge = d.b; },
   sirakat: d => { UI.siraKat = d.k; },
   siratoren: () => { UI.modal = { tip: 'sirayil' }; },
@@ -1541,7 +1551,7 @@ const EYLEMLER = {
 function dokunmaKur() {
   let bx = 0, by = 0, aktif = false;
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.siraSehir) { UI.siraSehir = t.value; arayuzCiz(true); } });
-  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.kredi) { UI.krediTutar = +t.value; arayuzCiz(true); } });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.hediyeKod) { UI.hediyeKod = t.value; return; } if (t && t.dataset && t.dataset.kredi) { UI.krediTutar = +t.value; arayuzCiz(true); } });
   const dok = () => { UI.sonDokunma = performance.now(); };
   ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(t => document.addEventListener(t, dok, { passive: true, capture: true }));
   ['ekran', 'modal', 'sheet'].forEach(id => { const el = $(id); if (el) el.addEventListener('scroll', () => { UI.sonKaydirma = kdSimdi(); dok(); }, { passive: true }); });
@@ -1588,6 +1598,7 @@ function baslat() {
   const kayitVar = yukle();
   if (!kayitVar) { S = bosDurum(); S.hiz = 0; UI.sehirSecimi = true; }   // kayıt yoksa önce şehir seç
   UI.acilis = true; UI.acilisKayit = kayitVar; UI.acilisHiz = S.hiz; S.hiz = 0;   // açılış ekranı: oyun beklemede
+  try { hediyeKur(); hediyeSenkron(false); } catch (e) { /* hediye sistemi oyunu durdurmaz */ }
   ART.kuruluma();
   if (kayitVar && UI.acilisHiz > 0) {                    // duraklatılmış oyun kapalıyken ilerlemez
     const r = cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000);

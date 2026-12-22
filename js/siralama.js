@@ -394,9 +394,10 @@ function siraOfisKarti() {
   const sehir = bolge === 'TR' && UI.siraSehir ? UI.siraSehir : '';
   const L = siraListe(bolge, kat, sehir), b = bolge === 'AB' ? d.ab : d.tr;
   const ab = bolge === 'AB', P = n => siraPara(n, ab);
+  const hr = Object.keys((S.hediye && S.hediye.rozetler) || {}).map(k => S.hediye.rozetler[k].ad);
   const sat = (a, v, s) => '<div class="satir"><span>' + a + '</span><b class="' + (s || '') + '" style="text-align:right">' + v + '</b></div>';
   let h = '<div class="kart vurgulu"><div class="kart-ust"><h3>' + siraFirmaAdi() + '</h3><span class="et ' + (d.tr.girdi ? 'sari' : '') + '">' + (d.tr.girdi ? 'Türkiye ' + d.tr.sira + '.' : 'Sıralamaya giremedi') + '</span></div>' +
-    sat('Şirket değeri', P(o.deger)) + sat('Net varlık', P(o.netVarlik)) + sat('Yıllık kâr (tahmin)', P(o.kar), o.kar >= 0 ? 'iyi' : 'kotu') +
+    '<div class="satir"><span>Oyuncu kodu</span><b style="letter-spacing:1px">' + oyuncuKodu() + '</b></div><div class="butonlar" style="margin:2px 0 6px"><button class="btn kucuk" data-act="kodkopyala">' + hediyeKopyaYazi() + '</button></div>' + sat('Şirket değeri', P(o.deger)) + sat('Net varlık', P(o.netVarlik)) + sat('Yıllık kâr (tahmin)', P(o.kar), o.kar >= 0 ? 'iyi' : 'kotu') +
     sat('Yıllık ciro', P(o.ciro)) + sat('Çalışan', o.calisan + ' kişi') + (o.ihracat > 0 ? sat('İhracat (yıllık)', P(o.ihracat)) : '') + (ab ? '<div class="alt">1 € = ₺' + (S.kur || KUR_BAZ).toFixed(2).replace('.', ',') + '</div>' : '');
   if (!d.tr.girdi) {
     const son = siraAktif('TR').sort((x, y) => y.v - x.v)[SIRA_TR_N - 1];
@@ -405,7 +406,7 @@ function siraOfisKarti() {
     const dg = siraDegisimYazi(); if (dg) h += '<div class="alt">' + dg + '.</div>';
   }
   const rz = SIRA_ROZETLER.filter(z => R.rozet[z.id]);
-  h += '<div class="alt-baslik" style="margin:6px 0 2px">Rozetler</div><div>' + (rz.length ? rz.map(z => '<span class="et sari">★ ' + z.ad + '</span>').join(' ') : '<span class="alt">Henüz rozet yok: İlk 100, İlk 10, Türkiye birincisi, Avrupa ilk 100, Avrupa birincisi.</span>') + '</div>';
+  h += '<div class="alt-baslik" style="margin:6px 0 2px">Rozetler</div><div>' + (rz.length || hr.length ? rz.map(z => '<span class="et sari">★ ' + z.ad + '</span>').concat(hr.map(a => '<span class="et sari">★ ' + a + '</span>')).join(' ') : '<span class="alt">Henüz rozet yok: İlk 100, İlk 10, Türkiye birincisi, Avrupa ilk 100, Avrupa birincisi.</span>') + '</div>';
   if (R.toren) h += '<div class="butonlar"><button class="btn" data-act="siratoren">Son yıl töreni (yıl ' + R.toren.yil + ')</button></div>';
   h += '</div>';
   // bölge ve kategori seçimi
