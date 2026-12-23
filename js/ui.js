@@ -867,7 +867,7 @@ function krediKarti() {
 }
 
 function ayarlarKart() {
-  return '<div class="kart"><h3>Ayarlar</h3>' + firmaAyarBlogu() + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
+  return '<div class="kart"><h3>Ayarlar</h3>' + firmaAyarBlogu() + (typeof robotLimitSatiri === 'function' && (argeVar('robot') || robotSayisiTum()) ? robotLimitSatiri() : '') + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +

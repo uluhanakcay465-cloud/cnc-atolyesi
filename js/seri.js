@@ -99,6 +99,7 @@ function robotKur(mid, odendi) {
   if (!m || m.robot) return;
   { const e = robotKurEngeli(m); if (e) { toast(e, 'uyari'); return; } }
   if (!argeVar('robot')) { toast('Önce AR-GE\'de "Robot kol yükleme" araştırmasını tamamla.', 'uyari'); return; }
+  if (!odendi && robotSayisiTum() >= robotLimit()) { toast('Robotlu makine sınırı doldu (' + robotSayisiTum() + '/' + robotLimit() + '). Mağaza > Robot hücresi\'nden sınırı artırabilir ya da az kullanılan robotu sökebilirsin.', 'uyari'); return; }
   if (!odendi) {                                          // kopya planında ücret sipariş anında ödenmiş, kW payı ayrılmıştı
     if (S.sanayi && kwKullanim() + ROBOT_KW > kwKapasite()) { toast('Elektrik kapasitesi yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
     if (!yatirimYeter(ROBOT_HUCRE_UCRET)) { toast('Yetersiz bakiye. ' + tl(ROBOT_HUCRE_UCRET) + ' lazım.', 'uyari'); return; }
@@ -316,15 +317,22 @@ function seriFmYonet() {
   const fmu = fabrikaMuduru();
   S.seriOneriGunler = S.seriOneriGunler || {};
   const tid = typeof SUBE_CUR !== 'undefined' && subedeMi() ? SUBE_CUR : 'ana';
-  if (!fmu || robotlar().length || S.gun < (S.seriOneriGunler[tid] || 0)) return;
-  const buyuk = S.siparisler.teklif.concat(S.siparisler.aktif).find(o => o.seri && o.adet >= SERI_BUYUK_ADET);
-  if (!buyuk) return;
-  S.seriOneriGunler[tid] = S.gun + 15;
-  const kim = kararVerici('gunduz');
-  const metin = (kim ? kim.unvan + ' ' + kim.ad : 'Müdür') + ' öneriyor: ' + buyuk.musteri + ' ' + buyuk.adet + ' adetlik seri iş (' + buyuk.parca + ') için robot hücresi kuralım. ' + (argeVar('robot') ? 'Mağaza > Robot hücresi (' + tl(ROBOT_HUCRE_UCRET) + ').' : 'Önce AR-GE\'de Robot kol araştırması gerekli.');
-  bildir(metin, 'uyari', { sev: 1, popup: false, onemli: true, git: { sekme: 'magaza' } });
-  if (kim) kararLog(kim, kim.unvan + ' ' + kim.ad + ': büyük seri iş için robot hücresi öneriyor.', 'bilgi');
+  if (!fmu || S.gun < (S.seriOneriGunler[tid] || 0)) return;
+  const I = robotIhtiyac(), say = robotSayisiTum(), lim = robotLimit();
+  const kim = kararVerici('gunduz'), ad = kim ? kim.unvan + ' ' + kim.ad : 'Müdür';
+  if (I.gerek > say && say < lim) {                                      // seri iş hacmi mevcut robottan fazla: yalnız gereken kadar
+    const eksik = Math.min(I.gerek, lim) - say;
+    if (eksik <= 0 || !robotAdayMakine()) return;
+    S.seriOneriGunler[tid] = S.gun + 15;
+    const metin = ad + ' öneriyor: aktif ve beklenen seri işler 7/24 çalışırsa ' + I.gerek + ' robotlu makine ister; ' + say + ' var, ' + eksik + ' robot daha yeter (fazlası boşta kalır). ' + (argeVar('robot') ? 'Mağaza > Robot hücresi (' + tl(ROBOT_HUCRE_UCRET) + ').' : 'Önce AR-GE\'de Robot kol yükleme araştırması gerekli.');
+    bildir(metin, 'uyari', { sev: 1, popup: false, onemli: true, git: { sekme: 'magaza' } });
+    if (kim) kararLog(kim, ad + ': seri iş hacmine göre ' + eksik + ' robot daha öneriyor.', 'bilgi');
+  } else if (say > 0 && I.gerek > 0 && say > I.gerek) {                  // gereğinden fazla robot var
+    S.seriOneriGunler[tid] = S.gun + 30;
+    bildir(ad + ': Seri işler için ' + I.gerek + ' robot yeterli, ' + (I.gerek + 1) + '. robot boşta kalır. Yeni robot önermiyorum.', 'bilgi', { sev: 0, popup: false });
+  }
 }
+
 
 // ---------------------------------------------------------------------
 // Arayüz parçaları
@@ -352,25 +360,25 @@ function robotSheetBlok(m) {
     '<div class="satir"><span>Palet (' + ROBOT_PALET_AD[R.palet] + ')</span><b>' + Math.max(0, R.kalan) + '/' + kap + '</b></div><div class="cubuk ' + (yuzde < 15 ? 'uyari' : 'iyi') + '"><i style="width:' + yuzde + '%"></i></div>' +
     '<div class="alt">' + (hazir ? (robotKapsamli(m, 'gunduz') ? 'Teknisyen kapsamında.' : 'Teknisyen kapsamı dışında: arıza ve hata artar, paleti stajyer ya da sen doldurursun.') : '') + (m.sensor ? ' Takım sensörü takılı.' : '') + '</div>' +
     robotSheetNeden(m) + atamaRobotSheet(m) + robotIstatKart(m) +
-    '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="robotdoldur" data-id="' + m.id + '">Paleti doldur</button></div></div>';
+    '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="robotdoldur" data-id="' + m.id + '">Paleti doldur</button>' + robotSokButon(m) + '</div></div>';
 }
 function robotMagazaKarti() {
   const ar = argeVar('robot'), tek = S.personel.filter(p => p.gorev === ROBOT_GOREV).length, rg = robotTeknGerek();
-  let h = '<div class="alt-baslik">Robot hücresi</div><div class="kart"><div class="kart-ust"><div><h3>Robot hücresi</h3><div class="alt">Robot kol + parça besleme paleti + güvenlik çiti. Sadece seri işte operatörsüz çalışır; az adetli, kalıp ve 5 eksen işlerde operatör gerekir. Her 3 robotlu makineye 1 ayar operatörü. Köprülü tezgâha kurulamaz.</div></div><div class="fiyat" style="font-size:15px">' + tl(ROBOT_HUCRE_UCRET) + '</div></div>' +
+  let h = '<div class="alt-baslik">Robot hücresi</div>' + robotIhtiyacKarti() + '<div class="kart"><div class="kart-ust"><div><h3>Robot hücresi</h3><div class="alt">Robot kol + parça besleme paleti + güvenlik çiti. Sadece seri işte operatörsüz çalışır; az adetli, kalıp ve 5 eksen işlerde operatör gerekir. Her 3 robotlu makineye 1 ayar operatörü. Köprülü tezgâha kurulamaz.</div></div><div class="fiyat" style="font-size:15px">' + tl(ROBOT_HUCRE_UCRET) + '</div></div>' +
     '<div class="etiketler"><span class="et ' + (ar ? 'iyi' : 'uyari') + '">' + (ar ? '✓' : '✗') + ' AR-GE: Robot kol</span><span class="et">Palet ' + ROBOT_PALET[0] + ' parça</span><span class="et sari">' + ROBOT_KW + ' kW</span><span class="et">Teknisyen: ' + tek + ' / ' + (rg.gunduz + rg.gece) + ' gerekli</span>' + (argeVar('isikkapali') ? '<span class="et iyi">Işıksız üretim açık</span>' : '<span class="et">AR-GE: Işıksız üretim yok</span>') + '</div>' +
     '<div class="alt">Her ' + ROBOT_TEKNISYEN_ORAN + ' hücreye 1 ' + ROBOT_GOREV + ' (aday havuzundan alınır, vardiyası olur). Kapsam dışı hücre daha çok arıza yapar. Palet bitince teknisyen ya da stajyer doldurur; büyük palet ve otomatik besleme ile daha uzun çalışır.' + (argeVar('isikkapali') ? ' Işıksız üretimde gece kimse olmadan çalışır; uç kırılırsa sensör yoksa sabaha kadar hurda çıkar.' : '') + '</div><div class="liste-sabit">';
   for (const m of S.makineler) {
-    if (!m.robot && robotKopruMu(m)) { h += '<div class="satir"><span>' + kisaAd(m) + '</span><span class="alt">Köprülü tezgâh: robot kurulamaz</span></div>'; }
+    if (!m.robot && robotKurEngeli(m)) { h += '<div class="satir"><span>' + kisaAd(m) + '</span><span class="alt">' + (robotKopruMu(m) ? 'Köprülü tezgâh' : '5 eksen tezgâh') + ': robot kurulamaz</span></div>'; }
     else if (!m.robot) {
       h += '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + (makineDef(m).eksen ? ' · ' + makineDef(m).eksen + ' eksen' : '') + '</span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button class="btn kucuk ' + (ar ? 'birincil' : 'pasif') + '" data-act="robotkur" data-id="' + m.id + '">Robot ekle</button>' +
+        '<button class="btn kucuk ' + (ar && robotSayisiTum() < robotLimit() ? 'birincil' : 'pasif') + '" data-act="robotkur" data-id="' + m.id + '">Robot ekle</button>' +
         (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + '</span></div>';
     } else {
       const R = m.robot, sonraki = R.palet < ROBOT_PALET.length - 1 ? R.palet + 1 : -1;
       h += '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + ' · robot · ' + Math.max(0, R.kalan) + '/' + ROBOT_PALET[R.palet] + '</span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
         (sonraki >= 0 ? '<button class="btn kucuk" data-act="robotpalet" data-id="' + m.id + '">' + ROBOT_PALET_AD[sonraki] + ' ' + tlKisa(ROBOT_PALET_UCRET[sonraki]) + '</button>' : '<span class="et iyi">Otomatik besleme ✓</span>') +
         (R.kardes ? '<span class="et iyi">Kardeş takım ✓</span>' : '<button class="btn kucuk" data-act="kardesal" data-id="' + m.id + '">Kardeş takım ' + tlKisa(KARDES_UCRET) + '</button>') +
-        (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + '</span></div>';
+        (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + robotSokButon(m) + '</span></div>' + robotAyKarti(m);
     }
   }
   return h + (S.makineler.length ? '' : '<div class="alt">Makine yok.</div>') + '</div></div>';

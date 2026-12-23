@@ -9,7 +9,7 @@
    ===================================================================== */
 
 const robotKopruMu = m => !!(m && makineDef(m).kopru);
-const robotKurEngeli = m => robotKopruMu(m) ? 'Köprülü tezgâhlara robot hücresi kurulamaz: büyük kalıp blokları elle bağlanır.' : null;
+const robotKurEngeli = m => robotKopruMu(m) ? 'Köprülü tezgâhlara robot hücresi kurulamaz: büyük kalıp blokları elle bağlanır.' : (m && makineDef(m).uzman) ? '5 eksen tezgâhlara robot hücresi kurulamaz: yalnız 3 eksen ve 3+2 seri işe uygun tezgâhlara kurulur.' : null;
 // Robot bu makinede seri işe uygun mu (ya da iş yoksa robot modunda sayılır)
 const robotUygun = m => !!(m && robotMu(m) && !makineDef(m).uzman && !robotKopruMu(m));
 function robotModu(m) {
@@ -42,14 +42,15 @@ function robotPaletGunSonu() {
 // Günlük: Ponte gibi köprülü tezgâhtaki eski robot hücreleri sökülür ve ücreti iade edilir
 function robotKadroGunluk() {
   for (const m of S.makineler) {
-    if (!m.robot || !robotKopruMu(m)) continue;
+    if (!m.robot || !(robotKopruMu(m) || makineDef(m).uzman)) continue;
     let iade = ROBOT_HUCRE_UCRET; for (let k = 1; k <= (m.robot.palet || 0); k++) iade += ROBOT_PALET_UCRET[k] || 0;
     m.robot = null; m.rbKapsam = false; m.robotGozetimsiz = false;
     paraEkle(iade);
-    bildir(m.ad + ': köprülü tezgâhta robot hücresi çalışmaz, söküldü. Ücret iade edildi: ' + tl(iade) + '.', 'bilgi');
+    bildir(m.ad + ': ' + (robotKopruMu(m) ? 'köprülü' : '5 eksen') + ' tezgâhta robot hücresi çalışmaz, söküldü. Ücret iade edildi: ' + tl(iade) + '.', 'bilgi');
   }
   if (S.makineler.some(m => m.robot)) ayarYenile();
   nobetGunluk();
+  robotAzUyari();
 }
 
 // ---- Toplam kadro (tüm roller) ----
@@ -175,6 +176,7 @@ function robotIstatSaat() {
     if (!G || G.g !== S.gun) { G = { g: S.gun, h: new Array(24).fill('') }; m.rbIst.gunler.push(G); if (m.rbIst.gunler.length > 8) m.rbIst.gunler.shift(); }
     const simsiz = S.saat >= mesaiBitisSaati() && S.saat < GECE_BASLANGIC && !isiksizGeceVar();      // ışıksız üretim yok: akşam saatleri simüle edilmez, robot çalışamaz
     G.h[saat] = m.rbCalisti === hsNow() ? 'c' : simsiz ? 'v' : robotDurmaKodu(m);
+    robotAyIstat(m, m.rbCalisti === hsNow());
   }
 }
 // Son n tamamlanmış günün özeti: { n gün, saat, calisan, kodlar }
@@ -192,7 +194,7 @@ function robotBolumOzet() {
 function robotIstatKart(m) {
   if (!robotMu(m)) return '';
   const o = robotIstOzet(m, 7), ik = argeVar('isikkapali');
-  let h = '<div class="alt"><b>Son ' + (o.gun >= 7 ? '7 gün' : (o.gun || 0) + ' gün') + ' çalışma oranı: ' + (o.gun ? '%' + Math.round(o.oran * 100) + ' (' + o.saat + ' saatin ' + o.calisan + "'i)" : 'henüz veri yok') + '</b></div>';
+  let h = robotAyKarti(m) + '<div class="alt"><b>Son ' + (o.gun >= 7 ? '7 gün' : (o.gun || 0) + ' gün') + ' çalışma oranı: ' + (o.gun ? '%' + Math.round(o.oran * 100) + ' (' + o.saat + ' saatin ' + o.calisan + "'i)" : 'henüz veri yok') + '</b></div>';
   if (o.gun) {
     const dok = Object.keys(o.kod).filter(k => k !== 'c').sort((a, b) => o.kod[b] - o.kod[a]).map(k => ROBOT_IST_ETIKET[k] + ': ' + o.kod[k] + ' sa');
     if (dok.length) h += '<div class="alt">Durma sebepleri: ' + dok.join(' · ') + '</div>';
@@ -213,4 +215,116 @@ function robotAtolyeSatiri() {
   if (!S.makineler.some(m => robotMu(m))) return '';
   const o = robotBolumOzet(), ik = argeVar('isikkapali');
   return '<div class="obje span6 altyapi-satir"><b>Robotlu bölüm 7/24</b><span>' + (o.gun ? 'Son ' + (o.gun >= 7 ? '7 gün' : o.gun + ' gün') + ': %' + Math.round(o.oran * 100) + ' (' + o.saat + ' robot-saatin ' + o.calisan + "'i)" : 'henüz veri yok') + (ik ? '' : ' · ışıksız üretim yok') + '</span></div>';
+}
+
+/* =====================================================================
+   ROBOT SAYISI İHTİYACA GÖRE (v73)
+   - Tesis başına robotlu makine sınırı (varsayılan makinelerin %25'i), Mağaza/Ayarlar'dan değişir
+   - Robot yalnız 3 eksen / 3+2 seri işe uygun makinelere kurulur (5 eksen ve köprülüye kurulamaz)
+   - Müdür ve genel müdür robot önerisini seri iş hacmine göre yapar
+   - Son 30 gün seri işte çalışma oranı; %30 altı sökme önerisi; "Robotu sök" (bedelin %50'si iade)
+   ===================================================================== */
+const ROBOT_ORAN_VARSAYILAN = 25, ROBOT_AZ_ESIK = 0.30, ROBOT_AZ_MIN_GUN = 14, ROBOT_SOK_IADE = 0.5;
+const robotOranAyar = () => S.robotOran || ROBOT_ORAN_VARSAYILAN;
+const robotLimit = () => Math.max(1, Math.floor(S.makineler.length * robotOranAyar() / 100));
+const robotSayisiTum = () => S.makineler.filter(m => m.robot).length;           // kurulmakta olanlar dahil
+function robotOranDegistir(d) {
+  S.robotOran = Math.max(5, Math.min(100, robotOranAyar() + d));
+  kaydet();
+}
+function robotLimitSatiri() {
+  const o = robotOranAyar();
+  return '<div class="satir"><span>Robotlu makine sınırı<small class="alt" style="display:block">Makinelerin en fazla %' + o + "'i · bu tesiste " + robotSayisiTum() + '/' + robotLimit() + '</small></span><span style="display:flex;gap:6px;align-items:center"><button class="btn kucuk" data-act="robotoran" data-d="-5" aria-label="Azalt">−</button><b>%' + o + '</b><button class="btn kucuk" data-act="robotoran" data-d="5" aria-label="Artır">+</button></span></div>';
+}
+const robotKurulabilir = m => !!(m && !m.robot && !robotKurEngeli(m));
+// Seri işlerin 7/24 robotla kaç makineye ihtiyaç duyduğu (aktif + beklenen teklif/sözleşme)
+function robotIhtiyac() {
+  const uygun = S.makineler.filter(m => !robotKurEngeli(m));
+  const hiz = uygun.length ? uygun.reduce((t, m) => t + makineDef(m).hiz * (m.carp ? m.carp.hiz : 1), 0) / uygun.length : 1;
+  const saatGun = argeVar('isikkapali') ? 24 : (S.mesai && S.mesai.gece ? 17 : Math.max(1, mesaiBitisSaati() - AYAR.mesaiBas));
+  const verim = 0.8, kalem = []; let top = 0;
+  const ekle = (ad, adet, gun, tur) => {
+    const cy = adet.cycle, kalan = adet.kalan;
+    if (kalan <= 0) return;
+    const mak = kalan * cy / hiz / (Math.max(3, gun) * saatGun * verim);
+    top += mak; kalem.push({ ad, mak, tur });
+  };
+  const sozGorulen = {};
+  for (const o of S.siparisler.aktif) {
+    if (!o.seri || o.bitti) continue;
+    if (o.sozId) sozGorulen[o.sozId] = true;
+    const kalan = o.adet - (o.iyi || 0), s = o.seri;
+    // parti bazlı: kalan adet, kalan sürede
+    ekle(o.parca, { cycle: o.cycle0 || o.cycle, kalan }, Math.max(3, (o.sonGun || S.gun + 3) - S.gun), 'aktif');
+  }
+  for (const t of S.siparisler.teklif) if (t.seri) ekle(t.parca, { cycle: t.cycle, kalan: t.adet }, t.sure || 30, 'teklif');
+  for (const c of S.sozlesmeler || []) {
+    if (c.kalanAy <= 0 || sozGorulen[c.id] || !c.tmp) continue;
+    ekle(c.tmp.parca, { cycle: c.tmp.cycle || 0.06, kalan: c.tmp.adet || 0 }, 30, 'sozlesme');
+  }
+  return { makine: top, gerek: top > 0.05 ? Math.max(1, Math.ceil(top - 0.2)) : 0, kalem };
+}
+// Robot için en uygun boş makine: hızlı, robot kurulabilir, seri işe en yakın
+function robotAdayMakine() {
+  return S.makineler.filter(robotKurulabilir).sort((a, b) => makineDef(b).hiz - makineDef(a).hiz)[0] || null;
+}
+// ---- Son 30 gün seri işte çalışma ----
+function robotAyIstat(m, c) {
+  if (!m.rbAy) m.rbAy = [];
+  let G = m.rbAy[m.rbAy.length - 1];
+  if (!G || G.g !== S.gun) { G = { g: S.gun, c: 0 }; m.rbAy.push(G); if (m.rbAy.length > 31) m.rbAy.shift(); }
+  if (c) G.c++;
+}
+function robotAyOzet(m) {
+  const L = (m.rbAy || []).filter(G => G.g < S.gun).slice(-30);
+  const c = L.reduce((t, G) => t + G.c, 0);
+  return { gun: L.length, calisan: c, oran: L.length ? c / (L.length * 24) : 0, yeterli: L.length >= ROBOT_AZ_MIN_GUN };
+}
+const robotAzKullanim = m => { if (!robotMu(m)) return false; const a = robotAyOzet(m); return a.yeterli && a.oran < ROBOT_AZ_ESIK; };
+function robotSokIade(m) {
+  let t = ROBOT_HUCRE_UCRET + (m.robot && m.robot.kardes ? KARDES_UCRET : 0);
+  for (let k = 1; k <= (m.robot.palet || 0); k++) t += ROBOT_PALET_UCRET[k] || 0;
+  return Math.round(t * ROBOT_SOK_IADE);
+}
+function robotSok(mid) {
+  const m = makineBul(mid);
+  if (!m || !m.robot) return;
+  const iade = robotSokIade(m);
+  m.robot = null; m.rbKapsam = false; m.robotGozetimsiz = false; m.rbAy = null; m.rbIst = null;
+  paraEkle(iade);
+  UI.sokOnay = null;
+  bildir(kisaAd(m) + ': robot hücresi söküldü, bedelin %50\'si iade edildi: ' + tl(iade) + '. Makine operatörlü çalışır.', 'bilgi');
+  ayarYenile(); kaydet();
+}
+function robotAyKarti(m) {
+  const a = robotAyOzet(m);
+  let h = '<div class="alt"><b>Son 30 günde seri işte çalışma oranı: ' + (a.gun ? '%' + Math.round(a.oran * 100) + (a.gun < 30 ? ' (' + a.gun + ' gün)' : '') : 'henüz veri yok') + '</b></div>';
+  if (robotAzKullanim(m)) h += '<div class="alt kotu">Bu robot az kullanılıyor, sökülebilir. Bedelin %50\'si (' + tl(robotSokIade(m)) + ') iade edilir.</div>';
+  return h;
+}
+function robotSokButon(m) {
+  if (UI.sokOnay === m.id) return '<button class="btn kucuk birincil" data-act="robotsok" data-id="' + m.id + '">Evet, sök · +' + tl(robotSokIade(m)) + '</button><button class="btn kucuk" data-act="robotsokiptal">Vazgeç</button>';
+  return '<button class="btn kucuk' + (robotAzKullanim(m) ? ' birincil' : '') + '" data-act="robotsokonay" data-id="' + m.id + '">Robotu sök</button>';
+}
+// Günlük: az kullanılan robotlar için müdür uyarısı (30 günde bir)
+function robotAzUyari() {
+  const az = S.makineler.filter(robotAzKullanim);
+  if (!az.length || S.gun < (S.robotAzGun || 0)) return;
+  S.robotAzGun = S.gun + 30;
+  bildir('Az kullanılan robot: ' + az.slice(0, 4).map(kisaAd).join(', ') + (az.length > 4 ? ' +' + (az.length - 4) : '') + ' son 30 günde seri işte %30\'dan az çalıştı; sökülebilir (Mağaza > Robot hücresi, bedelin %50\'si iade).', 'uyari', { sev: 1, popup: false, git: { sekme: 'magaza' } });
+}
+Object.assign(ROBOT7_EYLEM, {
+  robotoran: d => robotOranDegistir(+d.d),
+  robotsokonay: d => { UI.sokOnay = +d.id; },
+  robotsokiptal: () => { UI.sokOnay = null; },
+  robotsok: d => robotSok(+d.id),
+});
+// Mağaza: sınır ayarı + seri iş hacmine göre robot ihtiyacı
+function robotIhtiyacKarti() {
+  const I = robotIhtiyac(), say = robotSayisiTum();
+  let t;
+  if (!I.gerek) t = 'Aktif ya da beklenen seri iş yok: şu an ek robot gerekmiyor.' + (say ? ' Mevcut ' + say + ' robot seri iş gelene kadar boşta.' : '');
+  else if (say < I.gerek) t = 'Seri işler için ' + I.gerek + ' robot gerekir; ' + say + ' var, ' + (I.gerek - say) + ' robot daha yeterli.';
+  else t = 'Seri işler için ' + I.gerek + ' robot yeterli' + (say > I.gerek ? ', ' + (I.gerek + 1) + '. robot boşta kalır.' : '; sayı doğru.');
+  return '<div class="kart">' + robotLimitSatiri() + '<div class="alt">' + t + ' <small>(' + I.makine.toFixed(1).replace('.', ',') + ' makine-eşdeğeri, 7/24 hesabıyla)</small></div></div>';
 }

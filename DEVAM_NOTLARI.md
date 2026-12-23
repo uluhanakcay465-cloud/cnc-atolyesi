@@ -389,3 +389,12 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Elektrik/bakım: gözetimsiz saat başına ek elektrik ve aşınma (`robotHazirla`) mevcut mantıkla, artık akşam/sabah saatlerinde de işler.
 - Sınırlar: şube (ikinci tesis) gece simülasyonu (`sube.js`) akşam/sabah robot saatlerini ayrıca işlemez; elektrik kesintisi tüm robotları aynı anda durdurur (ortalamada gürültü).
 - Test: t910 (CFG=ik,oto,kar,nob,gece; GUN, WARM) 20 robot 14 gün; paralel çalıştırıp karşılaştırma. UX s840 (390/360 taşan 0).
+
+## Robot sayısı ihtiyaca göre (v73)
+- `robotkadro.js` sonundaki yeni bölüm. **Sınır:** `S.robotOran` (varsayılan %25, adım 5) → `robotLimit()` = max(1, floor(makine × oran)). Mağaza > Robot hücresi ve Ofis > Ayarlar'da +/− ile değişir (tesis başına, çünkü `S` tesise özgü). `robotKur` sınır dolunca reddeder; kopya planı (`odendi`) sınırı atlar; eski kayıtlardaki fazla robot sökülmez, sadece yenisi kurulamaz.
+- **Uygunluk:** `robotKurEngeli` köprülü + 5 eksen (`makineDef.uzman`) engeller. `robotKadroGunluk` mevcut 5 eksen/köprü robotlarını tam iadeyle söker.
+- **İhtiyaç:** `robotIhtiyac()` aktif seri işler (kalan adet / kalan gün), seri teklifler ve sözleşme şablonlarından 7/24 (ışıksız yoksa mesai saati) makine-eşdeğeri toplar, verim %80. `seriFmYonet` (müdür) sadece eksik kadar öneri yapar, fazla robot varsa "N robot yeterli, N+1. robot boşta kalır" der; genel müdür `tip:'robot'` önerisi (yalnız ihtiyaç > mevcut ve sınır uygunsa).
+- **30 gün:** `m.rbAy=[{g,c}]` günlük çalışma saati; `robotAyOzet` ≥14 tamamlanmış gün olunca oran gösterir; <%30 ise "az kullanılıyor, sökülebilir" (kartta + 30 günde bir bildirim).
+- **Robotu sök:** `robotSok` bedelin %50'si (hücre + palet yükseltmeleri + kardeş takım) iade; iki adımlı onay (`UI.sokOnay`). Başka makineye taşıma yapılmadı.
+- Yerleştirme önceliği zaten `seriMakineSirala`'da (seri → robotlu, diğerleri robotsuz önce).
+- Testler: scratchpad t920 (sınır/engel/ihtiyaç/sök/az kullanım), UX s850 390/360 temiz.
