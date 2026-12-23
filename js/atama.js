@@ -442,7 +442,7 @@ function yedekSaat(gece) {
   for (const q of yedekler(gece ? 'gece' : 'gunduz')) {
     if (!operatorHazir(q) || q.alHs === hsNow()) continue;
     q.xp += YEDEK_XP;
-    if (q.seviye < MAX_SEVIYE && q.xp >= SEVIYE_XP[q.seviye + 1]) { q.seviye++; bildir(q.ad + ' (yedek) seviye atladı! (Seviye ' + q.seviye + ')', 'iyi'); S.olaylar.push({ tip: 'zam', id: q.id }); }
+    if (q.seviye < MAX_SEVIYE && q.xp >= SEVIYE_XP[q.seviye + 1]) { q.seviye++; bildir(q.ad + ' (yedek) seviye atladı! (Seviye ' + q.seviye + ')', 'iyi'); zamTalebi(q.id); }
   }
 }
 

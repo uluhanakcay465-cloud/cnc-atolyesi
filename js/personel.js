@@ -182,7 +182,7 @@ const PERSONEL_EYLEM = {
   pfhepsi: () => { const F = pfDurum(); F.hepsi = !F.hepsi; },
   pdetay: d => { UI.modal = { tip: 'pdetay', k: d.k }; },
   prsoru: d => { const F = pfDurum(); F.soru[d.k] = !F.soru[d.k]; },
-  pzam: d => { const p = personelBul(+d.id); if (p) { zamKarar(p.id, 'az'); S.olaylar = S.olaylar.filter(o => !(o.tip === 'zam' && o.id === p.id)); } }
+  pzam: d => { const p = personelBul(+d.id); if (p) { zamKarar(p.id, 'az'); S.olaylar = S.olaylar.filter(o => !(o.tip === 'zam' && o.id === p.id)); S.zamBekle = zamListe().filter(z => z.id !== p.id); } }
 };
 if (typeof document !== 'undefined') document.addEventListener('input', e => {
   const t = e.target;

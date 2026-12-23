@@ -462,7 +462,7 @@ function makineSaat(m, gece) {
   if (!p.sorumluOp && p.seviye < MAX_SEVIYE && p.xp >= SEVIYE_XP[p.seviye + 1]) {
     p.seviye++;
     bildir(p.ad + ' seviye atladı! (Seviye ' + p.seviye + ')', 'iyi');
-    S.olaylar.push({ tip: 'zam', id: p.id });
+    zamTalebi(p.id);
   }
 }
 
@@ -1079,6 +1079,7 @@ function yeniGun() {
     const taksit = krediOde();
     ofisAyKapat();
     bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira()) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
+    zamTopluGun();
     S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;
     if (S.maasOdenemedi >= ISLAS_ARDISIK_MAAS) { iflasEt(); kaydet(); return; }
     if (yetmedi) bildir('Maaşı kasadan karşılayamadın! Bir sonraki maaş gününde de yetmezse atölye kapanır.', 'kotu', { onemli: true });
@@ -1152,7 +1153,7 @@ function moralGunluk() {
       S.personel = S.personel.filter(x => x.id !== p.id);
       for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
       for (const st of S.stajyerler) if (st.ustaId === p.id) st.ustaId = null;
-      S.olaylar = S.olaylar.filter(o => !(o.tip === 'zam' && o.id === p.id));
+      S.olaylar = S.olaylar.filter(o => !(o.tip === 'zam' && o.id === p.id)); zamListe().splice(0, zamListe().length, ...zamListe().filter(z => z.id !== p.id));
       bildir('Rakip atölye ' + p.ad + "'e teklif yaptı, " + p.ad + ' ayrıldı. Sadakati düşüktü.', 'kotu');
     } else if (moralDeger(p) >= MORAL_IYI && sd < 90) p.sadakat = Math.min(90, sd + SADAKAT_TOPARLANMA);
   }
@@ -1166,7 +1167,7 @@ function personelOlaylari() {
       if (p.kursTur === 'robot') { robotKursBitti(p); p.durum = 'ok'; continue; }
       p.kursBitis = 0; p.gorev = UZMAN_GOREV;
       bildir(p.ad + ' 5 eksen kursunu bitirdi: artık 5 eksen operatörü. Zam istiyor.', 'iyi');
-      S.olaylar.push({ tip: 'zam', id: p.id, kurs: true });
+      zamTalebi(p.id, true);
       kursSonrasiAta(p);
     }
     if (p.raporBitis && S.gun < p.raporBitis) { p.durum = 'rapor'; continue; }   // iş kazası raporu sürüyor
@@ -1721,6 +1722,36 @@ function mezunKarar(id, ise) {
 // ---------------------------------------------------------------------
 // Zam talebi: seviye atlayan çalışan zam ister
 // ---------------------------------------------------------------------
+// Zam talepleri tek tek pencere açmaz: ayda bir (maaş gününde) "Bu ayın zam talepleri" ekranında toplu karar verilir.
+// Yetkili bir sorumlu/müdür varsa bütçesi içinde kendisi "biraz zam" verir; kalanlar toplu ekrana düşer.
+const zamListe = () => S.zamBekle || (S.zamBekle = []);
+function zamTalebi(id, kurs) {
+  const L = zamListe(), v = L.find(z => z.id === id);
+  if (v) { if (kurs) v.kurs = true; return; }
+  L.push({ id, kurs: !!kurs, sube: SUBE_CUR });
+}
+function zamIcinde(z, fn) { return (z.sube && z.sube !== SUBE_CUR && S.subeler && subeBul(z.sube)) ? subeIcinde(z.sube, fn) : fn(); }
+const zamBilgi = z => zamIcinde(z, () => { const p = personelBul(z.id); return p ? { ad: p.ad, seviye: p.seviye, maas: p.maas, kurs: z.kurs } : null; });
+function zamTopluGun() {
+  S.zamBekle = zamListe().filter(z => zamIcinde(z, () => !!personelBul(z.id)));
+  for (const z of S.zamBekle.slice()) {
+    const r = zamIcinde(z, () => {
+      const p = personelBul(z.id), kim = (typeof kararVerici === 'function') ? kararVerici('gunduz') : null;
+      if (!kim || !S.pYetki || !S.pYetki.acik) return false;
+      const c = Math.round(p.maas * ZAM_AZ);
+      if (yetkiButceKalan() < c) return false;
+      zamKarar(p.id, 'az'); S.pYetki.harcanan += c;
+      kararLog(kim, kim.ad + ': ' + p.ad + ' zam talebine bütçe içinde %' + Math.round(ZAM_AZ * 100) + ' zam verdi.');
+      return true;
+    });
+    if (r) S.zamBekle = S.zamBekle.filter(x => x !== z);
+  }
+  if (S.zamBekle.length && !S.olaylar.some(o => o.tip === 'zamtoplu')) S.olaylar.push({ tip: 'zamtoplu' });
+}
+function zamTopluUygula(secimler) {                              // secimler: { id: 'tam'|'az'|'red' }
+  for (const z of zamListe().slice()) zamIcinde(z, () => { if (personelBul(z.id)) zamKarar(z.id, secimler[z.id] || 'az'); });
+  S.zamBekle = [];
+}
 function zamKarar(id, secim) {                                   // secim: 'tam' | 'az' | 'red'
   const p = personelBul(id);
   if (!p) return;

@@ -1031,6 +1031,24 @@ function modalIcerik() {
         '<button class="secenek" data-act="servis" data-s="bekle"><div><b>Bekle</b><small>Makine durur; yarın yine sorulur</small></div></button>' +
         '<div class="alt">Pencereyi kapatmak beklemek sayılır.</div>';
     }
+  } else if (md.tip === 'zamtoplu') {
+    baslik = 'Bu ayın zam talepleri';
+    const liste = zamListe().map(z => ({ z, b: zamBilgi(z) })).filter(x => x.b);
+    UI.zamSecim = UI.zamSecim || {};
+    const sec = z => UI.zamSecim[z.id] || 'az';
+    let ek = 0;
+    const satirlar = liste.map(({ z, b }) => {
+      const s = sec(z), oran = s === 'tam' ? ZAM_TAM : s === 'az' ? ZAM_AZ : 0;
+      ek += Math.round(b.maas * oran / 100) * 100;
+      const dugme = (k, ad) => '<button class="btn kucuk' + (s === k ? ' birincil' : '') + '" style="flex:1" data-act="zamsec" data-id="' + z.id + '" data-s="' + k + '">' + ad + '</button>';
+      return '<div class="kart"><div class="satir"><span><b>' + b.ad + '</b> · ' + (b.kurs ? '5 eksen operatörü' : 'seviye ' + b.seviye) + '</span><b>' + tl(b.maas) + '</b></div>' +
+        '<div class="butonlar">' + dugme('tam', 'Zam %' + Math.round(ZAM_TAM * 100)) + dugme('az', 'Biraz %' + Math.round(ZAM_AZ * 100)) + dugme('red', 'Reddet') + '</div></div>';
+    }).join('');
+    ic = '<div class="alt">Seviye atlayan çalışanların zam talepleri ayda bir burada toplanır. Reddedilen çalışanın morali ve sadakati düşer.</div>' + (satirlar || '<div class="bos-mesaj">Bekleyen talep yok.</div>') +
+      '<div class="satir"><span>Aylık ek maaş yükü</span><b>' + tl(ek) + '</b></div>' +
+      '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="zamhepsi" data-s="az">Hepsine biraz ver</button><button class="btn kucuk" style="flex:1" data-act="zamhepsi" data-s="red">Hepsini reddet</button></div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="zamuygula">Uygula</button></div>' +
+      '<div class="alt">Pencereyi kapatırsan talepler bir sonraki maaş gününe kalır (reddedilmiş sayılmaz).</div>';
   } else if (md.tip === 'zam') {
     const o = S.olaylar[0] || {};
     const p = personelBul(o.id);
@@ -1481,6 +1499,9 @@ const EYLEMLER = {
   acilisyeni: () => { if (UI.acilisKayit) UI.acilisOnay = true; else UI.acilis = false; },
   acilisvazgec: () => { UI.acilisOnay = false; },
   acilisonay: () => { yeniOyunBaslat(); UI.acilis = false; UI.acilisOnay = false; UI.acilisKayit = false; },
+  zamsec: d => { UI.zamSecim = UI.zamSecim || {}; UI.zamSecim[+d.id] = d.s; },
+  zamhepsi: d => { UI.zamSecim = {}; zamListe().forEach(z => { UI.zamSecim[z.id] = d.s; }); },
+  zamuygula: () => { zamTopluUygula(UI.zamSecim || {}); UI.zamSecim = null; S.olaylar = S.olaylar.filter(o => o.tip !== 'zamtoplu'); UI.modal = null; kaydet(); },
   zamver: d => { const o = S.olaylar[0]; if (o && o.tip === 'zam') zamKarar(o.id, d.s); S.olaylar.shift(); UI.modal = null; },
   mezunal: () => { const o = S.olaylar[0]; if (o) mezunKarar(o.id, true); S.olaylar.shift(); UI.modal = null; },
   talasmodal: () => { UI.modal = { tip: 'talas' }; },
