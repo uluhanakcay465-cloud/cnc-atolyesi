@@ -151,7 +151,13 @@ function projeReddet() {
   projeKaybet('Büyük proje teklifini reddettin.');
 }
 
+// Kalıp projesi kalıphane ister: en az KALIPHANE_MIN_KALIPCI kalıpçı yoksa kabul edilemez (aksi halde proje aylarca gecikip itibarı bitirir)
+function projeEngel() {
+  const n = kalipciler().length;
+  return n < KALIPHANE_MIN_KALIPCI ? 'Bu proje en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı gerektirir (şu an ' + n + '). Önce Personel > İşe alım bölümünden kalıpçı al.' : '';
+}
 function projeBaslat(t) {
+  if (projeEngel()) { toast(projeEngel(), 'uyari'); return; }
   const avans = Math.round(t.fiyat * PROJE_AVANS);
   S.proje = {
     id: t.id, musteri: t.musteri, parca: t.parca, malzeme: t.malzeme, adet: t.adet, partiBoyu: t.partiBoyu, kopru: !!t.kopru, eksen: t.eksen || 0,

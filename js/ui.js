@@ -990,7 +990,8 @@ function modalIcerik() {
         '<div class="satir"><span>Ödeme planı</span><b></b></div>' +
         '<div class="alt">Avans (%' + Math.round(PROJE_AVANS * 100) + '): ' + tl(an.avans) + ' · ara ödemeler: ' + an.ara.map(a => '%' + Math.round(a.esik * 100) + ' teslimde ' + tl(a.tutar)).join(', ') + ' · sonunda ' + tl(an.son) + '</div>' +
         '<div class="alt">Gecikmede günlük ceza ' + tl(an.cezaGun) + '.</div>' +
-        '<button class="secenek" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>Avans ' + tl(an.avans) + ' hemen kasaya girer</small></div></button>' +
+        (projeEngel() ? '<div class="alt kotu">' + projeEngel() + '</div>' : '') +
+        '<button class="secenek' + (projeEngel() ? ' pasif' : '') + '" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>' + (projeEngel() ? 'Kalıpçı yetersiz: kabul edilemez' : 'Avans ' + tl(an.avans) + ' hemen kasaya girer') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazpara"><div><b>Pazarlık: daha fazla para</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Fiyatı %8-15 artırmayı dene (red riski var)') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazsure"><div><b>Pazarlık: daha fazla süre</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Süreyi %15-25 uzatmayı dene') + '</small></div></button>' +
         '<button class="secenek ' + (t.kismen ? 'pasif' : '') + '" data-act="projekarar" data-s="kismen"><div><b>Kısmen al (adedin yarısı)</b><small>' + (t.kismen ? 'Denendi' : 'Yarı adet, yarı fiyat, daha kısa süre') + '</small></div></button>' +
@@ -1402,6 +1403,7 @@ const EYLEMLER = {
   projekarar: d => {
     const t = S.projeTeklif;
     if (!t) { modalKapat(); return; }
+    if ((d.s === 'kabul' || d.s === 'kismen') && projeEngel()) { toast(projeEngel(), 'uyari'); return; }   // kalıpçı yoksa kabul edilemez, pencere açık kalır
     if (d.s === 'kabul') projeBaslat(t);
     else if (d.s === 'pazpara' || d.s === 'pazsure') { projePazarlik(d.s === 'pazpara' ? 'para' : 'sure'); if (S.projeTeklif) return; }
     else if (d.s === 'kismen') { projeKismen(); if (S.projeTeklif) return; }
