@@ -1104,6 +1104,7 @@ function yeniGun() {
   }
 
   makineTeslimGunluk();
+  maasEmniyetGunluk();
 
   gecikmeKontrol();
   daginikTeklifKacir();
@@ -1346,6 +1347,7 @@ function krediAl(tur, tutar, ay) {
   tutar = Math.round(tutar / 1000) * 1000;
   if (tutar < KREDI_MIN) { toast('En az ' + tl(KREDI_MIN) + ' çekilir.', 'uyari'); return; }
   if (tutar > krediMusait()) { toast('Kredi limitini aşıyor. Müsait limit: ' + tl(krediMusait()), 'uyari'); return; }
+  if (!krediNakitYeter(tutar, tur, ay)) { toast('Maaş gününe kadar nakit yetmeyecek: kasa + vadesi gelen çekler, maaş + kira + yeni taksiti karşılamıyor.', 'uyari'); return; }
   if (tutar > krediGucMax(tur, ay)) { toast('Geri ödeme gücü yetmiyor: toplam aylık taksit, aylık net kârın %' + Math.round(KREDI_TAKSIT_KAR_ORAN * 100) + "'sini geçemez (en çok " + tl(krediGucMax(tur, ay)) + ').', 'uyari'); return; }
   const taksit = krediTaksitHesap(tur, tutar, ay);
   if (tur === 'yatirim') { S.yatirimBakiye = (S.yatirimBakiye || 0) + tutar; S.yatirimBitis = S.gun + KREDI_YATIRIM_GUN; }

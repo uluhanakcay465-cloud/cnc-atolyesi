@@ -833,6 +833,9 @@ function ayarlarKart() {
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
+    '<div class="kart-ust" style="margin-top:10px"><b>Otomatik nakit koruma</b><span class="et ' + (nakitKorumaAcik() ? 'iyi' : '') + '">' + (nakitKorumaAcik() ? 'Açık' : 'Kapalı') + '</span></div>' +
+    '<div class="alt">Maaş gününe ' + MAAS_OTO_GUN + ' gün kala kasa yetmezse en kısa vadeli çekleri (kesintiyle) kendiliğinden kırdırır; müdür varsa o yapar.</div>' +
+    '<div class="butonlar"><button class="btn" data-act="nakitkoruma">' + (nakitKorumaAcik() ? 'Kapat' : 'Aç') + '</button></div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -940,6 +943,15 @@ function modalIcerik() {
   } else if (md.tip === 'gecesoru' || md.tip === 'gecekur') {
     baslik = 'Gece vardiyası';
     ic = geceKurIc(md.tip === 'gecesoru');
+  } else if (md.tip === 'maasemniyet') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Maaş günü uyarısı';
+    ic = '<div class="defter-ip"><b>Maaş gününe ' + maasaKalan() + ' gün: nakit yetmiyor</b>Kasa ' + tl(S.para) + ' + maaş gününe kadar vadesi gelen çekler ' + tl(o.cek || 0) + ' ile maaş + kira + taksit (' + tl(o.gerek || 0) + ') karşılanmıyor. Eksik: <b class="kotu">' + tl(maasAcik()) + '</b>.</div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="maasekcek">Çek kırdır</button></div>' +
+      '<div class="butonlar"><button class="btn" style="flex:1" data-act="maasekkredi">Kısa vadeli kredi (6 ay)</button></div>' +
+      '<div class="butonlar"><button class="btn" style="flex:1" data-act="maasekpesin">Peşin iş ağırlığını artır</button></div>' +
+      '<div class="butonlar"><button class="btn" style="flex:1" data-act="modalkapat">Şimdi değil</button></div>' +
+      '<div class="alt">' + (nakitKorumaAcik() ? 'Otomatik nakit koruma açık: maaşa ' + MAAS_OTO_GUN + ' gün kala hâlâ eksik varsa en kısa vadeli çekler kendiliğinden kırdırılır.' : 'Otomatik nakit koruma kapalı (Ofis > Ayarlar).') + '</div>';
   } else if (md.tip === 'makineoneri') {
     const o = S.olaylar[0] || {}, d = MAKINELER[o.makine] || { ad: '?' }, yon = (typeof fabrikaMuduru === 'function') ? fabrikaMuduru() : null;
     baslik = 'Yeni makine önerisi';
@@ -1289,7 +1301,7 @@ function acilisCiz() {
 }
 
 // Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
-const SESSIZ_OLAY = ['eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct'];
+const SESSIZ_OLAY = ['maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct'];
 function olayAyikla() {
   if (!S.olaylar.length) return;
   const eski = S.olaylar.length;
@@ -1606,6 +1618,10 @@ const EYLEMLER = {
   gecesoruhayir: () => geceSoruCevap(false),
   gecekapat: () => geceKapat(),
   donemfuarevet: () => donemFuarKatil(true),
+  maasekcek: () => { const r = maasCekKirdir('elle'); if (!r.n) toast('Kırdırılacak uygun çek yok.', 'uyari'); if (maasAcik() <= 0 || !r.n) S.olaylar = S.olaylar.filter(o => o.tip !== 'maasemniyet'), UI.modal = null; },
+  maasekkredi: () => { if (maasKisaKredi()) { S.olaylar = S.olaylar.filter(o => o.tip !== 'maasemniyet'); UI.modal = null; } },
+  maasekpesin: () => { maasPesinAgirlik(); S.olaylar = S.olaylar.filter(o => o.tip !== 'maasemniyet'); UI.modal = null; },
+  nakitkoruma: () => { S.ayarlar.nakitKoruma = !nakitKorumaAcik(); },
   makineonerial: d => makineOneriUygula(d.k === '1'),
   kredirestruct: d => { krediYapilandir(+d.id || d.id); if (UI.modal && UI.modal.olay) UI.modal = null; },
   gecekapatevet: () => { S.olaylar = S.olaylar.filter(o => o.tip !== 'gecekapatsor'); UI.modal = null; geceKapat(); },

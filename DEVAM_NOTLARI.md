@@ -563,3 +563,7 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - js/yatirim.js (yeni): `geriOdemeBilgi/geriOdemeSatiri` (Mağaza satırı), `makineOneriGunluk` (`makineoneri` olayı), `aylikNetKar`, `krediGucMax/krediRisk` (taksit ≤ aylık net kârın %50'si; krediAl kontrol eder), `krediYapilandir` (`kredirestruct` olayı; krediOde ilk kaçırmada tetikler).
 - gece.js eşik %75; `S.gelir30` 90 güne uzadı (gece sadece son 30'u kullanır). AYAR.maxYer 6, BUYUME_PARA 120k.
 - Rapor: OYUNCU_RAPORU.md bölüm 14.
+
+## v109: kredi kuralı + maaş günü nakit emniyeti
+- yatirim.js: YAT_KAR_PAYI 0,45; `krediNakitYeter` (krediAl'da); `maasAcik`, `maasEmniyetGunluk` (game.js yeniGun'da çağrılır; `maasemniyet` olayı 10 gün kala, `maasCekKirdir('oto')` 3 gün kala), `S.ayarlar.nakitKoruma` (varsayılan açık), `cekAgir/cekAgirEngel` (sorumlu.js kuralaUyar).
+- Rapor: OYUNCU_RAPORU.md bölüm 15.

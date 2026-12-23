@@ -139,6 +139,7 @@ function kuralaUyar(t) {
   const k = K();
   if (t.acil && !k.acil) return false;
   if (k.odeme === 'pesin' ? t.vade !== 0 : t.vade > k.vade) return false;
+  if (typeof cekAgirEngel === 'function' && cekAgirEngel(t)) return false;           // bekleyen çek çok: peşin iş tercih edilir
   return teklifKar(t) >= minKarEf(t);
 }
 

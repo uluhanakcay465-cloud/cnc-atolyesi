@@ -393,3 +393,46 @@ Aynı 10 bot, aynı tohumlar, 1000 gün. "Eski" = bölüm 13 (v107); "Yeni" = bu
 - **Batma azalmadı** (3/10) ama 80-180 gün ertelendi; üçü de kredi borçlu hırslı/robot bot. Güvenlik kuralı yeni krediyi kâra göre kısıyor ama kârı hesaplayan formül (gelir×%54 − maaş) fire, kalite cezası ve hızlı büyümedeki gecikmiş çekleri hesaba katmıyor; bu yüzden kural gevşek kalıyor. Batışlar kredi taksidinden değil, "maaş gününde kasa yok" ile oluyor. Daha sıkı olması için kâr payı %45'e çekilebilir ya da maaş gününe kadar vadesi gelen çekler hesaba katılabilir.
 - **Dalgalanma:** temkinli İstanbul (8,6M → 1,7M) ve dökümhane (10,2M → 3,1M) kötüleşti; bot rastgelelik akışı değiştiği için aynı tohum aynı oyunu vermiyor, tek koşuda küçük örnek.
 - **Doğrulama:** vm testleri (geri ödeme 2-8 ay, taksit sınırı, yapılandırma 23→35 vade / taksit düşer, haciz uyarısında düğme), 390 ve 360 px ekranda mağaza satırı, kredi kartı, makine önerisi ve yapılandırma pencereleri (taşma 0, konsol temiz); telefonda denenmedi.
+
+## 15. Düzeltme turu 6: kredi kuralı sıkılaştı, maaş günü nakit emniyeti (v109)
+
+Aynı 10 bot, aynı tohumlar, 1000 gün. "Eski" = bölüm 14 (v108); "Yeni" = bu tur. Bot, maaş günü uyarısı penceresine rastgele cevap verir (%60 çek kırdır, %20 kısa vadeli kredi, %20 peşin ağırlığı).
+
+### 15.1 Ne değişti
+1. **Kredi:** kâr payı %54 → %45. Ayrıca kredi alınırken "kasa + maaş gününe kadar vadesi gelecek çekler (+ işletme kredisinde çekilen nakit) ≥ maaş + kira + mevcut taksitler + yeni taksit" şartı aranır; sağlanmıyorsa kredi verilmez ve nedeni yazılır.
+2. **Maaş günü emniyeti:**
+   - Maaşa 10 gün kala kasa + vadesi gelecek çekler maaş + kira + taksiti karşılamıyorsa tek pencere: "Çek kırdır" (açık kapanana kadar en kısa vadeli çekler), "Kısa vadeli kredi (6 ay)", "Peşin iş ağırlığını artır" (30 gün).
+   - Ayarlar > "Otomatik nakit koruma" (varsayılan açık): maaşa 3 gün kala hâlâ eksik varsa en kısa vadeli çekleri kendiliğinden kırdırır; fabrika müdürü varsa onun adına kayda yazılır, yoksa uyarı bildirimi olur.
+   - Bekleyen çek toplamı aylık giderin 3 katını geçince (ya da "peşin ağırlığı" seçilince) sorumlu/müdür çekli işi yalnız vade ≤ 30 gün ve kâr kuralı +10 puan ise kabul eder; peşin işler değişmeden kabul edilir.
+
+### 15.2 Önceki tura göre (10 bot, 1000 gün)
+
+| Bot | Eski sonuç | Yeni sonuç | Makine 300/600/1000 (eski → yeni) | Değer M ₺ (eski → yeni) | Maaş uyarısı pencereleri (cevap) |
+|---|---|---|---|---|---|
+| Yeni Konya | yaşadı | yaşadı | 6/13/14 → 6/12/14 | 36,1 → 24,1 | - |
+| Yeni Bursa | yaşadı | yaşadı | 8/14/14 → 10/14/14 | 45,0 → 34,6 | - |
+| Yeni İzmir* | yaşadı | yaşadı | 6/14/14 → 6/13/14 | 40,6 → 34,4 | - |
+| Hırslı Bursa | battı g531 | **yaşadı** | 6/12/12 → 8/19/27 | 11,2 → 31,4 | 1 (peşin) |
+| Hırslı İstanbul | yaşadı | yaşadı | 9/19/27 → 9/20/20 | 36,9 → 40,1 | 2 (kredi, çek) |
+| Hırslı Ankara | battı g561 | battı g531 | 6/11/11 → 6/9/9 | 4,7 → 3,1 | 4 (peşin, kredi, peşin, çek) |
+| Temkinli Konya | yaşadı | yaşadı | 6/12/27 → 6/12/23 | 25,5 → 25,5 | - |
+| Temkinli İstanbul | yaşadı | yaşadı | 3/5/8 → 3/5/14 | 1,7 → 13,1 | 1 (çek) |
+| Dökümhane | yaşadı | yaşadı | 5/6/6 → 5/6/6 | 3,1 → 1,4 | - |
+| Robot/seri | battı g471 | **yaşadı** | 6/9/9 → 7/19/27 | 6,0 → 35,4 | 1 (çek) |
+
+*İzmir oyunda seçilemez şehir.
+
+| Genel ölçü | Eski (v108) | Yeni (v109) |
+|---|---|---|
+| Batma | 3/10 | **1/10** (hırslı Ankara, g531) |
+| Ortalama makine 300. / 600. gün | 6,1 / 11,5 | **6,6 / 12,9** (hedef 8-10 / 15-20) |
+| "Kasa eksiye düştü" olayları (batan/zorlanan botlar) | 5 / 10 / 33 / 34 | 1 / 2 / 19 / 0 |
+| Fabrika müdürü günü (ortanca) | ~385 | ~365 |
+| Şube açan bot | 2/10 | 3/10 (g720-900) |
+| Pencere açık gün oranı | %9-18 | %8-13 |
+
+### 15.3 Değerlendirme (dürüst)
+- **Batma 3 → 1.** Düzelen iki bot (hırslı Bursa, robot/seri) maaş uyarısı penceresiyle ya da otomatik çek kırdırmayla maaş günü krizini atlattı; ama "yeni" sonuçlar tek koşu ve bot rastgeleliği değiştiği için tek tek botlar arasındaki farklar (örn. yeni Konya 36 → 24M, dökümhane 3,1 → 1,4M) gürültüdür. Sıkılaşan kredi kuralının bedeli de yeni botlarda biraz daha yavaş büyüme olabilir; net etkisi bu örnekle ayrıştırılamıyor.
+- **Makine hedefleri hâlâ tutmadı** (300. gün 6-7; 600. gün 13). İyileşme küçük; sanayi geçişi ve kasa tarafı belirleyici.
+- **Hırslı Ankara** hâlâ batıyor: 4 maaş uyarısı penceresi gördü, kredi + peşin + çek denendi, ama kasa -19 eksiye düşme olayı ve borç yine yetmedi. Kök neden bu botun düşük doluluk (%44) ve kâr eksikliği; emniyet bunu geciktirir ama çözmez.
+- **Doğrulama:** vm testi (10 gün kala pencere, 3 gün kala otomatik kırdırma, kapalıyken kırdırmama, çek ağırlığı filtresi, kredi nakit şartı), 390 ve 360 px'te pencere (taşma 0, konsol temiz), Ayarlar kartı. Ayarlar sayfasında 1 taşan öğe ölçüldü; yedek/kayıt metin alanı (2464 px), bu turdan önce de var, düzeltilmedi. Telefonda denenmedi.

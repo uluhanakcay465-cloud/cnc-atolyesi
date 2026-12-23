@@ -5,7 +5,7 @@
    - Öneri: iş kuyruğu birikip makineler %80+ doluyken (müdür / babanın defteri), kasadan ya da yatırım kredisiyle.
    - Kredi güvenliği: toplam aylık taksit, aylık net kârın %50'sini geçemez. Nakit sıkışınca vade uzatma (yapılandırma).
    ===================================================================== */
-const YAT_KAR_PAYI = 0.54;           // gelirden malzeme (%46) düşülünce kalan pay
+const YAT_KAR_PAYI = 0.45;           // gelirden malzeme, fire, kalite cezası vb. düşülünce kalan pay (kredi hesabında temkinli)
 const YAT_ONERI_DOLULUK = 0.8, YAT_ONERI_BEKLEYEN = 2, YAT_ONERI_ARA = 30, YAT_ONERI_MAX_AY = 8;
 const KREDI_TAKSIT_KAR_ORAN = 0.5;   // toplam aylık taksit / aylık net kâr üst sınırı
 const KREDI_YAPI_EK_FAIZ = 1.15;     // yapılandırmada faiz çarpanı
@@ -19,6 +19,13 @@ function aylikNetKar() {
   const g = yatGelirGun(90);
   return Math.round(g * 30 * YAT_KAR_PAYI - (odenecekToplam() - taksitToplami()));
 }
+
+// Kredi sonrası maaş gününde nakit yeter mi: kasa + maaş gününe kadar vadesi gelecek çekler (+ işletme kredisi nakdi) >= maaş + kira + taksitler (yeni taksit dahil)
+function krediNakitYeter(tutar, tur, ay) {
+  const nakit = S.para + cekVadesiGelenKredi() + (tur === 'isletme' ? tutar : 0);
+  return nakit >= odenecekToplam() + (tutar ? krediTaksitHesap(tur, tutar, ay) : 0);
+}
+const cekVadesiGelenKredi = () => S.cekler.filter(c => c.vade <= S.gun + maasaKalan()).reduce((t, c) => t + c.tutar, 0);
 
 // ---- Geri ödeme ----
 function geriOdemeBilgi(tip, ikinciEl) {
@@ -112,4 +119,58 @@ function krediYapilandir(id) {
   bildir('Banka ' + b.ad + ' borcunu yapılandırdı: kalan ' + tl(H.P) + ' ' + H.ay + ' aya yayıldı, aylık taksit ' + tl(H.taksit) + ' (faiz biraz arttı).', 'iyi', { sev: 1, popup: false });
   kaydet();
   return true;
+}
+
+// ---- Maaş günü nakit emniyeti (v109) ----
+const MAAS_ONCEDEN_GUN = 10;        // maaşa bu kadar gün kala açık varsa tek pencere
+const MAAS_OTO_GUN = 3;             // maaşa bu kadar gün kala otomatik nakit koruma devreye girer
+const CEK_AGIR_KAT = 3;             // bekleyen çek toplamı aylık giderin bu katını geçerse peşin iş tercih edilir
+const nakitKorumaAcik = () => !(S.ayarlar && S.ayarlar.nakitKoruma === false);
+const maasGunuYakin = () => S.gun + maasaKalan();
+const cekVadesiGelen = () => S.cekler.filter(c => c.vade <= maasGunuYakin()).reduce((t, c) => t + c.tutar, 0);
+// Maaş günü kasa + vadesi gelecek çekler, maaş + kira + taksiti karşılamıyorsa eksik tutar (yoksa 0)
+function maasAcik() { return Math.max(0, Math.round(odenecekToplam() - S.para - cekVadesiGelen())); }
+// Vadesi maaş gününden sonra olan çekleri en kısa vadeliden başlayarak, açık kapanana kadar bozdurur
+function maasCekKirdir(kim) {
+  let acik = maasAcik(), n = 0, kes = 0, net = 0;
+  const L = S.cekler.filter(c => c.vade > maasGunuYakin()).sort((a, b) => a.vade - b.vade);
+  for (const c of L) {
+    if (acik <= 0) break;
+    const oran = cekKesintiOrani(c), t = Math.round(c.tutar * (1 - oran));
+    cekKirdir(c.id); acik -= t; n++; kes += c.tutar - t; net += t;
+  }
+  if (n && kim !== 'sessiz') {
+    const yon = typeof fabrikaMuduru === 'function' ? fabrikaMuduru() : null;
+    const metin = 'Maaş gününe nakit yetmiyordu: en kısa vadeli ' + n + ' çek kırdırıldı (kesinti ' + tl(kes) + ', kasaya ' + tl(net) + ').';
+    if (kim === 'oto' && yon) kararLog({ ad: yon.ad, unvan: yon.unvan || 'Fabrika müdürü', sr: yon }, (yon.unvan || 'Fabrika müdürü') + ' ' + yon.ad + ' maaş günü için çek kırdırdı: ' + n + ' çek, kesinti ' + tl(kes) + ', kasaya ' + tl(net) + '.', 'bilgi');
+    else bildir((kim === 'oto' ? 'Otomatik nakit koruma: ' : '') + metin, kim === 'oto' ? 'uyari' : 'bilgi', { sev: 1, popup: false });
+  }
+  return { n, kes, net };
+}
+function maasEmniyetGunluk() {
+  if (S.iflas || S.gun < 2 || (typeof subedeMi === 'function' && subedeMi())) return;
+  const k = maasaKalan();
+  if (k === MAAS_ONCEDEN_GUN) {
+    const a = maasAcik();
+    if (a > 0 && !S.olaylar.some(o => o.tip === 'maasemniyet')) S.olaylar.push({ tip: 'maasemniyet', acik: a, para: S.para, cek: cekVadesiGelen(), gerek: odenecekToplam(), bekleyenCek: S.cekler.reduce((t, c) => t + c.tutar, 0) });
+  }
+  if (k <= MAAS_OTO_GUN && nakitKorumaAcik() && maasAcik() > 0) maasCekKirdir('oto');
+}
+function maasKisaKredi() {
+  const a = maasAcik(); if (a <= 0) { toast('Maaş günü için açık kalmadı.', 'iyi'); return true; }
+  const tutar = Math.ceil(a * 1.3 / 1000) * 1000, once = S.borclar.filter(b => b.tur === 'kredi').length;
+  krediAl('isletme', tutar, 6);
+  return S.borclar.filter(b => b.tur === 'kredi').length > once;
+}
+function maasPesinAgirlik() { S.pesinAgirlik = S.gun + 30; bildir('Sorumlu/müdür 30 gün boyunca çekli işleri azaltıp peşin işleri tercih edecek.', 'bilgi', { sev: 1, popup: false }); kaydet(); }
+// Bekleyen çek aylık giderin 3 katını geçtiyse (ya da elle istendiyse) çekli iş kabulü sıkılaşır
+function cekAgir() {
+  if (S.pesinAgirlik && S.gun <= S.pesinAgirlik) return true;
+  const top = S.cekler.reduce((t, c) => t + c.tutar, 0);
+  return top > CEK_AGIR_KAT * aylikGider();
+}
+// Sorumlu/müdür kural filtresi: çek ağırlığında çekli iş yalnız kısa vadeli ve daha kârlıysa kabul edilir
+function cekAgirEngel(t) {
+  if (t.vade === 0 || !cekAgir()) return false;
+  return !(t.vade <= 30 && teklifKar(t) >= (K().minKar + 10));
 }
