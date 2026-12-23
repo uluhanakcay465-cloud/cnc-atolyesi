@@ -232,7 +232,7 @@ function makineOlustur(tip, yerId, ikinciEl) {
     sonBakim: S.gun, ekAsinma: 0,
     siparisId: null, ilerleme: 0, operatorId: null,
     durdu: false, arizaTur: null, durSaat: 0, durSebep: '',
-    yukselt: 0, kurulumGunu: 0
+    yukselt: 0, kurulumGunu: 0, baba: false
   };
 }
 
@@ -1032,6 +1032,7 @@ function yeniGun() {
   tazminatGunluk();
   robotKadroGunluk();
   atGunluk();
+  muzeGunluk();
   if (S.raporlar && S.raporlar.length) raporGonder();
 
   personelOlaylari();
@@ -1111,6 +1112,7 @@ function moralGunluk() {
     if (p.ardisikMesai > MORAL_ASIRI_MESAI_GUN) mo -= MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
     else if (!geceYorgun && p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA * (1 - kirlilik());   // kirli ortamda moral zor toparlanır
     mo -= KIRLI_MORAL_DUSUS * kirlilik();                                                     // kirli zemin moral bozar
+    if (mo < 100 && typeof muzeMoral === 'function') mo += muzeMoral();                     // müze köşesi: kalıcı küçük moral
     p.moral = sinirla(mo, 0, 100);
     p.mesaiBugun = false;
     const sonra = moralDurum(p).ad;

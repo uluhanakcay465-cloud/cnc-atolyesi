@@ -295,6 +295,7 @@ function atolyeIc() {
     camcilar().map(c => '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!c.gorev, 40) + '<b>CAM: ' + c.ad + '</b><span>' + (c.gorev ? 'Program yazıyor (' + progYaz(c.gorev.saat) + ')' : (camVardiya(c) === 'gece' ? 'Gece · boşta' : 'Boşta')) + '</span></div>').join('') +
     ((stajyerler || hamzaFig) ? '<div class="obje span6 ekip">' + hamzaFig + stajyerler + '</div>' : '') +
     denetciObje() +
+    muzeKosesiKarti() + dagilimKarti() +
     '<div class="kose span6">' + ART.kose() + '</div>' +
     '</div>';
 }
@@ -633,7 +634,7 @@ function magazaSayfa() {
       '<div class="etiketler"><span class="et">Hız x' + d.hiz + '</span><span class="et">±' + d.hassasiyet + ' mm</span><span class="et">Bakım: ' + d.bakimAralik + ' günde bir</span>' + (S.sanayi ? '<span class="et sari">' + d.kw + ' kW</span>' : '') + (d.kopru ? '<span class="et uyari">Tavan vinci şart</span>' : '') + (d.bolum ? '<span class="et uyari">Hassas işleme bölümü şart</span>' : '') + (d.uzman ? '<span class="et uyari">5 eksen operatörü şart</span>' : '') + '</div>' +
       '<div class="butonlar"><button class="btn birincil" data-act="satinal" data-tip="' + tip + '" data-ie="0">Sıfır<br>' + tl(d.satin.yeni.fiyat) + '</button>' +
       (ie ? '<button class="btn" data-act="satinal" data-tip="' + tip + '" data-ie="1">İkinci el (' + ie.yil + ')<br>' + tl(ie.fiyat) + '</button>' : '') + '</div>' +
-      '<div class="alt">' + (ie ? 'İkinci el ucuz ama arıza ihtimali yüksek, hassasiyeti düşük. ' : '') + (bosYer ? '' : 'Önce boş makine yeri lazım. ') + 'Teslimat ' + AYAR.teslimatGun + ' gün, devreye alma ' + AYAR.devreyeAlmaGun + ' gün.' + (altyapiEngeli(d) ? ' <b style="color:var(--uyari)">' + altyapiEngeli(d) + '</b>' : '') + '</div></div>';
+      '<div class="alt">' + (ie ? 'İkinci el ucuz ama arıza ihtimali yüksek, hassasiyeti düşük. ' : '') + (bosYer ? '' : 'Önce boş makine yeri lazım. ') + 'Teslimat ' + AYAR.teslimatGun + ' gün, devreye alma ' + AYAR.devreyeAlmaGun + ' gün.' + (altyapiEngeli(d) ? ' <b style="color:var(--uyari)">' + altyapiEngeli(d) + '</b>' : '') + '</div>' + dagilimMagazaNot(tip, d) + '</div>';
   }
   const uclar = Object.entries(UCLAR).map(([tur, u]) =>
     '<div class="kart"><div class="kart-ust"><div><h3>' + u.ad + '</h3><div class="alt">' + u.aciklama + '</div></div><div class="fiyat" style="font-size:15px">' + tl(u.fiyat) + '</div></div>' +
@@ -870,6 +871,9 @@ function modalIcerik() {
   } else if (md.tip === 'robotsinir') {
     baslik = 'Robotlu makine sınırı';
     ic = robotSinirModalIc();
+  } else if (md.tip === 'muze') {
+    baslik = md.tur === 'defter' ? 'Babanın defteri' : md.tur === 'koy' ? 'Müzeye koy' : 'Babamın tezgâhı';
+    ic = muzeModalIc(md);
   } else if (md.tip === 'hamza') {
     baslik = 'Stajyer sorumlusu';
     ic = hamzaModalIc();
@@ -1245,6 +1249,7 @@ function arayuzCiz(zorla) {
   olayAyikla();
   if (!UI.modal && !UI.acilis && S.hediye && S.hediye.bekle && S.hediye.bekle.length && !S.iflas && !S.olaylar.length) { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: S.hediye.bekle.shift() }; }
   if (!UI.modal && !UI.acilis && !S.iflas && !S.olaylar.length && hamzaModalGerek()) hamzaModalAc();
+  if (!UI.modal && !UI.acilis && !S.iflas && !S.olaylar.length && muzeTorenGerek()) { S.at.muze.torenBekle = false; UI.modal = { tip: 'muze', tur: 'toren' }; }
   if (!UI.modal && !UI.acilis && !S.iflas && !S.olaylar.length && typeof robotSinirModalGerek === 'function' && robotSinirModalGerek()) UI.modal = { tip: 'robotsinir' };
   if (!UI.modal && S.sira && S.sira.torenBekle && !S.iflas && !S.olaylar.length) { S.sira.torenBekle = false; UI.modal = { tip: 'sirayil' }; }
   if (!UI.modal && S.at && S.at.torenBekle && !S.iflas && !S.olaylar.length) { S.at.torenBekle = false; UI.modal = { tip: 'attoren' }; }
@@ -1316,7 +1321,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM,
+  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

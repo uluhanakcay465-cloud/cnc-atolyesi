@@ -178,6 +178,7 @@ function isgGunluk() {
 }
 
 function isgDenetim() {
+  muzeZiyaret();
   const I = isg(), puan = isgPuan(), kal = isgKalemler();
   const eksik = kal.filter(x => x.oran < 0.5);
   const olcek = Math.max(1, Math.sqrt(S.makineler.length / 4));

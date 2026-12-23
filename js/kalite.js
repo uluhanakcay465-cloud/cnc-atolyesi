@@ -120,6 +120,7 @@ function kaliteSonucModal(o) { S.olaylar.push(Object.assign({ tip: 'denetimsonuc
 function kaliteDenetimYap() {
   const K = S.kalite, d = kaliteDenetimGunu();
   if (!d) return;
+  muzeZiyaret();
   const id = d.belge, B = BELGELER[id], gozetim = K.gozetim === d;
   const h = kaliteHazirlik(id);
   const skor = h.puan + kaliteDenetimEk() + rastgeleTam(-8, 8) - (K.bugunKaza ? 10 : 0);
@@ -170,6 +171,7 @@ function musteriBelgesi(kat) { return kat === 'otomotiv' ? 'iatf' : kat === 'sav
 function musteriDenetimi(t) {
   const K = S.kalite, id = musteriBelgesi(t.kategori);
   if (!id || t.fiyat < KALITE_MUSTERI_ESIK || K.musteri[t.musteri]) return true;
+  muzeZiyaret();
   if (K.musteriRed[t.musteri] && S.gun < K.musteriRed[t.musteri]) { toast(t.musteri + ' denetimden sonra bizimle çalışmak istemiyor. Biraz bekle.', 'uyari'); S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== t.id); return false; }
   const h = kaliteHazirlik(id);
   const skor = h.puan + (belgeGecerli(id) ? 15 : 0) + kaliteDenetimEk() + rastgeleTam(-5, 5);

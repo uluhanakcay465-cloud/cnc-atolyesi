@@ -5,7 +5,7 @@
    - Son 30 günde %30'un altında çalışan makineler için fabrika müdürü / genel müdür "satılabilir" önerir
    ===================================================================== */
 const MSAT = { ILK: 0.70, YIL: 0.05, MIN: 0.25, EK: 0.5, ESIK: 0.30, GUN: 30, MIN_GUN: 20 };
-const makineBabaMi = m => !!m && (m.baba === true || (m.baba === undefined && m.tip === 'vm600' && !m.ikinciEl && (typeof SUBE_CUR === 'undefined' || SUBE_CUR === 'ana') && S.makineler.find(x => x.tip === 'vm600') === m));
+const makineBabaMi = m => !!m && (m.baba === true || (m.baba === undefined && m.tip === 'vm600' && !m.ikinciEl && (typeof SUBE_CUR === 'undefined' || SUBE_CUR === 'ana') && !muzeKonuldu() && S.makineler.find(x => x.tip === 'vm600') === m));
 const makineAlisFiyat = m => { const d = makineDef(m); return m.ikinciEl && d.satin && d.satin.ikinciEl ? d.satin.ikinciEl.fiyat : (d.satin && d.satin.yeni ? d.satin.yeni.fiyat : 0); };
 const makineYasYil = m => Math.max(0, S.gun - (m.kurulumGunu || 0)) / 360 + (m.ikinciEl ? 3 : 0);
 function makineBakimCarpan(m) {
@@ -76,7 +76,7 @@ function makineSatOneriGunluk() {
 }
 function makineSatBlok(m) {
   const e = makineSatEngeli(m), v = makineDeger(m), k = makineKullanim(m);
-  if (makineBabaMi(m)) return '<div class="alt" style="margin-top:8px">Babanın tezgâhı satılamaz; yalnız müzeye konabilir (Anadolu Tezgâh).</div>';
+  if (makineBabaMi(m)) return muzeMakineBlok(m);
   const az = makineAzKullanim(m);
   const bilgi = '<div class="alt" style="margin-top:8px">İkinci el değeri <b>' + tl(v.toplam) + '</b> (yaş ' + makineYasYil(m).toFixed(1).replace('.', ',') + ' yıl' + (v.ek ? ', donanım ' + tl(v.ek) : '') + ')' + (k.gun ? ' · son ' + k.gun + ' gün kullanım %' + Math.round(k.oran * 100) : '') + (az ? ' · <b>az kullanılıyor</b>' : '') + '</div>';
   if (UI.satOnay === m.id) return bilgi + '<div class="butonlar"><button class="btn birincil" data-act="makinesat" data-id="' + m.id + '">Evet, sat · +' + tl(v.toplam) + '</button><button class="btn" data-act="makinesatiptal">Vazgeç</button></div>';

@@ -29,7 +29,7 @@ const AT_URETICI_AB = [['Hartmann Werkzeugmaschinen', 1400], ['Bianchi Macchine 
 // ---- Durum ----
 function at2S() {
   const A = atS();
-  if (A.uretim === undefined) Object.assign(A, { uretim: [], stok: {}, markaIt: 30, siparis: [], satisKayit: [], satilan: [], servis: [], noktalar: {}, fuar: { bitis: 0, son: -9999 }, uretici: null, rozet: {}, satisSay: 0, ihracSay: 0, uretSay: 0, muze: { durum: 'yok', parca: {}, usta: false, kalan: 0, toplam: AT_MUZE.gun }, govdeOwn: true, sonOneri: {} });
+  if (A.uretim === undefined) Object.assign(A, { uretim: [], stok: {}, markaIt: 30, siparis: [], satisKayit: [], satilan: [], servis: [], noktalar: {}, fuar: { bitis: 0, son: -9999 }, uretici: null, rozet: {}, satisSay: 0, ihracSay: 0, uretSay: 0, muze: A.muze || { durum: 'yok', parca: {}, usta: false, kalan: 0, toplam: AT_MUZE.gun }, govdeOwn: true, sonOneri: {} });
   return A;
 }
 const atModelAcik = id => id === 'vm600yn' ? !!atS().tamam : (!!AT_MODELLER[id] && argeVar(AT_MODELLER[id].arge) && !!atS().tamam);
@@ -268,10 +268,10 @@ function atRozetKontrol() {
 }
 
 // ---- Müze: babanın VM-600'ü ----
-const atMuzeMakine = () => S.makineler.find(m => m.tip === 'vm600');
+const atMuzeMakine = () => S.makineler.find(m => makineBabaMi(m));
 function atMuzeParca(k) {
   const A = at2S(), M = A.muze;
-  if (M.durum !== 'yok' || M.parca[k]) return;
+  if ((M.durum !== 'yok' && M.durum !== 'sergi') || M.parca[k]) return;
   if (!A.marka) { toast('Eski çizimler olmadan parça bulunamaz.', 'uyari'); return; }
   const c = AT_MUZE.parcalar[k][1];
   if (S.para < c) { toast('Kasa yetmiyor: ' + tl(c), 'uyari'); return; }
@@ -279,32 +279,20 @@ function atMuzeParca(k) {
 }
 function atMuzeUsta() {
   const M = at2S().muze;
-  if (M.durum !== 'yok' || M.usta) return;
+  if ((M.durum !== 'yok' && M.durum !== 'sergi') || M.usta) return;
   if (S.para < AT_MUZE.usta) { toast('Kasa yetmiyor: ' + tl(AT_MUZE.usta), 'uyari'); return; }
   paraEkle(-AT_MUZE.usta); M.usta = true; kaydet();
 }
 function atMuzeBasla() {
   const M = at2S().muze, m = atMuzeMakine();
-  if (M.durum !== 'yok' || !M.usta || !Object.keys(AT_MUZE.parcalar).every(k => M.parca[k])) return;
-  if (!m) { toast('Babanın VM-600\'ü atölyede değil.', 'uyari'); return; }
-  if (m.siparisId || m.arizaTur) { toast('Tezgâh boşta ve sağlam olmalı.', 'uyari'); return; }
-  m.atRezerve = true; M.durum = 'surer'; M.kalan = M.toplam = AT_MUZE.gun;
+  if ((M.durum !== 'yok' && M.durum !== 'sergi') || !M.usta || !Object.keys(AT_MUZE.parcalar).every(k => M.parca[k])) return;
+  if (!m && !M.konuldu) { toast('Babanın VM-600\'ü atölyede değil.', 'uyari'); return; }
+  if (m && (m.siparisId || m.arizaTur)) { toast('Tezgâh boşta ve sağlam olmalı.', 'uyari'); return; }
+  if (m) m.atRezerve = true;
+  M.durum = 'surer'; M.kalan = M.toplam = AT_MUZE.gun;
   bildir('Babanın VM-600\'ü restorasyona alındı (' + AT_MUZE.gun + ' gün).', 'bilgi'); kaydet();
 }
-function atMuzeGunluk() {
-  const A = at2S(), M = A.muze;
-  if (M.durum === 'surer') {
-    M.kalan--;
-    if (M.kalan <= 0) {
-      const m = atMuzeMakine();
-      if (m) { S.yerler.forEach(y => { if (y.makineId === m.id) y.makineId = null; }); S.makineler = S.makineler.filter(x => x.id !== m.id); }
-      M.durum = 'bitti'; S.itibar = sinirla(S.itibar + 2, 0, 100);
-      S.personel.forEach(p => { p.sadakat = sinirla((p.sadakat || 0) + 5, 0, 100); });
-      bildir('Babanın VM-600\'ü restore edildi ve giriş holüne konuldu. Ustalar her gün önünden geçerken gururlanıyor (kalıcı moral artışı).', 'iyi', { sev: 1, onemli: true });
-    }
-  }
-  if (M.durum === 'bitti' && S.gun % 30 === 0) S.personel.forEach(p => { p.sadakat = sinirla((p.sadakat || 0) + 1, 0, 100); });
-}
+// (atMuzeGunluk muze.js içindeki muzeGunluk ile birleşti)
 
 // ---- Yönetim: fabrika müdürü montaj/servis kadrosunu yönetir, genel müdür öneri verir ----
 function atYonetim() {
@@ -357,7 +345,6 @@ function at2Gunluk() {
     atRozetKontrol();
     atYonetim();
   }
-  atMuzeGunluk();
 }
 
 // ---- Arayüz ----
@@ -440,15 +427,15 @@ function atUreticiKarti() {
 const atSatisOzet = () => { const A = at2S(); return A.siparis.length ? A.siparis.length + ' sipariş' : 'İtibar ' + Math.round(A.markaIt); };
 function atMuzeKarti() {
   const A = at2S(), M = A.muze;
-  let h = '<div class="kart"><div class="kart-ust"><div><h3>Babanın VM-600\'ü</h3><div class="alt">Restore et, giriş holüne müze parçası olarak koy: kalıcı küçük moral artışı.</div></div>' + (M.durum === 'bitti' ? '<span class="et iyi">Müzede</span>' : '') + '</div>';
-  h += '<div style="margin:4px 0">' + ART.atMuzeSvg(M.durum === 'bitti') + '</div>';
+  let h = '<div class="kart"><div class="kart-ust"><div><h3>Babanın VM-600\'ü</h3><div class="alt">Müzeye koy (olduğu gibi ya da restore ederek): kalıcı küçük moral artışı, ziyaretçilerden itibar.</div></div>' + (M.durum === 'bitti' ? '<span class="et iyi">Müzede</span>' : M.durum === 'sergi' ? '<span class="et">Sergide</span>' : '') + '</div>';
+  h += '<div style="margin:4px 0">' + ART.atMuzeSvg(M.durum === 'bitti', muzeKonuldu()) + '</div>';
   if (M.durum === 'bitti') h += '<div class="alt">Giriş holünde sergileniyor. Her ay personel morali +1.</div>';
   else if (M.durum === 'surer') h += '<div class="satir"><span>Restorasyon</span><b>%' + Math.round((1 - M.kalan / M.toplam) * 100) + ' · ' + M.kalan + ' gün</b></div><div class="cubuk"><i style="width:' + Math.round((1 - M.kalan / M.toplam) * 100) + '%"></i></div>';
   else {
     h += Object.keys(AT_MUZE.parcalar).map(k => { const [ad, c] = AT_MUZE.parcalar[k]; return '<button class="secenek ' + (M.parca[k] ? 'secili' : '') + '" data-act="atmuzeparca" data-k="' + k + '"><div><b>' + ad + '</b><small>' + (M.parca[k] ? 'Bulundu' : tl(c) + ' · eski çizimlerle') + '</small></div><b>' + (M.parca[k] ? '✓' : 'Al') + '</b></button>'; }).join('');
     h += '<button class="secenek ' + (M.usta ? 'secili' : '') + '" data-act="atmuzeusta"><div><b>Restorasyon ustası</b><small>' + (M.usta ? 'Anlaşıldı' : tl(AT_MUZE.usta) + ' · eski Anadolu Tezgâh ustası') + '</small></div><b>' + (M.usta ? '✓' : 'Tut') + '</b></button>';
     const hazir = M.usta && Object.keys(AT_MUZE.parcalar).every(k => M.parca[k]);
-    h += '<div class="butonlar"><button class="btn ' + (hazir && atMuzeMakine() ? 'birincil' : 'pasif') + '" data-act="atmuzebasla">Restorasyonu başlat (' + AT_MUZE.gun + ' gün)</button></div>' + (atMuzeMakine() ? '' : '<div class="alt">Babanın VM-600\'ü atölyede değil.</div>');
+    h += '<div class="butonlar"><button class="btn ' + (hazir && atMuzeMakine() ? 'birincil' : 'pasif') + '" data-act="atmuzebasla">Restorasyonu başlat (' + AT_MUZE.gun + ' gün)</button></div>' + (M.durum === 'yok' && atMuzeMakine() ? '<div class="butonlar"><button class="btn" data-act="muzekoymodal">Olduğu gibi müzeye koy</button></div>' : '') + (M.durum === 'yok' && !atMuzeMakine() ? '<div class="alt">Babanın VM-600\'ü atölyede değil.</div>' : '');
   }
   return h + '</div>';
 }
