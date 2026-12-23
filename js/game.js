@@ -249,6 +249,7 @@ function yeniOyunKur(sehirId) {
   S.yerler = [{ id: 1, makineId: null, gelen: null }, { id: 2, makineId: null, gelen: null }];
   const m = makineOlustur('vm600', 1, false);
   m.sonBakim = S.gun - 3;                 // eski tezgâh, bakıma 4 gün var
+  m.baba = true;                          // babanın tezgâhı: satılamaz, yalnız müzeye konur
   S.makineler.push(m);
   S.yerler[0].makineId = m.id;
   ILK_PERSONEL.forEach(x => S.personel.push(personelOlustur(x.ad, x.gorev, Math.round(x.maas * sh.maasCarpan / 100) * 100, x.seviye, x.ozellik, x.sadakat)));
@@ -293,6 +294,7 @@ function saatIlerlet() {
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();
   else if (isiksizGeceVar()) robotAksamSaati();                                     // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri; ışıksız üretim yoksa üretim yok
   robotIstatSaat();                                                                 // robot çalışma/durma kaydı (son 7 gün)
+  makineKulSaat();                                                                  // makine kullanım kaydı (son 30 gün)
   robotKadroHsUcret();                                                              // hafta sonu mesaisinde robot teknisyeni ve ayar operatörü de ek ücret alır
   S.saat++;
   atamaSaat();                                                                    // tüm atamalar tek modülde (js/atama.js): ayar, robot işi, 5 eksen, tutarlılık kontrolü
@@ -421,6 +423,7 @@ function makineSaat(m, gece) {
     p = yer.p;
   }
   if (!rb) operatorIsaretle(p);
+  m.kulHs = S.gun * 100 + S.saat;                          // kullanım kaydı (makine satma önerisi)
 
   if (!p.sorumluOp && sansli(kazaOrani())) {                             // kirli zeminde iş kazası
     const gun = rastgeleTam(RAPOR_GUN[0], RAPOR_GUN[1]);
@@ -521,19 +524,55 @@ function odemeSec() {
 }
 
 // Şehrin kategori ağırlıklarına göre parça seç (kilitsiz: sertifikalı parçaları çıkar)
+// v85: iş karışımı makine parkına uysun. Her iş grubu (3 eksen, 3+2, 5 eksen, köprülü) için hedef pay = makine sayısı / o grubun ortalama iş süresi;
+// böylece her makine türüne yaklaşık eşit saatlik iş gelir (9 adet 5 eksen => çok 5 eksen iş, 5 köprülü => büyük parça/kalıp işi). Satış ve belgeler adedi artırır, oranı bozmaz.
+const parcaGrup = p => p.kopru ? 'k' : p.eksenGerek === 2 ? 'e5' : p.eksenGerek === 1 ? 'e32' : 'e3';
+function parkHedefi() {
+  const c = { e3: 0, e32: 0, e5: 0, k: 0 };
+  for (const m of S.makineler) { if (m.atRezerve) continue; const t = makineTur(m); if (t === 'eks5') c.e5++; else if (t === 'eks32') c.e32++; else if (t === 'kopru') c.k++; else c.e3++; }
+  return { e3: Math.max(1, c.e3 + 0.5 * c.k), e32: c.e32 + 0.2 * c.e5, e5: c.e5, k: c.k, say: c };
+}
+function parcaKarisimUygula(adaylar) {
+  const hedef = parkHedefi(), G = {};
+  for (const a of adaylar) { const g = parcaGrup(a.p), s = (a.p.adet[0] + a.p.adet[1]) / 2 * a.p.cycle; const x = G[g] || (G[g] = { w: 0, sw: 0 }); x.w += a.agirlik; x.sw += a.agirlik * s; }
+  const wTop = Object.values(G).reduce((t, x) => t + x.w, 0);
+  let tTop = 0; for (const g in G) { G[g].hedef = hedef[g] / Math.max(1, G[g].sw / G[g].w); tTop += G[g].hedef; }
+  if (!(tTop > 0) || !(wTop > 0)) return adaylar;
+  for (const a of adaylar) { const x = G[parcaGrup(a.p)]; a.agirlik *= (wTop * x.hedef / tTop) / x.w; }
+  return adaylar;
+}
+// Sektör ağı teklifleri hep 3 eksen: park 5 eksen/köprülü ağırlıklıysa 3 eksen payı hedefi aşınca ağ teklifi yerine park karışımına uygun teklif üretilir
+function karisimKayit(p) {
+  const K = S.karisim || (S.karisim = { e3: 0, e32: 0, e5: 0, k: 0 });
+  for (const g in K) K[g] *= 0.985;
+  K[parcaGrup(p)] += 1;
+}
+function karisimAsildi(p) {
+  const K = S.karisim; if (!K) return false;
+  const g = parcaGrup(p), top = K.e3 + K.e32 + K.e5 + K.k;
+  if (top < 20) return false;
+  const ad = parcaAdaylari(false), W = ad.reduce((t, a) => t + a.agirlik, 0), Wg = ad.filter(a => parcaGrup(a.p) === g).reduce((t, a) => t + a.agirlik, 0);
+  return W > 0 && K[g] / top > Wg / W + 0.02;
+}
 function parcaSec(kilitsiz) {
+  const adaylar = parcaAdaylari(kilitsiz);
+  return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
+}
+function parcaAdaylari(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
-    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
-    .map(p => ({ p, agirlik: (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) * turAgirlik(p) }));
-  return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
+    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (p.kopru ? S.makineler.some(m => !m.atRezerve && makineDef(m).kopru) : p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
+    .map(p => ({ p, agirlik: p.kopru ? (sh.parcaAgirlik.kalip || 1) : (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) }));
+  return parcaKarisimUygula(adaylar);
 }
 
 function teklifUret(kilitsiz) {
   const sh = sehir();
-  const ag = ofisAgSec(kilitsiz);                          // açık sektör ağından gelen teklif
+  let ag = ofisAgSec(kilitsiz);                            // açık sektör ağından gelen teklif
+  if (ag && !kilitsiz && karisimAsildi(ag.parca)) ag = null;   // iş karışımı park payını aşıyorsa ağ teklifi yerine parka uygun teklif
   const ih = (ag || kilitsiz) ? null : ihracatSec();        // Dış ticaret: ihracat siparişi
   const p = ag ? ag.parca : parcaSec(kilitsiz || !!ih);
+  karisimKayit(p);
   const temsil = !ag && !ih && temsilciVar() && sansli(DIS_HIZMET.temsilci.pay);
   const adetEk = (ag || ih) ? 0 : (temsilciVar() ? (temsil ? satisAdetEk() : 0) : satisAdetEk());   // Satış: sipariş büyüklüğü
   const tasarimli = !ag && !ih && !p.sertifika && tasarimliSec();   // Proje tasarım: fikir getiren müşteri
@@ -545,7 +584,7 @@ function teklifUret(kilitsiz) {
   const gunSayisi = (acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2) + (tasarimli ? TASARIMLI_IS.sure : 0);
   return {
     id: yeniId(), musteri: ih ? sec(ih.def.musteriler) : musteriSec(ag ? p.musteriler : ((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler)), parca: (tasarimli ? 'Tasarımlı ' : '') + p.ad, malzeme: p.malzeme,
-    kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0,
+    kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0, kopru: !!p.kopru,
     adet, fiyat, vade: odeme.gun, sure: gunSayisi, acil,
     cycle: p.cycle, mat: p.mat, prog: p.prog + (tasarimli ? TASARIMLI_IS.prog : 0),
     geldi: S.gun, pazarlik: false,

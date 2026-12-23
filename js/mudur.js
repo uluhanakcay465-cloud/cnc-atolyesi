@@ -87,6 +87,7 @@ function fmGunluk() {
   fm.dun = fm.log; fm.log = [];
   fmSay(fm, 'kabul', 0);
   seriFmYonet();                                          // büyük seri iş + robot hücresi yoksa öneri
+  makineSatOneriGunluk();                                 // 30 gündür %30'un altında çalışan makine: satılabilir önerisi
   fmVardiyaDengele(fm);
 }
 

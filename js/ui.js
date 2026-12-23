@@ -328,7 +328,7 @@ function sheetCiz() {
       '<button class="islem" data-act="progmodal">' + ik('program') + 'Program yükle<small>' + (o ? (o.programli ? 'Yüklü' : 'Yazılıyor') : 'Boş') + '</small></button>' +
       '<button class="islem" data-act="durdur">' + ik(m.durdu ? 'oynat' : 'guc') + (m.durdu ? 'Başlat' : 'Durdur') + '<small>' + (m.durdu ? 'Durduruldu' : 'Çalışır') + '</small></button>' +
       '<button class="islem ' + (maxYuk ? 'pasif' : '') + '" data-act="yukselt">' + ik('yukari') + 'Yükselt<small>' + (maxYuk ? 'Azami seviye' : tl(yukseltUcreti(m))) + '</small></button>' +
-    '</div>' + robotSheetBlok(m);
+    '</div>' + robotSheetBlok(m) + makineSatBlok(m);
 }
 
 // ---------------------------------------------------------------------
@@ -1316,7 +1316,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM,
+  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

@@ -255,6 +255,10 @@ function gmOneriUret() {
     if (AN.engel.length || AN.toplam > S.para + (S.yatirimBakiye || 0) + krediMusait()) continue;
     adaylar.push({ skor: 2.9 * k.yatirim, o: { tip: 'kopya', sube: b.id, ek: a.id, hedef: b.id, kaynak: a.id, metin: yonelme(subeAd(b.id)) + ' ' + subeAd(a.id) + ' parkının yarısı kadar makine alalım (' + liste.length + ' makine)', gerekce: subeAd(b.id) + ' tesisinde ' + mb.kuyruk.length + ' iş kuyrukta, boş makine yok; ' + subeAd(a.id) + ' tesisi kârlı (performans ' + pa.puan + ', aylık net ' + tlKisa(pa.net) + ').', getiri: '≈ ' + ay(ciroOrt(a) * liste.length * 0.35) + ' · ' + Math.max(1, Math.round(AN.toplam / Math.max(1, ciroOrt(a) * liste.length * 0.35))) + ' ayda geri döner (tahmin)', maliyet: AN.toplam } });
   }
+  for (const b of L) {   // az kullanılan makine: ikinci ele satılabilir
+    const sa = subeIcinde(b.id, () => { const l = makineSatAdaylari(); return l.length ? { id: l[0].id, ad: kisaAd(l[0]), n: l.length, deger: makineDeger(l[0]).toplam, oran: Math.round(makineKullanim(l[0]).oran * 100) } : null; });
+    if (sa) adaylar.push({ skor: 2.2, o: { tip: 'makinesat', sube: b.id, ek: String(sa.id), makine: sa.id, metin: subeAd(b.id) + ': ' + sa.ad + ' tezgâhını ikinci ele sat (' + tlKisa(sa.deger) + ')', gerekce: 'Son 30 günde %' + sa.oran + ' çalıştı (eşik %30)' + (sa.n > 1 ? '; benzer ' + (sa.n - 1) + ' makine daha var' : '') + '. Satış bedeli kasaya girer, yer boşalır.' } });
+  }
   for (const b of L) {   // robot: yalnız seri iş hacminin gerektirdiği kadar
     if (!argeVar('robot')) break;
     const r = subeIcinde(b.id, () => { const I = robotIhtiyac(), say = robotSayisiTum(), mk = robotAdayMakine(); return { gerek: I.gerek, say, lim: robotLimit(), mk: mk ? mk.id : 0, ad: mk ? kisaAd(mk) : '', ok: S.para >= ROBOT_HUCRE_UCRET * 1.5 }; });
@@ -316,6 +320,7 @@ function gmOneriUygula(id) {
     switch (o.tip) {
       case 'makine': subeIcinde(o.sube, () => makineSatinAl('formosa850', false)); ok = S.para < para0; break;
       case 'robot': subeIcinde(o.sube, () => robotKur(o.makine)); ok = S.para < para0; break;
+      case 'makinesat': ok = !!subeIcinde(o.sube, () => makineSat(o.makine)); break;
       case 'trafo': subeIcinde(o.sube, () => ekTrafoBasvur(1)); ok = S.para < para0; break;
       case 'sube': subeAc(o.ek); ok = S.para < para0; break;
       case 'kredi': krediAl('yatirim', o.tutar, 24); ok = S.para > para0; break;

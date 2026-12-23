@@ -432,7 +432,11 @@ const PARCALAR = [
   { ad: 'Kalıp insert (3+2)',   kategori: 'hassas', malzeme: 'celik',     cycle: 1.8, fiyat: 640,  mat: 170, prog: 4, adet: [6, 20],  minItibar: 45, eksenGerek: 1, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
   { ad: 'Türbin kanat rotoru',  kategori: 'hassas', malzeme: 'aluminyum', cycle: 2.4, fiyat: 1500, mat: 340, prog: 6, adet: [6, 18],  minItibar: 0,  eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] },
   { ad: 'Medikal implant gövdesi', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 1.7, fiyat: 1250, mat: 300, prog: 5, adet: [10, 30], minItibar: 50, eksenGerek: 2, musteriler: ['Fabrikatör Nuri', 'Kalıpçı Cemal'] },
-  { ad: 'Havacılık yapısal bağlantı', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 2.2, fiyat: 1600, mat: 420, prog: 6, adet: [6, 16], minItibar: 0, eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] }
+  { ad: 'Havacılık yapısal bağlantı', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 2.2, fiyat: 1600, mat: 420, prog: 6, adet: [6, 16], minItibar: 0, eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] },
+  // --- Büyük parça ve kalıp blokları (v85): yalnız köprülü tezgâhta yapılır, köprülü makine sayısıyla orantılı gelir ---
+  { ad: 'Pres tablası (büyük)', kategori: 'kalip', malzeme: 'celik', cycle: 6.0, fiyat: 2600, mat: 800, prog: 5, adet: [6, 14], minItibar: 30, kopru: true, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
+  { ad: 'Kalıp ana bloğu',      kategori: 'kalip', malzeme: 'celik', cycle: 7.5, fiyat: 3300, mat: 1000, prog: 6, adet: [5, 12], minItibar: 35, kopru: true, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
+  { ad: 'Şasi kiriş plakası',   kategori: 'kalip', malzeme: 'celik', cycle: 5.0, fiyat: 2200, mat: 650, prog: 4, adet: [8, 18], minItibar: 25, kopru: true, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
 ];
 
 // (Artık kullanılmıyor: sertifikalı işler Kalite bölümündeki belgelerle açılır)

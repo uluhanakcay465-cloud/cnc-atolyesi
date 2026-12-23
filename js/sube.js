@@ -118,6 +118,7 @@ function subeUretim() {
   else if (S.saat < mesaiBitisSaati()) { subeDoluluk(false); mesaiSaati(); }
   else if (isiksizGeceVar()) { subeDoluluk(true); robotAksamSaati(); }                              // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri
   robotIstatSaat();                                                                                 // tesisin robot çalışma kaydı (son 7/30 gün)
+  makineKulSaat();
   { const s0 = S.saat; S.saat++; try { atamaSaat(); } finally { S.saat = s0; } }                   // ayar operatörü, robot işi dağıtımı, nöbetçi: şubede de ana tesisle aynı kurallar
   if (S.saat + 1 === mesaiBitisSaati()) { vardiyaDevir('gunduz'); robotPaletGunSonu(); }            // paletler tam dolar, Cuma hafta sonu kontrolü
 }
