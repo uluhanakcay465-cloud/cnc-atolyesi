@@ -811,3 +811,28 @@ function nobetKarti() {
   else h += '<div class="butonlar">' + tek.map(p => '<button class="btn kucuk ' + (N.kisi === p.id ? 'birincil' : '') + '" data-act="nobetata" data-id="' + p.id + '">' + p.ad.split(' ')[0] + (p.vardiya === 'gece' ? ' (gece)' : '') + '</button>').join('') + (N.kisi ? '<button class="btn kucuk" data-act="nobetkaldir">Nöbeti kaldır</button>' : '') + '</div>';
   return h + '</div>';
 }
+
+// ---------------------------------------------------------------------
+// "Operatör yok" kuralı (v91)
+//   Boşta/yedekte uygun kişi varken hiçbir makine "operatör yok" demez ("Operatör atanıyor": bir sonraki kontrolde atanır, gün başında hemen).
+//   İşi olmayan makine "İş yok" yazar. Gerçek eksik varsa tek satır: atölye ekranının üstünde (operatorEksikSatiri).
+// ---------------------------------------------------------------------
+function operatorYokDurum(m, gece) {
+  const v = gece ? 'gece' : 'gunduz';
+  if (atamaSerbestAdaylar(v, m).length) return { k: 'bekle', ad: 'Operatör atanıyor', sinif: 'bekle' };
+  return { k: 'operatoryok', ad: 'Operatör yok', sinif: 'uyari' };
+}
+// Gerçekten operatörü olmayan, işi olan makineler (uygun boşta kişi yok)
+function operatorEksikMakineler() {
+  return S.makineler.filter(m => !robotModu(m) && !m.arizaTur && !(m.durSaat > 0) && !m.durdu && S.gun >= m.kurulumGunu && m.siparisId && makineDurum(m).k === 'operatoryok' && !aktifOperator(m));
+}
+function operatorEksikSatiri() {
+  if (!S.makineler.length || tasiniyor()) return '';
+  const l = operatorEksikMakineler();
+  if (!l.length) return '';
+  const uz = l.filter(m => makineDef(m).uzman).length, sade = l.length - uz;
+  const kim = (typeof kararVerici === 'function') ? kararVerici('gunduz') : null;
+  const gerek = uz && sade ? uz + ' tane 5 eksen uzmanı, ' + sade + ' operatör gerekli' : uz ? '5 eksen uzmanı gerekli' : 'operatör gerekli';
+  const kendisi = kim && S.pYetki && S.pYetki.acik;
+  return '<div class="span6 alt kotu" style="padding:2px 6px">' + l.length + ' makine için uygun operatör yok: ' + gerek + (kendisi ? ' · ' + kim.unvan + ' ' + kim.ad + ' işe alım/kurs yapacak.' : kim ? '. Personel yetkisi kapalı: Personel > İşe al ya da Ofis > Vardiyalar\'dan yetkiyi aç.' : '. Personel > İşe al.') + '</div>';
+}

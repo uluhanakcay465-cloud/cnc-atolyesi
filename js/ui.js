@@ -198,7 +198,7 @@ function makineKarti(m) {
   let et = '';
   if (m.arizaTur === 'uc') et = '<span class="mk-et">UÇ KIRIK</span>';
   else if (m.arizaTur === 'ariza') et = '<span class="mk-et">ARIZA</span>';
-  else if (!p && !robotModu(m)) et = '<span class="mk-et">OPERATÖR YOK</span>';
+  else if (!p && !robotModu(m) && du.k === 'operatoryok') et = '<span class="mk-et">OPERATÖR YOK</span>';
   else if (m.ucOmru < 25) et = '<span class="mk-et">UÇ %' + Math.round(m.ucOmru) + '</span>';
   else if (bakimKalan(m) < 0) et = '<span class="mk-et sari">BAKIM GEÇTİ</span>';
   const patronBurada = m.durSaat > 0 && !m.arizaTur;
@@ -219,7 +219,7 @@ function makineSatiri(m) {
   const yuzde = o ? Math.min(100, Math.round(o.iyi / o.adet * 100)) : 0;
   const nokta = du.sinif === 'iyi' ? 'iyi' : du.sinif === 'kotu' ? 'kotu' : du.sinif === 'uyari' ? 'uyari' : 'bekle';
   return '<div class="lr ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '"><i class="ld ' + nokta + '"></i>' +
-    '<div class="lr-ad"><b>' + m.ad + '</b><small>' + du.ad + ' · ' + (robotModu(m) ? 'robot hücresi' : p ? p.ad : 'operatör yok') + (o ? ' · ' + o.parca : '') + '</small></div>' +
+    '<div class="lr-ad"><b>' + m.ad + '</b><small>' + du.ad + ' · ' + (robotModu(m) ? 'robot hücresi' : p ? p.ad : o ? 'operatör yok' : '—') + (o ? ' · ' + o.parca : '') + '</small></div>' +
     '<div class="lr-yuzde"><span>' + (o ? '%' + yuzde : '—') + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div></div>';
 }
 function atolyeListe() {
@@ -288,7 +288,7 @@ function atolyeIc() {
     '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
     '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ART.camMasasi(camMesgul) + '<b>CAM masası</b>' +
       (camMesgul ? '<span>' + Math.ceil(g.saat) + ' sa</span>' : '<span>Babanın defteri</span>') + '</div>' +
-    gorunumSecici + robotAtolyeSatiri() + (osbAktif() ? osbAtolyeGovde(liste) : liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
+    operatorEksikSatiri() + gorunumSecici + robotAtolyeSatiri() + (osbAktif() ? osbAtolyeGovde(liste) : liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
     '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
@@ -651,8 +651,8 @@ function magazaSayfa() {
     '<div class="butonlar"><button class="btn ' + (S.kovaSeviye >= 1 || S.konteynerHazirGun ? 'pasif' : '') + '" data-act="kovayukselt" data-sev="1">' + (S.kovaSeviye >= 1 ? 'Alındı' : 'Satın al') + '</button></div>' +
     '<div class="kart-ust"><div><h3>Talaş konteyneri</h3><div class="alt">Kapasite x' + KONTEYNER_CARPAN + ' · kurulumu ' + KONTEYNER_KURULUM_GUN + ' gün</div></div><div class="fiyat" style="font-size:15px">' + tl(KONTEYNER_FIYAT) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.kovaSeviye >= 2 || S.konteynerHazirGun ? 'pasif' : '') + '" data-act="kovayukselt" data-sev="2">' + (S.kovaSeviye >= 2 ? 'Kurulu' : S.konteynerHazirGun ? 'Kuruluyor...' : 'Satın al') + '</button></div>' +
-    '<div class="kart-ust"><div><h3>Talaş konveyörü</h3><div class="alt">Talaş otomatik konteynere gider. Daha ileride açılacak.</div></div><span class="et">Kilitli</span></div>' +
-    '<div class="butonlar"><button class="btn pasif" disabled>Kilitli</button></div></div>' +
+    '<div class="kart-ust"><div><h3>Talaş konveyörü</h3><div class="alt">Kapasite x' + KONVEYOR.carpan + ' · kova %' + Math.round(KONVEYOR.esik * 100) + ' olunca kendiliğinden toplanır (dökümhane briket presi varsa dökümhaneye gider) · kurulumu ' + KONVEYOR.gun + ' gün</div></div><div class="fiyat" style="font-size:15px">' + tl(KONVEYOR.ucret) + '</div></div>' +
+    '<div class="butonlar"><button class="btn ' + (S.kovaSeviye >= 3 || S.hurdaci.konveyorGun ? 'pasif' : 'birincil') + '" data-act="konveyoral">' + (S.kovaSeviye >= 3 ? 'Kurulu' : S.hurdaci.konveyorGun ? 'Kuruluyor...' : 'Satın al') + '</button></div></div>' +
     '<div class="alt-baslik">Freze uçları</div>' + uclar +
     '<div class="kart reklam-kart"><h3>Bedava uç</h3><div class="hak">Bugünkü hak: <b>' + reklamKalan('uc') + '/' + REKLAM_LIMIT.uc + '</b></div>' +
     '<div class="butonlar"><button class="btn ' + (reklamKalan('uc') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="uc">Reklam izle: 1 bedava uç</button></div></div></div>';
@@ -1485,6 +1485,7 @@ const EYLEMLER = {
   mezunal: () => { const o = S.olaylar[0]; if (o) mezunKarar(o.id, true); S.olaylar.shift(); UI.modal = null; },
   talasmodal: () => { UI.modal = { tip: 'talas' }; },
   kovasat: () => kovaSat(),
+  konveyoral: () => konveyorAl(),
   temizle: d => { temizlikBaslat(d.kim === 'patron' ? 'patron' : +d.kim); UI.modal = null; },
   kovayukselt: d => kovaYukselt(+d.sev),
   hurdaci: () => hurdaciDegistir(),

@@ -309,7 +309,7 @@ function dokumSaat() {
     D.oranlar[x.i] += DOKUM_TEMEL_HIZ * mal.hiz * x.hiz;
     while (D.oranlar[x.i] >= 1 && is.yapilan < is.adet) {
       D.oranlar[x.i] -= 1;
-      const hamFiyat = malzemeMaliyeti(mal.mat); paraEkle(-hamFiyat); D.stat.malzeme += hamFiyat; D.stat.adet++;
+      const hamFiyat = malzemeMaliyeti(briketliMat(mal)); paraEkle(-hamFiyat); D.stat.malzeme += hamFiyat; D.stat.adet++;
       if (sansli(hata)) {
         is.hurda++; D.stat.hurda++;
         const r = Math.random(), tur = r < DOKUM_HATA_DAGILIM.bosluk ? 'bosluk' : r < DOKUM_HATA_DAGILIM.bosluk + DOKUM_HATA_DAGILIM.catlak ? 'catlak' : 'eksik';
@@ -328,6 +328,7 @@ function dokumSaat() {
 function dokumGunluk() {
   const D = S.dokum;
   if (!D) return;
+  briketGunluk();
   if ((S.gun - 1) % AYAR.odemeDongusu === 0) D.kwhAy = 0;
   dokumTeklifYenile();
   if (S.gun - D.adayGunu >= DOKUM_ADAY_YENILE_GUN) dokumAdayYenile();

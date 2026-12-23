@@ -120,6 +120,7 @@ function subeUretim() {
   robotIstatSaat();                                                                                 // tesisin robot çalışma kaydı (son 7/30 gün)
   makineKulSaat();
   { const s0 = S.saat; S.saat++; try { atamaSaat(); } finally { S.saat = s0; } }                   // ayar operatörü, robot işi dağıtımı, nöbetçi: şubede de ana tesisle aynı kurallar
+  talasYonetSaat();
   if (S.saat + 1 === mesaiBitisSaati()) { vardiyaDevir('gunduz'); robotPaletGunSonu(); }            // paletler tam dolar, Cuma hafta sonu kontrolü
 }
 // Başka bir tesiste ışıksız üretim (robot + iş) varsa gün 24 saat sürer: akşam ve sabah robot saatleri o tesis için de işlenir
