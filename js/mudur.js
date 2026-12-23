@@ -8,7 +8,7 @@
    Müdür yokken her şey eskisi gibi çalışır.
    ===================================================================== */
 
-const FM_MIN_MAKINE = 8;            // sanayi sitesi/dökümhane aşamasında en az bu kadar makine
+const FM_MIN_MAKINE = 5;            // sanayi sitesi/dökümhane aşamasında en az bu kadar makine
 const FM_MAAS_CARPAN = 2.6;         // operatör maaşı tabanının katı (yüksek maaş)
 const FM_ADAY_GUN = 10;
 const unvanAd = sr => (sr && sr.unvan) || 'Sorumlu';

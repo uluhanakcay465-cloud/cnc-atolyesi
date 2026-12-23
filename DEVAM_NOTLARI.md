@@ -551,3 +551,10 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 
 ## Oyuncu testi 2. tur (rapor, kod yok)
 10 bot x 1000 gün koşturuldu; sonuçlar OYUNCU_RAPORU.md bölüm 12. Ana bulgu: sanayi+gece vardiyası sonrası gider şoku, 5/10 batış. Kod değişmedi.
+
+## v107: oyuncu raporu 2. tur düzeltmeleri
+- gece.js: gece vardiyası şartları (`geceUygunluk`: 8 makine, %80 doluluk, bekleyen iş, 3 aylık kasa), gerçekçi kazanç/net (`P.net`, `geceSaat`), küçük tesis (<12 makine) vardiya amiri (`S.mesai.geceAmir`, +%10; `geceSorumlu()` amir varken gündüz sorumluyu döndürür, gece zammı almaz), 30 gün net zarar → `gecekapatsor` olayı (`geceGunluk`, `geceTakipSaat`, `S.geceTakip`).
+- donem.js (yeni): orta oyun olayları (`donemGunluk`; sektör haberi, rakip, fuar daveti `donemfuar`, sıralama ödülü). yonetimGunluk'te çağrılır.
+- talas.js: `talasOtoHazirlik` (sanayi/dökümhane: hurdacı + konteyner otomatik), müdürsüz boşaltma.
+- Eşikler: FM_MIN_MAKINE 5, SUBE.kasa 2,5M, OSB PARA 12M/MIN_MAKINE 14/ARSA 3M/BINA 7M, AT_TR_ESIK 100.
+- Test: bot 10x1000 gün, sonuç OYUNCU_RAPORU.md bölüm 13.

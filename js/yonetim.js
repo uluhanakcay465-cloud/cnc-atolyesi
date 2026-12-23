@@ -27,9 +27,9 @@ function pYetkiVarsayilan() { return { acik: false, max: 0, butce: 30000, harcan
 
 const sorumlular = () => (S && S.sorumlu ? [S.sorumlu, S.sorumlu2].filter(Boolean) : []);
 const gunduzSorumlu = () => S.sorumlu2 ? (S.vard.ters ? S.sorumlu2 : S.sorumlu) : S.sorumlu;
-const geceSorumlu = () => S.sorumlu2 ? (S.vard.ters ? S.sorumlu : S.sorumlu2) : (S.sorumlu && S.mesai.geceSorumlu ? S.sorumlu : null);
+const geceSorumlu = () => S.sorumlu2 ? (S.vard.ters ? S.sorumlu : S.sorumlu2) : (S.sorumlu && (S.mesai.geceSorumlu || (typeof geceAmir === 'function' && geceAmir())) ? S.sorumlu : null);
 const srKural = sr => (sr && sr.kurallar) || S.kurallar;
-const srMaas = sr => Math.round(sr.maas * (geceAcikMi() && geceSorumlu() === sr ? GECE_MAAS_CARPAN : 1));
+const srMaas = sr => Math.round(sr.maas * (geceAcikMi() && geceSorumlu() === sr && (S.sorumlu2 || S.mesai.geceSorumlu) ? GECE_MAAS_CARPAN : 1));   // vardiya amirli küçük tesiste sorumlu gece zammı almaz
 const suVardiya = () => (geceSaatiMi() && geceAcikMi()) ? 'gece' : 'gunduz';
 const suSorumlu = () => suVardiya() === 'gece' ? geceSorumlu() : gunduzSorumlu();
 const ikinciAdayAcik = () => !!(S.sorumlu && !S.sorumlu2 && S.mesai.gece);
@@ -131,6 +131,8 @@ function yonetimGunluk() {
   vardiyaAtaTum(false);
   uzmanTakip();
   isgGunluk();
+  geceGunluk();
+  donemGunluk();
   geceSoruGunluk();
   fmGunluk();
   vardiyaDengeKontrol();

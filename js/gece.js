@@ -8,9 +8,77 @@
 const GECE_SORU_GUN = 7;            // sanayi/dökümhane geçişinden kaç gün sonra sorulur
 const GECE_SORU_TEKRAR_GUN = 30;    // "Şimdi değil" sonrası bir kez daha
 const GECE_SORU_MAX = 2;
+const GECE_MIN_MAKINE = 8;          // bundan az makineyle gece vardiyası önerilmez/kurulamaz
+const GECE_MIN_DOLULUK = 0.8;       // son 30 günde makine doluluğu (gündüz) en az bu kadar olmalı
+const GECE_KASA_AY = 3;             // kasa, en az bu kadar aylık ek gece gideri kadar olmalı
+const GECE_KUCUK_TESIS = 12;        // bundan az makineli tesiste ayrı gece vardiya sorumlusu şart değil: en kıdemli gece operatörü vardiya amiri
+const GECE_AMIR_PRIM = 0.10;        // vardiya amirinin maaşına eklenen oran
+const GECE_ZARAR_GUN = 30;          // gece bu kadar gün net zarar ederse kapatma önerilir
 
 const geceKayit = () => (S.geceSoru = S.geceSoru || { soru: 0, son: 0 });
 const geceGecisGunu = () => (S.isg && S.isg.hazirBitis) ? S.isg.hazirBitis - ISG_HAZIRLIK_GUN : null;
+
+// ---- Uygunluk: şartlar yoksa gece vardiyası sorulmaz/kurulamaz ----
+function geceDoluluk() {
+  const L = S.makineler.filter(m => S.gun >= m.kurulumGunu && !m.atRezerve).map(makineKullanim).filter(k => k.yeterli);
+  return L.length ? L.reduce((t, k) => t + k.oran, 0) / L.length : null;
+}
+const geceBekleyen = () => S.siparisler.aktif.filter(o => !o.bitti && !o.makineId).length;
+function geceUygunluk(ekMaas) {
+  const n = S.makineler.filter(m => S.gun >= m.kurulumGunu && !m.atRezerve).length, u = geceDoluluk(), b = geceBekleyen(), eksik = [];
+  if (n < GECE_MIN_MAKINE) eksik.push('en az ' + GECE_MIN_MAKINE + ' makine (şu an ' + n + ')');
+  if (u === null) eksik.push('doluluk verisi için en az 20 gün çalışma');
+  else if (u < GECE_MIN_DOLULUK) eksik.push('son 30 günde makine doluluğu %' + Math.round(GECE_MIN_DOLULUK * 100) + '+ (şu an %' + Math.round(u * 100) + ')');
+  if (!b) eksik.push('bekleyen iş kuyruğu (şu an boş)');
+  if (ekMaas != null && S.para < GECE_KASA_AY * ekMaas) eksik.push('kasada ' + GECE_KASA_AY + ' aylık ek gece gideri (' + tl(GECE_KASA_AY * ekMaas) + ')');
+  return { ok: !eksik.length, eksik, n, u, bekleyen: b };
+}
+const geceErkenMetin = U => 'Şu an erken: ' + U.eksik.join('; ') + ' gerekli.';
+
+// Vardiya amiri: küçük tesiste en kıdemli gece operatörü (küçük ek ücret), ayrı gece sorumlusu gerekmez
+const geceAmir = () => { const p = S.mesai && S.mesai.geceAmir ? personelBul(S.mesai.geceAmir) : null; return p && p.vardiya === 'gece' ? p : null; };
+function geceAmirSec() {
+  const L = S.personel.filter(p => p.vardiya === 'gece' && kadroOperatorMu(p) && !p.ihbarGun).sort((a, b) => (b.seviye - a.seviye) || ((b.xp || 0) - (a.xp || 0)));
+  S.mesai.geceAmir = L[0] ? L[0].id : null;
+  return L[0] || null;
+}
+function geceAmirKontrol() {
+  if (!S.mesai.gece || S.sorumlu2) { S.mesai.geceAmir = null; return; }
+  if (S.makineler.length >= GECE_KUCUK_TESIS) { if (S.mesai.geceAmir) { S.mesai.geceAmir = null; bildir('Tesis büyüdü (' + GECE_KUCUK_TESIS + '+ makine): gece için ayrı vardiya sorumlusu gerekir. Ofis > Vardiyalar.', 'uyari', { sev: 1 }); } return; }
+  if (!geceAmir()) { const p = geceAmirSec(); if (p) bildir(p.ad + ' gece vardiya amiri oldu (maaşına %' + Math.round(GECE_AMIR_PRIM * 100) + ' eklendi).', 'bilgi', { sev: 0, popup: false }); }
+}
+
+// ---- Gece takibi: makine-saat ve günlük gelir; 30 gün net zarar ederse kapatma önerisi ----
+function geceTakipSaat() {
+  if (!S.mesai.gece) return;
+  const T = S.geceTakip = S.geceTakip || { g: 0, d: 0, gun: [], acilis: S.gun, son: 0 };
+  const gece = geceSaatiMi();
+  const acik = gece || (S.saat >= AYAR.mesaiBas && S.saat < mesaiBitisSaati());
+  if (!acik) return;
+  for (const m of S.makineler) { if (S.gun < m.kurulumGunu || m.atRezerve) continue; if (m.kulHs === S.gun * 100 + S.saat) { if (gece) T.g++; else T.d++; } }
+}
+const geceAylikMaas = () => S.personel.filter(p => p.vardiya === 'gece').reduce((t, p) => t + maasEf(p), 0) + camcilar().filter(c => c.vardiya === 'gece').reduce((t, c) => t + (c.maas || 0) * GECE_MAAS_CARPAN, 0);
+function geceNet() {
+  const T = S.geceTakip; if (!T || !T.gun.length) return null;
+  const L = T.gun.slice(-GECE_ZARAR_GUN), kazanc = L.reduce((t, x) => t + (x.g + x.d > 0 ? x.gel * x.g / (x.g + x.d) * 0.54 : 0), 0);
+  const maas = geceAylikMaas() * (L.length / 30);
+  return { gun: L.length, kazanc: Math.round(kazanc), maas: Math.round(maas), net: Math.round(kazanc - maas) };
+}
+function geceGunluk() {
+  if (typeof subedeMi === 'function' && subedeMi()) return;
+  geceAmirKontrol();
+  if (!S.mesai.gece) { if (S.geceTakip) S.geceTakip = null; return; }
+  const T = S.geceTakip = S.geceTakip || { g: 0, d: 0, gun: [], acilis: S.gun, son: 0 };
+  const gel = (S.gelir30 || [])[(S.gelir30 || []).length - 1] || 0;
+  T.gun.push({ g: T.g, d: T.d, gel }); if (T.gun.length > 60) T.gun.shift(); T.g = 0; T.d = 0;
+  if (T.gun.length < GECE_ZARAR_GUN || S.gun - (T.son || 0) < 30) return;
+  const N = geceNet();
+  if (N && N.net < 0 && !S.olaylar.some(o => o.tip === 'gecekapatsor') && !UI.modal) {
+    T.son = S.gun;
+    S.olaylar.push({ tip: 'gecekapatsor', net: N.net, kazanc: N.kazanc, maas: N.maas });
+    bildir('Gece vardiyası son ' + N.gun + ' günde yaklaşık ' + tl(-N.net) + ' zarar ettirdi (kazanç ' + tl(N.kazanc) + ', gece maaşları ' + tl(N.maas) + '). Kapatmayı düşün.', 'uyari', { sev: 1, popup: false });
+  }
+}
 
 // Gece için kadro sayımı, S.mesai.gece geçici olarak açılarak yapılır (kadro formülleri açık vardiyaya bakar)
 function geceGecici(fn) {
@@ -37,7 +105,7 @@ function geceAdayCek(gorev) {
 
 // ---- Plan ----
 function geceKurPlan() {
-  const R = { satirlar: [], engel: '', gerekli: 0, mevcut: 0, yeni: 0, ekMaas: 0, ekKazanc: 0, kaydir: [], camKaydir: [], robotKaydir: [], hire: {} };
+  const R = { kucuk: S.makineler.length < GECE_KUCUK_TESIS, satirlar: [], engel: '', gerekli: 0, mevcut: 0, yeni: 0, ekMaas: 0, ekKazanc: 0, kaydir: [], camKaydir: [], robotKaydir: [], hire: {} };
   if (S.mesai.gece) { R.engel = 'Gece vardiyası zaten açık.'; return R; }
   if (!S.makineler.length) { R.engel = 'Önce makine gerekli.'; return R; }
   if (!kadroAcik()) { R.engel = 'Önce ' + SORUMLU_MIN_MAKINE + ' makine ve ' + SORUMLU_MIN_PERSONEL + ' personel lazım.'; return R; }
@@ -85,18 +153,27 @@ function geceKurPlan() {
       R.ekMaas += rK * rOrt * (GECE_MAAS_CARPAN - 1) + (rN - rK) * rOrt * GECE_MAAS_CARPAN;
     }
     // -- vardiya sorumlusu: gündüz ve gece için birer kişi --
-    const var_ = (S.sorumlu ? 1 : 0) + (S.sorumlu2 ? 1 : 0);
-    R.hire.sorumlu = Math.max(0, 2 - var_);
-    R.satirlar.push({ ad: 'Vardiya sorumlusu (gündüz + gece)', gerekli: 2, mevcut: var_, yeni: R.hire.sorumlu });
+    const var_ = (S.sorumlu ? 1 : 0) + (S.sorumlu2 ? 1 : 0), sgerek = (R.kucuk && !S.sorumlu2) ? 1 : 2;
+    R.hire.sorumlu = Math.max(0, sgerek - var_);
+    R.satirlar.push({ ad: sgerek === 1 ? 'Vardiya sorumlusu' : 'Vardiya sorumlusu (gündüz + gece)', gerekli: sgerek, mevcut: Math.min(var_, sgerek), yeni: R.hire.sorumlu, not: sgerek === 1 ? 'Küçük tesis: gece için ayrı sorumlu yok; en kıdemli gece operatörü vardiya amiri olur (maaş +%' + Math.round(GECE_AMIR_PRIM * 100) + ')' : '' });
     R.ekMaas += R.hire.sorumlu * Math.round(SEVIYE_MAAS[3] * SORUMLU_MAAS_CARPAN * sehir().maasCarpan / 100) * 100;
+    if (sgerek === 1) R.ekMaas += ort * GECE_AMIR_PRIM;
     // -- ek kazanç tahmini: son 30 günlük ortalama gelir, gece 8 saat / gündüz saati oranında; malzeme payı (%46) düşülür --
+    // gerçekçi tahmin: gece ancak bekleyen iş kadar dolu çalışır (bekleyen iş makine sayısının yarısından azsa gece kısmen boş kalır)
     const h = S.gelir30 || [], ort30 = h.length >= 5 ? h.reduce((t, x) => t + x, 0) / h.length : kg.makine * 400;
     const gunSaat = Math.max(1, AYAR.mesaiBit - AYAR.mesaiBas);
-    R.ekGelir = Math.round(ort30 * 30 * (8 / gunSaat) * 0.9 / 100) * 100;
+    const nM = Math.max(1, S.makineler.filter(m => S.gun >= m.kurulumGunu && !m.atRezerve).length);
+    const dolu = geceDoluluk(), uEf = dolu === null ? 0.5 : dolu, bek = geceBekleyen();
+    const geceDoluMak = nM * uEf * Math.min(1, bek / Math.max(1, nM * 0.5));
+    const gelirMakSaat = ort30 / Math.max(1, nM * uEf * gunSaat);
+    R.geceDoluMakine = Math.round(geceDoluMak * 10) / 10; R.geceSaat = Math.round(geceDoluMak * 8);
+    R.ekGelir = Math.round(geceDoluMak * 8 * gelirMakSaat * 30 * 0.9 / 100) * 100;
     R.ekKazanc = Math.round(R.ekGelir * 0.54 / 100) * 100;
   });
   for (const s of R.satirlar) { R.gerekli += s.gerekli; R.mevcut += s.mevcut; R.yeni += s.yeni; }
   R.ekMaas = Math.round(R.ekMaas / 100) * 100;
+  R.net = R.ekKazanc - R.ekMaas;
+  R.uygun = geceUygunluk(R.ekMaas);
   return R;
 }
 
@@ -104,6 +181,7 @@ function geceKurPlan() {
 function geceKur() {
   const P = geceKurPlan();
   if (P.engel) { toast(P.engel, 'uyari'); return false; }
+  if (!P.uygun.ok) { toast(geceErkenMetin(P.uygun), 'uyari'); return false; }
   const once = { personel: S.personel.length };
   let aldi = 0, kaydirildi = 0, eksik = 0;
   S.mesai.gece = true;
@@ -133,6 +211,8 @@ function geceKur() {
   }
   S.camciAdaylari = [];
   // 4. dengele, otomatik atama
+  S.mesai.geceAmir = null; S.geceTakip = null;
+  if (P.kucuk && !S.sorumlu2) geceAmirSec();
   const dg = vardiyaDengeOneri(); if (dg) vardiyaDengele(dg, null);
   vardiyaAtaTum(true);
   const ek = S.personel.length - once.personel;
@@ -155,7 +235,7 @@ function geceKapat() {
   for (const p of S.personel) if (p.vardiya === 'gece') { p.vardiya = 'gunduz'; p.vardiyaBas = S.gun; n++; }
   for (const c of camcilar()) if (c.vardiya === 'gece') { c.vardiya = 'gunduz'; n++; }
   for (const m of S.makineler) m.geceOperatorId = null;
-  S.mesai.gece = false; S.mesai.geceSorumlu = false;
+  S.mesai.gece = false; S.mesai.geceSorumlu = false; S.mesai.geceAmir = null; S.geceTakip = null;
   vardiyaAtaTum(true);
   bildir('Gece vardiyası kapatıldı: ' + n + ' kişi gündüze alındı. Fazla kalanlar Personel ihtiyacı kartında görünür.', 'bilgi', { sev: 1, popup: false });
   kaydet();
@@ -171,6 +251,8 @@ function geceSoruGunluk() {
   if (K.soru === 1 && S.gun - K.son < GECE_SORU_TEKRAR_GUN) return;
   if (S.olaylar.length || UI.modal || !kadroAcik() || !S.makineler.length || tasiniyor()) return;
   if (S.olaylar.some(o => o.tip === 'gecesoru')) return;
+  if (!geceUygunluk(null).ok) return;                                              // şartlar yoksa soru çıkmaz
+  { const P = geceKurPlan(); if (P.engel || !P.uygun.ok) return; }
   S.olaylar.push({ tip: 'gecesoru' });
 }
 function geceSoruCevap(evet) {
@@ -189,10 +271,13 @@ function geceKurIc(soruModu) {
   const satir = s => '<div class="satir" style="flex-wrap:wrap"><span>' + s.ad + (s.not ? '<br><small style="opacity:.75">' + s.not + '</small>' : '') + '</span><b>' + s.gerekli + ' · ' + s.mevcut + ' · ' + s.yeni + '</b></div>';
   let h = '<div class="defter-ip"><b>Gece vardiyası kuralım mı?</b>Makineler 24 saat çalışır, üretim neredeyse iki katına çıkar.</div>';
   if (P.engel) return h + '<div class="alt kotu">' + P.engel + '</div><div class="butonlar"><button class="btn" data-act="gecekurvazgec">Tamam</button></div>';
+  if (!P.uygun.ok) return h + '<div class="alt kotu">' + geceErkenMetin(P.uygun) + '</div><div class="butonlar"><button class="btn" data-act="gecekurvazgec">Tamam</button></div>';
   h += '<div class="satir"><span><small>Kalem</small></span><b><small>Gerekli · Mevcut · Yeni</small></b></div>' + P.satirlar.map(satir).join('') +
     '<div class="satir toplam"><span>Gerekli: ' + P.gerekli + '</span><b>Mevcut personelden: ' + P.mevcut + ' · Yeni alınacak: ' + P.yeni + '</b></div>' +
     '<div class="satir"><span>Aylık ek maaş (tahmini)</span><b class="kotu">' + geceTl(P.ekMaas) + '</b></div>' +
-    '<div class="satir"><span>Tahmini ek kazanç (malzeme düşülmüş)</span><b class="iyi">' + geceTl(P.ekKazanc) + '</b></div>' +
+    '<div class="satir"><span>Tahmini ek kazanç (malzeme düşülmüş)<br><small style="opacity:.75">Bekleyen iş ' + P.uygun.bekleyen + ': gece ortalama ' + P.geceDoluMakine + ' makine, günde ~' + P.geceSaat + ' makine-saat dolu çalışır</small></span><b class="' + (P.ekKazanc >= P.ekMaas ? 'iyi' : 'kotu') + '">' + geceTl(P.ekKazanc) + '</b></div>' +
+    '<div class="satir"><span>Aylık net (kazanç − ek maaş)</span><b class="' + (P.net >= 0 ? 'iyi' : 'kotu') + '">' + (P.net < 0 ? '-' : '') + geceTl(Math.abs(P.net)) + '</b></div>' +
+    (P.net < 0 ? '<div class="alt kotu"><b>Uyarı:</b> bekleyen iş az, gece kadrosu kendini çıkarmıyor. Bu hâliyle zarar edersin.</div>' : '') +
     '<div class="alt">Önce mevcut fazla ve boştaki personel geceye kaydırılır; yalnız kadro kuralının gerektirdiği kadar yeni kişi alınır. Otomatik atama ve haftalık rotasyon açılır.</div>' +
     '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="gecekuronay">Evet, kur</button><button class="btn" style="flex:1" data-act="' + (soruModu ? 'gecesoruhayir' : 'gecekurvazgec') + '">Şimdi değil</button></div>';
   return h;
@@ -205,11 +290,15 @@ function vardiyaAyarKarti() {
   const ac = (txt, on, act, attr) => '<button class="btn kucuk ' + (on ? 'birincil' : '') + '" style="flex:1" data-act="' + act + '"' + (attr || '') + '>' + txt + '</button>';
   let h = '<div class="kart ' + (acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Vardiya ayarları</h3><span class="et ' + (acik ? 'sari' : '') + '">' + (acik ? 'Gece AÇIK · 22:00-06:00' : 'Gece kapalı') + '</span></div>';
   if (acik) {
-    h += '<div class="alt">Gece çalışanın maaşı %25 fazla; geceleri hata ve uç kırılma ihtimali biraz artar. Kapatınca gece personeli gündüze alınır.</div>' +
+    const N = geceNet(), am = geceAmir();
+    h += '<div class="alt">Gece çalışanın maaşı %25 fazla; geceleri hata ve uç kırılma ihtimali biraz artar. Kapatınca gece personeli gündüze alınır.' + (am ? '<br>Vardiya amiri: <b>' + am.ad + '</b>' : '') + '</div>' +
+      (N ? '<div class="satir"><span>Son ' + N.gun + ' gün gece neti (tahmin)</span><b class="' + (N.net >= 0 ? 'iyi' : 'kotu') + '">' + (N.net < 0 ? '-' : '') + geceTl(Math.abs(N.net)) + '</b></div>' : '') +
       '<div class="butonlar"><button class="btn tehlike" style="flex:1" data-act="gecekapat">' + ik('ay') + 'Gece vardiyasını kapat</button></div>';
   } else {
+    const U = geceUygunluk(null);
     h += '<div class="alt">Kurulumu tek adımda yapar: vardiya sorumluları, gece kadrosu ve ayarlar. Önce mevcut personel kaydırılır.</div>' +
-      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="gecekurac">' + ik('ay') + 'Gece vardiyası kur</button></div>';
+      (U.ok ? '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="gecekurac">' + ik('ay') + 'Gece vardiyası kur</button></div>'
+            : '<div class="alt kotu">' + geceErkenMetin(U) + '</div><div class="butonlar"><button class="btn pasif" style="flex:1" data-act="gecekurac">' + ik('ay') + 'Gece vardiyası kur</button></div>');
   }
   h += '<div class="alt-baslik" style="margin:8px 0 4px">Atama ve rotasyon</div><div class="butonlar">' +
     (yapan ? ac('Otomatik atama: ' + (atamaOtoAcik() ? 'açık' : 'kapalı'), atamaOtoAcik(), 'atamaoto') : '<div class="alt">Otomatik atama için vardiya sorumlusu ya da fabrika müdürü gerekir.</div>') + '</div>';

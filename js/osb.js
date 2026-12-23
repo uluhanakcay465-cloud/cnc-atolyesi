@@ -3,12 +3,12 @@
    osb.js — OSB fabrikası (Sanayi Sitesi'nden sonraki büyüme aşaması), v87
    Durum: S.sanayi.osb = { asama: 'insaat' | 'tasima' | 'aktif', bitis, tasinan: {bolum:true}, hol: 0|1|2, holBitis, ... }
    (S.sanayi içinde durduğu için şubelerde de aynı kodla, tesis başına ayrı çalışır)
-   Açılma: Sanayi Sitesi son kademe, 20 makine dolu, kasa >= ₺25.000.000, ISO 9001 var.
+   Açılma: Sanayi Sitesi son kademe, 14 makine dolu, kasa >= ₺12.000.000, ISO 9001 var.
    İnşaat (arsa + bina, eski tesis çalışır) -> bölüm bölüm taşınma (makine 1-2 gün durur) -> OSB aktif (30 / 40 / 60 makine yeri)
    ===================================================================== */
 const OSB = {
-  PARA: 25000000, MIN_MAKINE: 20, BELGE: 'iso9001',
-  ARSA: 6000000, BINA: 12000000, INSAAT_GUN: 28,
+  PARA: 12000000, MIN_MAKINE: 14, BELGE: 'iso9001',
+  ARSA: 3000000, BINA: 7000000, INSAAT_GUN: 28,
   HOL: [
     { ad: 'Ana fabrika', yer: 30, ucret: 0, gun: 0 },
     { ad: 'Yeni hol 1',  yer: 40, ucret: 3500000, gun: 14 },

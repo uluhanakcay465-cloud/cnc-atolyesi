@@ -8,7 +8,7 @@
 
 const AT_ADI = 'Anadolu Tezgâh', AT_MODEL = 'vm600yn', AT_MODEL_AD = 'Anadolu Tezgâh VM-600 Yeni Nesil';
 const AT_MONTAJCI = 'Montajcı', AT_MONTAJCI_MAAS = 1.2;
-const AT_TR_ESIK = 50;                                             // Türkiye sıralamasında ilk 50
+const AT_TR_ESIK = 100;                                            // Türkiye sıralamasında ilk 100
 const AT_IHALE = { baslangic: 300000, adim: 50000, maxTur: 6, sureGun: 40, yenidenGun: 360 };
 const AT_NOT_BABA = "Bu VM-600'ü Anadolu Tezgâh yapmıştı. Markası kapandı ama ustaları hâlâ bu sokaklarda. Bir gün kendi tezgâhımızı yapacağız. — Baban";
 const AT_NOT_SON = "Evladım, bunu okuyorsan o tezgâh çalışıyordur. Ben hayal ettim, sen yaptın. Adını hep 'Anadolu' bırak. — Baban";

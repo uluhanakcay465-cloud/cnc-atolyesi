@@ -936,6 +936,16 @@ function modalIcerik() {
   } else if (md.tip === 'gecesoru' || md.tip === 'gecekur') {
     baslik = 'Gece vardiyası';
     ic = geceKurIc(md.tip === 'gecesoru');
+  } else if (md.tip === 'donemfuar') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Sanayi fuarı daveti';
+    ic = '<div class="defter-ip"><b>Fuara katılalım mı?</b>Bölgedeki sanayi fuarından davet geldi. Katılım ücreti ' + tl(o.ucret || 0) + '; fuardan sonra yeni müşterilerden birkaç teklif gelir.</div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="donemfuarevet">Katıl · ' + tl(o.ucret || 0) + '</button><button class="btn" style="flex:1" data-act="modalkapat">Bu sefer değil</button></div>';
+  } else if (md.tip === 'gecekapatsor') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Gece vardiyası';
+    ic = '<div class="defter-ip"><b>Gece vardiyasını kapatalım mı?</b>Son ' + GECE_ZARAR_GUN + ' günde gece vardiyası yaklaşık <b class="kotu">' + tl(-(o.net || 0)) + '</b> zarar ettirdi (kazanç ' + tl(o.kazanc || 0) + ', gece maaşları ' + tl(o.maas || 0) + '). Bekleyen iş azsa gece kadrosu kendini çıkarmaz.</div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="gecekapatevet">Evet, kapat</button><button class="btn" style="flex:1" data-act="modalkapat">Böyle devam</button></div>';
   } else if (md.tip === 'gecesonuc') {
     baslik = 'Gece vardiyası';
     ic = '<div class="defter-ip"><b>' + (md.ok ? 'Kuruldu' : 'Kurulamadı') + '</b>' + md.metin + '</div><div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
@@ -1577,6 +1587,8 @@ const EYLEMLER = {
   gecekurvazgec: () => { UI.modal = null; },
   gecesoruhayir: () => geceSoruCevap(false),
   gecekapat: () => geceKapat(),
+  donemfuarevet: () => donemFuarKatil(true),
+  gecekapatevet: () => { S.olaylar = S.olaylar.filter(o => o.tip !== 'gecekapatsor'); UI.modal = null; geceKapat(); },
   pazarlik: d => pazarlikYap(+d.id),
   ucmodal: () => { UI.modal = { tip: 'uc', makineId: UI.secili }; },
   ucsec: d => { ucDegistir(UI.modal.makineId, d.tur); UI.modal = null; },

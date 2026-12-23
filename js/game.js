@@ -68,7 +68,7 @@ const geceOperatorlar = () => S.makineler.map(m => personelBul(m.geceOperatorId)
 const geceAcikMi = () => !!(S.mesai && S.mesai.gece && (S.sorumlu || argeVar('isikkapali')) && (geceOperatorlar().length || robotGeceTekn()));
 const geceSorumluAktif = () => geceAcikMi() && !!geceSorumlu();
 const geceCalisan = p => !!p && p.vardiya === 'gece' && geceAcikMi();
-const maasEf = p => Math.round(p.maas * (geceCalisan(p) ? GECE_MAAS_CARPAN : 1));          // gece zammı dahil
+const maasEf = p => Math.round(p.maas * (geceCalisan(p) ? GECE_MAAS_CARPAN : 1) * (S.mesai && S.mesai.geceAmir === p.id && geceCalisan(p) ? 1 + GECE_AMIR_PRIM : 1));          // gece zammı dahil
 const sorumluMaasEf = () => sorumlular().reduce((t, sr) => t + srMaas(sr), 0);
 const aktifOperator = m => personelBul(geceSaatiMi() && geceAcikMi() ? m.geceOperatorId : m.operatorId);
 
@@ -299,7 +299,7 @@ function saatIlerlet() {
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();
   else if (isiksizGeceVar()) robotAksamSaati();                                     // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri; ışıksız üretim yoksa üretim yok
   robotIstatSaat();                                                                 // robot çalışma/durma kaydı (son 7 gün)
-  makineKulSaat();                                                                  // makine kullanım kaydı (son 30 gün)
+  makineKulSaat(); geceTakipSaat();                                                                  // makine kullanım kaydı (son 30 gün)
   robotKadroHsUcret();                                                              // hafta sonu mesaisinde robot teknisyeni ve ayar operatörü de ek ücret alır
   S.saat++;
   atamaSaat();                                                                    // tüm atamalar tek modülde (js/atama.js): ayar, robot işi, 5 eksen, tutarlılık kontrolü

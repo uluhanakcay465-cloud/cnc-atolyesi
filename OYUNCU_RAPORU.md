@@ -294,3 +294,54 @@ Kötüleşenler / yeni:
 ### 12.10 Sınırlar
 
 Botlar gerçek oyuncu değil: gece sorusuna yeni %45, temkinli %60, hırslı %85 "evet" veriyor; gerçek oyuncu hayır diyebilir ve batmama oranı yükselir. Her profilden 1-3 koşu var, istatistiksel güç yok. Süre telefon değil masaüstü vm ölçümü. Telefonda (iPhone/Safari) test edilmedi.
+
+## 13. Düzeltme turu 4: gece vardiyası şartları, orta oyun temposu, talaş (v107)
+
+Aynı 10 bot, aynı tohumlar (101-110), 1000 gün. "Eski" = bölüm 12 (v105); "Yeni" = bu tur. Bot ayarı: gece sorusuna "evet" olasılığı bu sefer düşürüldü ve bazı botlar "hayır" der (yeni Konya %30, yeni Bursa %50, temkinli Konya %25; diğerleri eskisi gibi). Botun fabrika müdürü/şube/OSB kapıları eski oyun eşiklerine göre ayarlıydı (müdür için kasa 800k ve yeni botta 14 makine, şube için 6,5M, OSB için 28M); yeni eşiklere göre indirildi (müdür 300k ve 6 makine, şube 3,5M ve 8 makine, OSB 14M). Bu, sonucu botun hesabıyla da etkiler; aşağıdaki müdür/şube günleri bu yüzden "ortalama oyuncu ilk imkânda alır" varsayımıdır.
+
+### 13.1 Ne değişti
+
+1. **Gece vardiyası sadece şartlar varsa:** en az 8 makine, son 30 günde makine doluluğu %80+, bekleyen iş kuyruğu var, kasada 3 aylık ek gece gideri. Şart yoksa soru çıkmaz; Ofis'te düğme pasif ve "Şu an erken: ... gerekli" yazar. Kurulum penceresi gece kaç makinenin dolu çalışacağını bekleyen işe göre hesaplar ("bekleyen iş 2: gece ort. 3,5 makine, günde ~28 makine-saat"), net (kazanç − ek maaş) negatifse kırmızı uyarı verir. 12 makineden küçük tesiste ayrı gece sorumlusu aranmaz; en kıdemli gece operatörü vardiya amiri olur (maaşı +%10, sorumlu gece zammı almaz). Gece açıkken günlük takip yapılır; son 30 gün net zararda ise "Gece vardiyasını kapatalım mı?" penceresi çıkar (30 günde bir).
+2. **Orta oyun:** fabrika müdürü 8 yerine 5 makineyle açılır; şube kasa şartı 5M → 2,5M; OSB kasa 25M → 12M, makine 20 → 14, arsa 6M → 3M, bina 12M → 7M; Anadolu Tezgâh sıralama şartı ilk 50 → ilk 100. Yeni `js/donem.js`: sanayi/dökümhane aşamasında 22-34 günde bir sektör haberi (3-5 ek teklif), rakip hamlesi (haber), fuar daveti (tek karar penceresi, ücret 15k + makine başına 3k, 5-7 teklif; 120 gün aralıklı), 60 günde 8+ basamak yükselişte sıralama ödülü. Pencere yükü tek yeni modal tipiyle sınırlı.
+3. **Talaş:** sanayi/dökümhaneye geçince hurdacı anlaşması otomatik açılır ve büyük konteyner (₺6.000) otomatik sipariş edilir (kasa en az ₺12.000 olunca; eski kayıtlarda da bir kez çalışır). Müdür yoksa stajyer, yedek operatör, o da yoksa çalışan bir operatör kovayı %70'te boşaltır.
+
+### 13.2 Önceki tura göre (10 bot, 1000 gün)
+
+| Bot | Eski sonuç | Yeni sonuç | Eski değer → yeni (M ₺) | Eski sıra → yeni | Sanayi sonrası talaş taşma günü (eski → yeni) | Çalışan makine % (eski → yeni) | Fabrika müdürü günü (yeni) |
+|---|---|---|---|---|---|---|---|
+| Yeni Konya | yaşadı | yaşadı | 21,2 → 21,0 | 65 → 80 | 265 → 0 | 75 → 74 | 648 |
+| Yeni Bursa | yaşadı | yaşadı | 4,7 → 39,5 | 218 → 34 | 361 → 0 | 53 → 77 | 408 |
+| Yeni İzmir* | yaşadı | yaşadı | 9,7 → 34,9 | 89 → 28 | 346 → 0 | 58 → 78 | 525 |
+| Hırslı Bursa | battı g451 | battı g361 | 11,8 → 5,1 | 101 → 173 | 84 → 0 | 74 → 73 | 264 |
+| Hırslı İstanbul | battı g541 | **yaşadı** (2 şube g797) | 3,4 → 41,6 | 202 → 41 | 158 → 0 | 57 → 77 | 508 |
+| Hırslı Ankara | battı g451 | battı g481 | 2,5 → 3,1 | 218 → 211 | 13 → 0 | 52 → 44 | yok |
+| Temkinli Konya | battı g841 | **yaşadı** | 0 → 27,5 | 301 → 106 | 176 → 0 | 47 → 77 | 523 |
+| Temkinli İstanbul | yaşadı | yaşadı | 11,5 → 8,6 | 135 → 167 | 207 → 0 | 61 → 68 | 366 |
+| Dökümhane | battı g571 | **yaşadı** | 2,0 → 10,2 | 240 → 162 | 131 → 0 | 56 → 75 | 964 |
+| Robot/seri | battı g301 | battı g391 | 1,9 → 3,9 | 232 → 182 | 56 → 0 | 48 → 59 | yok |
+
+*İzmir oyunda seçilemez şehir; bot iç başlatmayla koştu (bölüm 12'deki not geçerli).
+
+| Genel ölçü (10 bot) | Eski (v105) | Yeni (v107) |
+|---|---|---|
+| Batma | 5/10 | **3/10** (hepsi hırslı/robot bot, kredi borçlu: g361, g391, g481) |
+| 1000 günü tamamlayan botlarda ort. değer | 12,2M (5 bot) | 26,9M (7 bot) |
+| Gece vardiyası kuran bot | 6/10 (sanayiden ~7 gün sonra) | 0/10 (şartlar hiçbir botta sağlanmadı) |
+| Sanayi sonrası talaş taşma günü (toplam) | 1.787 gün | **0** |
+| Sanayi öncesi (dükkân) talaş taşması | 7-148 gün | aynı (değişmedi) |
+| Fabrika müdürü alan bot | 3/10 (g593-983) | 8/10 (ortalama ≈ g520; en erken g264, en geç g964) |
+| Şube açan bot | 0/10 | 1/10 (hırslı İstanbul g797; 2 şube) |
+| OSB / Anadolu Tezgâh | 0/10 | 0/10 |
+| Pencere açık gün oranı | %6-17 | %8-16 (yük artmadı) |
+| Okunmamış bildirim (1000. gün veya batış) | 16-61 | 9-37 |
+| Günlük hesaplama süresi (14-28 makine, LEDGER'siz ölçüm) | - | 15 ms/gün (14 makine), en çok 30 ms/gün (28 makine); kayıt 190-285 KB |
+
+Not: bölüm 12'deki performans sayıları (37-130 ms/gün) paraEkle izleme modu (LEDGER) açıkken ölçüldüğü için şişkindi; izlemesiz ölçümde 14 makinede ~15 ms/gün.
+
+### 13.3 Değerlendirme
+
+- **Gece vardiyası artık batırmıyor** ama hiçbir botta açılmadı: botların ortalama gündüz doluluğu %59-78 (eşik %80). Bu hedeflenen davranış, ama gece vardiyası oyunda neredeyse hiç görülmeyebilir. İsterseniz eşik %75'e çekilebilir; kurulum tek test ile doğrulandı (9 makine, doluluk %87, bekleyen iş var: soru çıkar, net hesabı görünür).
+- **Hedefler:** sanayi ~200 (botlar 175-375, ortanca ~250) değişmedi. Fabrika müdürü ~350 hedefi: 8 botta alındı, ortanca ≈ g510 (hedeften geç; makine sayısı 300. günde hâlâ 4-5). Şube/OSB ~500-700 ve Anadolu Tezgâh ~800-1000 yakalanmadı: yalnız bir bot şube açtı (g797). Nedeni eşiklerden çok **makine büyümesi**: botlar 300-500. günlerde 4 → 9 makine. Sanayi aşamasındaki talep/kâr büyümesi bu turda değiştirilmedi.
+- **Kalan batmalar** gece vardiyasından değil: üçü de kredi kullanan hırslı bot (borç 90-290k, kasa eksi, haciz uyarısı sonrası 2 maaş günü ödenemiyor).
+- **Dükkân aşamasında talaş taşması** sürüyor (yeni Konya 132 gün, Bursa 85, dökümhane yolu 148 gün). Bu turda yalnız sanayi sonrası istendi; dükkân için ayrı iş.
+- **Doğrulama:** vm planı (küçük/büyük tesis, amir maaşı +%10 → 8.250/6.000, 30 günlük zarar sonrası kapatma önerisi), 390 ve 360 px ekranda erken mesajı, kurulum özeti, fuar daveti ve kapatma önerisi pencereleri (taşma 0, konsol temiz); telefonda denenmedi.

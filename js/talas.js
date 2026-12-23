@@ -84,6 +84,19 @@ function talasTasmaKaydi() {
   if (H.tasma[H.tasma.length - 1] !== S.gun) H.tasma.push(S.gun);
   S.istat.talasTasmaGun = (S.istat.talasTasmaGun || 0) + (H.sonTasmaGun === S.gun ? 0 : 1); H.sonTasmaGun = S.gun;
 }
+// Sanayi/dökümhane aşamasında talaş kendiliğinden yönetilir: hurdacı anlaşması + büyük konteyner (müdür olmasa da)
+function talasOtoHazirlik() {
+  const H = S.hurdaci;
+  if (dukkanMu() || H.otoHazir || !S.makineler.length) return;
+  const eksik = [];
+  if (!H.aktif) { H.aktif = true; H.sonGel = S.gun; }
+  if (S.kovaSeviye < 2 && !S.konteynerHazirGun) {
+    if (S.para >= KONTEYNER_FIYAT * 2) { paraEkle(-KONTEYNER_FIYAT); S.konteynerHazirGun = S.gun + KONTEYNER_KURULUM_GUN; }
+    else return;                                                                  // kasa yetince tamamlanır
+  }
+  H.otoHazir = true;
+  bildir('Talaş düzeni kuruldu: hurdacıyla anlaştın (kova %' + Math.round(TALAS_ESIK * 100) + ' olunca gelir) ve büyük talaş konteyneri (' + tl(KONTEYNER_FIYAT) + ') sipariş edildi. Normal çalışmada talaş yere taşmaz.', 'iyi', { sev: 1, popup: false });
+}
 function talasYoneticisi() { return (typeof fabrikaMuduru === 'function') ? fabrikaMuduru() : null; }
 // Boşaltmayı kim yapar: önce lise stajyeri, sonra yedekte bekleyen hazır operatör
 function talasBosaltici() {
@@ -92,6 +105,11 @@ function talasBosaltici() {
   const gece = geceSaatiMi();
   const yedek = S.personel.find(p => (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ayar && !p.ihbarGun && operatorHazir(p) && !atanmisMi(p, gece) && vardiyaOf(p) === (gece ? 'gece' : 'gunduz'));
   return yedek ? { ad: yedek.ad, unvan: 'yedek operatör' } : null;
+}
+// Yedek ya da stajyer yoksa çalışan bir operatör kısa süre bırakıp boşaltır
+function talasHerhangi() {
+  const p = S.personel.find(x => (x.gorev === 'Operatör' || x.gorev === UZMAN_GOREV) && !x.ihbarGun && operatorHazir(x) && vardiyaOf(x) === (geceSaatiMi() ? 'gece' : 'gunduz'));
+  return p ? { ad: p.ad, unvan: 'operatör' } : null;
 }
 function talasOneri() {
   const H = S.hurdaci, yon = talasYoneticisi();
@@ -110,7 +128,7 @@ function talasYonetSaat() {
   if (H.konveyorGun && S.gun >= H.konveyorGun) { H.konveyorGun = 0; S.kovaSeviye = 3; S.konteynerHazirGun = 0; bildir('Talaş konveyörü kuruldu: kapasite ' + kovaKapasite() + ' birim, kendiliğinden toplar.', 'iyi'); }
   if (typeof osbAlt === 'function' && osbAlt('sogutma')) return;               // OSB merkezi sistemi: kova hiç dolmaz
   const kap = kovaKapasite(), oran = S.kova / kap;
-  if (S.saat === 9) talasOneri();
+  if (S.saat === 9) { talasOtoHazirlik(); talasOneri(); }
   if (S.kovaSeviye === 3 && oran >= KONVEYOR.esik) {
     const r = kovaBosalt();
     if (r) sLogSessiz('Talaş konveyörü kovayı boşalttı: ' + bosaltMetin(r) + '.');
@@ -122,7 +140,14 @@ function talasYonetSaat() {
     return;
   }
   const yon = talasYoneticisi();
-  if (!yon) return;
+  if (!yon) {                                                                      // müdür yok: sanayi/dökümhanede stajyer ya da yedek operatör boşaltır
+    if (dukkanMu() || oran < TALAS_ESIK || !mesaiMi()) return;
+    const k = talasBosaltici() || talasHerhangi();
+    if (!k) return;
+    const r = kovaBosalt();
+    if (r) sLogSessiz(k.unvan + ' ' + k.ad + ' talaşı boşalttı (kova %' + Math.round(oran * 100) + '): ' + bosaltMetin(r) + '.');
+    return;
+  }
   const aksam = S.saat === mesaiBitisSaati() - 1 && oran >= TALAS_AKSAM;
   if (oran < TALAS_ESIK && !aksam) return;
   if (!mesaiMi() && !aksam) return;

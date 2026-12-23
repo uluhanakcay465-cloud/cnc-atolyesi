@@ -1000,7 +1000,7 @@ const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = bel
 // =====================================================================
 // ŞUBELER (js/sube.js)
 // =====================================================================
-const SUBE = { kasa: 5000000, itibar: 80, acilis: 1200000, max: 3, baslangicItibar: 25, belge: 'iso9001',
+const SUBE = { kasa: 2500000, itibar: 80, acilis: 1200000, max: 3, baslangicItibar: 25, belge: 'iso9001',
   kademeler: [{ yer: 4, ad: 'Kiralık atölye' }, { yer: 8, ad: 'Büyütülmüş atölye', ucret: 900000 }, { yer: null, ad: 'Sanayi tesisi', ucret: 1600000, sanayi: true }],
   mudurMaasCarpan: 1.5, yolUcret: 1500, kapsamGun: [3, 5], kapsamEsik: 65, savunmaGun: [5, 9], primUcret: 10000,
   nakliyeTemel: 1500, nakliyeOran: 0.005, makineGun: [3, 5], makineUcret: 8000, tasimaPersonel: 1, montajGun: 2, montajPrim: 1.12 };
