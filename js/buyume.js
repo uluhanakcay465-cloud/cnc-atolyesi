@@ -29,6 +29,7 @@ function buyumeGunluk() {
     b.bekliyor = true; b.goruldu = false;
     bildir('Babanın defterinde yeni bir sayfa açıldı: büyüme kararı. Ofis\'ten de açabilirsin.', 'iyi');
   }
+  sanayiNakitUyari();
   if (b.secim && !b.ikinciAcik && b.yapilan.length < 2 && S.para >= BUYUME_IKINCI_PARA && S.itibar >= BUYUME_IKINCI_ITIBAR) {
     b.ikinciAcik = true;
     bildir('Atölye öyle büyüdü ki seçmediğin yol da açılabilir. Ofis\'te yeni bir kart var.', 'iyi');
@@ -77,13 +78,50 @@ function buyumeOnayla() {
   kaydet();
 }
 
+// Sanayi Sitesi'ne geçilirse aylık giderin tahmini (şimdiki ekiple). S.sanayi geçici olarak takılıp geri alınır.
+function sanayiGiderOnizleme() {
+  const eski = S.sanayi;
+  try {
+    S.sanayi = { tasinmaBitis: 0, trafo: 0, kompresor: false, vinc: false, kademe: 0, bolumler: {} };
+    const k = kira(), diger = ekMaas(), maas = S.personel.reduce((t, p) => t + maasEf(p), 0), taksit = taksitToplami();
+    return { kira: k, maas, diger, taksit, toplam: k + maas + diger + taksit, tesvik: Math.round(k * SANAYI_TESVIK[0]) };
+  } finally { S.sanayi = eski; }
+}
+// Yeni yer teşviki: taşınmadan sonraki ilk 3 maaş gününde kira indirimi (1. ay %50, 2. %35, 3. %15)
+function sanayiTesvik() {
+  const sy = S.sanayi;
+  if (!sy || osbAktif() || (sy.tesvikSay || 0) >= SANAYI_TESVIK.length) return 0;
+  return Math.round(kira() * SANAYI_TESVIK[sy.tesvikSay || 0]);
+}
+// Taşınmadan sonraki SANAYI_ISTEK_GUN gün: ek teklif ve büyük sipariş (zamanla sönen destek), boş kapasite kalmasın
+function tasinmaDestek() {
+  const sy = S && S.sanayi;
+  if (!sy || osbAktif() || sy.tasinmaBitis == null) return 0;
+  const r = (S.gun - sy.tasinmaBitis) / SANAYI_ISTEK_GUN;
+  return r < 0 ? 1 : r >= 1 ? 0 : 1 - r;
+}
+// Taşınma sonrası nakit sıkışırsa erken uyarı (babanın defteri / müdür)
+function sanayiNakitUyari() {
+  const sy = S.sanayi;
+  if (!sy || osbAktif() || tasiniyor() || S.gun - sy.tasinmaBitis > 150) return;
+  if (S.gun < (sy.nakitUyariGun || 0)) return;
+  const gider = kira() + S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas() + taksitToplami();
+  if (S.para >= gider * 1.5) return;
+  sy.nakitUyariGun = S.gun + 10;
+  const kim = kararVerici('gunduz');
+  const kaynak = kim && kim.unvan ? kim.unvan + ' ' + kim.ad : 'Babanın defteri';
+  bildir(kaynak + ': Yeni yerde nakit sıkışıyor (kasa ' + tl(S.para) + ', aylık gider ~' + tl(gider) + '). Çek kırdırıp peşin iş al, gerekirse kredi çek, işe alımı yavaşlat, kâr etmeyen uzun işi alma.', 'uyari', { sev: 1, popup: false });
+}
+
 // Onay ekranında gösterilecek ücret / uyarılar
 function buyumeOnayBilgi(yol) {
   if (yol === 'sanayi') {
     const uyar = [];
     if (S.proje) uyar.push('Devam eden kalıp projesi var: ' + SANAYI_TASINMA_GUN + ' günlük duruş teslimde gecikme riski yaratır.');
     if (S.siparisler.aktif.some(o => !o.projeId && o.sonGun - S.gun <= SANAYI_TASINMA_GUN + 1)) uyar.push('Teslimi yaklaşan siparişler var: duruş bunları geciktirebilir.');
-    return { ucret: SANAYI_TASINMA_UCRET, kira: Math.round(AYAR.kira * sehir().kiraCarpan * SANAYI_KIRA_CARPAN / 50) * 50, uyar };
+    const g = sanayiGiderOnizleme(), oner = g.toplam * SANAYI_NAKIT_AY, kalan = S.para - SANAYI_TASINMA_UCRET;
+    if (kalan < oner) uyar.push('Taşındıktan sonra kasada ' + tl(Math.max(0, kalan)) + ' kalır; ' + SANAYI_NAKIT_AY + ' aylık gider ' + tl(oner) + ' eder. Biraz daha beklemek güvenli olur.');
+    return { ucret: SANAYI_TASINMA_UCRET, kira: g.kira, gider: g, oner, yeterli: kalan >= oner, kalan, uyar };
   }
   return typeof dokumOnayBilgi === 'function' ? dokumOnayBilgi() : { ucret: 0, uyar: [] };
 }
@@ -94,7 +132,7 @@ function buyumeOnayBilgi(yol) {
 function sanayiTasin() {
   if (S.para < SANAYI_TASINMA_UCRET) { toast('Taşınma için ' + tl(SANAYI_TASINMA_UCRET) + ' lazım.', 'uyari'); return false; }
   paraEkle(-SANAYI_TASINMA_UCRET);
-  S.sanayi = { tasinmaBitis: S.gun + SANAYI_TASINMA_GUN, trafo: 0, kompresor: false, vinc: false, kademe: 0, bolumler: {} };
+  S.sanayi = { tasinmaBitis: S.gun + SANAYI_TASINMA_GUN, tesvikSay: 0, trafo: 0, kompresor: false, vinc: false, kademe: 0, bolumler: {} };
   while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
   bildir('Sanayi Sitesi\'ne taşınıyoruz: ' + SANAYI_TASINMA_GUN + ' gün üretim durur. Yeni atölyede 8 makine yeri var.', 'iyi');
   if (S.proje) bildir('Dikkat: devam eden ' + S.proje.parca + ' projesi taşınma yüzünden gecikebilir.', 'uyari');

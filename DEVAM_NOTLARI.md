@@ -515,3 +515,8 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - **Operatör yok çelişkisi:** gerçek neden: operatör hasta/raporlu/geç + sorumlu var + boşta kişi varken yerine koyma bir sonraki saat tikinde yapılıyor, o saat "Operatör hasta" yazıyordu (OSB'de 258 günde 11 gün). `makineDurum`: bu durumda "Yerine biri atanıyor".
 - **Kalıp projesi:** `projeEngel()` (proje.js): en az `KALIPHANE_MIN_KALIPCI` (2) kalıpçı yoksa kabul/kısmen kabul engellenir, pencerede sebep yazar.
 - Bot harness (scratchpad bot.js, LEDGER/CEL/TRACE/DBH/GIDER env'leri) repo dışında. Kalan: sanayi sitesine geçişte gider sıçraması (kira ×3, CAM maaşı) botları 4–10 makinede batırıyor (sonraki tur).
+
+## Oyuncu testi düzeltme turu 2 (v100)
+- buyume.js: `sanayiGiderOnizleme()` (S.sanayi geçici takılıp geri alınır), büyüme onay ekranında yeni aylık gider + "4 aylık nakit önerilir" (yetersizse kırmızı). `sanayiTesvik()`: ilk 3 maaş gününde kira %50/%35/%15 indirim (oyunda SGK kalemi yok, yalnızca kira). `tasinmaDestek()`: taşınmadan 60 gün ek teklif (+2) ve sipariş adedi (+%25), sönerek biter. `sanayiNakitUyari()`: 150 gün içinde kasa < 1,5 aylık gider ise 10 günde bir uyarı.
+- İkinci el: mağaza metni, "Fire riski" aday etiketi + detay uyarısı (dikkatsiz), defter ipucu `fire-yuksek`, ilk 90 günde hata ihtimali x0,7→1 (`HATA_YUMUSAK_GUN`), dükkân İSG cezası tavanı 10.000 (`ISG_CEZA_DUKKAN`).
+- Bot (scratchpad): `UYARI=0` uyarıyı yok sayar, `UYK` taşınma için gereken nakit katı (varsayılan 2,5).

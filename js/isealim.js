@@ -24,7 +24,7 @@ function iaTopla() {
     const rol = a.gorev === 'Operatör' ? 'operator' : a.gorev === UZMAN_GOREV ? 'uzman' : a.gorev === ROBOT_GOREV ? 'robot' : a.gorev === 'Kalıpçı' ? 'kalipci' :
       (typeof AT_MONTAJCI !== 'undefined' && a.gorev === AT_MONTAJCI) ? 'montajci' : (typeof AT_SERVIS !== 'undefined' && a.gorev === AT_SERVIS) ? 'servis' : null;
     if (!rol) continue;
-    add({ rol, id: a.id, ad: a.ad, rolAd: a.gorev, seviye: a.seviye, maas: a.maas, oz: oz(a.ozellik), vard: rol !== 'montajci' && rol !== 'servis', yenile: () => AYAR.adayYenilemeGun - (S.gun - S.adayGunu), ik: ikAdayEk(),
+    add({ rol, id: a.id, ad: a.ad, rolAd: a.gorev, seviye: a.seviye, maas: a.maas, oz: oz(a.ozellik), ozk: a.ozellik, ek: a.ozellik === 'dikkatsiz' ? 'Dikkat: bu aday daha çok hatalı parça çıkarır. Özellikle ikinci el makinede fire artar; tecrübeli birini tercih et.' : '', vard: rol !== 'montajci' && rol !== 'servis', yenile: () => AYAR.adayYenilemeGun - (S.gun - S.adayGunu), ik: ikAdayEk(),
       hire: () => iseAl(a.id), var: () => S.adaylar.some(x => x.id === a.id) });
   }
   if (typeof kadroAcik === 'function' && kadroAcik() && !camFazla()) for (const a of S.camciAdaylari) {
@@ -161,6 +161,7 @@ function iaEtiketler(c, v, D) {
   if (c.oz && c.oz.ad) t.push(c.oz.ad);
   const geceGerek = v.E.some(e => e.v === 'gece' && e.rol === c.rol);
   let e2 = c.etiket2 || (c.vard && geceGerek ? 'Gece uygun' : c.seviye >= 3 ? 'Tecrübeli' : (v.maasOrt && c.maas < v.maasOrt * 0.92 ? 'Uygun fiyat' : ''));
+  if (c.ozk === 'dikkatsiz') e2 = 'Fire riski';
   if (e2 && e2 !== t[0]) t.push(e2);
   return t.slice(0, 2);
 }

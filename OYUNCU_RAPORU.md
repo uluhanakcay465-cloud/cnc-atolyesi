@@ -156,3 +156,18 @@ Ne yapıldı: sanayi öncesi küçük işletme fiyat desteği (1 makine ×1,42 �
 - Seed varyansı yüksek: aynı politika farklı tohumda ya 342 bin kasaya çıkıyor ya 120. günde batıyor; 7 koşu ile oranlar ±%20 oynar.
 - Kasa 150 bine yalnız büyüme yatırımına dokunmayan oyuncuda ulaşıyor; botlar sürekli makine aldığı için "nakit olarak 150 bin" ölçüsünde gün hep sonradır. Sanayi aşamasına geçiş günü (yukarıdaki tablo) daha anlamlı ölçüdür.
 - Pencere oranı botların ISG/kalite ihmali yüzünden şişkin olabilir; gerçek oyuncuda daha düşük beklenir.
+
+## 10. Düzeltme turu 2: sanayi geçiş emniyeti ve yeni oyuncu fire tuzağı (v100)
+
+Sıfırdan 365 gün, tohumlar 11-77 (7'şer koşu). "Önce" = tur 1 sonu (v99).
+
+| Ölçüm (7 koşu) | Önce (v99) | Sonra, bot uyarıyı yok sayar | Sonra, bot uyarıya uyar |
+|---|---|---|---|
+| Yeni: sanayi sonrası batma | 0/5 | 2/5 | 0/5 |
+| Hırslı: sanayi sonrası batma | 4/6 | 1/3 | 1/3 |
+| Temkinli: sanayi sonrası batma | 2/3 | 0/5 | 0/5 |
+| Toplam batma (yeni / hırslı / temkinli) | 2 / 5 / 3 | 4 / 4 / 0 | 2 / 4 / 0 |
+| Ort. sanayi günü (yeni / hırslı / temkinli) | 208 / 188 / 172 | 238 / 161 / 294 | 238 / 161 / 297 |
+
+Notlar: örnek küçük (±%20). "Uyarıya uyan bot" büyüme ekranındaki önerilen nakdin 2,5 katını bekler ve taşındıktan sonra 120 gün 3 aylık gider yedeği tutar. Hırslı botun erken batışları (1 makineyle aylarca iş çıkaramama, krediyle erken makine alma) bot davranışından geliyor, oyun düzeltmesi gerektirmedi.
+Bulgu: dükkân aşamasında İSG idari cezası 4 makineli atölyeye 60.000 TL'ye kadar çıkıyordu (denetim başına). Dükkân aşamasında tavan 10.000 TL oldu.

@@ -595,6 +595,8 @@ const SEKMELER = [
 
 // ---- Babanın defteri: durum bazlı ipuçları (kosul true olan görünür) ----
 const DEFTER_IPUCLARI = [
+  { id: 'fire-yuksek', ad: 'Fire yüksek', metin: "Oğlum, çok parça hurdaya gidiyor. Önce ucu değiştir (uç %25'in altına düşmesin), sonra bakımı geciktirme. Operatör dikkatsizse eğit ya da tecrübeliyi o tezgâha koy. İkinci el makine de fireyi artırır: işi sağlam makineye ver.",
+    kosul: S => S.gun <= 90 && S.istat.parca >= 25 && S.istat.hurda / Math.max(1, S.istat.parca) > 0.12 },
   { id: 'osb', ad: 'OSB fabrikası', metin: "Oğlum, sanayi sitesi artık sana dar geliyor. İşler büyüdü, kasan doldu, belgen de tamam. Organize Sanayi Bölgesi'nde kendi arsan, kendi fabrikan olsun; babanın hayaliydi. Ofis'ten kararını ver.",
     kosul: S => !!S.sanayi && !!S.sanayi.osbHaber && !S.sanayi.osb },
   { id: 'ilk-siparis', ad: 'İlk sipariş', metin: "Önce Siparişler'e bak oğlum. İlk siparişi kabul et; küçük iş de olsa kasaya girer.",
@@ -711,6 +713,10 @@ const BUYUME_IKINCI_ITIBAR = 80;
 // ---- Yol 1: Sanayi Sitesi ----
 const SANAYI_TASINMA_GUN = 3;        // taşınma: üretim bu kadar gün durur
 const SANAYI_TASINMA_UCRET = 20000;
+const HATA_YUMUSAK_GUN = 90;          // ilk bu kadar gün hatalı parça ihtimali hafif azaltılır (yeni oyuncu)
+const SANAYI_NAKIT_AY = 4;            // önerilen nakit: yeni aylık giderin bu kadar katı
+const SANAYI_TESVIK = [0.5, 0.35, 0.15];   // yeni yer teşviki: ilk 3 maaş gününde kira indirimi
+const SANAYI_ISTEK_GUN = 60;          // taşınma sonrası bu kadar gün sönen iş desteği
 const SANAYI_KIRA_CARPAN = 3.2;      // mevcut kiranın katı
 const SANAYI_MAX_YER = 8;
 // Kapasite kademeleri: kira çarpanı SANAYI_KIRA_CARPAN'ın üstüne biner. Kademe 0 = ilk taşınma.

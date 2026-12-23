@@ -24,6 +24,7 @@ const ISG_EKIP = {
 };
 const ISG_EKIP_BONUS_PAY = 0.85;           // ekipman puanı bu orana ölçeklenir, ekip bonusu üstüne eklenir (en çok 100)
 const ISG_DENETIM_GUN = 365, ISG_KAZA_DENETIM = [3, 8], ISG_KAZA_DENETIM_OLASILIK = 0.5;
+const ISG_CEZA_DUKKAN = 10000;
 const ISG_CEZA_EKSIK = 6000, ISG_CEZA_MAX = 150000, ISG_DURDURMA_GUN = 3;
 const ISG_MORAL_YUKSEK = 75, ISG_MORAL_DUSUK = 35;
 
@@ -186,6 +187,7 @@ function isgDenetim() {
   if (puan < 80) ceza = Math.min(ISG_CEZA_MAX, Math.round(eksik.length * ISG_CEZA_EKSIK * (puan < 50 ? 2 : 1) * olcek / 100) * 100);
   if (puan < 50 && S.dokum && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) { I.durdur.dokum = S.gun + ISG_DURDURMA_GUN; durdur.push('dökümhane'); }
   if (puan < 40 && S.makineler.some(m => makineDef(m).bolum === 'hassas') && isgOran('makine') < 0.5) { I.durdur.hassas = S.gun + ISG_DURDURMA_GUN; durdur.push('hassas işleme bölümü'); }
+  if (!S.sanayi) ceza = Math.min(ceza, ISG_CEZA_DUKKAN);   // dükkân aşamasında idari ceza küçük işletmeye göre hafif
   if (ceza) paraEkle(-Math.min(ceza, Math.max(0, S.para)));
   const sonuc = puan >= 80 ? 'gecti' : durdur.length ? 'durdu' : 'ceza';
   I.son = { gun: S.gun, puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc };

@@ -162,6 +162,7 @@ function hataOrani(m, p) {
   if ((fazlaMesaiMi() || hsFazlaMi()) && p !== ROBOT_OP) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
   if (geceSaatiMi() && p !== ROBOT_OP) h += GECE_EK_HATA;                   // gece vardiyası
   h -= m.yukselt * 0.005;
+  if (!S.sanayi && S.gun < HATA_YUMUSAK_GUN) h *= 0.7 + 0.3 * S.gun / HATA_YUMUSAK_GUN;   // ilk 90 gün: fire cezası biraz yumuşak
   if (argeVar('titresim')) h *= 0.85;
   h *= (argeVar('cmm') ? 0.88 : 1) * kaliteHurdaCarpan();
   if (argeVar('robot')) h *= 0.97;
@@ -580,7 +581,7 @@ function teklifUret(kilitsiz) {
   const temsil = !ag && !ih && temsilciVar() && sansli(DIS_HIZMET.temsilci.pay);
   const adetEk = (ag || ih) ? 0 : (temsilciVar() ? (temsil ? satisAdetEk() : 0) : satisAdetEk());   // Satış: sipariş büyüklüğü
   const tasarimli = !ag && !ih && !p.sertifika && tasarimliSec();   // Proje tasarım: fikir getiren müşteri
-  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? (osbAdetCarpan() || SANAYI_ADET_CARPAN[S.sanayi.kademe || 0]) : 1) * (1 + adetEk));
+  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? (osbAdetCarpan() || SANAYI_ADET_CARPAN[S.sanayi.kademe || 0]) : 1) * (1 + adetEk) * (1 + 0.25 * tasinmaDestek()));
   const odeme = ih ? { gun: ih.def.vade, carpan: 1 } : odemeSec();
   const acil = !ih && sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
@@ -598,7 +599,7 @@ function teklifUret(kilitsiz) {
 }
 
 // Tesis büyüklüğü: 8 makineden sonra her 3 makineye +1 teklif (20 makinede +4); eskiden teklif sayısı makine sayısıyla artmıyordu
-const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3));
+const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3)) + Math.round(2 * tasinmaDestek());
 // Büyük tesiste (20+ makine) teklif havuzu gün içinde de doldurulur: sorumlu sabah havuzu tüketince öğleden sonra yeni iş gelsin (60 makine tek günlük teklifle doymaz)
 function teklifTakviye() {
   if (S.makineler.length <= 20 || S.iflas) return;
@@ -1072,14 +1073,16 @@ function yeniGun() {
   if ((S.gun - 1) % AYAR.odemeDongusu === 0 && S.gun > 1) {
     const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
     const mesai = S.personel.reduce((t, p) => t + biriken(p), 0);
-    const gerekliBrut = maas + mesai + kira();
+    const tesvik = sanayiTesvik();
+    const gerekliBrut = maas + mesai + kira() - tesvik;
     const gerekli = gerekliBrut - muhasebeTasarruf(gerekliBrut);   // muhasebe: vergi/ceza kaybı azalır
     const yetmedi = S.para < gerekli;                    // kasa karşılayamadı mı?
     paraEkle(-gerekli);
     S.personel.forEach(p => { p.mesaiUcret = 0; });
     const taksit = krediOde();
     ofisAyKapat();
-    bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira()) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
+    if (tesvik) { S.sanayi.tesvikSay = (S.sanayi.tesvikSay || 0) + 1; bildir('Yeni yer teşviki: kiradan ' + tl(tesvik) + ' indirim yapıldı.', 'iyi', { sev: 0, popup: false }); }
+    bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira() - tesvik) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
     zamTopluGun();
     S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;
     if (S.maasOdenemedi >= ISLAS_ARDISIK_MAAS) { iflasEt(); kaydet(); return; }
