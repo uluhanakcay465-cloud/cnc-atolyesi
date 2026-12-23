@@ -135,6 +135,7 @@ function makineDurum(m) {
   const p = personelBul(gece ? m.geceOperatorId : m.operatorId);
   if (m.yerine && m.yerine.gun === S.gun && S.saat - m.yerine.saat <= 1 && (!p || !operatorHazir(p) || (makineDef(m).uzman && p.gorev !== UZMAN_GOREV))) return { k: 'calisiyor', ad: 'Yerine ' + m.yerine.ad + ' bakıyor', sinif: 'iyi' };
   if (!p) return operatorYokDurum(m, gece);
+  if (!operatorHazir(p) && YONETIM_YERINE && (gece ? geceSorumlu() : gunduzSorumlu()) && atamaSerbestAdaylar(gece ? 'gece' : 'gunduz', m).length) return { k: 'bekle', ad: 'Yerine biri atanıyor', sinif: 'bekle' };   // boşta uygun kişi varken "Operatör hasta/yok" yazılmaz: sorumlu bir sonraki saatte yerine koyar
   if (!operatorHazir(p)) return { k: 'operatoryok', ad: p.durum === 'kurs' ? 'Operatör kursta' : p.durum === 'hasta' ? 'Operatör hasta' : p.durum === 'rapor' ? 'Operatör raporlu' : 'Operatör geç kaldı', sinif: 'uyari' };
   if (S.temizlik && S.temizlik.kim === p.id) return { k: 'temizlik', ad: 'Operatör temizlikte', sinif: 'bekle' };
   return { k: 'calisiyor', ad: 'Çalışıyor', sinif: 'iyi' };
