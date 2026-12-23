@@ -72,6 +72,7 @@ function buyumeOnayla() {
   if (yol === 'sanayi') ok = sanayiTasin();
   else if (yol === 'dokum') ok = typeof dokumKur === 'function' ? dokumKur() : (toast('Dökümhane yolu henüz hazır değil.', 'uyari'), false);
   if (!ok) return;
+  guvenlikAc();
   const b = S.buyume;
   b.bekliyor = false; b.yapilan.push(yol); if (!b.secim) b.secim = yol; b.ikinciAcik = false;
   buyumeKapat();

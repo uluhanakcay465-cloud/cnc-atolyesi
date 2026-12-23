@@ -171,3 +171,16 @@ Sıfırdan 365 gün, tohumlar 11-77 (7'şer koşu). "Önce" = tur 1 sonu (v99).
 
 Notlar: örnek küçük (±%20). "Uyarıya uyan bot" büyüme ekranındaki önerilen nakdin 2,5 katını bekler ve taşındıktan sonra 120 gün 3 aylık gider yedeği tutar. Hırslı botun erken batışları (1 makineyle aylarca iş çıkaramama, krediyle erken makine alma) bot davranışından geliyor, oyun düzeltmesi gerektirmedi.
 Bulgu: dükkân aşamasında İSG idari cezası 4 makineli atölyeye 60.000 TL'ye kadar çıkıyordu (denetim başına). Dükkân aşamasında tavan 10.000 TL oldu.
+
+## 11. Düzeltme turu 3: dükkân aşamasını sadeleştirme (v101)
+
+İSG ve kalite/belge sistemleri dükkânda kapalı; Sanayi Sitesi ya da Dökümhane'ye geçince açılıyor, 90 gün denetimsiz hazırlık süresi var. Yeni oyuncu botu, sıfırdan 365 gün, 7 koşu (tohum 11-77). "Önce" = v100.
+
+| Ölçüm | Önce (v100) | Sonra (v101) |
+|---|---|---|
+| Dükkânda batma (sanayiye geçemeden) | 2/7 | 2/7 (aynı iki tohum, aynı günler) |
+| Büyüme kararı günü (geçenlerin ort.) | 238 (5/7 geçti) | 201 (5/7 geçti; 136-266) |
+| Sanayiye geçtikten sonra ilk 90 günde batma | 0/5 | 0/5 |
+| Sanayi sonrası toplam batma (365 gün içinde) | 0/5 | 0/5 (bot hazırlık notlarına uyarak OSGB/KKD/tüp alırsa; uymazsa 2/5) |
+
+Notlar: örnek küçük. Dükkân batışı değişmedi, yani bu iki batış İSG/kalite yüzünden değil (bot kaynaklı). Büyüme günü ort. 37 gün öne geldi (tohum sayısı az, yön işareti sayılmalı). Botun İSG davranışı (hazırlık ipuçlarına uyma) bu turda eklendi; "önce" koşusunda bot İSG'yi hiç yapmıyordu.

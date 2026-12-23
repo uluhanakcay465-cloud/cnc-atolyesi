@@ -23,6 +23,8 @@ const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? (osbAktif(
 // Uyum hiyerarşisi js/atama.js'deki IS_UYUM tablosundadır (5 eksen > 3+2 > 3 eksen; köprülü ayrı)
 const makineUygunIs = (m, o) => !m.atRezerve && IS_UYUM[isTur(o)].includes(makineTur(m));
 const eksenMakineVar = sev => S.makineler.some(m => !m.atRezerve && S.gun >= m.kurulumGunu && (makineDef(m).eksenSeviye || 0) >= sev);
+// Dükkân aşaması: Sanayi Sitesi ya da Dökümhane'ye geçilene kadar İSG ve kalite/belge sistemleri kapalıdır
+const dukkanMu = () => !!(S && !S.sanayi && !S.dokum);
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
 const sertifikaKilitli = o => !!o.sertifika && !sertifikaAcik(o.kategori);
 const makineBul = id => S.makineler.find(m => m.id === id) || null;
@@ -92,7 +94,7 @@ const bakimKalan = m => makineDef(m).bakimAralik - (S.gun - m.sonBakim) - Math.f
 const kovaKapasite = () => KOVA_KAPASITE_TEMEL * (S.kovaSeviye === 3 ? KONVEYOR.carpan : S.kovaSeviye === 2 ? KONTEYNER_CARPAN : S.kovaSeviye === 1 ? KOVA_BUYUK_CARPAN : 1);
 const kirlilik = () => sinirla((S.yer || 0) / YER_TAM_KIRLI, 0, 1);          // 0-1
 function kirlilikAd() { const k = kirlilik(); return k < 0.1 ? 'Temiz' : k < 0.5 ? 'Kirli' : 'Çok kirli'; }
-const kazaOrani = () => (KAZA_TEMEL + kirlilik() * KAZA_KIRLI) * isgKazaCarpan();
+const kazaOrani = () => (KAZA_TEMEL + kirlilik() * KAZA_KIRLI) * isgKazaCarpan() * (dukkanMu() ? DUKKAN_KAZA_CARPAN : 1);
 // Patron temizlik yaparken başka iş yapamaz
 const patronTemizlikte = () => !!(S.temizlik && S.temizlik.kim === 'patron');
 
@@ -431,9 +433,9 @@ function makineSaat(m, gece) {
   m.kulHs = S.gun * 100 + S.saat;                          // kullanım kaydı (makine satma önerisi)
 
   if (!p.sorumluOp && sansli(kazaOrani())) {                             // kirli zeminde iş kazası
-    const gun = rastgeleTam(RAPOR_GUN[0], RAPOR_GUN[1]);
+    const gun = dukkanMu() ? rastgeleTam(1, 2) : rastgeleTam(RAPOR_GUN[0], RAPOR_GUN[1]);
     p.durum = 'rapor'; p.raporBitis = S.gun + 1 + gun;
-    kazaKaydi(); bildir(p.ad + ' kaygan talaşta iş kazası geçirdi, ' + gun + ' gün rapor aldı.', 'kotu');
+    kazaKaydi(); bildir(p.ad + (dukkanMu() ? ' kaygan talaşta hafif bir iş kazası geçirdi, ' + gun + ' gün rapor aldı.' : ' kaygan talaşta iş kazası geçirdi, ' + gun + ' gün rapor aldı.'), dukkanMu() ? 'uyari' : 'kotu', dukkanMu() ? { sev: 0, popup: false } : undefined);
     return;
   }
 
@@ -560,7 +562,7 @@ function karisimAsildi(p) {
   return W > 0 && K[g] / top > Wg / W + 0.02;
 }
 function parcaSec(kilitsiz) {
-  const adaylar = parcaAdaylari(kilitsiz);
+  const adaylar = parcaAdaylari(kilitsiz || dukkanMu());   // dükkânda belge isteyen iş hiç gelmez
   return adaylar.length ? agirlikliSec(adaylar).p : PARCALAR[0];
 }
 function parcaAdaylari(kilitsiz) {
@@ -612,7 +614,7 @@ function teklifTakviye() {
 }
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
-  if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);
+  if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun && !(dukkanMu() && o.sertifika));
   const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());

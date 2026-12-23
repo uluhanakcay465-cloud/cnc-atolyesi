@@ -782,8 +782,8 @@ function ofisSayfa() {
     ['atsatis', 'Tezgâh satışı ve servis', S.at && S.at.tamam ? atSatisOzet() : '', S.at && S.at.tamam ? atSatisKarti() : ''],
     ['hediye', 'Hediyeler', hediyeYeniSayi() ? hediyeYeniSayi() + ' yeni' : 'Yok', hediyeOfisKarti()],
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
-    ['isg', 'İş güvenliği', 'İSG %' + isgPuan(), isgOfisKarti()],
-    ['kalite', 'Kalite ve belgeler', '', kaliteSayfaKarti()],
+    ['isg', 'İş güvenliği', dukkanMu() ? '' : 'İSG %' + isgPuan(), dukkanMu() ? '' : isgOfisKarti()],
+    ['kalite', 'Kalite ve belgeler', '', dukkanMu() ? '' : kaliteSayfaKarti()],
     ['sube', 'Şubeler', subeVar() ? (S.subeler.liste.length + ' tesis') : '', subeSayfaKarti()],
     ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
     ['ayar', 'Ayarlar', 'Sürüm ' + OYUN_SURUM.no, ayarIc]

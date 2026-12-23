@@ -520,3 +520,11 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - buyume.js: `sanayiGiderOnizleme()` (S.sanayi geçici takılıp geri alınır), büyüme onay ekranında yeni aylık gider + "4 aylık nakit önerilir" (yetersizse kırmızı). `sanayiTesvik()`: ilk 3 maaş gününde kira %50/%35/%15 indirim (oyunda SGK kalemi yok, yalnızca kira). `tasinmaDestek()`: taşınmadan 60 gün ek teklif (+2) ve sipariş adedi (+%25), sönerek biter. `sanayiNakitUyari()`: 150 gün içinde kasa < 1,5 aylık gider ise 10 günde bir uyarı.
 - İkinci el: mağaza metni, "Fire riski" aday etiketi + detay uyarısı (dikkatsiz), defter ipucu `fire-yuksek`, ilk 90 günde hata ihtimali x0,7→1 (`HATA_YUMUSAK_GUN`), dükkân İSG cezası tavanı 10.000 (`ISG_CEZA_DUKKAN`).
 - Bot (scratchpad): `UYARI=0` uyarıyı yok sayar, `UYK` taşınma için gereken nakit katı (varsayılan 2,5).
+
+## Dükkân sadeleştirme (v101)
+- `dukkanMu()` (game.js) = `!S.sanayi && !S.dokum`. Dükkânda kapalı: `isgGunluk`, `isgMagazaKartlari`, `kaliteGunluk` (yalnız hurda sayacını günceller), `kaliteSaat`, `kaliteDenetimGunu`, Ofis İSG/Kalite kartları, Personel/İşe alım kalite-İSG kadrosu, `isgKazaHaberi` (kaza denetimi). Belge isteyen iş (`p.sertifika`) dükkânda teklif olarak üretilmez, eski sertifikalı teklifler yenilemede elenir.
+- İş kazası dükkânda: ihtimal x0,5 (`DUKKAN_KAZA_CARPAN`), 1-2 gün rapor, ceza/denetim yok, kısa bildirim.
+- Geçiş: `buyumeOnayla` -> `guvenlikAc()` (isg.js): `S.isg.hazirBitis = gün+90`, ilk denetim hazırlık sonrası 30-120 gün; defter bildirimi + ipucu `guvenlik-kalite`; `isgHazirlikIpucu` 3., 30., 60. günlerde öneri (müdür varsa onun ağzından). Hazırlıkta `isgDenetim` ve kaza denetimi yok.
+- Eski kayıtlar: `S.isg` / `S.kalite` hiç silinmez; sanayide `hazirBitis` yoksa hiçbir şey değişmez. Dükkân kayıtlarındaki ekipman/belge geçişte geçerli kalır.
+- Eski `ISG_CEZA_DUKKAN` tavanı kaldırıldı (sistem artık dükkânda kapalı).
+- Bot: `isgBot()` hazırlık sürecinde OSGB/KKD/tüp/eğitim alır (`ISGBOT=0` kapatır).

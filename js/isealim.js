@@ -31,7 +31,7 @@ function iaTopla() {
     add({ rol: 'cam', id: a.id, ad: a.ad, rolAd: 'CAM programcısı', seviye: a.cam, maas: a.maas, oz: { ad: 'CAM ' + a.cam + '/5', aciklama: 'CAM programcısı: işlerin programını yazar.' }, vardiyaKendi: true, vard: true,
       hire: v => camciAl(a.id, v || 'gunduz'), var: () => S.camciAdaylari.some(x => x.id === a.id) });
   }
-  if (typeof KALITE_KADRO !== 'undefined' && S.kalite) for (const k of Object.keys(KALITE_KADRO)) {
+  if (typeof KALITE_KADRO !== 'undefined' && S.kalite && !dukkanMu()) for (const k of Object.keys(KALITE_KADRO)) {
     if (S.kalite.kadro[k]) continue;
     const d = KALITE_KADRO[k];
     const yon = k === 'sorumlu';
@@ -86,7 +86,7 @@ function iaYoneticiler(add) {
     if (!kalipSorAcik()) kilitli('ksor', 'Kalıphane sorumlusu', 'Kalıphane sorumlusu: en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı gerekli (şu an ' + kalipciler().length + ')');
     else for (const a of S.kalipSorAdaylari) sor('ksor', 'Kalıphane sorumlusu', a, () => kalipSorAl(a.id), () => S.kalipSorAdaylari.some(x => x.id === a.id), () => SORUMLU_ADAY_GUN - (S.gun - (S.kadro.kAdayGun || 0)), 'Kalıp projelerini yönetir: gecikmeyi önceden uyarır, revizyon hatalarını azaltır.');
   } else if (!S.sanayi && !sube) kilitli('ksor', 'Kalıphane sorumlusu', 'Kalıphane sorumlusu: Sanayi Sitesi ve en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı gerekli');
-  if (typeof isg === 'function' && !sube) {   // İSG uzmanı / hizmeti / hekimi
+  if (typeof isg === 'function' && !sube && !dukkanMu()) {   // İSG uzmanı / hizmeti / hekimi
     const E = isg().ekip;
     for (const k of ['uzman', 'osgb', 'hekim']) {
       if (E[k]) continue;

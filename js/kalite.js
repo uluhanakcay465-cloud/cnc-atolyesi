@@ -103,7 +103,7 @@ const bulguListesi = (h, esik) => h.sartlar.filter(s => s.puan < esik).map(s => 
 
 // ---- Denetim durumu ----
 function kaliteDenetimGunu() {
-  const K = S && S.kalite; if (!K) return null;
+  const K = S && S.kalite; if (!K || dukkanMu()) return null;
   if (K.basvuru && S.gun === K.basvuru.tarih) return K.basvuru;
   if (K.gozetim && S.gun === K.gozetim.tarih) return K.gozetim;
   return (K.subeDen || []).find(d => d.sube === SUBE_CUR && d.tarih === S.gun) || null;
@@ -160,7 +160,7 @@ function kaliteDenetimYap() {
   }
 }
 function kaliteSaat() {
-  if (!S.kalite || S.saat !== 15) return;
+  if (!S.kalite || S.saat !== 15 || dukkanMu()) return;
   const d = kaliteDenetimGunu();
   if (d && !d.sube) kaliteDenetimYap();
   if (typeof subeDenetimleriYap === 'function') subeDenetimleriYap();
@@ -193,6 +193,7 @@ function musteriDenetimi(t) {
 function kaliteGunluk() {
   const K = S.kalite;
   K.bugunKaza = false;
+  if (dukkanMu()) { K.son = { parca: S.istat.parca, hurda: S.istat.hurda }; return; }   // dükkânda kalite/belge sistemi kapalı
   // hurda oranı (üstel ortalama)
   const dp = S.istat.parca - K.son.parca, dh = S.istat.hurda - K.son.hurda;
   K.son = { parca: S.istat.parca, hurda: S.istat.hurda };
@@ -369,6 +370,7 @@ function kaliteSayfaKarti() {
     Object.keys(BELGELER).map(belgeKarti).join('');
 }
 function kaliteKadroKarti() {
+  if (dukkanMu()) return '';
   const K = S.kalite;
   return '<div class="alt-baslik">Kalite</div>' + Object.keys(KALITE_KADRO).map(k => {
     const d = KALITE_KADRO[k], u = K.kadro[k];

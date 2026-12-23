@@ -24,7 +24,7 @@ const ISG_EKIP = {
 };
 const ISG_EKIP_BONUS_PAY = 0.85;           // ekipman puanı bu orana ölçeklenir, ekip bonusu üstüne eklenir (en çok 100)
 const ISG_DENETIM_GUN = 365, ISG_KAZA_DENETIM = [3, 8], ISG_KAZA_DENETIM_OLASILIK = 0.5;
-const ISG_CEZA_DUKKAN = 10000;
+const ISG_HAZIRLIK_GUN = 90;           // sanayi/dökümhane geçişinden sonra denetimsiz hazırlık süresi
 const ISG_CEZA_EKSIK = 6000, ISG_CEZA_MAX = 150000, ISG_DURDURMA_GUN = 3;
 const ISG_MORAL_YUKSEK = 75, ISG_MORAL_DUSUK = 35;
 
@@ -145,7 +145,9 @@ function isgEkipAyar(k) {
 
 // ---- Günlük: yenileme hatırlatma, fabrika müdürü, moral, denetim ----
 function isgKazaHaberi() {
+  if (dukkanMu()) return;
   const I = isg();
+  if (I.hazirBitis && S.gun < I.hazirBitis) return;   // hazırlık süresinde kaza denetimi gelmez
   if (S.gun < I.sonraki - 30 && sansli(ISG_KAZA_DENETIM_OLASILIK)) {
     I.sonraki = S.gun + rastgeleTam(ISG_KAZA_DENETIM[0], ISG_KAZA_DENETIM[1]);
     bildir('Kaza sonrası iş müfettişi denetime gelecek (' + (I.sonraki - S.gun) + ' gün içinde). İSG puanı %' + isgPuan() + '.', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
@@ -164,8 +166,28 @@ function isgFmYonet() {
 }
 const I_BASLANDI = () => !!(S.isg && S.isg.baslangic);
 
+// Dükkândan çıkış (Sanayi Sitesi / Dökümhane): İSG ve kalite açılır, 90 gün hazırlık süresi (denetim ve ceza yok)
+function guvenlikAc() {
+  const I = isg();
+  I.hazirBitis = S.gun + ISG_HAZIRLIK_GUN; I.hazirIpucu = 0;
+  I.sonraki = Math.max(I.sonraki || 0, I.hazirBitis + rastgeleTam(30, 120));
+  bildir('Babanın defteri: "Artık büyük işletmesin; iş güvenliği ve kalite belgeleri seni bekliyor." Ofis\'te İş güvenliği ve Kalite kartları açıldı, ' + ISG_HAZIRLIK_GUN + ' gün hazırlık süren var.', 'iyi', { sev: 1, popup: false, git: { sekme: 'ofis' } });
+}
+const isgHazirlikta = () => !!(S.isg && S.isg.hazirBitis && S.gun < S.isg.hazirBitis);
+function isgHazirlikIpucu() {
+  const I = isg();
+  if (!isgHazirlikta()) return;
+  const gec = S.gun - (I.hazirBitis - ISG_HAZIRLIK_GUN), esik = [3, 30, 60];
+  if (I.hazirIpucu >= esik.length || gec < esik[I.hazirIpucu]) return;
+  const metin = ['İlk adım: İSG hizmeti (OSGB) al, KKD ve yangın tüpü sağla (Ofis > İş güvenliği, Mağaza).', 'Hazırlık süren bitmeden eğitim ve oryantasyonu tamamla; ISO 9001 hazırlığına Ofis > Kalite ve belgeler\'den başla.', 'Hazırlık ' + (I.hazirBitis - S.gun) + ' gün sonra bitiyor: denetimde ceza yememek için İSG puanını %80 üstüne çıkar.'][I.hazirIpucu];
+  I.hazirIpucu++;
+  const kim = typeof fabrikaMuduru === 'function' && fabrikaMuduru() && kararVerici('gunduz');
+  bildir((kim ? kim.unvan + ' ' + kim.ad : 'Babanın defteri') + ': ' + metin, 'bilgi', { sev: 1, popup: false, git: { sekme: 'ofis' } });
+}
 function isgGunluk() {
+  if (dukkanMu()) return;                                  // dükkânda İSG sistemi kapalı
   if (!S.personel.length && !S.makineler.length) return;
+  isgHazirlikIpucu();
   const I = isg();
   if (!I.baslangic && S.gun < 20) return;                  // ilk günlerde denetim/hatırlatma yok
   isgFmYonet();
@@ -175,7 +197,7 @@ function isgGunluk() {
   // KKD / eğitim süresi dolmak üzere
   const e = I.ekipman.kkd;
   if (e && S.gun - e.gun === ISG_MADDELER.kkd.omur - 7) bildir('KKD yenileme zamanı yaklaşıyor (7 gün). Mağaza > İş güvenliği.', 'uyari', { sev: 0, popup: false, git: { sekme: 'magaza' } });
-  if (S.gun >= I.sonraki) isgDenetim();
+  if (S.gun >= I.sonraki && !isgHazirlikta()) isgDenetim();
 }
 
 function isgDenetim() {
@@ -187,7 +209,6 @@ function isgDenetim() {
   if (puan < 80) ceza = Math.min(ISG_CEZA_MAX, Math.round(eksik.length * ISG_CEZA_EKSIK * (puan < 50 ? 2 : 1) * olcek / 100) * 100);
   if (puan < 50 && S.dokum && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) { I.durdur.dokum = S.gun + ISG_DURDURMA_GUN; durdur.push('dökümhane'); }
   if (puan < 40 && S.makineler.some(m => makineDef(m).bolum === 'hassas') && isgOran('makine') < 0.5) { I.durdur.hassas = S.gun + ISG_DURDURMA_GUN; durdur.push('hassas işleme bölümü'); }
-  if (!S.sanayi) ceza = Math.min(ceza, ISG_CEZA_DUKKAN);   // dükkân aşamasında idari ceza küçük işletmeye göre hafif
   if (ceza) paraEkle(-Math.min(ceza, Math.max(0, S.para)));
   const sonuc = puan >= 80 ? 'gecti' : durdur.length ? 'durdu' : 'ceza';
   I.son = { gun: S.gun, puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc };
@@ -218,6 +239,7 @@ function isgOfisKarti() {
     (dn ? '<div class="alt">Son denetim (gün ' + dn.gun + '): %' + dn.puan + (dn.ceza ? ', ceza ' + tl(dn.ceza) : ', ceza yok') + '.</div>' : '') + '</div>';
 }
 function isgMagazaKartlari() {
+  if (dukkanMu()) return '';
   const kart = id => {
     const m = ISG_MADDELER[id];
     if (!isgUygun(id) && !(m.dokum || m.vinc)) return '';

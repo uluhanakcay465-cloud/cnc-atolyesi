@@ -51,6 +51,7 @@ const YER_MAX = 600;                // yerdeki talaş en çok bu kadar birikir
 const TALAS_ZIYAN_BILDIRIM = 100;   // birikmiş ziyan bu TL'yi geçince bildirim yaz
 const KIRLI_MORAL_DUSUS = 8;        // kirlilik %100'de günlük moral kaybı (kirlilikle orantılı)
 const KIRLI_BAKIM_HIZ = 0.3;        // kirlilik %100'de bakım sayacı günde ek bu kadar gün ilerler
+const DUKKAN_KAZA_CARPAN = 0.5;      // dükkân aşamasında iş kazası daha nadir ve hafif
 const KAZA_TEMEL = 0.0003;          // çalışan operatör başına saatlik iş kazası ihtimali (temiz zemin)
 const KAZA_KIRLI = 0.004;           // kirlilik %100'de eklenen saatlik ihtimal
 const RAPOR_GUN = [1, 2];           // iş kazasında rapor süresi (gün)
@@ -595,6 +596,8 @@ const SEKMELER = [
 
 // ---- Babanın defteri: durum bazlı ipuçları (kosul true olan görünür) ----
 const DEFTER_IPUCLARI = [
+  { id: 'guvenlik-kalite', ad: 'İş güvenliği ve kalite', metin: "Artık büyük işletmesin oğlum: iş güvenliği ve kalite belgeleri seni bekliyor. İlk 90 gün denetim ve ceza yok, hazırlan. Önce İSG hizmeti (OSGB), KKD ve yangın tüpü; sonra eğitim ve oryantasyon. Kalite ve belgeler'den ISO 9001 hazırlığına başla; belgeler alındıkça büyük işler açılır.",
+    kosul: S => !!S.isg && !!S.isg.hazirBitis && S.gun < S.isg.hazirBitis + 30 },
   { id: 'fire-yuksek', ad: 'Fire yüksek', metin: "Oğlum, çok parça hurdaya gidiyor. Önce ucu değiştir (uç %25'in altına düşmesin), sonra bakımı geciktirme. Operatör dikkatsizse eğit ya da tecrübeliyi o tezgâha koy. İkinci el makine de fireyi artırır: işi sağlam makineye ver.",
     kosul: S => S.gun <= 90 && S.istat.parca >= 25 && S.istat.hurda / Math.max(1, S.istat.parca) > 0.12 },
   { id: 'osb', ad: 'OSB fabrikası', metin: "Oğlum, sanayi sitesi artık sana dar geliyor. İşler büyüdü, kasan doldu, belgen de tamam. Organize Sanayi Bölgesi'nde kendi arsan, kendi fabrikan olsun; babanın hayaliydi. Ofis'ten kararını ver.",
