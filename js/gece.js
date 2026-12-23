@@ -9,7 +9,7 @@ const GECE_SORU_GUN = 7;            // sanayi/dökümhane geçişinden kaç gün
 const GECE_SORU_TEKRAR_GUN = 30;    // "Şimdi değil" sonrası bir kez daha
 const GECE_SORU_MAX = 2;
 const GECE_MIN_MAKINE = 8;          // bundan az makineyle gece vardiyası önerilmez/kurulamaz
-const GECE_MIN_DOLULUK = 0.8;       // son 30 günde makine doluluğu (gündüz) en az bu kadar olmalı
+const GECE_MIN_DOLULUK = 0.75;      // son 30 günde makine doluluğu (gündüz) en az bu kadar olmalı
 const GECE_KASA_AY = 3;             // kasa, en az bu kadar aylık ek gece gideri kadar olmalı
 const GECE_KUCUK_TESIS = 12;        // bundan az makineli tesiste ayrı gece vardiya sorumlusu şart değil: en kıdemli gece operatörü vardiya amiri
 const GECE_AMIR_PRIM = 0.10;        // vardiya amirinin maaşına eklenen oran
@@ -160,7 +160,7 @@ function geceKurPlan() {
     if (sgerek === 1) R.ekMaas += ort * GECE_AMIR_PRIM;
     // -- ek kazanç tahmini: son 30 günlük ortalama gelir, gece 8 saat / gündüz saati oranında; malzeme payı (%46) düşülür --
     // gerçekçi tahmin: gece ancak bekleyen iş kadar dolu çalışır (bekleyen iş makine sayısının yarısından azsa gece kısmen boş kalır)
-    const h = S.gelir30 || [], ort30 = h.length >= 5 ? h.reduce((t, x) => t + x, 0) / h.length : kg.makine * 400;
+    const h = (S.gelir30 || []).slice(-30), ort30 = h.length >= 5 ? h.reduce((t, x) => t + x, 0) / h.length : kg.makine * 400;
     const gunSaat = Math.max(1, AYAR.mesaiBit - AYAR.mesaiBas);
     const nM = Math.max(1, S.makineler.filter(m => S.gun >= m.kurulumGunu && !m.atRezerve).length);
     const dolu = geceDoluluk(), uEf = dolu === null ? 0.5 : dolu, bek = geceBekleyen();

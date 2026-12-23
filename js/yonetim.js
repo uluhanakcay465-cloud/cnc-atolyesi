@@ -133,6 +133,7 @@ function yonetimGunluk() {
   isgGunluk();
   geceGunluk();
   donemGunluk();
+  makineOneriGunluk();
   geceSoruGunluk();
   fmGunluk();
   vardiyaDengeKontrol();

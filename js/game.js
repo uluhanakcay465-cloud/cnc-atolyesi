@@ -1032,7 +1032,7 @@ function ucSatinAl(tur, adet) {
 function yeniGun() {
   S.gun++; S.saat = AYAR.mesaiBas;
   S.patron.enerji = Math.min(100, S.patron.enerji + 45);
-  S.gelir30 = S.gelir30 || []; S.gelir30.push(S.bugun.gelir || 0); if (S.gelir30.length > 30) S.gelir30.shift();   // gece vardiyası kazanç tahmini için son 30 gün geliri
+  S.gelir30 = S.gelir30 || []; S.gelir30.push(S.bugun.gelir || 0); if (S.gelir30.length > 90) S.gelir30.shift();   // gece vardiyası kazanç tahmini için son 30 gün geliri
   S.bugun = { gelir: 0, gider: 0 };
 
   moralGunluk();
@@ -1346,6 +1346,7 @@ function krediAl(tur, tutar, ay) {
   tutar = Math.round(tutar / 1000) * 1000;
   if (tutar < KREDI_MIN) { toast('En az ' + tl(KREDI_MIN) + ' çekilir.', 'uyari'); return; }
   if (tutar > krediMusait()) { toast('Kredi limitini aşıyor. Müsait limit: ' + tl(krediMusait()), 'uyari'); return; }
+  if (tutar > krediGucMax(tur, ay)) { toast('Geri ödeme gücü yetmiyor: toplam aylık taksit, aylık net kârın %' + Math.round(KREDI_TAKSIT_KAR_ORAN * 100) + "'sini geçemez (en çok " + tl(krediGucMax(tur, ay)) + ').', 'uyari'); return; }
   const taksit = krediTaksitHesap(tur, tutar, ay);
   if (tur === 'yatirim') { S.yatirimBakiye = (S.yatirimBakiye || 0) + tutar; S.yatirimBitis = S.gun + KREDI_YATIRIM_GUN; }
   else S.para += tutar;                                  // gelir sayılmaz
@@ -1399,6 +1400,7 @@ function krediOde() {
       if (taksitVar) b.kalanTaksit--;
       b.geciken = Math.round(((b.geciken || 0) + (taksitVar ? b.taksit : 0)) * (1 + KREDI_GECIKME_FAIZ));
       b.gecikme = (b.gecikme || 0) + 1;
+      if (b.gecikme === 1 && (b.yapilandi || 0) < 2 && !S.olaylar.some(o => o.tip === 'kredirestruct' && o.kredi === b.id)) S.olaylar.push({ tip: 'kredirestruct', kredi: b.id });
       if (b.gecikme >= KREDI_HACIZ_TAKSIT) krediHaciz(b);
       else if (b.gecikme === KREDI_HACIZ_TAKSIT - 1 && !b.uyarildi) { b.uyarildi = true; S.olaylar.push({ tip: 'hacizuyari', kredi: b.id }); bildir(b.ad + ': haciz uyarısı! Bir taksit daha ödenmezse banka makineye haciz koyar.', 'kotu', { onemli: true }); }
       else bildir(b.ad + ' taksiti ödenemedi (' + b.gecikme + '/' + KREDI_HACIZ_TAKSIT + '): gecikme faiziyle ' + tl(b.geciken) + ' borç birikti. ' + (KREDI_HACIZ_TAKSIT - b.gecikme) + ' taksit daha ödenmezse banka makineye haciz koyar.', 'kotu', { onemli: true });

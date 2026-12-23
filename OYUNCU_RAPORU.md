@@ -345,3 +345,51 @@ Not: bölüm 12'deki performans sayıları (37-130 ms/gün) paraEkle izleme modu
 - **Kalan batmalar** gece vardiyasından değil: üçü de kredi kullanan hırslı bot (borç 90-290k, kasa eksi, haciz uyarısı sonrası 2 maaş günü ödenemiyor).
 - **Dükkân aşamasında talaş taşması** sürüyor (yeni Konya 132 gün, Bursa 85, dökümhane yolu 148 gün). Bu turda yalnız sanayi sonrası istendi; dükkân için ayrı iş.
 - **Doğrulama:** vm planı (küçük/büyük tesis, amir maaşı +%10 → 8.250/6.000, 30 günlük zarar sonrası kapatma önerisi), 390 ve 360 px ekranda erken mesajı, kurulum özeti, fuar daveti ve kapatma önerisi pencereleri (taşma 0, konsol temiz); telefonda denenmedi.
+
+## 14. Düzeltme turu 5: makine büyümesi, geri ödeme süresi, kredi güvenliği (v108)
+
+Aynı 10 bot, aynı tohumlar, 1000 gün. "Eski" = bölüm 13 (v107); "Yeni" = bu tur. Bot da güncellendi: makine alma aralığı hırslıda 10, diğerlerinde 15 gün; makine, geri ödeme ≤ 8 ay ve kasa rezervi korunuyorsa yatırım kredisiyle de alınır (yeni botta yalnız sanayiden sonra); "yeni makine alalım" önerisini %75 kabul eder; yapılandırma teklifini %85 kabul eder; gece vardiyası eşiği %75.
+
+### 14.1 Ne değişti
+
+1. **Gece vardiyası doluluk eşiği %75.**
+2. **Makine büyümesi.** Ölçüm: tek bir 3 eksen (Formosa, ₺48.000) için hesaplanan geri ödeme ~2-3 ay çıktı (mevcut ortalama makine geliri x kâr payı %54 x yeni makine %75 etkisi − operatör maaşı − bakım; ilk operatör maaşı yatırıma eklendi). Hedef 4-6 aydı; yani makine fiyatı değil başka bir şey büyümeyi kısıyordu ve fiyat/kâr dengesine dokunulmadı. Asıl tavanlar: dükkânda en fazla 4 makine yeri (→ 6 yapıldı) ve büyüme kararı için ₺150.000 kasa şartı (→ ₺120.000). Ayrıca:
+   - Mağaza'da her makinede "Tahmini geri ödeme: ~X ay (iş kuyruğuna göre) · ikinci el ~Y ay" satırı (`js/yatirim.js`, `geriOdemeBilgi`).
+   - İş kuyruğunda 2+ bekleyen iş ve makine doluluğu %80+ ise (30 günde bir, müdür yoksa "Babanın defteri") "Yeni makine alalım" penceresi: kasadan veya yatırım kredisiyle (aylık taksit yazar). Geri ödeme 8 aydan uzunsa öneri çıkmaz.
+3. **Kredi güvenliği.** Toplam aylık taksit, taksit öncesi aylık net kârın (son 90 günlük gelir x %54 − maaş/kira) %50'sini geçemez; geçen tutarda kredi alınamaz ve nedeni söylenir. Kredi kartında "aylık net kâr", "taksit / aylık kâr %X · risk" (yeşil <%30, sarı %30-50, kırmızı >%50 çekilemez) gösterilir. Taksit ödenemeyince (ilk kaçırmada) banka "vadeyi uzat" teklif eder: kalan borç ×1,5 vadeye yayılır, faiz ×1,15 olur, taksit düşer; kredi başına en çok 2 kez; haciz uyarısında ve açık kredi listesinde de düğme var. Haciz son çare olarak duruyor.
+
+### 14.2 Önceki tura göre (10 bot, 1000 gün)
+
+| Bot | Eski sonuç | Yeni sonuç | Makine 300/600/1000 (eski) | Makine 300/600/1000 (yeni) | Değer M ₺ (eski → yeni) | Sanayi günü (eski → yeni) | Müdür günü (yeni) |
+|---|---|---|---|---|---|---|---|
+| Yeni Konya | yaşadı | yaşadı | 4/9/14 | 6/13/14 | 21,0 → 36,1 | 380 → 300 | 420 |
+| Yeni Bursa | yaşadı | yaşadı | 4/11/14 | 8/14/14 | 39,5 → 45,0 | 250 → 240 | 290 |
+| Yeni İzmir* | yaşadı | yaşadı | 4/11/14 | 6/14/14 | 34,9 → 40,6 | 240 → 210 | 270 |
+| Hırslı Bursa | battı g351 | battı g531 | 7/9/9 | 6/12/12 | 5,1 → 11,2 | 190 → 270 | 350 |
+| Hırslı İstanbul | yaşadı | yaşadı | 4/13/28 | 9/19/27 | 41,6 → 36,9 | 300 → 170 | 210 |
+| Hırslı Ankara | battı g471 | battı g561 | 4/8/8 | 6/11/11 | 3,1 → 4,7 | 280 → 330 | 410 |
+| Temkinli Konya | yaşadı | yaşadı | 4/10/18 | 6/12/27 | 27,5 → 25,5 | 260 → 150 | 440 |
+| Temkinli İstanbul | yaşadı | yaşadı | 4/8/12 | 3/5/8 | 8,6 → 1,7 | 210 → 150 | 630 |
+| Dökümhane | yaşadı | yaşadı | 4/4/5 | 5/6/6 | 10,2 → 3,1 | 340 → 280 | 390 |
+| Robot/seri | battı g381 | battı g471 | 5/9/9 | 6/9/9 | 3,9 → 6,0 | 180 → 290 | 380 |
+
+*İzmir oyunda seçilemez şehir (iç başlatmayla koştu).
+
+| Genel ölçü | Eski (v107) | Yeni (v108) | Hedef |
+|---|---|---|---|
+| Ortalama makine, 300. gün | 4,4 | **6,1** (3-9) | 8-10 |
+| Ortalama makine, 600. gün | 9,2 | **11,5** (5-19) | 15-20 |
+| Batma | 3/10 | 3/10 (hepsi hırslı/robot; batış günleri 351/381/471 → 471/531/561) | azalsın |
+| 1000 günü bitirenlerde ort. değer | 26,2M | 27,0M | - |
+| Fabrika müdürü günü (ortanca) | ~510 | **~385** | ~350 |
+| Şube açan bot | 1/10 | 2/10 (g630, g870) | g500-700 |
+| Pencere açık gün oranı | %8-16 | %9-18 | ≤%20 |
+| Makine önerisi penceresi görülen bot | - | 5/10 (kabul %75) | - |
+| Yapılandırma teklifi kabul (3 bot, toplam) | - | 19 kez | - |
+
+### 14.3 Değerlendirme (dürüst)
+
+- **Makine hedefi tutmadı:** 300. günde ortalama 6 (hedef 8-10), 600. günde 11-12 (hedef 15-20). İki bot (hırslı İstanbul 9/19, yeni Bursa 8/14) hedefe yaklaştı; temkinli İstanbul ve dökümhane botu geride (3-6). Gerçek tavan sanayi geçişi: ilk büyük sıçrama (4→8-12 yer) sanayiden sonra oluyor ve botlar sanayiye 150-330. günde geçiyor. Dükkân 6 yere çıkınca öncesi iyileşti, sonrası bot ve kasa tarafından sınırlı.
+- **Batma azalmadı** (3/10) ama 80-180 gün ertelendi; üçü de kredi borçlu hırslı/robot bot. Güvenlik kuralı yeni krediyi kâra göre kısıyor ama kârı hesaplayan formül (gelir×%54 − maaş) fire, kalite cezası ve hızlı büyümedeki gecikmiş çekleri hesaba katmıyor; bu yüzden kural gevşek kalıyor. Batışlar kredi taksidinden değil, "maaş gününde kasa yok" ile oluyor. Daha sıkı olması için kâr payı %45'e çekilebilir ya da maaş gününe kadar vadesi gelen çekler hesaba katılabilir.
+- **Dalgalanma:** temkinli İstanbul (8,6M → 1,7M) ve dökümhane (10,2M → 3,1M) kötüleşti; bot rastgelelik akışı değiştiği için aynı tohum aynı oyunu vermiyor, tek koşuda küçük örnek.
+- **Doğrulama:** vm testleri (geri ödeme 2-8 ay, taksit sınırı, yapılandırma 23→35 vade / taksit düşer, haciz uyarısında düğme), 390 ve 360 px ekranda mağaza satırı, kredi kartı, makine önerisi ve yapılandırma pencereleri (taşma 0, konsol temiz); telefonda denenmedi.

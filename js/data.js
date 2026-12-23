@@ -275,7 +275,7 @@ const AYAR = {
   kira: 3500,             // aylık kira
   odemeDongusu: 30,       // her 30 günde bir maaş + kira
   maxAktifSiparis: 6,
-  maxYer: 4,              // atölyedeki en fazla makine yeri
+  maxYer: 6,              // atölyedeki en fazla makine yeri
   yerFiyati: 6000,        // yeni makine yeri
   teklifOmru: 3,          // teklif kaç gün ekranda kalır
   minTeklif: 3,
@@ -708,7 +708,7 @@ const PROJE_KALITE_CEZA = 0.25;      // şehrin kalite cezası proje parçaları
 // =====================================================================
 // BÜYÜME KARARI: Sanayi Sitesi ya da Dökümhane
 // =====================================================================
-const BUYUME_PARA = 150000;          // karar ekranı açılma şartı: kasa
+const BUYUME_PARA = 120000;          // karar ekranı açılma şartı: kasa
 const BUYUME_ITIBAR = 60;            // ve itibar (normal tempoda ~6 oyun ayı)
 const BUYUME_MIN_GUN = 60;
 const BUYUME_IKINCI_PARA = 600000;   // seçilmeyen yolun sonradan açılması

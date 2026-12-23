@@ -558,3 +558,8 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - talas.js: `talasOtoHazirlik` (sanayi/dökümhane: hurdacı + konteyner otomatik), müdürsüz boşaltma.
 - Eşikler: FM_MIN_MAKINE 5, SUBE.kasa 2,5M, OSB PARA 12M/MIN_MAKINE 14/ARSA 3M/BINA 7M, AT_TR_ESIK 100.
 - Test: bot 10x1000 gün, sonuç OYUNCU_RAPORU.md bölüm 13.
+
+## v108: makine büyümesi ve kredi güvenliği
+- js/yatirim.js (yeni): `geriOdemeBilgi/geriOdemeSatiri` (Mağaza satırı), `makineOneriGunluk` (`makineoneri` olayı), `aylikNetKar`, `krediGucMax/krediRisk` (taksit ≤ aylık net kârın %50'si; krediAl kontrol eder), `krediYapilandir` (`kredirestruct` olayı; krediOde ilk kaçırmada tetikler).
+- gece.js eşik %75; `S.gelir30` 90 güne uzadı (gece sadece son 30'u kullanır). AYAR.maxYer 6, BUYUME_PARA 120k.
+- Rapor: OYUNCU_RAPORU.md bölüm 14.
