@@ -342,6 +342,19 @@ function seriFmYonet() {
 // ---------------------------------------------------------------------
 // Arayüz parçaları
 // ---------------------------------------------------------------------
+// Teklif kartı ve kabul onayı: fikstür ücreti ve süresi önceden görünür
+function seriFiksturBilgi(o) {
+  const ucret = fiksturUcret(o);
+  return { durum: fiksturDurum(o), ucret, sure: fiksturSure(), kalipci: fiksturKalipci(), yeter: S.para >= ucret * 1.5 };
+}
+function seriFiksturEtiket(o) {
+  if (!o.seri) return '';
+  const d = fiksturDurum(o);
+  if (d === 'hazir') return '<span class="et iyi">Fikstür hazır</span>';
+  if (d === 'yapiliyor') return '<span class="et">Fikstür yapılıyor</span>';
+  const b = seriFiksturBilgi(o);
+  return '<span class="et uyari">Fikstür: ' + tl(b.ucret) + ', ' + b.sure + ' gün</span>';
+}
 function seriEtiket(o) {
   if (!o.seri) return '';
   const s = o.seri;

@@ -372,7 +372,7 @@ const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span
 function cncTeklifKarti(o) {
   return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
-    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') +
@@ -933,6 +933,18 @@ function modalIcerik() {
       (temizlenebilir ? '<div class="alt-baslik">Temizle (1 saat sürer)</div>' +
         '<button class="secenek" data-act="temizle" data-kim="patron"><div><b>Patron temizlesin</b><small>Bu sırada CAM işi ve makine işleri yapılamaz</small></div><b>' + TEMIZLIK_ENERJI + ' enerji</b></button>' +
         S.personel.filter(p => operatorHazir(p)).map(p => '<button class="secenek" data-act="temizle" data-kim="' + p.id + '"><div><b>' + p.ad + ' temizlesin</b><small>' + (S.makineler.some(m => m.operatorId === p.id) ? 'Makinesi 1 saat durur' : 'Boşta') + '</small></div></button>').join('') : '') + '</div>';
+  } else if (md.tip === 'serikabul') {
+    const t = S.siparisler.teklif.find(x => x.id === md.id);
+    baslik = 'Seri işi kabul et';
+    if (!t) ic = '<div class="bos-mesaj">Teklif artık yok.</div>';
+    else {
+      const b = seriFiksturBilgi(t);
+      ic = '<div class="defter-ip"><b>' + t.parca + ' · ' + t.musteri + '</b>Seri iş fikstür ister. Kabul edersen fikstür hemen yaptırılır ve ücreti kasadan düşer.</div>' +
+        '<div class="satir"><span>Fikstür ücreti</span><b>' + tl(b.ucret) + '</b></div><div class="satir"><span>Fikstür süresi</span><b>' + b.sure + ' gün' + (b.kalipci ? ' (kalıphane)' : '') + '</b></div>' +
+        '<div class="satir"><span>Kasan</span><b class="' + (b.yeter ? '' : 'kotu') + '">' + tl(S.para) + '</b></div>' +
+        (b.yeter ? '' : '<div class="alt kotu">Kasa fikstür için yetmiyor; iş kabul edilir ama fikstürü sonra yaptırman gerekir.</div>') +
+        '<div class="butonlar"><button class="btn birincil" data-act="serikabulonay" data-id="' + t.id + '">Kabul et</button><button class="btn" data-act="modalkapat">Vazgeç</button></div>';
+    }
   } else if (md.tip === 'isgdenetim') {
     baslik = 'İş müfettişi denetimi';
     ic = S.olaylar[0] ? isgDenetimModal(S.olaylar[0]) : '<div class="bos-mesaj">Sonuç yok.</div>';
@@ -1547,7 +1559,12 @@ const EYLEMLER = {
     S.defter.gorulenNot = S.defter.notSayisi;
     UI.modal = { tip: 'defter' };
   },
-  kabul: d => siparisKabul(+d.id),
+  kabul: d => {
+    const t = S.siparisler.teklif.find(x => x.id === +d.id);
+    if (t && t.seri && fiksturDurum(t) === 'yok') { UI.modal = { tip: 'serikabul', id: t.id }; return; }   // fikstür ücreti ve süresi kabulden önce gösterilir
+    siparisKabul(+d.id);
+  },
+  serikabulonay: d => { modalKapat(); siparisKabul(+d.id); },
   pazarlik: d => pazarlikYap(+d.id),
   ucmodal: () => { UI.modal = { tip: 'uc', makineId: UI.secili }; },
   ucsec: d => { ucDegistir(UI.modal.makineId, d.tur); UI.modal = null; },

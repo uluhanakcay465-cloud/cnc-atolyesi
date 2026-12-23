@@ -537,3 +537,6 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - Seri.js: fikstür süresi 4 -> 2 gün; kalıpçı (kalıphane) varsa 1 gün ve %25 ucuz (`fiksturKalipci/fiksturSure/fiksturUcret`). Takımhane diye ayrı bir yapı oyunda yok, "kalıphane" = en az bir kalıpçı personel. Fikstür makineyi zaten meşgul etmez; fikstürsüz seri iş makineye atanmaz, makine başka uygun işi alır (sorumlu/robotIsDagit `seriFiksturEngeli` süzer).
 - Asıl bekleme: fikstür yalnızca sorumlu varken ve kasa 3x ücretken başlıyordu. Şimdi `seriOnHazirlik` kabul anında ve her gün (`seriGunluk`) çalışır, eşik kasa >= 1,5x ücret.
 - İSG: iki denetim arası en az 30 gün (`ISG_DENETIM_ARA_GUN`): kaza denetimi planı ve `isgGunluk` kontrolü.
+
+## Fikstür bilgisi kabulden önce (v104)
+- Fikstür otomatiği açık kalır. Seri teklif kartında `seriFiksturEtiket` ("Fikstür: ₺X, Y gün" / hazır / yapılıyor). Fikstürü olmayan seri teklifte "Kabul et" önce `serikabul` modalını açar (ücret, süre, kasa; kasa 1,5x ücretin altındaysa uyarı), `serikabulonay` kabul eder. Fikstürü hazır/yapılan parçada modal çıkmaz, doğrudan kabul.
