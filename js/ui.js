@@ -266,9 +266,10 @@ function bolumSekmeleri(sek) {
 }
 
 function atolyeCiz() {
-  if (!S.dokum) return atolyeIc();
+  const ip = (S.sanayi ? ipucuKart('sanayi') : '') || ipucuKart('robot');
+  if (!S.dokum) return ip + atolyeIc();
   const sek = UI.atolyeSekme === 'dokum' ? 'dokum' : 'atolye';
-  return bolumSekmeleri(sek) + (sek === 'dokum' ? dokumBolumu() : atolyeIc());
+  return bolumSekmeleri(sek) + (sek === 'dokum' ? ipucuKart('dokum') + dokumBolumu() : ip + atolyeIc());
 }
 
 function atolyeIc() {
@@ -789,7 +790,7 @@ function ofisSayfa() {
     ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
     ['ayar', 'Ayarlar', 'Sürüm ' + OYUN_SURUM.no, ayarIc]
   ];
-  return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' +
+  return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
     bolumler.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
 }
 
@@ -797,7 +798,7 @@ function ofisSayfa() {
 function akordiyon(sayfa, id, baslik, ozet, icerik, vurgu) {
   const acik = !!(S.ayarlar.akor && S.ayarlar.akor[sayfa + '.' + id]);
   return '<div class="akor' + (acik ? ' acik' : '') + '"><button class="akor-bas" data-act="akor" data-k="' + sayfa + '.' + id + '"><b>' + baslik + '</b><span class="akor-oz' + (vurgu ? ' sari' : '') + '">' + ozet + '</span><i>' + (acik ? '▴' : '▾') + '</i></button>' +
-    (acik ? '<div class="akor-ic">' + icerik + '</div>' : '') + '</div>';
+    (acik ? '<div class="akor-ic">' + (sayfa === 'ofis' ? ipucuKart({ isg: 'isg', kalite: 'belge', sube: 'sube' }[id]) : '') + icerik + '</div>' : '') + '</div>';
 }
 
 // Banka kredisi: limit net varlığa göre, miktarı oyuncu seçer
@@ -830,6 +831,7 @@ function krediKarti() {
 
 function ayarlarKart() {
   return '<div class="kart"><h3>Ayarlar</h3>' + firmaAyarBlogu() + (typeof robotLimitSatiri === 'function' && (argeVar('robot') || robotSayisiTum()) ? robotLimitSatiri() : '') + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
+    '<div class="butonlar" style="margin-top:8px"><button class="btn" data-act="yardimac">Yardım</button><button class="btn" data-act="ogrtekrar">Öğreticiyi tekrar göster</button></div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -895,6 +897,9 @@ function modalIcerik() {
   } else if (md.tip === 'kopya') {
     baslik = 'Makine parkı kopyala';
     ic = kopyaModalIc();
+  } else if (md.tip === 'yardim') {
+    baslik = 'Yardım';
+    ic = yardimIc();
   } else if (md.tip === 'ayarlar') {
     baslik = 'Ayarlar';
     ic = ayarlarKart() + '<button class="btn" data-act="modalkapat">Kapat</button>';
@@ -1356,6 +1361,7 @@ function arayuzCiz(zorla) {
   kritikCiz();
   testCiz();
   acilisCiz();
+  if (typeof ogreticiCiz === 'function') ogreticiCiz();
   if (UI.kaydirIste !== undefined) { KD.yazdiZaman = kdSimdi(); KD.yazdiNeden = 'sekme değişimi'; ekran.scrollTop = UI.kaydirIste; UI.kaydirIste = undefined; }
   kdYaz();
 }
@@ -1401,6 +1407,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
+  ...OGRETICI_EYLEM,
   ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
@@ -1648,7 +1655,7 @@ const EYLEMLER = {
   patronmesai: () => patronMesaiDegistir(),
   yenioyun: () => { UI.modal = { tip: 'yenioyun' }; },
   yenioyunonay: () => { yeniOyunBaslat(); },
-  sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; firmaKurulumAc('yeni', 1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
+  sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; ogreticiBaslat(); firmaKurulumAc('yeni', 1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
   modalkapat: () => { modalKapat(); },
   cekkirdir: d => cekKirdir(+d.id),
   kredial: d => krediAl(d.tur, +d.tutar, +d.ay),

@@ -103,7 +103,9 @@ function bosDurum() {
     kur: KUR_BAZ, kurGecmis: [], kotuMusteri: {},
     ofis: null,               // Ofis bölümü: {kurulu, dep:{satinalma,satis,muhasebe}, ted, oto, bekleyen, ag, ay, rapor}
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
-    ayarlar: { uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }   // oyuncu ayarları
+    ayarlar: { uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} },   // oyuncu ayarları
+    ogretici: null,           // yeni oyuncu öğreticisi (js/ogretici.js); eski kayıtlarda null = açılmaz
+    ipucu: {}                 // gösterilmiş ekran ipuçları
   };
 }
 
@@ -136,6 +138,7 @@ function yukle() {
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }, S.ayarlar);
+    if (!v.ipucu && typeof ipucuSessiz === 'function') { S.ipucu = {}; ipucuSessiz(); }   // eski kayıt: açık ekranların ipuçları sessizce görülmüş sayılır
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
     S.vard = Object.assign(vardVarsayilan(), S.vard);
     S.pYetki = Object.assign(pYetkiVarsayilan(), S.pYetki);

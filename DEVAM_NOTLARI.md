@@ -567,3 +567,9 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 ## v109: kredi kuralı + maaş günü nakit emniyeti
 - yatirim.js: YAT_KAR_PAYI 0,45; `krediNakitYeter` (krediAl'da); `maasAcik`, `maasEmniyetGunluk` (game.js yeniGun'da çağrılır; `maasemniyet` olayı 10 gün kala, `maasCekKirdir('oto')` 3 gün kala), `S.ayarlar.nakitKoruma` (varsayılan açık), `cekAgir/cekAgirEngel` (sorumlu.js kuralaUyar).
 - Rapor: OYUNCU_RAPORU.md bölüm 15.
+
+## Öğretici, ekran ipuçları, Yardım (v110, aşama 1)
+- `js/ogretici.js` (yeni): `S.ogretici` (null = eski kayıt, açılmaz; yeni oyunda `sehirsec` içinde `ogreticiBaslat()`). 5 adım: iş al, makineye ata, uç, operatör al, gün sonu/maaş. Adım tamamlanma `taban` (adım başı durum) ile ölçülür, tekrar gösterimde de çalışır. `#ogretici` (kart) ve `#ogrhalka` (vurgu halkası) index.html'de; halka hedef düğmenin konumuna `getBoundingClientRect` ile çizilir (DOM'a dokunmaz, htmlYaz'la çakışmaz). Hedef kartın altında kalırsa kart alta iner; modal açıkken yalnız ilgili modal tiplerinde görünür.
+- Eylemler: `ogratla`, `ogrgec`, `ogrbitir`, `ogrtekrar` (Ayarlar/Yardım'da "Öğreticiyi tekrar göster"), `yardimac`, `ipucukapat`.
+- Ekran ipuçları `IPUCLARI` (ofis, sanayi, dokum, robot, isg, belge, sube): `ipucuKart(id)` ekran içinde bir kez, "Anladım" ile kapanır; `S.ipucu`. Eski kayıtta `ipucuSessiz()` o an açık ekranları görülmüş sayar. Öğretici sürerken ipucu çıkmaz.
+- Yardım: Ayarlar kartındaki "Yardım" düğmesi, `yardim` modalı, `YARDIM_KARTLARI` (9 kart).
