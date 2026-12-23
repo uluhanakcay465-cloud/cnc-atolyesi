@@ -1,2 +1,2 @@
 // Otomatik üretilir (tools/surum.sh, pre-commit). Elle düzenleme.
-const OYUN_SURUM = { no: 88, tarih: '2026-12-23 16:34' };
+const OYUN_SURUM = { no: 89, tarih: '2026-12-23 16:35' };

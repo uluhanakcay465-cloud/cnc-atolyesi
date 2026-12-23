@@ -187,10 +187,10 @@ function osbSor(id) { const o = osbS(); return o && o.sor ? o.sor[id] || null : 
 const osbSorSev = id => (osbAktif() && osbSor(id) ? osbSor(id).seviye : 0);
 const osbSorMaas = () => { const o = osbS(); return o && o.sor && osbAktif() && S.fm ? Object.values(o.sor).reduce((t, s) => t + s.maas, 0) : 0; };
 // Etkiler (oyun içi kancalar)
-function osbHataCarpan(m) { const b = osbBolum(m); return (b === 'eks3' || b === 'hassas' || b === 'kopru') ? 1 - 0.08 * osbSorSev(b) : 1; }
+function osbHataCarpan(m) { const b = osbBolum(m); return ((b === 'eks3' || b === 'hassas' || b === 'kopru') ? 1 - 0.08 * osbSorSev(b) : 1) * (osbAlt('sogutma') ? 0.97 : 1); }
 const osbRobotArizaCarpan = m => (m.robot && robotModu(m)) ? 1 - 0.07 * osbSorSev('robot') : 1;
 const osbKaliteCezaCarpan = () => 1 - 0.15 * osbSorSev('kalite');
-const osbMalzemeCarpan = () => 1 - 0.03 * osbSorSev('depo');
+const osbMalzemeCarpan = () => (1 - 0.03 * osbSorSev('depo')) * (osbAlt('forklift') ? 0.98 : 1);
 const osbMontajEk = () => osbSorSev('montaj');
 
 function osbSorAta(id) {
@@ -261,3 +261,57 @@ Object.assign(OSB_EYLEM, {
   osbsorterfi: d => { osbSorTerfi(d.b); },
   osbsorcikar: d => { osbSorCikar(d.b); }
 });
+
+/* ---------------- OSB altyapısı (v89): trafo merkezi, merkezi soğutma+talaş, kompresör merkezi, forklift, yemekhane, servis ---------------- */
+const OSB_ALT = {
+  trafo1: { ad: 'Trafo merkezi', ucret: 4000000, gider: 0, kw: 1200, ac: 'Kendi trafo merkezi: +1.200 kW elektrik kapasitesi (ek trafo başvurusu gerekmez).' },
+  trafo2: { ad: 'Trafo merkezi · büyük kademe', ucret: 5500000, gider: 0, kw: 1200, on: 'trafo1', ac: 'İkinci trafo kademesi: 1.200 kW daha (toplam +2.400 kW).' },
+  sogutma: { ad: 'Merkezi soğutma ve talaş sistemi', ucret: 3500000, gider: 25000, kwKul: 40, ac: 'Talaş kovası dolmaz: talaş boru hattıyla toplanır ve otomatik satılır (kg fiyatının %80\'i). Soğutma sıvısı sabit, hurda -%3.' },
+  kompmerkez: { ad: 'Kompresör merkezi', ucret: 1800000, gider: 8000, ac: 'Hava hattı merkezden: kompresör odası şartı karşılanır, kompresör elektriği yarıya iner.' },
+  forklift: { ad: 'Forklift', ucret: 600000, gider: 20000, ac: 'Malzeme taşıma hızlanır, israf azalır: malzeme maliyeti -%2 (forklift sürücüsü maaşı dahil).' },
+  yemekhane: { ad: 'Yemekhane', ucret: 1200000, gider: 0, kisiGider: 3000, ac: 'Sıcak yemek: her çalışanın morali her gün +0,3 (kişi başı ₺3.000/ay).' },
+  servis: { ad: 'Servis aracı', ucret: 900000, gider: 30000, ac: 'Personel servisi: servisi kaçırıp geç kalma ihtimali %70 azalır.' }
+};
+const osbAlt = id => { const o = osbS(); return !!(osbAktif() && o.alt && o.alt[id]); };
+const osbTrafoKw = () => (osbAlt('trafo1') ? OSB_ALT.trafo1.kw : 0) + (osbAlt('trafo2') ? OSB_ALT.trafo2.kw : 0);
+const osbAltKw = () => (osbAlt('sogutma') ? OSB_ALT.sogutma.kwKul : 0);
+function osbAltGider() {
+  if (!osbAktif()) return 0;
+  let t = 0;
+  for (const id in OSB_ALT) if (osbAlt(id)) t += (OSB_ALT[id].gider || 0) + (OSB_ALT[id].kisiGider || 0) * (OSB_ALT[id].kisiGider ? S.personel.length : 0);
+  return t;
+}
+const osbMoral = () => (osbAlt('yemekhane') ? 0.3 : 0);
+const osbServisCarpan = () => (osbAlt('servis') ? 0.3 : 1);
+const osbKompKwCarpan = () => (osbAlt('kompmerkez') ? 0.5 : 1);
+// Merkezi talaş sistemi: kova dolmaz, talaş otomatik satılır
+function osbTalasEmildi(u) {
+  if (!osbAlt('sogutma')) return false;
+  paraEkle(Math.round(u * AYAR.kovaKgFiyat * 0.8));
+  return true;
+}
+function osbAltAl(id) {
+  const o = osbS(), t = OSB_ALT[id];
+  if (!o || !osbAktif() || !t) return;
+  o.alt = o.alt || {};
+  if (o.alt[id]) return;
+  if (t.on && !o.alt[t.on]) { toast(OSB_ALT[t.on].ad + ' önce kurulmalı.', 'uyari'); return; }
+  if (!yatirimYeter(t.ucret)) { toast(t.ad + ' ' + tl(t.ucret), 'uyari'); return; }
+  yatirimOde(t.ucret);
+  o.alt[id] = S.gun;
+  if (id === 'kompmerkez' && S.sanayi) S.sanayi.kompresor = true;
+  bildir(t.ad + ' kuruldu (' + tl(t.ucret) + ').', 'iyi', { sev: 1 });
+  kaydet();
+}
+function osbAltyapiKartlari() {
+  if (!osbAktif()) return '';
+  let h = '<div class="alt-baslik">OSB altyapısı</div>';
+  for (const id in OSB_ALT) {
+    const t = OSB_ALT[id], var_ = osbAlt(id), kilit = t.on && !osbAlt(t.on);
+    const gid = t.kisiGider ? tl(t.kisiGider * S.personel.length) + '/ay (' + S.personel.length + ' kişi)' : t.gider ? tl(t.gider) + '/ay' : '';
+    h += '<div class="kart"><div class="kart-ust"><div><h3>' + t.ad + '</h3><div class="alt">' + t.ac + (gid ? ' Gider: ' + gid + '.' : '') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(t.ucret) + '</div></div>' +
+      '<div class="butonlar"><button class="btn ' + (var_ || kilit ? 'pasif' : 'birincil') + '" data-act="osbalt" data-t="' + id + '">' + (var_ ? 'Kurulu' : kilit ? 'Önce ' + OSB_ALT[t.on].ad : 'Kur') + '</button></div></div>';
+  }
+  return h;
+}
+OSB_EYLEM.osbalt = d => { osbAltAl(d.t); };

@@ -619,7 +619,7 @@ function altyapiKartlari() {
     '<div class="butonlar"><button class="btn pasif">Kilitli</button></div></div>' +
     '<div class="kart"><div class="kart-ust"><div><h3>Kompresör odası</h3><div class="alt">' + SANAYI_KOMPRESOR_ESIK + '\'ten fazla makine için hava hattı.</div></div><div class="fiyat" style="font-size:15px">' + tl(SANAYI_KOMPRESOR_UCRET) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (sy.kompresor ? 'pasif' : 'birincil') + '" data-act="altyapi" data-t="kompresor">' + (sy.kompresor ? 'Kurulu' : 'Kur') + '</button></div></div>' +
-    kademeKartlari() +
+    kademeKartlari() + osbAltyapiKartlari() +
     '<div class="kart"><div class="kart-ust"><div><h3>Tavan vinci</h3><div class="alt">Köprülü tezgâh ve ağır kalıp blokları için şart.</div></div><div class="fiyat" style="font-size:15px">' + tl(SANAYI_VINC_UCRET) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (sy.vinc ? 'pasif' : 'birincil') + '" data-act="altyapi" data-t="vinc">' + (sy.vinc ? 'Kurulu' : 'Kur') + '</button></div></div>';
 }

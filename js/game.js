@@ -870,6 +870,7 @@ function makineYukselt(makineId) {
 // ---------------------------------------------------------------------
 // Kovaya talaş ekle; kapasite aşılırsa fazlası yere dökülür ve ziyan olur
 function talasEkle(u) {
+  if (osbTalasEmildi(u)) return;
   const kap = kovaKapasite();
   const onceki = S.kova;
   S.kova += u;
@@ -1114,6 +1115,7 @@ function moralGunluk() {
     if (p.ardisikMesai > MORAL_ASIRI_MESAI_GUN) mo -= MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
     else if (!geceYorgun && p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA * (1 - kirlilik());   // kirli ortamda moral zor toparlanır
     mo -= KIRLI_MORAL_DUSUS * kirlilik();                                                     // kirli zemin moral bozar
+    if (mo < 100) mo += osbMoral();
     if (mo < 100 && typeof muzeMoral === 'function') mo += muzeMoral();                     // müze köşesi: kalıcı küçük moral
     p.moral = sinirla(mo, 0, 100);
     p.mesaiBugun = false;
@@ -1162,7 +1164,7 @@ function personelOlaylari() {
     if (sansli(0.04 * oz.hasta * mc)) {
       p.durum = 'hasta';
       bildir(p.ad + ' hasta, bugün gelmeyecek.', 'uyari');
-    } else if (sansli(0.08 * oz.gec * mc)) {
+    } else if (sansli(0.08 * oz.gec * mc * osbServisCarpan())) {
       p.durum = 'gec'; p.gecSaat = AYAR.mesaiBas + 2;
       bildir(p.ad + ' servisi kaçırdı, 2 saat geç gelecek.', 'uyari');
     }

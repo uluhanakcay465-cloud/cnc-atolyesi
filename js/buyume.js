@@ -104,7 +104,7 @@ function sanayiTasin() {
 
 const ekTrafolar = () => (S.sanayi && S.sanayi.ekTrafo) || [];
 const ekTrafoKw = () => ekTrafolar().filter(t => t.asama === 'bitti').reduce((s, t) => s + t.kw, 0);
-const kwKapasite = () => S.sanayi ? SANAYI_TRAFO[S.sanayi.trafo].kw + ekTrafoKw() : Infinity;
+const kwKapasite = () => S.sanayi ? SANAYI_TRAFO[S.sanayi.trafo].kw + ekTrafoKw() + osbTrafoKw() : Infinity;
 const kwYuzde = () => S.sanayi ? Math.min(100, Math.round(kwKullanim() / kwKapasite() * 100)) : 0;
 const kompVar = () => !!(S.sanayi && S.sanayi.komp);
 const jenVar = () => !!(S.sanayi && S.sanayi.jen);
@@ -122,7 +122,8 @@ function kwKullanim() {
   for (const m of S.makineler) t += (makineDef(m).kw || 0) + (m.robot ? ROBOT_KW : 0);
   for (const y of S.yerler) if (y.gelen) t += MAKINELER[y.gelen.tip].kw || 0;
   if (S.sanayi) for (const id in TESIS_BOLUMLERI) if (bolumVar(id)) t += TESIS_BOLUMLERI[id].kw || 0;   // iklimlendirme vb.
-  if (S.sanayi && S.sanayi.kompresor) t += KOMPRESOR_KW;
+  if (S.sanayi && S.sanayi.kompresor) t += KOMPRESOR_KW * osbKompKwCarpan();
+  t += osbAltKw();
   if (S.sanayi && S.sanayi.vinc) t += VINC_KW;
   t += Math.round(dokumKw());
   return t;
