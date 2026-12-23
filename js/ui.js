@@ -568,46 +568,6 @@ function personelSekmeleri(sek) {
   }).join('') + '</div>';
 }
 
-function personelSayfa() {
-  const kartOf = p => {
-    const oz = OZELLIKLER[p.ozellik];
-    const m = S.makineler.find(x => x.operatorId === p.id || x.geceOperatorId === p.id);
-    const durum = p.durum === 'rapor' ? '<span class="et uyari">Raporlu (iş kazası)</span>' : S.temizlik && S.temizlik.kim === p.id ? '<span class="et sari">Temizlikte</span>' : p.durum === 'kurs' ? '<span class="et sari">5 eksen kursunda (' + Math.max(0, p.kursBitis - S.gun) + ' gün)</span>' : p.durum === 'hasta' ? '<span class="et uyari">Hasta</span>' : p.durum === 'gec' ? '<span class="et uyari">Geç kalıyor (' + saatYaz(p.gecSaat) + ')</span>' : '<span class="et iyi">İşbaşında</span>';
-    return '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + p.ad + '</h3><div class="alt">' + (!m && p.gorev === 'Operatör' ? 'Yedek operatör' : p.gorev) + ' · ' + (m ? m.ad : 'yardımcı işler') + '</div></div><div class="fiyat" style="font-size:15px">' + tl(maasEf(p)) + '/ay</div></div>' +
-      '<div class="etiketler sabit">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et ' + (p.vardiya === 'gece' ? 'sari' : '') + '">' + (p.vardiya === 'gece' ? 'Gece vardiyası' : 'Gündüz vardiyası') + '</span>' + (geceCalisan(p) ? '<span class="et uyari">Gece zammı +%25</span>' : '') + (p.vardiya === 'gece' && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN ? '<span class="et uyari">Vardiya değişimi lazım</span>' : '') + (!m && p.gorev === 'Operatör' ? '<span class="et iyi">Yedek: vardiya %3-5 hızlanır</span>' : '') + '</div>' +
-      '<div class="etiketler sabit">' + '<span class="et sari">Seviye ' + p.seviye + '</span><span class="et">' + oz.ad + '</span><span class="et ' + moralDurum(p).sinif + '">Moral: ' + moralDurum(p).ad + '</span><span class="et ' + (sadakatDeger(p) >= 75 ? 'iyi' : '') + '">Sadakat: ' + sadakatAd(p) + '</span>' + durum + '</div>' +
-      '<div class="alt sabit3">' + oz.aciklama + (p.ardisikMesai > 0 ? ' Üst üste ' + p.ardisikMesai + ' gün mesai yaptı.' : '') + (biriken(p) ? ' Biriken mesai: ' + tl(biriken(p)) + '.' : '') + '</div>' +
-      '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + tecrubeCubugu(p) + '</span></div><div class="cubuk"><i style="width:' + tecrubeCubugu(p) + '%"></i></div></div>' +
-      '<div><div class="enerji-et"><span>Moral</span><span>%' + Math.round(moralDeger(p)) + '</span></div><div class="cubuk ' + (moralDeger(p) < MORAL_YORGUN ? 'dusuk' : moralDeger(p) >= MORAL_IYI ? 'iyi' : '') + '"><i style="width:' + moralDeger(p) + '%"></i></div></div>' +
-      '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="vardiya" data-id="' + p.id + '">' + (p.vardiya === 'gece' ? 'Gündüze al' : 'Geceye al') + '</button></div>' + kursBolumu(p) + '</div>';
-  };
-  const kartlar = S.personel.filter(p => p.gorev !== 'Kalıpçı').map(kartOf).join('');
-  const iseAlDugme = iaGirisDugmesi();
-  const kalipKartlar = S.personel.filter(p => p.gorev === 'Kalıpçı').map(kartOf).join('');
-  const en = Math.round(S.patron.enerji);
-  let sek = UI.personelSekme || 'cnc';
-  if (sek === 'dokum' && !S.dokum) sek = 'cnc';
-  let ic;
-  if (sek === 'cnc') {
-    ic = '<div class="kart vurgulu"><div class="kart-ust"><div><h3>Patron</h3><div class="alt">CAM programcısı · AR-GE</div></div><div class="rozet-patron">UA</div></div>' +
-      '<div><div class="enerji-et"><span>Enerji</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div></div>' +
-      vardiyaAtamaKarti() + atamaRobotKarti() + ihtiyacKarti() + '<div class="alt-baslik">Operatörler, 5 eksen</div>' + kartlar +
-      (S.sanayi ? '<div class="alt-baslik">Kalıphane</div>' + kalipSorKarti() + (kalipKartlar || '<div class="bos-mesaj">Kalıpçın yok. Sanayi Sitesi\'nde işe alım listesinde kalıpçı adayları çıkar.</div>') : '') +
-      (subedeMi() ? '' : '<div class="alt-baslik">Fabrika müdürü</div>' + fmBolumu()) +
-      '<div class="alt-baslik">Vardiya sorumlusu</div>' + sorumluBolumu() +
-      '<div class="alt-baslik">CAM programcısı</div>' + camciBolumu() +
-      '';
-  } else if (sek === 'dokum') {
-    ic = '<div class="alt-baslik">Dökümhane ekibi</div>' + dokumEkipBolumu();
-  } else if (sek === 'staj') {
-    ic = '<div class="alt-baslik">Stajyerler (' + stajSay() + '/' + stajKontenjan() + ')</div>' + hamzaKart() + stajOzet() + okulKarti() + stajKartlari();
-  } else {
-    ic = ofisPersonelBolumu() + '<div class="alt-baslik">Sonra gelecek departmanlar</div>' +
-      '<div class="kart bolum-ofis">' + Object.values(OFIS_DEPARTMANLARI).filter(d => !d.hazir).map(d => '<div class="satir"><span>' + d.ad + '</span><b>Yakında</b></div>').join('') + '</div>';
-  }
-  return '<div class="sayfa"><h2>Personel</h2>' + iseAlDugme + personelSekmeleri(sek) + ic + '</div>';
-}
-
 // Kapasite kademesi ve bölümler
 function kademeKartlari() {
   const k = sanayiKademe(), sonraki = SANAYI_KADEMELER[k + 1], hb = TESIS_BOLUMLERI.hassas;
@@ -904,6 +864,9 @@ function modalIcerik() {
   } else if (md.tip === 'hediye') {
     baslik = ik('hediye') + ' Hediye geldi!';
     ic = hediyeModalIc(md.id);
+  } else if (md.tip === 'pdetay') {
+    baslik = prDetayBaslik(md.k);
+    ic = prDetayIc(md.k);
   } else if (md.tip === 'hamza') {
     baslik = 'Stajyer sorumlusu';
     ic = hamzaModalIc();
@@ -1349,7 +1312,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...ISEALIM_EYLEM, ...HAMZA_EYLEM,
+  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,
@@ -1358,7 +1321,7 @@ const EYLEMLER = {
   psekme: d => { const e0 = kaydirAnahtar(); UI.personelSekme = d.s; kaydirGec(e0); },
   sfiltre: d => { UI.siparisFiltre = d.f; },
   dokumsec: d => { UI.dokumSecili = UI.dokumSecili === d.id ? null : d.id; },
-  personeldokum: () => { const e0 = kaydirAnahtar(); UI.sekme = 'personel'; UI.personelSekme = 'dokum'; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
+  personeldokum: () => { const e0 = kaydirAnahtar(); UI.sekme = 'personel'; pfDurum().bolum = 'dokum'; pfDurum().hepsi = false; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   ssekme: d => { UI.siparisSekme = d.s; },
   sec: d => { UI.secili = UI.secili === +d.id ? null : +d.id; },
   sheetkapat: () => { UI.secili = null; UI.dokumSecili = null; },
@@ -1526,7 +1489,7 @@ const EYLEMLER = {
   otostok: () => otoStokDegistir(),
   otoayar: d => otoStokAyar(d.tur, d.alan, +d.d),
   agac: d => agAc(d.id),
-  gitofispers: () => { UI.sekme = 'personel'; UI.personelSekme = 'ofis'; UI.secili = null; },
+  gitofispers: () => { UI.sekme = 'personel'; pfDurum().bolum = 'ofis'; pfDurum().hepsi = false; UI.secili = null; },
   zil: () => { UI.bfiltre = 'tumu'; UI.modal = { tip: 'bildirim' }; },
   bfiltre: d => { UI.bfiltre = d.f; },
   bsube: d => { UI.bsube = d.s; },

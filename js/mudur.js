@@ -156,7 +156,7 @@ function fmOfisKarti() {
 }
 
 // Personel > Talaşlı İmalat: kim hangi makinede (gündüz/gece), boş makine kırmızı
-function vardiyaAtamaKarti() {
+function vardiyaAtamaKarti(ayarsiz) {
   if (!S.makineler.length) return '';
   const yapan = atamaYapan('gunduz') || atamaYapan('gece');
   const geceAcik = !!S.mesai.gece;
@@ -178,5 +178,5 @@ function vardiyaAtamaKarti() {
   return '<div class="kart"><div class="kart-ust"><div><h3>Vardiya atamaları</h3><div class="alt">' + (yapan && atamaOtoAcik() ? (yapan.fm ? 'Fabrika müdürü' : 'Sorumlu') + ' ' + yapan.ad + ' otomatik atıyor' : yapan ? 'Otomatik atama kapalı: elle atanır' : 'Müdür/sorumlu yok: elle atanır') + '</div></div></div>' +
     '<div class="atama-s baslik"><span class="atama-m">Makine</span><span class="atama-h">Gündüz</span><span class="atama-h">Gece</span></div>' + satirlar + ayarSatiri() +
     '<div class="alt">Bir isme dokunarak atamayı kilitle (◆): otomatik atama kilitli kişilere dokunmaz.</div>' + atamaKontrolSatiri() +
-    (yapan ? '<div class="butonlar"><button class="btn kucuk ' + (atamaOtoAcik() ? 'birincil' : '') + '" style="flex:1" data-act="atamaoto">Otomatik: ' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</button><button class="btn kucuk" style="flex:1" data-act="atamayap">Şimdi dağıt</button></div>' : '') + '</div>';
+    (yapan && !ayarsiz ? '<div class="butonlar"><button class="btn kucuk ' + (atamaOtoAcik() ? 'birincil' : '') + '" style="flex:1" data-act="atamaoto">Otomatik: ' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</button><button class="btn kucuk" style="flex:1" data-act="atamayap">Şimdi dağıt</button></div>' : '') + '</div>';
 }
