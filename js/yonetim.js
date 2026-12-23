@@ -672,8 +672,8 @@ function ihtiyacKarti(kisa) {
   const kg = kadroGerek(), km = kadroMevcut(), Y = S.pYetki;
   const satir = (ad, gerek, var_, birim) => {
     const fark = var_ - gerek;
-    if (kisa && fark >= 0 && fark <= 1) return '';          // kısa görünüm: yalnız eksik/fazla satırları
-    return '<div class="satir" style="flex-wrap:wrap"><span>' + ad + ': ' + gerek + (birim || '') + ' gerekli, ' + var_ + ' var</span><b class="' + (fark < 0 ? 'kotu' : fark > 1 ? 'sari' : 'iyi') + '">' + (fark < 0 ? (-fark) + ' eksik' : fark > 1 ? (fark - 1) + ' fazla' : 'Tam') + '</b></div>';
+    if (kisa && fark === 0) return '';          // kısa görünüm: yalnız eksik/fazla satırları
+    return '<div class="satir" style="flex-wrap:wrap"><span>' + ad + ': ' + gerek + (birim || '') + ' gerekli, ' + var_ + ' var</span><b class="' + (fark < 0 ? 'kotu' : fark > 0 ? 'sari' : 'iyi') + '">' + (fark < 0 ? (-fark) + ' eksik' : fark > 0 ? fark + ' fazla' : 'Tam') + '</b></div>';
   };
   const f = fazlaPersonelOnerisi(), ih = personelIhtiyaci(), dn = vardiyaDengeOneri();
   let h = '<div class="kart bolum-cnc"><div class="kart-ust"><h3>Personel ihtiyacı</h3><span class="et ' + (Y.acik ? 'sari' : '') + '">Karar: ' + (Y.acik ? 'sorumlu' : 'patron') + '</span></div>' +
@@ -681,12 +681,11 @@ function ihtiyacKarti(kisa) {
     satir('Gündüz CAM', camGerek().gunduz, camMevcut().gunduz, ' programcı') + (camGerek().gece ? satir('Gece CAM', camGerek().gece, camMevcut().gece, ' programcı') : '') +
     (S.sanayi ? satir('Kalıphane', kalipciGerek(), kalipciler().length, ' kalıpçı') : '') +
     (kg.robot ? satir('Ayar operatörü (robot)', kg.ayar.gunduz, ayarKisiler('gunduz').length, ' kişi') + (kg.ayar.gece ? satir('Gece ayar operatörü', kg.ayar.gece, ayarKisiler('gece').length, ' kişi') : '') + satir('Robot teknisyeni', robotTeknGerek().gunduz, robotTeknGerek().mevcut, ' kişi') + (robotTeknGerek().gece ? satir('Gece robot teknisyeni', robotTeknGerek().gece, robotTeknGerek().geceMevcut, ' kişi') : '') : '') +
-    '<div class="alt' + (kisa ? ' gizli' : '') + '">Gerekli kadro = her açık vardiyada operatör isteyen makine sayısı + her 10 makineye 1 yedek' + (kg.robot ? ' + her 3 robotlu makineye 1 ayar operatörü (robot sadece seri işte operatörsüz çalışır)' : '') + ' (' + kg.makine + ' makine' + (kg.robot ? ', ' + kg.robot + ' robotlu' : '') + ', ' + kg.yedek + ' yedek).</div>';
+    '<div class="alt">Gerekli kadro: makine + yedek' + (kg.robot ? ' + ayar' : '') + ' (' + kg.makine + ' makine' + (kg.yedek ? ', ' + kg.yedek + ' yedek' : '') + ') ' + (typeof prSoru === 'function' ? prSoru('kadro', 'Her açık vardiyada operatör isteyen makine sayısı + her 10 makineye 1 yedek' + (kg.robot ? ' + her 3 robotlu makineye 1 ayar operatörü (robot sadece seri işte operatörsüz çalışır)' : '') + '.') : '') + '</div>';
   if (dn) h += '<div class="alt-baslik" style="margin:4px 0 0">Dengeleme önerisi</div><div class="alt">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır. Toplam kadro yeterli; işe alım ya da işten çıkarma gerekmez.</div><div class="butonlar"><button class="btn birincil" data-act="vardenge">' + (dn.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + dn.n + ' kişiyi ' + (dn.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır</button></div>';
   h += ayarKartBlok();
   if (ih && !dn && !Y.acik && S.sorumlu) h += '<div class="alt-baslik" style="margin:4px 0 0">Öneri</div><div class="alt">' + ih.kim.unvan + ' ' + ih.kim.ad + ': ' + ih.metin + '. Adaylar listesinden işe alabilirsin ya da aşağıdan kararı sorumluya devret.</div>';
   h += robotFazlaKart();
-  if (f) h += '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel önerisi</div><div class="alt">' + 'Toplamda ' + f.fazla + ' kişi fazla (' + f.gun + ' gündür sürüyor). İşten çıkarma sadece sende: ' + f.p.ad + ' (seviye ' + f.p.seviye + ', ' + tl(f.p.maas) + ').</div><div class="butonlar"><button class="btn tehlike kucuk" style="flex:1" data-act="personelcikar" data-id="' + f.p.id + '">' + f.p.ad + ' işten çıkar</button></div>';
   return h + '</div>' + (kisa ? '' : yetkiKarti());
 }
 

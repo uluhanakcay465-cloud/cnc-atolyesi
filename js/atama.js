@@ -167,7 +167,7 @@ function vardiyaDengeOneri() {
 // n kişiyi kaynak vardiyadan hedefe kaydır: önce makinesiz yedekler, sonra en düşük seviyeli; kilitli atamalar korunur. Kayıtlı vardiya KALICI değişir.
 function vardiyaDengele(d, kim) {
   const kilit = p => S.makineler.some(m => atamaKilitli(m, p.id));
-  const adaylar = S.personel.filter(p => p.gorev === 'Operatör' && vardiyaOf(p) === d.kaynak && !kilit(p))
+  const adaylar = S.personel.filter(p => kadroOperatorMu(p) && vardiyaOf(p) === d.kaynak && !kilit(p))
     .sort((a, b) => (S.makineler.some(m => m.operatorId === a.id || m.geceOperatorId === a.id) - S.makineler.some(m => m.operatorId === b.id || m.geceOperatorId === b.id)) || (a.seviye - b.seviye) || (String(a.id) < String(b.id) ? -1 : 1));
   let n = 0;
   for (const p of adaylar) {
