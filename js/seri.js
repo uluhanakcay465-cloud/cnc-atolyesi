@@ -26,7 +26,7 @@ const ROBOT_HUCRE_UCRET = 95000, ROBOT_KW = 8, ROBOT_KURULUM_GUN = 2;     // rob
 const ROBOT_PALET = [200, 400, 1200];                                     // ham parça kapasitesi
 const ROBOT_PALET_AD = ['Standart palet', 'Büyük palet', 'Otomatik besleme'];
 const ROBOT_PALET_UCRET = [0, 24000, 68000];
-const ROBOT_TEKNISYEN_ORAN = 4, ROBOT_GOREV = 'Robot Teknisyeni', ROBOT_TEKN_MAAS = 1.5;
+const ROBOT_GOREV = 'Robot Teknisyeni', ROBOT_TEKN_MAAS = 1.5;
 const SENSOR_UCRET = 16000;                               // takım kırılma sensörü / ölçüm probu
 const ISIKSIZ_KW_UCRET = 3.5, ISIKSIZ_ASINMA = 0.02;      // gözetimsiz saat başına kW başı ek elektrik (₺) ve ek bakım aşınması (gün)
 const ROBOT_KAPSAMSIZ_ARIZA = 1.8, ROBOT_KAPSAMSIZ_HATA = 0.04, ROBOT_KAPSAMLI_ARIZA = 0.85;
@@ -37,13 +37,6 @@ const ROBOT_OP = { id: 'robot', sorumluOp: true, ad: 'Robot hücresi', seviye: 3
 // ---------------------------------------------------------------------
 const robotMu = m => !!(m && m.robot && S.gun >= m.robot.kurGun);
 const robotlar = () => S.makineler.filter(robotMu).sort((a, b) => a.id - b.id);
-const robotTeknisyenler = v => S.personel.filter(p => p.gorev === ROBOT_GOREV && (p.vardiya === 'gece' ? 'gece' : 'gunduz') === v && operatorHazir(p));
-const robotGeceTekn = () => S.personel.some(p => p.gorev === ROBOT_GOREV && p.vardiya === 'gece');
-function robotKapsamli(m, v) {
-  const idx = robotlar().indexOf(m);
-  return idx >= 0 && idx < robotTeknisyenler(v).length * ROBOT_TEKNISYEN_ORAN;
-}
-const robotTeknGerek = () => { const a = Math.ceil(robotlar().length / ROBOT_TEKNISYEN_ORAN), t = S.personel.filter(p => p.gorev === ROBOT_GOREV); return { gunduz: a, gece: (S.mesai.gece && a) ? a : 0, mevcut: t.filter(p => p.vardiya !== 'gece').length + S.personel.filter(p => p.kursTur === 'robot' && p.kursBitis && p.vardiya !== 'gece').length, geceMevcut: t.filter(p => p.vardiya === 'gece').length + S.personel.filter(p => p.kursTur === 'robot' && p.kursBitis && p.vardiya === 'gece').length }; };
 // Işıksız gece: robot hücreli ve işi olan makine varsa gün gece boyu sürer (vardiya kapalı olsa bile)
 const isiksizGeceVar = () => !!(S && argeVar('isikkapali') && S.makineler.some(m => robotMu(m) && m.siparisId));
 // Robot çalışma durumu (robotCalisma) ve durma sebepleri: robotkadro.js
@@ -344,7 +337,7 @@ function robotSheetBlok(m) {
   return '<div class="kart" style="margin:8px 0 0"><div class="kart-ust"><h3 style="font-size:14px">Robot hücresi</h3><span class="et ' + (hazir ? 'iyi' : 'sari') + '">' + (hazir ? (m.robotGozetimsiz && geceSaatiMi() ? 'Işıksız çalışıyor' : 'Hazır') : 'Kuruluyor ' + Math.max(0, R.kurGun - S.gun) + ' gün') + '</span></div>' +
     '<div class="satir"><span>Palet (' + ROBOT_PALET_AD[R.palet] + ')</span><b>' + Math.max(0, R.kalan) + '/' + kap + '</b></div><div class="cubuk ' + (yuzde < 15 ? 'uyari' : 'iyi') + '"><i style="width:' + yuzde + '%"></i></div>' +
     '<div class="alt">' + (hazir ? (robotKapsamli(m, 'gunduz') ? 'Teknisyen kapsamında.' : 'Teknisyen kapsamı dışında: arıza ve hata artar, paleti stajyer ya da sen doldurursun.') : '') + (m.sensor ? ' Takım sensörü takılı.' : '') + '</div>' +
-    robotSheetNeden(m) +
+    robotSheetNeden(m) + atamaRobotSheet(m) +
     '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="robotdoldur" data-id="' + m.id + '">Paleti doldur</button></div></div>';
 }
 function robotMagazaKarti() {

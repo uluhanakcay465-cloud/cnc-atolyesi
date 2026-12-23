@@ -67,25 +67,6 @@ function vardiyaDevir(v) {
   if (sr) sr.log.push({ gun: S.gun, saat: S.saat >= 24 ? S.saat - 24 : S.saat, metin: 'Devir notu bıraktı: ' + par.join(', ') + '.' });
 }
 
-// ---- Haftalık rotasyon (Pazartesi) ----
-// Rotasyon: ekipler BÜTÜN olarak yer değiştirir (gündüz ekibi geceye, gece ekibi gündüze). Önce vardiyalar dengelenir, böylece döndükten sonra da dengeli kalır.
-function ekipDondur() {
-  const dg = vardiyaDengeOneri(); if (dg) vardiyaDengele(dg, null);
-  let n = 0;
-  for (const m of S.makineler) { const a = m.operatorId; m.operatorId = m.geceOperatorId || null; m.geceOperatorId = a || null; if (a || m.operatorId) n++; }
-  for (const p of S.personel) if (kadroOperatorMu(p)) { p.vardiya = vardiyaOf(p) === 'gece' ? 'gunduz' : 'gece'; p.vardiyaBas = S.gun; }
-  // slotu kayıtlı vardiyasına uymayanlar (eski kayıt tutarsızlığı) boşaltılır, yeniden atama doldurur
-  for (const m of S.makineler) {
-    const g = personelBul(m.operatorId), e = personelBul(m.geceOperatorId);
-    if (g && vardiyaOf(g) !== 'gunduz') m.operatorId = null;
-    if (e && vardiyaOf(e) !== 'gece') m.geceOperatorId = null;
-  }
-  if (camMevcut().gunduz && camMevcut().gece) for (const c of camcilar()) c.vardiya = c.vardiya === 'gece' ? 'gunduz' : 'gece';   // CAM programcıları da ekibiyle döner
-  return n;
-}
-
-function ekipIdleri(v) { return S.personel.filter(p => (p.vardiya === 'gece' ? 'gece' : 'gunduz') === v).map(p => p.id); }
-
 function haftaBasi() {
   const V = S.vard, dag = vardiyaDagilimi(false);
   V.onceki = { gunduz: V.hafta.gunduz, gece: V.hafta.gece, gun: S.gun - VARD_GUN,
@@ -156,19 +137,6 @@ function yonetimGunluk() {
   fmTrafoOneri();
   personelKararlari();
 }
-// 5 eksen operatörü 3 eksende çalışıyorsa ve 5 eksen/3+2 tezgâhta iş geldiyse (operatörsüz) saatlik olarak kendi makinesine döner
-function uzmanGeriDon() {
-  if (!atamaOtoAcik() || S.saat === S.uzmanSaat) return;
-  S.uzmanSaat = S.saat;
-  for (const v of ['gunduz', 'gece']) {
-    if (v === 'gece' && !S.mesai.gece) continue;
-    const slot = v === 'gece' ? 'geceOperatorId' : 'operatorId';
-    const bosOzel = S.makineler.some(m => S.gun >= m.kurulumGunu && atamaOzel(m) && atamaOzelHazir(m) && !personelBul(m[slot]));
-    if (!bosOzel) continue;
-    const baska = S.personel.some(p => p.gorev === UZMAN_GOREV && vardiyaOf(p) === v && !atamaUzunYok(p) && (() => { const m = S.makineler.find(x => x[slot] === p.id); return !m ? !S.makineler.some(x => x.operatorId === p.id || x.geceOperatorId === p.id) : (!atamaOzel(m) && !atamaKilitli(m, p.id)); })());
-    if (baska) vardiyaAta(v, false);
-  }
-}
 // 5 eksen operatörü kaç gündür 3 eksen/köprülü makinede? 7+ gün sürerse müdür/sorumlu öneri verir
 function uzmanTakip() {
   const K0 = S.kadro; K0.bekle = K0.bekle || {};
@@ -186,8 +154,6 @@ function uzmanTakip() {
   bildir(kim.unvan + ' ' + kim.ad + ' öneriyor: ' + metin + '.', 'bilgi', { sev: 1, popup: false, git: { sekme: 'personel' } });
 }
 function yonetimSaat(sr) {
-  uzmanGeriDon();
-  if (S.makineler.some(m => m.robot)) { ayarYenile(); robotIsDagit(); }
   fmSaat();
   dokumSorumluSaat();
   yedekSaat(false);
@@ -464,8 +430,6 @@ function turDolulukKarti() {
 // =====================================================================
 // Kadro kuralı (4a) ve ihtiyaç hesabı
 // =====================================================================
-// Her açık vardiya için gerekli operatör = makine sayısı + her 10 makineye 1 yedek (yukarı yuvarla)
-const yedekGerek = n => Math.ceil(n / 10);
 // Makine parkı kopyalama: yola çıkan makineler gelmeden kadroya sayılır (müdür operatörleri önceden alır)
 const kopyaGelen = () => S.yerler.filter(y => y.gelen && y.gelen.kopya && y.gelen.gun - S.gun <= KOPYA_ONCE_GUN).length;
 // Operatör ister: robotsuz makineler + robotlu ama seri dışı işteki makineler (+ yedek). Seri modundaki robotlu makineler: her 3'e 1 ayar operatörü (her açık vardiyada).
@@ -482,56 +446,6 @@ function kadroMevcut() {
   const gece = op.filter(p => p.vardiya === 'gece').length;
   return { gunduz: op.length - gece, gece };
 }
-// Vardiyalar arası dengesizlik: bir vardiyada fazla, diğerinde eksik varsa kaydırılacak kişi sayısı
-function vardiyaDengeOneri() {
-  if (!S.mesai.gece) return null;
-  const kg = kadroGerek(), km = kadroMevcut();
-  if (!kg.makine && !kg.robot) return null;
-  for (const [k, h] of [['gunduz', 'gece'], ['gece', 'gunduz']]) {
-    const n = Math.min(km[k] - kg[k], kg[h] - km[h]);
-    if (n >= 1) return { kaynak: k, hedef: h, n };
-  }
-  return null;
-}
-// n kişiyi kaynak vardiyadan hedefe kaydır: önce makinesiz yedekler, sonra en düşük seviyeli; kilitli atamalar korunur. Kayıtlı vardiya KALICI değişir.
-function vardiyaDengele(d, kim) {
-  const kilit = p => S.makineler.some(m => atamaKilitli(m, p.id));
-  const adaylar = S.personel.filter(p => p.gorev === 'Operatör' && vardiyaOf(p) === d.kaynak && !kilit(p))
-    .sort((a, b) => (S.makineler.some(m => m.operatorId === a.id || m.geceOperatorId === a.id) - S.makineler.some(m => m.operatorId === b.id || m.geceOperatorId === b.id)) || (a.seviye - b.seviye) || (String(a.id) < String(b.id) ? -1 : 1));
-  let n = 0;
-  for (const p of adaylar) {
-    if (n >= d.n) break;
-    p.vardiya = d.hedef; p.vardiyaBas = S.gun; n++;
-    for (const m of S.makineler) { if (m.operatorId === p.id) m.operatorId = null; if (m.geceOperatorId === p.id) m.geceOperatorId = null; }
-  }
-  if (n) {
-    vardiyaAtaTum(false);
-    if (kim) { const once = SR_CUR; SR_CUR = kim.sr || kim; try { sLog((kim.unvan ? kim.unvan + ' ' : 'Fabrika müdürü ') + kim.ad + ': ' + (d.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + n + ' kişiyi ' + (d.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydırdı (kadro dengesi).', 'bilgi', { sev: 0, popup: false }); } finally { SR_CUR = once; } }
-    kaydet();
-  }
-  return n;
-}
-// Günlük: yetkili (fabrika müdürü ya da yetkisi açık sorumlu) kendisi dengeler; değilse patrona öneri yazar (7 günde bir)
-function vardiyaDengeKontrol() {
-  const d = vardiyaDengeOneri();
-  if (!d) return;
-  const fmu = S.fm && S.fm.fm ? S.fm : null;
-  if (fmu && !subedeMi()) return;                          // ana tesiste müdür fmVardiyaDengele ile yapar
-  const kim = kararVerici('gunduz'); if (!kim) return;
-  if (fmu || (S.pYetki.acik && S.sorumlu)) { vardiyaDengele(d, kim); return; }
-  const K0 = S.kadro; K0.bekle = K0.bekle || {};
-  if (S.gun < (K0.bekle.denge || 0)) return;
-  K0.bekle.denge = S.gun + 7;
-  kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + (d.kaynak === 'gece' ? 'Geceden' : 'Gündüzden') + ' ' + d.n + ' kişiyi ' + (d.hedef === 'gece' ? 'geceye' : 'gündüze') + ' kaydır (Personel ihtiyacı kartı). Önce dengeleme, sonra işe alım.', 'bilgi');
-}
-// Kalıphane: projenin iş yüküne göre kalıpçı sayısı
-function kalipciGerek() {
-  if (!S.sanayi) return 0;
-  const P = S.proje;
-  if (P) return sinirla(1 + Math.ceil(projeMakineler(P.kopru, P.eksen).length / 2) + (projeGecikmeTahmin() > 0 ? 1 : 0), 2, 8);
-  return kalipciler().length ? 2 : 0;
-}
-
 // =====================================================================
 // 3. Sorumluların personel kararları
 // =====================================================================
@@ -789,168 +703,8 @@ function yetkiKarti() {
 }
 
 // =====================================================================
-// 4. İş durmasın: yedek eleman ve yerine adam koyma
-// =====================================================================
-let YONETIM_YERINE = true;           // test için kapatılabilir
-const YEDEK_HIZ = [1, 1.03, 1.05];   // vardiyada 0 / 1 / 2+ yedek: üretim bu kadar hızlanır
-const YEDEK_XP = 0.5;                // yedek, yardımcı işlerde saatte bu kadar tecrübe kazanır
-const YERINE_HIZ = { yedek: 0.95, baska: 0.92, mesai: 0.95, kalip: 0.95, sorumlu: 0.70 };
-const YERINE_HATA = { yedek: 0.015, baska: 0.02, mesai: 0.02, kalip: 0.015, sorumlu: 0.04 };
-
-const hsNow = () => S.gun * 100 + S.saat;
-const vardiyaOf = q => q.vardiya === 'gece' ? 'gece' : 'gunduz';
-const atanmisMi = (q, gece) => S.makineler.some(x => (gece ? x.geceOperatorId : x.operatorId) === q.id);
-function yedekler(v) {
-  const gece = v === 'gece';
-  return S.personel.filter(q => vardiyaOf(q) === v && q.gorev === 'Operatör' && !q.ayar && !atanmisMi(q, gece));   // ayar görevindeki operatör yedek sayılmaz
-}
-let YEDEK_ONBELLEK = { hs: 0, gunduz: 1, gece: 1 };
-function yedekHiz(gece) {
-  const hs = hsNow();
-  if (YEDEK_ONBELLEK.hs !== hs) {
-    YEDEK_ONBELLEK = { hs, gunduz: YEDEK_HIZ[Math.min(2, yedekler('gunduz').filter(operatorHazir).length)], gece: YEDEK_HIZ[Math.min(2, yedekler('gece').filter(operatorHazir).length)] };
-  }
-  return gece ? YEDEK_ONBELLEK.gece : YEDEK_ONBELLEK.gunduz;
-}
-// Yedek elemanlar yardımcı işlerde (çapak alma, malzeme hazırlama, parça bağlama) tecrübe kazanır
-function yedekSaat(gece) {
-  for (const q of yedekler(gece ? 'gece' : 'gunduz')) {
-    if (!operatorHazir(q) || q.alHs === hsNow()) continue;
-    q.xp += YEDEK_XP;
-    if (q.seviye < MAX_SEVIYE && q.xp >= SEVIYE_XP[q.seviye + 1]) { q.seviye++; bildir(q.ad + ' (yedek) seviye atladı! (Seviye ' + q.seviye + ')', 'iyi'); S.olaylar.push({ tip: 'zam', id: q.id }); }
-  }
-}
-
-const operatorMesgul = q => !!q && q.alHs === hsNow();
-function operatorIsaretle(q) { q.calHs = hsNow(); }
-
-function onemSkoru(o) { return o ? (o.projeId ? 1e6 : 0) + o.fiyat / Math.max(1, o.sonGun - S.gun + 1) : 0; }
-const makineBosMu = x => { const ox = x.siparisId ? aktifSiparis(x.siparisId) : null; return S.gun < x.kurulumGunu || !ox || !ox.programli || ox.bitti || !!x.arizaTur || x.durSaat > 0 || x.durdu; };
-
-function sorumluOperator(sr) {
-  if (!sr.opKisi) sr.opKisi = { id: 's' + sr.id, sorumluOp: true, ad: sr.ad, seviye: sr.seviye, ozellik: 'dakik', gorev: 'Operatör', xp: 0, maas: sr.maas, moral: 100, durum: 'ok' };
-  sr.opKisi.seviye = sr.seviye;
-  return sr.opKisi;
-}
-
-function yokNeden(asil, m) {
-  if (!asil) return 'tezgâhında operatör yok';
-  if (asil.durum === 'rapor') return 'raporlu';
-  if (asil.durum === 'hasta') return 'hasta';
-  if (asil.durum === 'kurs') return 'kursta';
-  if (asil.durum === 'gec') return 'geç kaldı';
-  if (S.temizlik && S.temizlik.kim === asil.id) return 'temizlikte';
-  return 'bu tezgâhı kullanamıyor';
-}
-
-// Asıl operatör yoksa makineye kim bakacak? Sıra: yedek, boştaki/önemsiz işteki operatör, diğer vardiyadan gönüllü (mesai), kalıpçı/tecrübeli, sorumlu
-function yerineAdam(m, gece, asil, o) {
-  if (!YONETIM_YERINE) return null;
-  const v = gece ? 'gece' : 'gunduz';
-  const sr = gece ? geceSorumlu() : gunduzSorumlu();
-  if (!sr) return null;
-  const hs = hsNow(), uzman = !!makineDef(m).uzman, kalipIs = !!(o && o.kategori === 'kalip');
-  const uygun = q => q && q !== asil && operatorHazir(q) && q.calHs !== hs && q.alHs !== hs && !(S.temizlik && S.temizlik.kim === q.id) && (!uzman || q.gorev === UZMAN_GOREV);
-  const ayni = S.personel.filter(q => vardiyaOf(q) === v);
-  const kalipciMi = q => q.gorev === 'Kalıpçı';
-  const slotOp = x => personelBul(gece ? x.geceOperatorId : x.operatorId);
-  const imp = onemSkoru(o);
-  let q = null, tur = '';
-  // 1. vardiyanın yedek elemanı
-  q = ayni.filter(x => uygun(x) && !atanmisMi(x, gece) && (x.gorev === 'Operatör' || (uzman && x.gorev === UZMAN_GOREV) || (kalipIs && kalipciMi(x)))).sort((a, b) => (kalipIs ? kalipciMi(b) - kalipciMi(a) : 0) || b.seviye - a.seviye)[0];
-  if (q) tur = 'yedek';
-  // 2. boşta olan ya da daha az önemli işteki operatör
-  if (!q) {
-    let en = null, enSkor = Infinity;
-    for (const x of S.makineler) {
-      if (x === m) continue;
-      const k = slotOp(x);
-      if (!uygun(k) || (kalipciMi(k) && !kalipIs)) continue;
-      const bos = makineBosMu(x), skor = bos ? 0 : onemSkoru(aktifSiparis(x.siparisId));
-      if (!bos && skor >= imp * 0.5) continue;
-      if (skor < enSkor) { en = k; enSkor = skor; }
-    }
-    if (en) { q = en; tur = 'baska'; }
-  }
-  // 3. diğer vardiyadan mesaiye kalmak isteyen
-  if (!q && S.mesai.gece) {
-    q = S.personel.filter(x => vardiyaOf(x) !== v && uygun(x) && moralDeger(x) >= 40 && ((x.id * 7 + S.gun * 13) % 10) < 6)
-      .sort((a, b) => b.seviye - a.seviye)[0];
-    if (q) tur = 'mesai';
-  }
-  // 4. kalıphane: başka kalıpçı ya da tecrübeli operatör
-  if (!q && (kalipIs || (asil && kalipciMi(asil)))) {
-    q = ayni.filter(x => uygun(x) && (kalipciMi(x) || (x.seviye >= 3 && x.gorev === 'Operatör')) && (!atanmisMi(x, gece) || makineBosMu(S.makineler.find(y => (gece ? y.geceOperatorId : y.operatorId) === x.id) || m) || onemSkoru(aktifSiparis((S.makineler.find(y => (gece ? y.geceOperatorId : y.operatorId) === x.id) || {}).siparisId)) < imp))
-      .sort((a, b) => kalipciMi(b) - kalipciMi(a) || b.seviye - a.seviye)[0];
-    if (q) tur = 'kalip';
-  }
-  // 5. son çare: sorumlu kendisi geçer (özel tezgâhlarda olmaz)
-  if (!q && !uzman && !sr.gorev && sr.opHs !== hs) { q = sorumluOperator(sr); tur = 'sorumlu'; sr.opHs = hs; }
-  if (!q) return null;
-  q.alHs = hs;
-  if (tur === 'mesai') { q.mesaiBugun = true; q.mesaiUcret = (q.mesaiUcret || 0) + q.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI; }
-  // kayıt ve bildirim (aynı kişi aynı vardiyada bir kez)
-  const anahtar = S.gun + ':' + v + ':' + q.id;
-  m.yerine = { id: q.id, ad: q.ad, gun: S.gun, saat: S.saat };
-  if (m.yerKey !== anahtar) {
-    m.yerKey = anahtar;
-    const turAd = { yedek: 'yedek ', baska: 'boştaki ', mesai: 'diğer vardiyadan mesaiyle ', kalip: 'kalıphaneden ' }[tur] || '';
-    const metin = tur === 'sorumlu' ? (asil ? asil.ad + ' ' + yokNeden(asil) + ', sorumlu ' + sr.ad + ' ' + m.ad + ' tezgâhında kendisi çalışıyor.' : m.ad + ' tezgâhı operatörsüz, sorumlu ' + sr.ad + ' kendisi çalışıyor.')
-      : (asil ? asil.ad + ' ' + yokNeden(asil) + ', sorumlu ' + sr.ad + ' ' + m.ad + ' tezgâhına ' + turAd + belirtme(q.ad) + ' koydu.' : m.ad + ' tezgâhı operatörsüz, sorumlu ' + sr.ad + ' ' + turAd + belirtme(q.ad) + ' koydu.');
-    bildir(metin, 'bilgi', { sev: 0, popup: false });
-    sr.log.push({ gun: S.gun, saat: S.saat >= 24 ? S.saat - 24 : S.saat, metin });
-    if (sr.log.length > SORUMLU_LOG_MAX) sr.log.shift();
-  }
-  // yerine geçen ustası kadar iyi değilse yavaşlar ve biraz daha çok hata yapar
-  const fark = asil ? Math.max(0, asil.seviye - q.seviye) : 0;
-  return { p: q, tur, hiz: Math.max(0.7, YERINE_HIZ[tur] - 0.03 * fark), hata: YERINE_HATA[tur] + 0.006 * fark };
-}
-
-// Kimse yoksa makine durur ve patrona bildirim gider
-function yerinesizBildir(m, gece, asil) {
-  S.istat.opsuz = (S.istat.opsuz || 0) + 1;
-  const sr = gece ? geceSorumlu() : gunduzSorumlu();
-  if (!sr || m.yerinesizGun === S.gun) return;
-  m.yerinesizGun = S.gun;
-  const ozel = makineDef(m).uzman;
-  bildir(m.ad + ' tezgâhı duruyor: ' + (asil ? asil.ad + ' ' + yokNeden(asil) + ', ' : 'operatörü yok, ') + (ozel ? 'bu tezgâhı kullanabilen başka kimse yok.' : 'yerine koyacak kimse yok.'), 'uyari', { sev: 1, popup: false, git: { sekme: 'personel' } });
-}
-
-// 5 eksen kursu bitince sorumlu başlattıysa operatör 5 eksen tezgâhına geçer
-function kursSonrasiAta(p) {
-  if (!p.kursSor) return;
-  p.kursSor = false;
-  const m = S.makineler.find(x => makineDef(x).uzman && S.gun >= x.kurulumGunu && !(personelBul(x.operatorId) && personelBul(x.operatorId).gorev === UZMAN_GOREV));
-  if (!m) return;
-  operatorAta(m.id, p.id, false);
-  bildir(p.ad + ' kursu bitirdi ve ' + m.ad + ' tezgâhına geçti.', 'bilgi', { sev: 0, popup: false });
-}
-
-// =====================================================================
 // CAM programcısı kadro kuralı: her açık vardiyada makine sayısı / 10 (yukarı yuvarla)
 // =====================================================================
-const camcilar = () => (S && S.camcilar) || [];
-const camVardiya = c => (c.vardiya === 'gece' && S.mesai.gece) ? 'gece' : 'gunduz';
-const suCamVardiya = () => geceSaatiMi() ? 'gece' : 'gunduz';
-function camGerek() {
-  const n = S.makineler.length + kopyaGelen(), g = n ? Math.ceil(n / CAM_MAKINE_ORAN) : 0, ge = (S.mesai.gece && n) ? g : 0;
-  return { gunduz: g, gece: ge, toplam: g + ge };
-}
-function camMevcut() {
-  const ge = camcilar().filter(c => camVardiya(c) === 'gece').length;
-  return { gunduz: camcilar().length - ge, gece: ge };
-}
-const camFazla = () => camcilar().length >= Math.max(1, camGerek().toplam);
-const camMaas = c => Math.round(c.maas * (camVardiya(c) === 'gece' ? GECE_MAAS_CARPAN : 1));
-const camciMaasToplam = () => camcilar().reduce((t, c) => t + camMaas(c), 0);
-// Şu anki vardiyada boştaki programcı (iki programcı aynı vardiyadaysa iş yükü paylaşılır)
-function camciSec() {
-  const v = suCamVardiya();
-  return camcilar().find(c => !c.gorev && camVardiya(c) === v) || null;
-}
-const camciBos = () => !!camciSec();
-function adaySecCam() { return S.camciAdaylari.slice().sort((a, b) => b.cam - a.cam || a.maas - b.maas)[0] || null; }
-
 function camciKadroKarti() {
   const g = camGerek(), m = camMevcut();
   const satir = (ad, gerek, var_) => '<div class="satir"><span>' + ad + ': ' + gerek + ' gerekli, ' + var_ + ' var</span><b class="' + (var_ < gerek ? 'kotu' : 'iyi') + '">' + (var_ < gerek ? (gerek - var_) + ' eksik' : 'tamam') + '</b></div>';

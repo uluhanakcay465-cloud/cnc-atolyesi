@@ -977,7 +977,6 @@ const KALITE_KADRO = {
 };
 const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = belgenin başvuru ücreti × oran
 
-const CAM_MAKINE_ORAN = 10;   // her açık vardiyada 10 makine için 1 CAM programcısı
 
 // =====================================================================
 // ŞUBELER (js/sube.js)

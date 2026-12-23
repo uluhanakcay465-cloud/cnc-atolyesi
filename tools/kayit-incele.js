@@ -89,6 +89,13 @@ const r = cal(`(() => {
   try { robotIsDagit(); ok('robotIsDagit() hatasız.'); } catch (e) { kt('robotIsDagit() hata: ' + e.message); }
   bas('8. Robotların durumu');
   for (const m of S.makineler.filter(robotMu)) bl(m.ad + ': ' + makineDurum(m).ad + (robotModu(m) ? ' | gündüz neden: ' + (robotNeden(m, false) || '-') + ' | gece neden: ' + (robotNeden(m, true) || '-') : ' | operatörle çalışıyor'));
+  bas('9. Atama kontrolü (js/atama.js)');
+  const O = atamaOzet();
+  bl('Kontrol kaydı: toplam ' + O.sorun + ' sorun, ' + O.duzelt + ' düzeltildi, ' + O.cozumsuz + ' çözülemedi | işi olup operatörsüz makine: gündüz ' + O.bos.gunduz + ', gece ' + O.bos.gece + ' | boşta kişi: gündüz ' + O.yedek.gunduz + ', gece ' + O.yedek.gece);
+  atamaKontrol();
+  bl('Şimdi kontrol çalıştırıldı: bugün ' + S.atama.bugun.sorun + ' sorun, ' + S.atama.bugun.duzelt + ' düzeltildi, ' + S.atama.bugun.cozumsuz + ' çözülemedi.');
+  for (const k of S.atama.son.slice(-6)) bl('  g' + k.gun + ' s' + k.saat + ' [' + k.durum + '] ' + k.metin);
+  for (const m of S.makineler.filter(x => S.gun >= x.kurulumGunu)) for (const v of ['gunduz', 'gece']) { if (v === 'gece' && !S.mesai.gece) continue; const nd = atamaNeden(m, v); if (nd && nd.ton === 'kotu') kt(kisaAd(m) + ' (' + v + '): ' + nd.tam); }
   return L.join('\\n');
 })()`);
 console.log(r);

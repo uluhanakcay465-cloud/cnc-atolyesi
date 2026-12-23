@@ -264,6 +264,7 @@ function saatIlerlet() {
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
   S.saat++;
+  atamaSaat();                                                                    // tüm atamalar tek modülde (js/atama.js): ayar, robot işi, 5 eksen, tutarlılık kontrolü
   if (S.saat === mesaiBitisSaati()) robotPaletGunSonu();                         // gündüz vardiyası biterken paletler tam dolar, gece yetmezse uyarı
   if (S.saat === GECE_BASLANGIC - 1 && geceAcikMi()) vardiyaAta('gece', false);     // gece vardiyasından önce gece atamaları yenilenir
   kaliteSaat();
@@ -277,7 +278,6 @@ function saatIlerlet() {
 function geceSaati() {
   for (const m of S.makineler) makineSaat(m, true);
   yedekSaat(true);
-  if (S.makineler.some(m => m.robot)) { ayarYenile(); robotIsDagit(); }   // seri iş akşam/gece kabul edilince gece ayar operatörü ertesi sabahı beklemesin
   camciSaat(true);
   const gs = geceSorumlu();
   if (gs) sorumluSaat(true, gs);                         // gece sorumlusu: uç değiştirir, küçük arızaya bakar
