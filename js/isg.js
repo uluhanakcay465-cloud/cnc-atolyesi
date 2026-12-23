@@ -24,6 +24,7 @@ const ISG_EKIP = {
 };
 const ISG_EKIP_BONUS_PAY = 0.85;           // ekipman puanı bu orana ölçeklenir, ekip bonusu üstüne eklenir (en çok 100)
 const ISG_DENETIM_GUN = 365, ISG_KAZA_DENETIM = [3, 8], ISG_KAZA_DENETIM_OLASILIK = 0.5;
+const ISG_DENETIM_ARA_GUN = 30;        // iki İSG denetimi arası en az bu kadar gün
 const ISG_ILK_SURE_GUN = 30;          // ilk denetimde eksikleri düzeltme süresi
 const ISG_HAZIRLIK_GUN = 90;           // sanayi/dökümhane geçişinden sonra denetimsiz hazırlık süresi
 const ISG_CEZA_EKSIK = 6000, ISG_CEZA_MAX = 150000, ISG_DURDURMA_GUN = 3;
@@ -150,7 +151,7 @@ function isgKazaHaberi() {
   const I = isg();
   if (I.hazirBitis && S.gun < I.hazirBitis) return;   // hazırlık süresinde kaza denetimi gelmez
   if (S.gun < I.sonraki - 30 && sansli(ISG_KAZA_DENETIM_OLASILIK)) {
-    I.sonraki = S.gun + rastgeleTam(ISG_KAZA_DENETIM[0], ISG_KAZA_DENETIM[1]);
+    I.sonraki = Math.max(S.gun + rastgeleTam(ISG_KAZA_DENETIM[0], ISG_KAZA_DENETIM[1]), (I.son ? I.son.gun : -9999) + ISG_DENETIM_ARA_GUN);   // iki denetim arası en az 30 gün
     bildir('Kaza sonrası iş müfettişi denetime gelecek (' + (I.sonraki - S.gun) + ' gün içinde). İSG puanı %' + isgPuan() + '.', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
   }
 }
@@ -198,7 +199,7 @@ function isgGunluk() {
   // KKD / eğitim süresi dolmak üzere
   const e = I.ekipman.kkd;
   if (e && S.gun - e.gun === ISG_MADDELER.kkd.omur - 7) bildir('KKD yenileme zamanı yaklaşıyor (7 gün). Mağaza > İş güvenliği.', 'uyari', { sev: 0, popup: false, git: { sekme: 'magaza' } });
-  if (S.gun >= I.sonraki && !isgHazirlikta()) isgDenetim();
+  if (S.gun >= I.sonraki && !isgHazirlikta() && (!I.son || S.gun - I.son.gun >= ISG_DENETIM_ARA_GUN)) isgDenetim();
 }
 
 function isgDenetim() {

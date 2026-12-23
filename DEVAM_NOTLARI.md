@@ -532,3 +532,8 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 ## İlk İSG denetimi: süre (v102)
 - `isgDenetim`: `S.isg.hazirBitis` olan (sanayi/dökümhaneye bu sürümden sonra geçen) kayıtlarda ilk denetim ceza yerine eksik listesi + `ISG_ILK_SURE_GUN` (30) gün süre verir (`I.sure`, modal `sonuc:'sure'`, Ofis İSG kartında geri sayım). Süre dolunca `I.sonraki = bitis` ile gelen denetim normal kurallarla işler (eksik sürüyorsa ceza). `I.ilkTamam` sonrası her şey normal. İlk denetimde puan >= 80 ya da hiç eksik yoksa süre verilmez, normal geçer.
 - Eski sanayi kayıtları (`hazirBitis` yok) etkilenmez.
+
+## Fikstür ve İSG denetim aralığı (v103)
+- Seri.js: fikstür süresi 4 -> 2 gün; kalıpçı (kalıphane) varsa 1 gün ve %25 ucuz (`fiksturKalipci/fiksturSure/fiksturUcret`). Takımhane diye ayrı bir yapı oyunda yok, "kalıphane" = en az bir kalıpçı personel. Fikstür makineyi zaten meşgul etmez; fikstürsüz seri iş makineye atanmaz, makine başka uygun işi alır (sorumlu/robotIsDagit `seriFiksturEngeli` süzer).
+- Asıl bekleme: fikstür yalnızca sorumlu varken ve kasa 3x ücretken başlıyordu. Şimdi `seriOnHazirlik` kabul anında ve her gün (`seriGunluk`) çalışır, eşik kasa >= 1,5x ücret.
+- İSG: iki denetim arası en az 30 gün (`ISG_DENETIM_ARA_GUN`): kaza denetimi planı ve `isgGunluk` kontrolü.

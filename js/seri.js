@@ -17,7 +17,10 @@ const SERI_KATEGORI_AD = { otomotiv: 'Otomotiv', beyazesya: 'Beyaz eşya', hidro
 const SERI_OLASILIK = 0.16, SERI_SATIS_EK = 0.05;        // günlük yenilemede seri teklif ihtimali (+ satış departmanı seviyesi başına)
 const SERI_SOZLESME_ORAN = 0.3, SERI_SOZLESME_AY = 12;    // seri tekliflerin bu kadarı yıllık sözleşme
 const SERI_BUYUK_ADET = 3000;                             // fabrika müdürü bu adetten büyük seride robot önerir
-const FIKSTUR_SURE = 4, FIKSTUR_HIZ = 0.78;               // fikstür 4 günde yapılır; bağlama süresi %22 kısalır
+const FIKSTUR_SURE = 2, FIKSTUR_SURE_KALIPCI = 1, FIKSTUR_KALIPCI_INDIRIM = 0.25, FIKSTUR_HIZ = 0.78;   // fikstür 2 günde (kalıpçı varsa 1 gün, %25 ucuz) yapılır; bağlama süresi %22 kısalır
+// Kalıphane/takımhane (kalıpçı) fikstürü kendi yapar: makine meşgul olmaz, daha kısa sürer
+const fiksturKalipci = () => typeof kalipciler === 'function' && kalipciler().length > 0;
+const fiksturSure = () => fiksturKalipci() ? FIKSTUR_SURE_KALIPCI : FIKSTUR_SURE;
 const SERI_IADE_OLCUMSUZ = 0.14, SERI_IADE_OLCUMLU = 0.02, SERI_IADE_CEZA = 0.05;   // örnekleme ölçümü yoksa hatalı parti iade riski
 const SERI_ASINMA = 0.6;                                  // küçük seri parçalar uca daha az yük bindirir
 
@@ -149,7 +152,7 @@ function robotAdayEkle() {
 // ---------------------------------------------------------------------
 const fiksturKayit = o => (S.fikstur || {})[o.parca] || null;
 function fiksturDurum(o) { const f = fiksturKayit(o); return !f ? 'yok' : f.hazir ? 'hazir' : 'yapiliyor'; }
-const fiksturUcret = o => (o.seri && o.seri.fiks) || 18000;
+const fiksturUcret = o => Math.round(((o.seri && o.seri.fiks) || 18000) * (fiksturKalipci() ? 1 - FIKSTUR_KALIPCI_INDIRIM : 1) / 100) * 100;
 function seriFiksturEngeli(o) {
   if (!o || !o.seri) return null;
   const d = fiksturDurum(o);
@@ -163,8 +166,8 @@ function fiksturBaslat(o, otomatik) {
   if (S.para < c) { if (!otomatik) toast('Fikstür ' + tl(c), 'uyari'); return false; }
   paraEkle(-c);
   S.fikstur = S.fikstur || {};
-  S.fikstur[o.parca] = { hazir: false, bitis: S.gun + FIKSTUR_SURE };
-  bildir(o.parca + ' için fikstür yapılıyor (' + tl(c) + ', ' + FIKSTUR_SURE + ' gün). Bitince bağlama süresi %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' kısalır.', 'bilgi');
+  S.fikstur[o.parca] = { hazir: false, bitis: S.gun + fiksturSure() };
+  bildir(o.parca + ' için fikstür yapılıyor (' + tl(c) + ', ' + fiksturSure() + ' gün' + (fiksturKalipci() ? ', kalıphane yapıyor: makine meşgul olmaz' : '') + '). Bitince bağlama süresi %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' kısalır.', 'bilgi');
   if (!otomatik) kaydet();
   return true;
 }
@@ -202,6 +205,7 @@ function seriBasla(o) {
 // siparisKabul içinden: yeni aktif sipariş (y) teklif t'den oluştu
 function seriKabul(y, t) {
   seriBasla(y);
+  seriOnHazirlik();                                        // fikstür kabul anında başlar
   if (t.sozlesme) {
     S.sozlesmeler = S.sozlesmeler || [];
     const c = { id: yeniId(), sube: (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : 'ana'), kalanAy: SERI_SOZLESME_AY - 1, sonAy: S.gun, aksama: 0, tmp: { musteri: y.musteri, parca: y.parca, malzeme: y.malzeme, kategori: y.kategori, adet: y.adet, fiyat: y.fiyat, vade: y.vade, cycle: y.cycle0, mat: y.mat, prog: y.prog, seri: Object.assign({}, t.seri, { teslim: 0, odenen: 0, k: 0 }) } };
@@ -270,6 +274,7 @@ function seriPartiTeslim(o, m) {
 }
 // Yeni gün (ana tesiste çağrılır): fikstürler, vadesi gelen partiler, sözleşme ayları
 function seriGunluk() {
+  seriOnHazirlik();                                        // sorumlu olmasa da fikstür hemen başlasın (bekleme süresi kısalır)
   const tesisler = S.subeler ? S.subeler.liste.map(b => b.id) : [null];
   const f = S.fikstur;
   if (f) {
@@ -308,7 +313,7 @@ function seriMakineSirala(musait, o) {
 }
 // Fikstürü olmayan seri işler için sorumlu/müdür fikstürü başlatır
 function seriOnHazirlik() {
-  for (const o of S.siparisler.aktif) if (o.seri && !o.makineId && fiksturDurum(o) === 'yok' && S.para >= fiksturUcret(o) * 3) fiksturBaslat(o, true);
+  for (const o of S.siparisler.aktif) if (o.seri && !o.makineId && fiksturDurum(o) === 'yok' && S.para >= fiksturUcret(o) * 1.5) fiksturBaslat(o, true);   // fikstür beklerken makineler başka işlerle çalışır
 }
 // Sorumlu seri teklifleri yalnızca robot hücresi varsa ve sözleşme değilse kendi alır
 const seriOtoKabul = t => !t.seri || (!t.sozlesme && robotlar().length > 0);
@@ -349,7 +354,7 @@ function seriAktifBlok(o) {
   let h = '<div class="alt">Parti ' + Math.min(s.n, s.k + 1) + '/' + s.n + ' · teslime ' + Math.max(0, s.sonraki - S.gun) + ' gün · stokta ' + st + '/' + Math.min(s.parti, o.adet - s.teslim) + (s.iade ? ' · ' + s.iade + ' iade' : '') + seriKorumaYazi() + '</div>';
   if (d === 'hazir') h += '<div class="etiketler"><span class="et iyi">Fikstür hazır · bağlama %' + Math.round((1 - FIKSTUR_HIZ) * 100) + ' hızlı</span></div>';
   else if (d === 'yapiliyor') h += '<div class="alt">Fikstür yapılıyor: ' + Math.max(0, f.bitis - S.gun) + ' gün kaldı.</div>';
-  else h += '<div class="butonlar"><button class="btn kucuk birincil" style="flex:1" data-act="fiksturyap" data-id="' + o.id + '">Fikstür yap · ' + tl(fiksturUcret(o)) + ' · ' + FIKSTUR_SURE + ' gün</button></div><div class="alt">Seri işe fikstür olmadan program yüklenmez.</div>';
+  else h += '<div class="butonlar"><button class="btn kucuk birincil" style="flex:1" data-act="fiksturyap" data-id="' + o.id + '">Fikstür yap · ' + tl(fiksturUcret(o)) + ' · ' + fiksturSure() + ' gün</button></div><div class="alt">Seri işe fikstür olmadan program yüklenmez.</div>';
   return h;
 }
 function robotSheetBlok(m) {
