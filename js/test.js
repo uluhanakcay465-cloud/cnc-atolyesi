@@ -11,6 +11,7 @@ const TEST_SENARYOLAR = {
   sube:   { ad: 'Şube açma aşamasından başla', aciklama: 'Sanayi Sitesi, 4 makine, ₺6.000.000, itibar 82, ISO 9001 var: Ofis > Şubeler hazır.' },
   anadolu: { ad: 'Anadolu Tezgâh aşamasından başla', aciklama: 'Sanayi Sitesi, hassas bölüm, 5 eksen tezgâh, ISO 9001, AR-GE ve tasarım uzmanı, ölçüm odası, ₺30 Mn: marka ihalesi açılır.' },
   anadolu2: { ad: 'Tezgâh üreticisi aşamasından başla', aciklama: 'Anadolu Tezgâh prototipi hazır, montaj hattı ve 2 montajcı kurulu, 3 tezgâh stokta: üretim, satış, fuar ve servis denenir.' },
+  osb:    { ad: 'OSB fabrikasından başla', aciklama: 'Sanayi Sitesi son kademe, 20 makine dolu (3 eksen, 5 eksen, köprülü, 2 robotlu), operatörler, ISO 9001, ₺40 Mn: Ofis > Departmanlar > "OSB\'ye taşın" hazır.' },
   dokum:  { ad: 'Dökümhaneden başla',      aciklama: 'Dökümhane kurulu, tüm ekipman ve ekip tam, ₺400.000.' }
 };
 
@@ -29,6 +30,17 @@ function testOperator(m, ad, seviye) {
   S.personel.push(p);
   if (m) m.operatorId = p.id;
   return p;
+}
+
+// OSB testi: Sanayi Sitesi son kademe, 20 makine, ISO 9001, bol para
+function osbTestKur() {
+  S.sanayi.kademe = 2; S.sanayi.bolumler = { hassas: true }; S.sanayi.trafo = 5; S.sanayi.kompresor = true; S.sanayi.vinc = true;
+  while (S.yerler.length < 20) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
+  const tipler = ['formosa850','formosa850','formosa850','formosa850','formosa850','formosa850','formosa850','formosa850','takumi32','takumi32','takumi5','takumi5','takumi5','krone5','ponte3020','ponte3020','formosa850','formosa850','formosa850','formosa850'];
+  let k = S.makineler.length;
+  for (const y of S.yerler) { if (y.makineId) continue; if (k >= 20) break; const m = testMakine(tipler[k], y); testOperator(m, 'Op' + (k + 1), 2); if (k === 16 || k === 17) m.robot = { kurGun: 0, palet: 1, kalan: 100 }; k++; }
+  S.kalite.belge.iso9001 = { durum: 'alindi', alis: S.gun, sonGozetim: S.gun }; S.kalite.kitap.iso9001 = { bitis: S.gun };
+  S.para = 40000000; S.itibar = 85;
 }
 
 function testSenaryoKur(no, sehirId) {
@@ -61,7 +73,7 @@ function testSenaryoKur(no, sehirId) {
 
   if (no === 'karar') {
     S.buyume.bekliyor = true;                          // karar ekranı hemen açılır
-  } else if (no === 'sanayi' || no === 'sube' || no === 'anadolu' || no === 'anadolu2') {
+  } else if (no === 'sanayi' || no === 'sube' || no === 'anadolu' || no === 'anadolu2' || no === 'osb') {
     S.para = 150000; sanayiTasin();
     S.sanayi.tasinmaBitis = S.gun; S.sanayi.trafo = 1;
     testMakine('formosa850', S.yerler[yerNo++]);       // 4 makine
@@ -82,6 +94,7 @@ function testSenaryoKur(no, sehirId) {
     S.para = 400000; S.itibar = 65;
   }
   if (no === 'sube') { S.para = 6000000; S.itibar = 82; S.kalite.belge.iso9001 = { durum: 'alindi', alis: S.gun, sonGozetim: S.gun }; S.kalite.kitap.iso9001 = { bitis: S.gun }; }
+  if (no === 'osb') osbTestKur();
   if (no === 'anadolu') atTestKur();
   if (no === 'anadolu2') atTest2Kur();
   adaylariYenile();

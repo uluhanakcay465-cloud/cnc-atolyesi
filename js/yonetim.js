@@ -379,7 +379,17 @@ const TUR_AD = { eks3: '3 eksen', kopru: 'Köprülü', eks32: '3+2 eksen', eks5:
 
 const makineTur = m => { const d = makineDef(m); return d.kopru ? 'kopru' : (d.eksenSeviye || 0) >= 2 ? 'eks5' : (d.eksenSeviye || 0) === 1 ? 'eks32' : 'eks3'; };
 const isTur = o => o.kopru ? 'kopru' : (o.eksenGerek || 0) >= 2 ? 'eks5' : (o.eksenGerek || 0) === 1 ? 'eks32' : 'eks3';
-const turMakineleri = t => S.makineler.filter(m => S.gun >= m.kurulumGunu && makineTur(m) === t);
+// Tür başına makine listesi, makine dizisi/sayısı/gün değişmedikçe önbellekten (turKuyruk saatte onlarca kez çağrılır; 100 makinede en büyük hesap yükü)
+let TUR_ONBELLEK = null;
+function turGruplari() {
+  const a = S.makineler, c = TUR_ONBELLEK;
+  if (c && c.a === a && c.n === a.length && c.g === S.gun && c.s === a[a.length - 1] && c.b === a[0]) return c.m;
+  const m = { eks3: [], kopru: [], eks32: [], eks5: [] };
+  for (const x of a) if (S.gun >= x.kurulumGunu) m[makineTur(x)].push(x);
+  TUR_ONBELLEK = { a, n: a.length, g: S.gun, s: a[a.length - 1], b: a[0], m };
+  return m;
+}
+const turMakineleri = t => turGruplari()[t];
 // İşin fiilen gideceği tür: kendi türünde makine yoksa onu yapabilen bir üst türe düşer (3+2 işi, 3+2 tezgâhı yoksa 5 eksene gider)
 function etkinTur(o) {
   const T = isTur(o), l = IS_UYUM[T];

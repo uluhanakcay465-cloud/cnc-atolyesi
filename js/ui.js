@@ -1639,7 +1639,7 @@ function baslat() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (oyundaMi() && UI.gizliHiz === undefined) { UI.gizliHiz = S.hiz; zamanDurdur(); }
-      kaydet();
+      kaydet(true);
     } else if (UI.gizliHiz !== undefined) {
       const hiz = UI.gizliHiz; UI.gizliHiz = undefined;
       const r = oyundaMi() && hiz > 0 ? cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000) : null;
@@ -1648,7 +1648,7 @@ function baslat() {
       zamanlamaYap(); arayuzCiz(true);
     }
   });
-  window.addEventListener('pagehide', () => { if (S && S.sehir) kaydet(); });
+  window.addEventListener('pagehide', () => { if (S && S.sehir) kaydet(true); });
 }
 
 baslat();

@@ -5,7 +5,7 @@
    ===================================================================== */
 const KAYIT_AKTAR_ACIK = () => typeof YAYIN_MODU === 'undefined' || !YAYIN_MODU;
 const kayitAd = () => 'cnc-kayit-gun' + (S && S.gun || 0) + '-s' + (typeof OYUN_SURUM !== 'undefined' ? OYUN_SURUM.no : 0) + '.json';
-function kayitMetni() { kaydet(); return localStorage.getItem(KAYIT_ANAHTARI) || JSON.stringify(S); }
+function kayitMetni() { kaydet(true); return localStorage.getItem(KAYIT_ANAHTARI) || JSON.stringify(S); }
 
 function kayitPanoyaKopyala(metin) {
   try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(metin).then(() => true, () => kayitEskiKopya(metin)); } catch (e) { /* eski yönteme geç */ }
@@ -58,6 +58,7 @@ function kayitIceAktarUygula() {
   if (!KAYIT_AKTAR_ACIK() || !U || U.adim !== 'onay') return;
   const r = kayitOzet(U.metin || '');
   if (r.hata) { U.mesaj = r.hata; U.adim = 'giris'; return; }
+  kaydetIptal();
   try { localStorage.setItem(KAYIT_ANAHTARI, U.metin); } catch (e) { U.mesaj = 'Kayıt yazılamadı (depolama dolu olabilir).'; U.adim = 'giris'; return; }
   location.reload();
 }

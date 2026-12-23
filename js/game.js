@@ -302,6 +302,7 @@ function saatIlerlet() {
   if (S.saat === mesaiBitisSaati()) robotPaletGunSonu();                         // gündüz vardiyası biterken paletler tam dolar, gece yetmezse uyarı
   if (S.saat === GECE_BASLANGIC - 1 && geceAcikMi()) vardiyaAta('gece', false);     // gece vardiyasından önce gece atamaları yenilenir
   kaliteSaat();
+  if (S.saat === 11 || S.saat === 14) teklifTakviye();
   if (S.saat === mesaiBitisSaati()) vardiyaDevir('gunduz');
   if (S.saat === mesaiBitisSaati() && !gece) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);
   eksiKontrol();
@@ -596,6 +597,16 @@ function teklifUret(kilitsiz) {
 
 // Tesis büyüklüğü: 8 makineden sonra her 3 makineye +1 teklif (20 makinede +4); eskiden teklif sayısı makine sayısıyla artmıyordu
 const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3));
+// Büyük tesiste (20+ makine) teklif havuzu gün içinde de doldurulur: sorumlu sabah havuzu tüketince öğleden sonra yeni iş gelsin (60 makine tek günlük teklifle doymaz)
+function teklifTakviye() {
+  if (S.makineler.length <= 20 || S.iflas) return;
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
+  const hedef = AYAR.minTeklif + ek;
+  // Havuzu dolduran kilitli (belge ister) ya da türü dolu teklifler sayılmaz: yeni işler için yer açılır
+  const kullanilir = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o) && !o.turNot).length;
+  let n = 0;
+  while (kullanilir() < hedef && n++ < 40 && S.siparisler.teklif.length < AYAR.maxTeklif + ek + 12) S.siparisler.teklif.push(teklifUret(true));
+}
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);

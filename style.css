@@ -567,3 +567,11 @@ body { background: #191715; }
 .pr-m.iyi { background: #5be37d; } .pr-m.orta { background: #f5b83d; } .pr-m.kotu { background: #ff4d3d; } .pr-m.yok { background: transparent; border: 1px solid #555; }
 .pr-daha { height: 34px; border-radius: 10px; border: 1px dashed var(--kenar); background: transparent; color: var(--yazi2); font: 600 12px var(--baslik); }
 .pr-soru { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--kenar); background: var(--panel2); color: var(--yazi2); font: 700 11px var(--baslik); margin-left: 6px; vertical-align: middle; padding: 0; }
+
+/* OSB: 60 makineyi tek ekranda gösteren küçük karolar (SVG'siz, hafif) */
+.mini { grid-column: span 1; min-width: 0; height: 50px; border-radius: 9px; background: #2a2622; border: 1.5px solid #4a443d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font-size: 11px; color: var(--yazi2); }
+.mini b { font-size: 13px; color: var(--yazi); line-height: 1; }
+.mini.iyi { border-color: #7BD88F; } .mini.kotu { border-color: #E0703A; background: #3a2418; } .mini.uyari { border-color: #F5B83D; } .mini.bekle { border-color: #7d756a; }
+.mini.secili { background: rgba(245,184,61,.22); }
+.mini.bos { opacity: .45; border-style: dashed; }
+.mini.gelen { opacity: .6; border-style: dotted; }

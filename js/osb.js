@@ -240,6 +240,19 @@ function osbListeGrup(id) {
   const b = OSB_BOLUMLER.find(x => x.id === id), d = osbBolumDurum(id);
   return '<div class="lg"><div class="lg-baslik"><b>' + b.ad + '</b><span>' + d.calisan + '/' + d.ms.length + ' çalışıyor</span></div>' + d.ms.map(makineSatiri).join('') + '</div>';
 }
+// Tümü + harita: 60 makineyi ağır SVG kartlarla çizmek telefonu yorar (tick başına ~45 ms yama); küçük karolar kullanılır, ayrıntı için bölüm sekmesi ya da karoya dokun
+function osbMiniHarita() {
+  let h = '<div class="alt span6" style="padding:0 4px">Karoya dokun: makine ayrıntısı. Bölüm sekmesinde tam harita görünür.</div>', n = 0;
+  for (const y of S.yerler) {
+    n++;
+    if (y.makineId) {
+      const m = makineBul(y.makineId), du = makineDurum(m), o = m.siparisId ? aktifSiparis(m.siparisId) : null;
+      h += '<div class="mini ' + (du.sinif === 'iyi' ? 'iyi' : du.sinif === 'kotu' ? 'kotu' : du.sinif === 'uyari' ? 'uyari' : 'bekle') + (UI.secili === m.id ? ' secili' : '') + '" data-act="sec" data-id="' + m.id + '"><b>' + n + '</b><span>' + (o ? '%' + Math.min(100, Math.round(o.iyi / o.adet * 100)) : '—') + '</span></div>';
+    } else if (y.gelen) h += '<div class="mini gelen"><b>' + n + '</b><span>yolda</span></div>';
+    else h += '<div class="mini bos" data-act="bosyer"><b>' + n + '</b><span>boş</span></div>';
+  }
+  return h;
+}
 function osbAtolyeGovde(liste) {
   const sek = UI.osbSekme || 'tum';
   const makineli = ['eks3', 'hassas', 'kopru', 'robot'];
@@ -252,7 +265,7 @@ function osbAtolyeGovde(liste) {
     h += '<div class="liste span6">' + ids.map(osbListeGrup).join('') + (sek === 'tum' && bos ? '<div class="lg"><div class="lg-baslik"><b>Boş yerler</b><span>' + bos + '</span></div><div class="lr bos" data-act="bosyer"><i class="ld"></i><div class="lr-ad"><b>' + bos + ' boş yer</b><small>Mağaza\'dan makine al</small></div></div></div>' : '') + '</div>';
     return h;
   }
-  if (sek === 'tum') return h + S.yerler.map(yerKarti).join('');
+  if (sek === 'tum') return h + osbMiniHarita();
   return h + osbBolumDurum(sek).ms.map(makineKarti).join('');
 }
 Object.assign(OSB_EYLEM, {

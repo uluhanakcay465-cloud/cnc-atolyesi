@@ -108,10 +108,20 @@ function bosDurum() {
 }
 
 // ---- Kayıt ----
-function kaydet() {
+// Kayıt aralığı: oyun saatlik ilerlerken her saat tüm durumu yazmak büyük tesislerde (100 makine, ~300 KB) telefonu yorar; en sık 1,5 sn'de bir yazılır, bekleyen yazma zamanlayıcıyla yapılır.
+const KAYIT_ARALIK = 1500;
+let KAYIT_SON = 0, KAYIT_ZAMANLAYICI = 0;
+function kaydetIptal() { if (KAYIT_ZAMANLAYICI) { clearTimeout(KAYIT_ZAMANLAYICI); KAYIT_ZAMANLAYICI = 0; } }
+function kaydet(zorla) {
   if (SUBE_ICERDE) return;                         // şube simülasyonu sürerken yarım durum kaydedilmez
   if (!S || !S.sehir) return;                      // şehir seçilmeden (geçici durum) kaydetme
-  S.sonZaman = Date.now();
+  const simdi = Date.now();
+  if (!zorla && simdi - KAYIT_SON < KAYIT_ARALIK && simdi >= KAYIT_SON) {
+    if (!KAYIT_ZAMANLAYICI) KAYIT_ZAMANLAYICI = setTimeout(() => { KAYIT_ZAMANLAYICI = 0; kaydet(true); }, KAYIT_ARALIK);
+    return;
+  }
+  kaydetIptal(); KAYIT_SON = simdi;
+  S.sonZaman = simdi;
   try { localStorage.setItem(KAYIT_ANAHTARI, JSON.stringify(S)); } catch (e) { /* kota dolu olabilir */ }
 }
 
@@ -146,6 +156,7 @@ function yukle() {
 }
 
 function kayitSil() {
+  kaydetIptal();
   try { localStorage.removeItem(KAYIT_ANAHTARI); } catch (e) { /* yoksay */ }
 }
 
