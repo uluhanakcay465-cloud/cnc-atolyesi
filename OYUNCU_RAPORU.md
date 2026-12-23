@@ -427,12 +427,12 @@ Aynı 10 bot, aynı tohumlar, 1000 gün. "Eski" = bölüm 14 (v108); "Yeni" = bu
 | Batma | 3/10 | **1/10** (hırslı Ankara, g531) |
 | Ortalama makine 300. / 600. gün | 6,1 / 11,5 | **6,6 / 12,9** (hedef 8-10 / 15-20) |
 | "Kasa eksiye düştü" olayları (batan/zorlanan botlar) | 5 / 10 / 33 / 34 | 1 / 2 / 19 / 0 |
-| Fabrika müdürü günü (ortanca) | ~385 | ~365 |
+| Fabrika müdürü günü (ortanca, 9 bot) | ~385 | ~320 |
 | Şube açan bot | 2/10 | 3/10 (g720-900) |
 | Pencere açık gün oranı | %9-18 | %8-13 |
 
 ### 15.3 Değerlendirme (dürüst)
 - **Batma 3 → 1.** Düzelen iki bot (hırslı Bursa, robot/seri) maaş uyarısı penceresiyle ya da otomatik çek kırdırmayla maaş günü krizini atlattı; ama "yeni" sonuçlar tek koşu ve bot rastgeleliği değiştiği için tek tek botlar arasındaki farklar (örn. yeni Konya 36 → 24M, dökümhane 3,1 → 1,4M) gürültüdür. Sıkılaşan kredi kuralının bedeli de yeni botlarda biraz daha yavaş büyüme olabilir; net etkisi bu örnekle ayrıştırılamıyor.
 - **Makine hedefleri hâlâ tutmadı** (300. gün 6-7; 600. gün 13). İyileşme küçük; sanayi geçişi ve kasa tarafı belirleyici.
-- **Hırslı Ankara** hâlâ batıyor: 4 maaş uyarısı penceresi gördü, kredi + peşin + çek denendi, ama kasa -19 eksiye düşme olayı ve borç yine yetmedi. Kök neden bu botun düşük doluluk (%44) ve kâr eksikliği; emniyet bunu geciktirir ama çözmez.
+- **Hırslı Ankara** hâlâ batıyor: 4 maaş uyarısı penceresi gördü, kredi + peşin + çek denendi, ama 19 kez "kasa eksiye düştü" olayı yaşadı ve çözüm yetmedi. Kök neden bu botun düşük doluluk (%44) ve kâr eksikliği; emniyet bunu geciktirir ama çözmez.
 - **Doğrulama:** vm testi (10 gün kala pencere, 3 gün kala otomatik kırdırma, kapalıyken kırdırmama, çek ağırlığı filtresi, kredi nakit şartı), 390 ve 360 px'te pencere (taşma 0, konsol temiz), Ayarlar kartı. Ayarlar sayfasında 1 taşan öğe ölçüldü; yedek/kayıt metin alanı (2464 px), bu turdan önce de var, düzeltilmedi. Telefonda denenmedi.
