@@ -580,14 +580,8 @@ function personelSayfa() {
       '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="vardiya" data-id="' + p.id + '">' + (p.vardiya === 'gece' ? 'Gündüze al' : 'Geceye al') + '</button></div>' + kursBolumu(p) + '</div>';
   };
   const kartlar = S.personel.filter(p => p.gorev !== 'Kalıpçı').map(kartOf).join('');
+  const iseAlDugme = iaGirisDugmesi();
   const kalipKartlar = S.personel.filter(p => p.gorev === 'Kalıpçı').map(kartOf).join('');
-  const adaylar = S.adaylar.map(a => {
-    const oz = OZELLIKLER[a.ozellik];
-    return '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">' + a.gorev + '</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
-      '<div class="etiketler">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et sari">Seviye ' + a.seviye + '</span><span class="et">' + oz.ad + '</span></div>' +
-      '<div class="alt">' + oz.aciklama + '</div>' +
-      '<div class="butonlar"><button class="btn birincil" data-act="iseal" data-id="' + a.id + '">İşe al</button></div></div>';
-  }).join('') || '<div class="bos-mesaj">Şu an aday yok. Birkaç güne yenisi gelir.</div>';
   const en = Math.round(S.patron.enerji);
   let sek = UI.personelSekme || 'cnc';
   if (sek === 'dokum' && !S.dokum) sek = 'cnc';
@@ -600,17 +594,16 @@ function personelSayfa() {
       (subedeMi() ? '' : '<div class="alt-baslik">Fabrika müdürü</div>' + fmBolumu()) +
       '<div class="alt-baslik">Vardiya sorumlusu</div>' + sorumluBolumu() +
       '<div class="alt-baslik">CAM programcısı</div>' + camciBolumu() +
-      '<div class="alt-baslik">İşe al (Talaşlı İmalat)</div>' + adaylar;
+      '';
   } else if (sek === 'dokum') {
-    ic = '<div class="alt-baslik">Dökümhane ekibi ve işe alım</div>' + dokumEkipBolumu();
+    ic = '<div class="alt-baslik">Dökümhane ekibi</div>' + dokumEkipBolumu();
   } else if (sek === 'staj') {
-    ic = '<div class="alt-baslik">Stajyerler (' + stajSay() + '/' + stajKontenjan() + ')</div>' + stajOzet() + okulKarti() + stajKartlari() +
-      '<div class="alt-baslik">Stajyer al</div>' + stajAdayKartlari();
+    ic = '<div class="alt-baslik">Stajyerler (' + stajSay() + '/' + stajKontenjan() + ')</div>' + stajOzet() + okulKarti() + stajKartlari();
   } else {
     ic = ofisPersonelBolumu() + '<div class="alt-baslik">Sonra gelecek departmanlar</div>' +
       '<div class="kart bolum-ofis">' + Object.values(OFIS_DEPARTMANLARI).filter(d => !d.hazir).map(d => '<div class="satir"><span>' + d.ad + '</span><b>Yakında</b></div>').join('') + '</div>';
   }
-  return '<div class="sayfa"><h2>Personel</h2>' + personelSekmeleri(sek) + ic + '</div>';
+  return '<div class="sayfa"><h2>Personel</h2>' + iseAlDugme + personelSekmeleri(sek) + ic + '</div>';
 }
 
 // Kapasite kademesi ve bölümler
@@ -888,6 +881,7 @@ function ayarlarKart() {
 function modalIcerik() {
   const md = UI.modal;
   if (!md) return null;
+  if (md.tip === 'isealim') return iaModal();
   const m = md.makineId ? makineBul(md.makineId) : null;
   let baslik = '', ic = '';
   if (md.tip === 'bildirim') {
@@ -1349,6 +1343,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
+  ...ISEALIM_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

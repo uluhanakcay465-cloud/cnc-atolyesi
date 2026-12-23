@@ -360,12 +360,7 @@ function ofisPersonelBolumuIc() {
     const lst = depUzmanlar(id);
     h += lst.map(u => ofisUzmanKarti(id, u)).join('');
     if (id === 'arge' ? lst.length >= ARGE_MAX_UZMAN : lst.length) continue;
-    h += d.adaylar.map(a => {
-      const k = OFIS_KARAKTERLER[a.karakter];
-      return '<div class="kart"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">' + def.rol + ' adayı</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
-        '<div class="etiketler"><span class="et sari">Seviye ' + a.seviye + '</span><span class="et">' + k.ad + '</span></div><div class="alt">' + k.aciklama + '</div>' +
-        '<div class="butonlar"><button class="btn birincil" data-act="ofisise" data-id="' + a.id + '" data-dep="' + id + '">İşe al</button></div></div>';
-    }).join('') || '<div class="bos-mesaj">Şu an aday yok.</div>';
+    h += '<div class="alt">Uzman yok: adaylar Personel > İşe al ekranında.</div>';
   }
   return h;
 }

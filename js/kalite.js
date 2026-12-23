@@ -373,7 +373,7 @@ function kaliteKadroKarti() {
     const engel = k !== 'sorumlu' && !K.kadro.sorumlu ? 'Önce kalite sorumlusu' : (S.makineler.length < d.on ? 'En az ' + d.on + ' makine' : '');
     return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>' + d.ad + '</h3><span class="et ' + (u ? 'iyi' : '') + '">' + (u ? 'Çalışıyor' : 'Yok') + '</span></div>' +
       '<div class="alt">' + d.aciklama + '</div>' + (u ? '<div class="satir"><span>' + u.ad + '</span><b>' + tl(u.maas) + '/ay</b></div><div class="butonlar"><button class="btn" data-act="kalitekadro" data-k="' + k + '" data-s="cikar">İşten çıkar</button></div>'
-        : '<div class="butonlar"><button class="btn ' + (engel ? 'pasif' : 'birincil') + '" data-act="kalitekadro" data-k="' + k + '" data-s="al">' + (engel || ('İşe al ' + tl(d.maas) + '/ay')) + '</button></div>') + '</div>';
+        : '<div class="alt">' + (engel || ('Boş kadro: ' + tl(d.maas) + '/ay. Personel > İşe al ekranından alınır.')) + '</div>') + '</div>';
   }).join('');
 }
 // Denetçi: denetim gününde atölyede dolaşan küçük figür

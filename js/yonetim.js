@@ -719,6 +719,7 @@ function camciKadroKarti() {
   return h;
 }
 function camciAdayKartlari() {
+  return '';   // adaylar tek işe alım ekranında (Personel > İşe al)
   if (!kadroAcik()) return '<div class="bos-mesaj">Vardiya sorumlusuyla aynı şartta açılır (' + SORUMLU_MIN_MAKINE + ' makine, ' + SORUMLU_MIN_PERSONEL + ' personel).</div>';
   if (camFazla()) return '';
   if (!S.camciAdaylari.length) return '<div class="bos-mesaj">Şu an başvuran yok.</div>';
