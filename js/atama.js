@@ -151,7 +151,9 @@ function vardiyaAta(v, tam) {
     yeni.set(m.id, p || null);
   }
   for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id) && makineIsli(x))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
-  for (const m of hedef.filter(x => atamaOzel(x) && !yeni.get(x.id)).sort((a, b) => (makineDef(b).uzman ? 1 : 0) - (makineDef(a).uzman ? 1 : 0))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
+  // (5) kalan artan 5 eksen operatörü: önce boş 5 eksen / 3+2 tezgâh, sonra operatörsüz kalan sıradan (3 eksen, köprülü) tezgâhlar. Operatörsüz tezgâha iş verilemez (makineMusait), o yüzden boş tezgâh sonsuza dek operatörsüz kalmasın.
+  const bosOnc = x => makineDef(x).uzman ? 2 : atamaOzel(x) ? 1 : 0;
+  for (const m of hedef.filter(x => !yeni.get(x.id)).sort((a, b) => bosOnc(b) - bosOnc(a))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
   let degisen = 0;
   for (const m of serbest) {
     const y = yeni.get(m.id), yid = y ? y.id : null;

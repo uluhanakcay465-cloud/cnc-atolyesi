@@ -175,6 +175,7 @@ function sorumluSaatIc(sr, gece) {
   if (gece) {                                             // gece nöbeti: sadece teslim, uç ve arıza
     if (sr.gorev) return;
     sorumluTeslim(sr); sorumluUc(sr);
+    if (camciBos()) sorumluIsAta(sr);                    // gece CAM programcısı boştaysa bekleyen işler gece de makineye atanır
     if (K().bakimSorumlu) { sorumluAriza(sr); sorumluBakim(sr); }
     return;
   }
@@ -292,8 +293,16 @@ function sorumluSiparis(sr, fmCagri) {
   const uyanlar = () => kilitsiz().filter(kuralaUyar);
   const hedef = kilitsiz().filter(t => !t.pazarlik && digerUyar(t) && teklifKar(t) >= k.minKar - 12).sort((a, b) => teklifKar(b) - teklifKar(a))[0];
   if (hedef && (teklifKar(hedef) < k.minKar + 8 || sansli(0.12 + sorumluKarakter(sr).pazarlik))) sorumluPazarlik(sr, hedef);
-  const en = uyanlar().sort((a, b) => (turOnce(a) - turOnce(b)) || (teklifKar(b) - teklifKar(a)))[0];
-  if (en) sorumluKabul(sr, en, false);
+  // Tesis büyüdükçe bir saatte birden çok teklif alınır (20 makinede 3); kapasite kuyruğu (turKuyruk) yine sınırlar
+  const kabulMax = 1 + Math.floor(S.makineler.length / 10);
+  for (let i = 0; i < kabulMax; i++) {
+    const kq2 = i ? turKuyruk() : kq;
+    const oncekiN = S.siparisler.aktif.length;
+    const en = uyanlar().filter(t => { const q = kq2[turSecim(t, kq2)]; return q === undefined || q < TUR_KUYRUK_GUN; }).sort((a, b) => (turOnce(a) - turOnce(b)) || (teklifKar(b) - teklifKar(a)))[0];
+    if (!en) break;
+    sorumluKabul(sr, en, false);
+    if (S.siparisler.aktif.length === oncekiN) break;
+  }
 }
 
 function sorumluKabul(sr, t, kotu) {
@@ -313,7 +322,16 @@ function sorumluKabul(sr, t, kotu) {
 }
 
 // Boş makineye iş ata ve programı başlat
+// Bir çağrıda, boşta bekleyen her CAM programcısına iş atanır (eskiden saatte tek iş atanıyordu; iş birikip tezgâhlar boş kalıyordu)
 function sorumluIsAta(sr) {
+  const say = () => S.siparisler.aktif.filter(o => o.makineId).length;
+  for (let i = 0; i < 8; i++) {
+    const n = say();
+    sorumluIsAta1(sr);
+    if (sr.gorev || say() <= n) break;
+  }
+}
+function sorumluIsAta1(sr) {
   seriOnHazirlik();                                        // fikstürsüz seri işlere fikstür yaptır
   const musait = S.makineler.filter(makineMusait);
   const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => a.sonGun - b.sonGun);

@@ -554,10 +554,12 @@ function teklifUret(kilitsiz) {
   };
 }
 
+// Tesis büyüklüğü: 8 makineden sonra her 3 makineye +1 teklif (20 makinede +4); eskiden teklif sayısı makine sayısıyla artmıyordu
+const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3));
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0) + satisTeklifEk() + siraTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());
   if (S.siparisler.teklif.length > AYAR.maxTeklif + ek) S.siparisler.teklif.length = AYAR.maxTeklif + ek;

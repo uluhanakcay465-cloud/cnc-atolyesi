@@ -469,3 +469,11 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Robot teknisyeni/ayar ihtiyacı sayıdan hesaplandığı için otomatik düşer. Gereğinden fazla teknisyen Fazla personel penceresinde "Fazla robot teknisyeni" bölümünde (`teknFazlaKisiler`) listelenir; "Hepsini operatöre döndür" (`tekndon`, `teknOperatoreDon`). Operatör fazlası hesabı (`fazlaHesap`) değişmedi.
 - Gerçek kayıt (gün 560): 15 robot -> 2, iade ₺2.431.000 (13 robot), teknisyen ihtiyacı 4/4 -> 1/1 (8 teknisyen -> 6 fazla), 7 gün oynatıldı: işli makinede operatörsüz 0.
 - Sınır: simülasyonda (node) siparişler az üretildiği için işli makine sayısı 9->3 düştü; operatörsüz iş ölçümü bu yüzden dar bir örnek. iPhone'da denenmedi.
+
+## Makineler neden boş kalıyordu? (v84)
+Gerçek kayıt (gün 560, 20 makine) incelendi. Teklif havuzu doluydu (16-20 teklif, ~6 yeni/gün, kâr %30 şartı ve çek/vade kuralı yalnız ~1/20'sini eledi, belgeler tamdı). Asıl darboğaz **iş atamasıydı**:
+- `sorumluIsAta` her çağrıda yalnız TEK iş atıyordu (saatte olasılıkla 1) ve gece hiç çalışmıyordu: kabul edilen işler "atanmamış" birikti (sürekli ~8 iş), 10 makine boş ve uygunken CAM programcıları boştu. -> döngüyle boşta kalan her CAM programcısına iş atanır (`sorumluIsAta` -> `sorumluIsAta1`, en çok 8), gece CAM programcısı varsa gece de atanır.
+- Operatör kuralı: yalnız 5 eksen operatörü kalmışsa, işsiz 3 eksen/köprülü tezgâhlar operatörsüz kalıyordu; operatörsüz tezgâha iş verilemediği (`makineMusait`) için sonsuz döngü. -> `vardiyaAta` adım 5: artan 5 eksen operatörleri işsiz sıradan tezgâhlara da geçici konur.
+- Teklif sayısı makine sayısıyla artmıyordu. -> `tesisTeklifEk()` (game.js): 8 makineden sonra her 3 makineye +1 (20 makinede +4).
+- Sorumlu/müdür saatte en çok 1 teklif alıyordu. -> `1 + makine/10` teklif (20 makinede 3); kapasite kuyruğu (`turKuyruk`) yine sınırlar.
+Ölçüm (gerçek kayıt, robotlar sınıra indirilmiş, 8 gün): çalışan makine ~5 -> ~15,7; teslim 57 -> 87; üretilen parça 2292 -> 7234. Kalan boş: köprülü tezgâhlar (yalnız proje/köprü işi ve normal 3 eksen iş alır).
