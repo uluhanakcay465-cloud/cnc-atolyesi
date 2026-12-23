@@ -454,3 +454,10 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Gerçek kayıt (kayitlar/kayit.json, gün 560): 20 makine, 61 uzman, gerekli 44 -> kart ve pencere 17 kişi fazla (önceden pencere 0). Test: scratchpad k1.js + s910.js.
 - Not: ayar operatörü ihtiyacı zaten `kadroGerek` içinde sayıldığı için "ayar olarak eğit" ayrı seçenek değil; eğitim seçeneği robot teknisyenidir.
 - Uyarı (test düzeneği): scratchpad'deki e11.mjs ve nt.mjs tek seferlik YAMA betikleridir (yonetim.js / DEVAM_NOTLARI'na ekler); test diye çalıştırılmamalı.
+
+## İş–makine uyumu (v82)
+- Kural tablosu `IS_UYUM` (js/atama.js): iş türü -> uygun makine türleri (tercih sırasıyla). 3 eksen iş: 3 eksen, köprü, 3+2, 5 eksen; 3+2 iş: 3+2, 5 eksen; 5 eksen iş: yalnız 5 eksen; köprü iş: yalnız köprü. `makineUygunIs` (game.js) bunu kullanır; robot dağıtımı, sorumlu iş atama, şube aktarma ve elle atama hep aynı kapıdan geçer. Elle atama reddinde sebep `isUyumMesaj` ile yazılır.
+- Öncelik: `isMakineEsle` (sorumlu iş atama) tam uyumlu çifti önce seçer; 5 eksen makine ancak bekleyen 5 eksen/3+2 iş yoksa 3 eksen iş alır. Devam eden iş kesilmez, makine boşalınca sıradaki uygun iş (5 eksen önce) gelir.
+- Maliyet: `IS_MAKINE_MALIYET` (eks3 0, köprü 0.05, 3+2 0.04, 5 eksen 0.08). Üst makinede yapılan normal iş için `parcaBitti` her parçada birim fiyatın farkı kadar ek gider yazar (`o.ustMal`); iş kartında "5 eksende yapılıyor · +%N maliyet" etiketi.
+- Kuyruk: `turKuyruk` 3 eksen kuyruğu 5 günü aşınca fazlayı boş 3+2/5 eksen kapasiteye taşır (en fazla `TUR_TASMA_PAY`*5 gün); 5 eksen ve köprü işi asla taşmaz. `turSecim` teklif kabulünde kullanılır (`sorumlu.js`).
+- Sınırlar: köprü "boyut uygunsa" için boyut modeli yok; her normal 3 eksen iş köprüye girebilir. Telefonda denenmedi; node + headless Edge (390/360) test edildi.

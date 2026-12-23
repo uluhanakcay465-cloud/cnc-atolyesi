@@ -41,6 +41,39 @@ const ATAMA_KURAL = {
     '6. yedek                     → atanmayan Operatör; asıl operatör yoksa yerine geçer (yerineAdam)',
   ],
 };
+// 2b) İŞ <-> MAKİNE UYUM HİYERARŞİSİ (tek kaynak: iş atama, sorumlu/müdür iş alma kapasitesi, sipariş doluluğu, elle atama hep bunu kullanır)
+//    İş türü -> onu yapabilen makine türleri, TERCİH SIRASIYLA (ilki en uygun; sonrakiler ancak öncekiler doluysa).
+//    5 eksen makine: 5 eksen + 3+2 + 3 eksen işi; 3+2 makine: 3+2 + 3 eksen işi (5 eksen yapamaz); 3 eksen makine: yalnız 3 eksen işi;
+//    köprülü: büyük parça/kalıp blokları + (boyutu uygunsa) normal 3 eksen işi. Dev kalıp yalnız köprülüde.
+const IS_UYUM = { eks3: ['eks3', 'eks32', 'eks5', 'kopru'], eks32: ['eks32', 'eks5'], eks5: ['eks5'], kopru: ['kopru'] };
+//    Maliyet: makine türünün saatlik gideri (elektrik, amortisman, uzman maaşı) parça fiyatının oranı olarak; işin gerektirdiğinden pahalı makinede fark ek maliyettir.
+const IS_MAKINE_MALIYET = { eks3: 0, kopru: 0.05, eks32: 0.04, eks5: 0.08 };
+const TUR_TASMA_PAY = 0.5;        // alt tür işleri üst makineye en çok bu kadar kuyrukla taşar (5 eksen işlerine yer kalsın)
+const isUstMaliyetOran = (m, o) => Math.max(0, (IS_MAKINE_MALIYET[makineTur(m)] || 0) - (IS_MAKINE_MALIYET[isTur(o)] || 0));
+// Fazla yetenek puanı: 0 = tam uyum; büyük = daha "üst" makine (köprülü sıradan işte biraz üst sayılır)
+const isFazla = (m, o) => { const d = makineDef(m); return Math.max(0, (d.eksenSeviye || 0) - (o.eksenGerek || 0)) + (d.kopru && !o.kopru ? 0.5 : 0); };
+// Boş makineler ve bekleyen işlerden (son gün sırasıyla) bir eşleşme seç: önce TAM uyumlu çift (5 eksen işi 5 eksen makineye),
+// tam uyum yoksa 3 eksen işi üst makineye verilir (makine boş kalmasın). Dönen: { o, adaylar } (adaylar en uygun makineden başlar)
+function isMakineEsle(musait, isler) {
+  let en = null;
+  for (const o of isler) {
+    const ad = musait.filter(m => makineUygunIs(m, o));
+    if (!ad.length) continue;
+    const tam = ad.some(m => isFazla(m, o) === 0);
+    if (!en || (tam && !en.tam)) en = { o, tam, ad };
+    if (en.tam) break;
+  }
+  if (!en) return null;
+  en.ad.sort((a, b) => (isFazla(a, en.o) - isFazla(b, en.o)) || (makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz));
+  return { o: en.o, adaylar: en.ad };
+}
+// Elle atama engeli: sebebi yazılı
+function isUyumMesaj(m, o) {
+  const d = makineDef(m);
+  if (o.kopru && !d.kopru) return 'Dev kalıp sadece köprülü tezgâhta işlenir.';
+  if ((o.eksenGerek || 0) > (d.eksenSeviye || 0)) return (o.eksenGerek === 2 ? 'Bu iş 5 eksen tezgâh ister' : 'Bu iş 3+2 ya da 5 eksen tezgâh ister') + ' (bu makine ' + d.eksen + ' eksen).' + ((d.eksenSeviye || 0) === 0 ? ' 3 eksen makineye 3+2 ya da 5 eksen iş atanamaz.' : '');
+  return 'Bu iş bu makineye atanamaz.';
+}
 const ATAMA_KONTROL_MAX_KAYIT = 40;
 
 // makine türü / robot modu

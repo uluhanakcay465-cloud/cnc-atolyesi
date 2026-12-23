@@ -381,24 +381,44 @@ const makineTur = m => { const d = makineDef(m); return d.kopru ? 'kopru' : (d.e
 const isTur = o => o.kopru ? 'kopru' : (o.eksenGerek || 0) >= 2 ? 'eks5' : (o.eksenGerek || 0) === 1 ? 'eks32' : 'eks3';
 const turMakineleri = t => S.makineler.filter(m => S.gun >= m.kurulumGunu && makineTur(m) === t);
 // İşin fiilen gideceği tür: kendi türünde makine yoksa onu yapabilen bir üst türe düşer (3+2 işi, 3+2 tezgâhı yoksa 5 eksene gider)
-const TUR_YUKARI = { eks3: ['eks3', 'eks32', 'eks5', 'kopru'], eks32: ['eks32', 'eks5'], eks5: ['eks5'], kopru: ['kopru'] };
 function etkinTur(o) {
-  const T = isTur(o), l = TUR_YUKARI[T];
+  const T = isTur(o), l = IS_UYUM[T];
   return l.find(x => turMakineleri(x).length) || T;
 }
 
 // Her türün kuyruğu (gün): kalan iş saati / o türdeki makinelerin günlük kapasitesi. Makinesi olmayan tür yok sayılır.
 function turKuyruk() {
-  const gs = AYAR.mesaiBit - AYAR.mesaiBas, sonuc = {};
+  const gs = AYAR.mesaiBit - AYAR.mesaiBas, sonuc = {}, cap = {}, yuk = {}, tasir = {};
   const is = S.siparisler.aktif.filter(o => !o.bitti);
   for (const t of TUR_SIRA) {
     const mk = turMakineleri(t);
     if (!mk.length) continue;
     const H = mk.reduce((x, m) => x + makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt), 0);
-    const saat = is.filter(o => etkinTur(o) === t).reduce((x, o) => x + Math.max(0, o.adet - (o.iyi || 0)) * o.cycle, 0);
-    sonuc[t] = saat / (H * gs * TUR_VERIM);
+    cap[t] = H * gs * TUR_VERIM;
+    yuk[t] = is.filter(o => etkinTur(o) === t).reduce((x, o) => x + Math.max(0, o.adet - (o.iyi || 0)) * o.cycle, 0);
+    tasir[t] = (t === 'eks3' || t === 'eks32') ? yuk[t] : 0;          // 5 eksen ve köprülü işler başka türe taşmaz
   }
+  // Taşma: 3 eksen kuyruğu doluysa fazla iş boş 3+2 / 5 eksen kapasiteye geçer (5 eksen işlerine yer kalsın diye en çok TUR_TASMA_PAY kadar)
+  for (const t of ['eks3', 'eks32']) {
+    if (cap[t] === undefined) continue;
+    let tas = Math.min(yuk[t] - TUR_KUYRUK_GUN * cap[t], tasir[t]);
+    for (const u of IS_UYUM[t].slice(1)) {
+      if (tas <= 0) break;
+      if (cap[u] === undefined || u === 'kopru') continue;
+      const k = Math.min(tas, Math.max(0, TUR_TASMA_PAY * TUR_KUYRUK_GUN * cap[u] - yuk[u]));
+      if (k <= 0) continue;
+      yuk[t] -= k; yuk[u] += k; tas -= k;
+      if (t === 'eks3' && u === 'eks32') tasir.eks32 += k;
+    }
+  }
+  for (const t of Object.keys(cap)) sonuc[t] = yuk[t] / cap[t];
   return sonuc;
+}
+// Bir işin fiilen gireceği tür: kendi türü doluysa ONU YAPABİLEN, boş kapasitesi olan türe (3 eksen işi 5 eksene); hiçbiri yoksa kendi (ilk var olan) türü
+function turSecim(o, q) {
+  q = q || turKuyruk();
+  for (const u of IS_UYUM[isTur(o)]) if (q[u] !== undefined && q[u] < TUR_KUYRUK_GUN) return u;
+  return etkinTur(o);
 }
 
 // Parça seçiminde makine parkına göre ağırlık: 1 tane 5 eksen + 10 tane 3 eksen olan atölyeye çoğunlukla 3 eksen işi gelir
@@ -424,7 +444,7 @@ function turDolulukKarti() {
     return '<span class="et ' + sn + '">' + TUR_AD[t] + ' (' + turMakineleri(t).length + '): ' + (q[t] < 0.5 ? 'boş' : (Math.round(q[t] * 10) / 10 + '').replace('.', ',') + ' gün') + '</span>';
   }).join('');
   return '<div class="kart"><div class="kart-ust"><h3>Makine türü doluluğu</h3></div><div class="etiketler">' + et + '</div>' +
-    '<div class="alt">Bir türün kuyruğu ' + TUR_KUYRUK_GUN + ' günü geçince sorumlu o türe yeni iş almaz; teklifte not düşer, karar sana kalır.</div></div>';
+    '<div class="alt">Bir türün kuyruğu ' + TUR_KUYRUK_GUN + ' günü geçince sorumlu o türe yeni iş almaz; teklifte not düşer, karar sana kalır. 3 eksen işi dolunca boş 3+2 / 5 eksen kapasiteye taşar; 5 eksen işi 3 eksen makineye gitmez.</div></div>';
 }
 
 // =====================================================================

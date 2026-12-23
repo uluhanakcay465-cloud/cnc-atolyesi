@@ -20,7 +20,8 @@ function kiraParcalari() {
 const aktifLimit = () => (S && S.sanayi) ? SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0] : AYAR.maxAktifSiparis;
 const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].yer : AYAR.maxYer;
 // İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
-const makineUygunIs = (m, o) => !m.atRezerve && (!o.kopru || !!makineDef(m).kopru) && (makineDef(m).eksenSeviye || 0) >= (o.eksenGerek || 0);
+// Uyum hiyerarşisi js/atama.js'deki IS_UYUM tablosundadır (5 eksen > 3+2 > 3 eksen; köprülü ayrı)
+const makineUygunIs = (m, o) => !m.atRezerve && IS_UYUM[isTur(o)].includes(makineTur(m));
 const eksenMakineVar = sev => S.makineler.some(m => !m.atRezerve && S.gun >= m.kurulumGunu && (makineDef(m).eksenSeviye || 0) >= sev);
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
 const sertifikaKilitli = o => !!o.sertifika && !sertifikaAcik(o.kategori);
@@ -471,6 +472,7 @@ function kaliteCezasi(o) {
 function parcaBitti(m, o, p) {
   const ham = hamKullan(o); m.hamBu = ham;              // kendi dökümün varsa malzeme ucuz
   paraEkle(-malzemeMaliyeti(ham && !o.paket ? o.mat * DOKUM_HAM_MAT_PAYI : o.mat));   // malzeme her denemede harcanır
+  { const oran = o.projeId ? 0 : isUstMaliyetOran(m, o); if (oran) { const ek = Math.round(o.fiyat / Math.max(1, o.adet) * oran * 100) / 100; paraEkle(-ek); o.ustMal = (o.ustMal || 0) + ek; o.ustTur = makineTur(m); } }   // alt iş üst makinede: saatlik maliyet farkı
   const hata = hataOrani(m, p);
   if (p === ROBOT_OP && m.robot) m.robot.kalan = Math.max(0, m.robot.kalan - 1);   // palet azalır
   if (m.ucKirikGizli) { gizliHurdaParca(m, o); return; }
@@ -678,8 +680,7 @@ function programBaslat(makineId, siparisId) {
   if (!camci && patronTemizlikte()) { toast('Patron temizlikte, bir saat başka iş yapamaz.', 'uyari'); return; }
   if (m.atRezerve) { toast('Bu tezgâh Anadolu Tezgâh projesine ayrıldı.', 'uyari'); return; }
   if (m.siparisId) { toast('Bu makinede zaten bir iş var.', 'uyari'); return; }
-  if (o.kopru && !makineDef(m).kopru) { toast('Dev kalıp sadece köprülü tezgâhta işlenir.', 'uyari'); return; }
-  if ((o.eksenGerek || 0) > (makineDef(m).eksenSeviye || 0)) { toast('Bu iş ' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' tezgâh ister.', 'uyari'); return; }
+  if (!makineUygunIs(m, o)) { toast(isUyumMesaj(m, o), 'uyari'); return; }
   if (m.arizaTur || S.gun < m.kurulumGunu) { toast('Makine şu an hazır değil.', 'uyari'); return; }
   { const se = seriFiksturEngeli(o); if (se) { toast(se + '. Siparişler > Aktif işler\'ten fikstür yaptır.', 'uyari'); return; } }
   if (!seriUretimGerek(o)) { toast('Parti stokta hazır, teslim gününü bekliyor.', 'bilgi'); return; }

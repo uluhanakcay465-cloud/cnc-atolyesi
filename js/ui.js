@@ -404,7 +404,7 @@ function cncAktifKarti(o) {
     (o.paket ? paketAsama(2) : '') +
     '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
     '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
-    '<span class="et">' + odemeYaz(o.vade) + '</span>' + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
+    '<span class="et">' + odemeYaz(o.vade) + '</span>' + (m && !o.projeId && isUstMaliyetOran(m, o) ? '<span class="et sari" title="Üst makinede yapılıyor: saatlik maliyet daha yüksek">' + (makineTur(m) === 'eks5' ? '5 eksende' : makineTur(m) === 'eks32' ? '3+2 tezgâhta' : 'köprülüde') + ' yapılıyor · +%' + Math.round(isUstMaliyetOran(m, o) * 100) + ' maliyet</span>' : '') + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
     '<div class="alt">' + durum + '</div>' + seriAktifBlok(o) + '</div>';
 }
 

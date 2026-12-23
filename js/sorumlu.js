@@ -256,7 +256,7 @@ function sorumluPazarlik(sr, t) {
 
 // Tezgâh türü boşa çıkıyorsa kâr şartı gevşer (boş tezgâh kâr getirmez): kuyruk <0,5 gün -10, <1,5 gün -5 puan (en az %5)
 function minKarEf(t) {
-  const q = turKuyruk()[etkinTur(t)], k = K();
+  const q = turKuyruk()[turSecim(t)], k = K();
   const gevsek = q === undefined ? 0 : q < 0.5 ? 10 : q < 1.5 ? 5 : 0;
   return Math.max(Math.min(5, k.minKar), k.minKar - gevsek);
 }
@@ -267,14 +267,14 @@ function sorumluSiparis(sr, fmCagri) {
   // Makine türü kapasitesi: dolu türe iş alma (not düş, karar patrona kalsın); az dolu türleri tercih et
   const kq = turKuyruk();
   for (const t of S.siparisler.teklif) {
-    const T = etkinTur(t);
+    const T = turSecim(t, kq);
     if (kq[T] !== undefined && kq[T] >= TUR_KUYRUK_GUN) {
       const metin = TUR_AD[T] + ' ' + Math.ceil(kq[T]) + ' gün dolu, kabul edersek gecikme riski var';
       if (!t.turNot) sLog(unvanAd(sr) + ' ' + sr.ad + ': ' + ilgi(t.musteri) + ' ' + t.parca + ' için ' + metin + '. Karar sende.', 'bilgi', { sev: 0, popup: false });
       t.turNot = metin;
     } else delete t.turNot;
   }
-  const turOnce = t => { const q = kq[etkinTur(t)]; return q === undefined || q < 1.5 ? 0 : q < 3.5 ? 1 : 2; };
+  const turOnce = t => { const q = kq[turSecim(t, kq)]; return q === undefined || q < 1.5 ? 0 : q < 3.5 ? 1 : 2; };
   const kilitsiz = () => S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && !t.turNot && seriOtoKabul(t));
 
   // Tecrübesiz sorumlu arada kurala uymayan iş alır
@@ -318,8 +318,10 @@ function sorumluIsAta(sr) {
   const musait = S.makineler.filter(makineMusait);
   const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => a.sonGun - b.sonGun);
   if (!musait.length || !isler.length) return;
-  const o = isler[0];
-  musait.splice(0, musait.length, ...musait.filter(m => makineUygunIs(m, o)));
+  const es = isMakineEsle(musait, isler);                  // 5 eksen işi önce 5 eksen makineye; tam uyum yoksa 3 eksen işi üst makineye
+  if (!es) return;
+  const o = es.o;
+  musait.splice(0, musait.length, ...es.adaylar);
   // Programı kim yazacak?
   let yazici = camciSec();
   if (!yazici && camcilar().some(c => camVardiya(c) === suCamVardiya()) && !(K().programSorumlu && musait.length)) return;
@@ -331,8 +333,7 @@ function sorumluIsAta(sr) {
     return;
   }
   // Gereğinden yetenekli tezgâh (3+2 / 5 eksen) sıradan işe en son verilir; önce en hızlı uygun tezgâh
-  const fazla = m => Math.max(0, (makineDef(m).eksenSeviye || 0) - (o.eksenGerek || 0));
-  musait.sort((a, b) => (fazla(a) - fazla(b)) || (makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz));
+  musait.sort((a, b) => (isFazla(a, o) - isFazla(b, o)) || (makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz));
   seriMakineSirala(musait, o);                             // seri iş önce robot hücreli makineye
   let m = musait[0];
   if (sansli(sorumluHata(sr))) {                           // yanlış planlama: iş yavaş makineye gider, kurulum zaman kaybettirir
