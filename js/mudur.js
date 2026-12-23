@@ -133,7 +133,7 @@ function fmBolumu() {
       '<div class="butonlar"><button class="btn tehlike" data-act="fmcikar">İşten çıkar</button></div></div>';
   }
   if (!fmAcik()) return '<div class="bos-mesaj">Fabrika müdürü: Sanayi Sitesi ya da dökümhane aşamasında ve en az ' + FM_MIN_MAKINE + ' makineyle açılır (şu an ' + S.makineler.length + ' makine).</div>';
-  return '<div class="alt">Teklif ve pazarlığı, işe alımı ve kursları yönetir. Maaşı yüksektir.</div>' + (fmAdayKartlari() || '<div class="bos-mesaj">Şu an başvuran yok. Birkaç güne yenisi gelir.</div>');
+  return '<div class="alt">Teklif ve pazarlığı, işe alımı ve kursları yönetir. Maaşı yüksektir.</div>' + iaYonDugme('fm', 'Fabrika müdürü adayları Personel > İşe al > Yöneticiler ekranında.');
 }
 // Ofis > Vardiyalar kartı
 function fmOfisKarti() {

@@ -437,7 +437,7 @@ function subeTesisKarti(b) {
   if (!ana) {
     h += '<div class="satir"><span>Müdür</span><b>' + (mudur ? mudur.ad + ' · ' + tl(mudur.maas) + '/ay' : 'Yok') + '</b></div>';
     if (mudur) h += '<div class="butonlar"><button class="btn" data-act="mudurcikar" data-s="' + b.id + '">Müdürü çıkar</button></div>';
-    else if ((C.mudurAdaylari || []).length) h += C.mudurAdaylari.map(a => '<div class="satir" style="flex-wrap:wrap"><span>' + a.ad + ' · CAM ' + a.cam + ' · ' + SORUMLU_KARAKTERLER[a.karakter].ad + '</span><button class="btn kucuk birincil" data-act="mudural" data-s="' + b.id + '" data-id="' + a.id + '">Al ' + tl(a.maas) + '</button></div>').join('');
+    else if ((C.mudurAdaylari || []).length) h += '<div class="satir"><span>Müdür adayları: ' + C.mudurAdaylari.length + '</span><button class="btn kucuk birincil" data-act="isealimsube" data-s="' + b.id + '">İşe al ekranı</button></div>';
     const kapsamE = subeKapsamEngeli(b.id), savE = subeSavunmaEngeli(b.id);
     h += '<div class="satir"><span>ISO/IATF/AS9100 kapsamı</span><b class="' + (K.kapsam[b.id] ? 'iyi' : 'kotu') + '">' + (K.kapsam[b.id] ? 'Geçerli' : 'Yok') + '</b></div>' +
       (K.kapsam[b.id] ? '' : '<button class="btn kucuk ' + (kapsamE ? 'pasif' : 'birincil') + '" data-act="subekapsam" data-s="' + b.id + '">' + (kapsamE || ('Kapsam genişletme denetimi ' + tl(KAPSAM_UCRET))) + '</button>') +

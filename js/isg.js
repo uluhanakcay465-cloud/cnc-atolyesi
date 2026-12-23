@@ -202,7 +202,7 @@ function isgOfisKarti() {
   const ekipSatir = (k) => {
     const d = ISG_EKIP[k], var_ = !!E[k];
     const ucret = k === 'osgb' ? tl(d.sabit + d.kisi * isgKisi()) + '/ay' : tl(d.maas) + '/ay';
-    return '<div class="satir" style="flex-wrap:wrap"><span><b>' + d.ad + '</b><br><small style="opacity:.75">' + d.aciklama + '</small></span><button class="btn kucuk ' + (var_ ? 'tehlike' : '') + '" data-act="isgekip" data-k="' + k + '">' + (var_ ? 'Çıkar' : ucret) + '</button></div>';
+    return '<div class="satir" style="flex-wrap:wrap"><span><b>' + d.ad + '</b><br><small style="opacity:.75">' + d.aciklama + '</small></span><button class="btn kucuk ' + (var_ ? 'tehlike' : '') + '" data-act="' + (var_ ? 'isgekip' : 'isealim') + '" data-k="' + k + '"' + (var_ ? '' : ' data-g="yon" data-rol="isg"') + '>' + (var_ ? 'Çıkar' : 'İşe al · ' + ucret) + '</button></div>';
   };
   const dn = I.son;
   return '<div class="kart"><div class="kart-ust"><h3>İş sağlığı ve güvenliği</h3><span class="et ' + (puan >= 75 ? 'iyi' : puan >= 40 ? 'sari' : 'kotu') + '">İSG %' + puan + '</span></div>' +

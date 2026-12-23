@@ -528,3 +528,7 @@ body { background: #191715; }
 .ia-ozet .kart-ust .btn { min-height: 32px; font-size: 12px; }
 .ia-ayrac { flex: 0 0 1px; background: var(--kenar); margin: 4px 2px; }
 .ia-chip { min-height: 34px; }
+.ia-kilit { opacity: .55; border-style: dashed; }
+.ia-kilit .ia-m { color: var(--yazi2); font-size: 12px; }
+.ia-kilit .ia-r.ia-sart { grid-row: 2 / 4; align-self: start; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--uyari); }
+.ia-grup .ia-chip { flex: 1 1 0; }

@@ -348,7 +348,7 @@ function kalipSorKarti() {
   }
   if (!S.sanayi) return '';
   if (!kalipSorAcik()) return '<div class="bos-mesaj">Kalıphane sorumlusu için en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı lazım (şu an ' + kalipciler().length + ').</div>';
-  if (!S.kalipSorAdaylari.length) return '<div class="bos-mesaj">Şu an kalıphane sorumlusu adayı yok.</div>';
+  return iaYonDugme('ksor', 'Kalıphane sorumlusu adayları Personel > İşe al > Yöneticiler ekranında.');
   return S.kalipSorAdaylari.map(a => '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + a.ad + '</h3><div class="alt">Kalıphane sorumlusu adayı</div></div><div class="fiyat" style="font-size:15px">' + tl(a.maas) + '/ay</div></div>' +
     '<div class="etiketler"><span class="et sari">Seviye ' + a.seviye + '</span><span class="et">' + SORUMLU_KARAKTERLER[a.karakter].ad + '</span></div>' +
     '<div class="alt">Kalıp projelerini yönetir: gecikmeyi önceden uyarır, revizyon hatalarını azaltır.</div>' +

@@ -466,6 +466,7 @@ function sorumluKarti(sr) {
 }
 
 function sorumluAdayKartlari() {
+  return iaYonDugme('vsor', 'Vardiya sorumlusu adayları Personel > İşe al > Yöneticiler ekranında.');
   if (!kadroAcik()) return '<div class="bos-mesaj">En az ' + SORUMLU_MIN_MAKINE + ' makine ve ' + SORUMLU_MIN_PERSONEL + ' personel (stajyer hariç) olunca açılır. Şu an: ' + S.makineler.length + ' makine, ' + S.personel.length + ' personel.</div>';
   if (!S.sorumluAdaylari.length) return '<div class="bos-mesaj">Şu an başvuran yok. Birkaç güne yenisi gelir.</div>';
   return '<div class="alt">Sipariş alır, işi makineye atar, uç değiştirir, teslim eder, programı yazar. Kuralları sen koyarsın.</div>' + S.sorumluAdaylari.map(a => {

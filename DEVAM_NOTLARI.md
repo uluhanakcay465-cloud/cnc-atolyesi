@@ -417,3 +417,10 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Kart:** sabit 80 px: ad, maaş, rol · seviye, en çok 2 etiket (özellik + "Gece uygun"/"Tecrübeli"/"Uygun fiyat"), roldeki en uygun adayda "Önerilen". **Ayrıntı:** alttan panel (tecrübe, maaş, başlama "Hemen", özellik, tesis, gündüz/gece, İşe al). Yenileme satırı "Yeni adaylar N gün sonra" + İK varsa "İK sayesinde +N aday". Müdür yetkisi açıksa "Müdür eksikleri kendisi dolduruyor (bütçe)" satırı.
 - Gerçekte olmayanlar: "kaç günde başlar" bilgisi oyunda yok, hep "Hemen". Adayı başka tesise taşıma yok; tesis seçimi havuzu seçer.
 - Test: scratchpad t940 (işe alım/doldur/şube), UX s870 390/360 (yatay çipler kaydırmalı olduğu için taşma raporunda "ia-chip" görünür, bilinçli).
+
+## Yöneticiler işe alım ekranında (v76)
+- `js/isealim.js`: ekranın üstünde "Adaylar | Yöneticiler" anahtarı (`UI.ia.grup`). Yöneticiler ayrı grup: normal listeye, rol sayılarına ve "Eksikleri doldur"a karışmaz. Roller: fabrika müdürü (`fmAl`), vardiya sorumlusu (+ikinci, `sorumluAl`), kalıphane sorumlusu (`kalipSorAl`), İSG uzmanı/OSGB/hekim (`isgEkipAyar`), kalite sorumlusu (`kaliteKadroAl('sorumlu')`), genel müdür (`gmAl`, yalnız ana tesis bağlamı), şube müdürü (`mudurAl`, şube bağlamında). Kalite mühendisi/teknisyeni normal "Kalite" rolünde kaldı.
+- Açılma şartı yoksa `kilit` metinli soluk kart ("Genel müdür: en az 2 tesis gerekli (şu an 1)"); dokununca detayda şart + pasif düğme; listenin sonuna sıralanır, işe alınamaz.
+- Eski bölümlerdeki yönetici işe alım düğmeleri kaldırıldı; yerine "İşe al ekranı" düğmesi (`iaYonDugme`, `isealim` + `data-g="yon"`): `sorumluAdayKartlari`, `fmBolumu`, `kalipSorKarti`, `gmAdayKartlari`, şube kartındaki müdür adayları (`isealimsube`), İSG ofis kartı (işe alınmamış ekip satırı), kalite sorumlusu kartı.
+- Yönetici adayları için "yeni adaylar N gün sonra" satırı geçerli (fm 10, sorumlu/kalıphane 20, gm 15 gün).
+- Test: scratchpad t941 (grup ayrımı, her rolün işe alımı, şube müdürü, kilitler), UX s880 390/360.

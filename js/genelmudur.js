@@ -342,6 +342,7 @@ function gmOneriRed(id) {
 
 // ---- Arayüz ----
 function gmAdayKartlari() {
+  return iaYonDugme('gm', 'Genel müdür adayları Personel > İşe al > Yöneticiler ekranında.');
   const A = S.gmAdaylari || [];
   if (!A.length) return '<div class="bos-mesaj">Şu an genel müdür adayı yok. Birkaç güne yenisi gelir.</div>';
   return A.map(a => { const k = GM_KARAKTERLER[a.karakter];
