@@ -540,3 +540,11 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 
 ## Fikstür bilgisi kabulden önce (v104)
 - Fikstür otomatiği açık kalır. Seri teklif kartında `seriFiksturEtiket` ("Fikstür: ₺X, Y gün" / hazır / yapılıyor). Fikstürü olmayan seri teklifte "Kabul et" önce `serikabul` modalını açar (ücret, süre, kasa; kasa 1,5x ücretin altındaysa uyarı), `serikabulonay` kabul eder. Fikstürü hazır/yapılan parçada modal çıkmaz, doğrudan kabul.
+
+## Gece vardiyası sihirbazı (v105)
+- Yeni js/gece.js: `geceKurPlan` (gece geçici açılıp `kadroGerek/camGerek/robotTeknGerek` ile hesap; önce fazla/boştaki/5 eksen fazlası kaydırılır, yalnız eksik kadar kişi alınır; satırlar "Gerekli · Mevcut · Yeni"), `geceKur` (2 sorumlu, kaydırma, eksik kadar işe alım, otomatik atama/rotasyon/ekip dönüşü açık, dengeleme), `geceKapat` (tek düğme: gece personeli gündüze, fazlalar mevcut fazla personel akışında), `geceSoruGunluk` (geçişten 7 gün sonra bir kez `gecesoru` olayı; "Şimdi değil" -> 30 gün sonra bir kez daha, sonra sormaz; `S.geceSoru`), `vardiyaAyarKarti` (Ofis > Vardiyalar'ın ilk kartı: gece kur/kapat, otomatik atama, rotasyon, ekip döner, nöbetçi sorumlu, sorumlu kuralları).
+- Aday havuzu 3-4 kişilik olduğu için sihirbaz havuz yetmezse yeni ilan çıkarıp (adayUret/uzman/robot) en uygun adayı seçer.
+- Eski kayıtlar: gece açıksa soru yok; `S.isg.hazirBitis` olmayan (eski sanayi) kayıtlarda otomatik soru çıkmaz, Ofis'ten kurulur.
+- Dağınık ayarlar kaldırıldı: otomatik atama düğmesi (mudur.js atama kartı, personel.js ayarlar), rotasyon/ekip döner (vardiya çizelgesi), eski gece kartı, sorumlu kartındaki Kurallar düğmesi.
+- Fazla eleman kuralı: `iaEksikler` diğer vardiyadaki fazlayı düşer, "Eksikleri doldur" önce `vardiyaDengele` ile kaydırır, müdürün "operatörsüz makine" işe alımı vardiya dengesizliği varken beklemede.
+- `S.gelir30`: son 30 günlük günlük gelir (ek kazanç tahmini için).

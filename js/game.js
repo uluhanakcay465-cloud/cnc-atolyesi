@@ -1032,6 +1032,7 @@ function ucSatinAl(tur, adet) {
 function yeniGun() {
   S.gun++; S.saat = AYAR.mesaiBas;
   S.patron.enerji = Math.min(100, S.patron.enerji + 45);
+  S.gelir30 = S.gelir30 || []; S.gelir30.push(S.bugun.gelir || 0); if (S.gelir30.length > 30) S.gelir30.shift();   // gece vardiyası kazanç tahmini için son 30 gün geliri
   S.bugun = { gelir: 0, gider: 0 };
 
   moralGunluk();

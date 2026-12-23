@@ -111,8 +111,10 @@ function iaEksikler() {
   const out = [], ekle = (rol, v, n, ad) => { if (n > 0) out.push({ rol, v, n, ad }); };
   if (S.makineler.length) {
     const kg = kadroGerek(), km = kadroMevcut();
-    ekle('operator', 'gunduz', kg.gunduz - km.gunduz, 'Gündüz: {n} operatör eksik');
-    ekle('operator', 'gece', kg.gece - km.gece, 'Gece: {n} operatör eksik');
+    // Diğer vardiyada fazla kişi varsa önce o kaydırılır; yalnız kalan eksik için işe alım gösterilir
+    const eg = kg.gunduz - km.gunduz, en = kg.gece - km.gece, fg = Math.max(0, -eg), fn = Math.max(0, -en);
+    ekle('operator', 'gunduz', eg > 0 ? eg - Math.min(eg, fn) : 0, 'Gündüz: {n} operatör eksik');
+    ekle('operator', 'gece', en > 0 ? en - Math.min(en, fg) : 0, 'Gece: {n} operatör eksik');
     const cg = camGerek(), cm = camMevcut();
     if (kadroAcik()) { ekle('cam', 'gunduz', cg.gunduz - cm.gunduz, 'Gündüz CAM: {n} programcı eksik'); ekle('cam', 'gece', cg.gece - cm.gece, 'Gece CAM: {n} programcı eksik'); }
     const uz = S.makineler.filter(m => makineDef(m).uzman).length, uk = S.personel.filter(p => p.gorev === UZMAN_GOREV).length;
@@ -196,6 +198,8 @@ function iaDoldurPlan(v, D) {
   return { plan, eksikKalan, toplam: plan.reduce((t, x) => t + x.c.maas, 0) };
 }
 function iaDoldurUygula() {
+  const D0 = iaDurum();
+  iaIc(D0.tesis, () => { for (let i = 0; i < 4; i++) { const dg = vardiyaDengeOneri(); if (!dg || !vardiyaDengele(dg, null)) break; } });   // önce fazla personel kaydırılır
   const D = iaDurum(), v = iaVeri(), P = iaDoldurPlan(v, D);
   let n = 0;
   for (const x of P.plan) if (iaHire(x.c, x.v)) n++;

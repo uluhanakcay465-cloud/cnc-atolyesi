@@ -463,7 +463,7 @@ function sorumluKarti(sr) {
       '<div class="alt">' + kr.aciklama + ' Patron enerjisi %40 daha yavaş düşer.</div>' +
       '<div><div class="enerji-et"><span>Tecrübe</span><span>%' + tecrubeCubugu(sr) + '</span></div><div class="cubuk"><i style="width:' + tecrubeCubugu(sr) + '%"></i></div></div>' +
       '<div class="alt">' + kuralOzet + '</div>' +
-      '<div class="butonlar"><button class="btn birincil" data-act="kurallar" data-id="' + sr.id + '">Kurallar</button><button class="btn tehlike" data-act="sorumlucikar" data-id="' + sr.id + '">İşten çıkar</button></div></div>';
+      '<div class="alt">Kurallar: Ofis &gt; Vardiyalar &gt; Vardiya ayarları.</div><div class="butonlar"><button class="btn tehlike" data-act="sorumlucikar" data-id="' + sr.id + '">İşten çıkar</button></div></div>';
   }
 }
 
@@ -761,12 +761,12 @@ function ofisSayfa() {
     '<div class="butonlar"><button class="btn ' + (reklamKalan('para') ? 'birincil' : 'pasif') + '" data-act="reklam" data-tip="para">Reklam izle: ' + tl(reklamPara('para')) + ' kazan</button></div>' +
     '<div class="alt">İsteğe bağlı. Reklam izlemeden de oyun oynanır.</div></div>' +
     '';
-  const vardiyaIc = fmOfisKarti() + sorumluOzet() + vardiyaCizelgeKarti() +
+  const vardiyaIc = vardiyaAyarKarti() + fmOfisKarti() + sorumluOzet() + vardiyaCizelgeKarti() +
     '<div class="kart ' + (S.mesai.acik ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Akşam mesaisi</h3><span class="et ' + (S.mesai.acik ? 'sari' : '') + '">' + (S.mesai.acik ? 'AÇIK · ' + saatYaz(MESAI_BITIS) + '\'ye kadar' : 'Kapalı') + '</span></div>' +
     '<div class="alt">18:00-' + saatYaz(MESAI_BITIS) + ' arası makineler çalışır. Mesai ücreti saatlik maaşın ' + MESAI_UCRET_CARPANI + ' katı, ay sonu maaşa eklenir. Mesaide hata ihtimali biraz artar. ' + MORAL_ASIRI_MESAI_GUN + ' günden fazla üst üste mesai moral bozar, geç kalma ve hastalık artar; ' + MORAL_TOPARLANMA_GUN + ' gün mesaisiz geçince moral toparlanır.</div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? 'tehlike' : 'birincil') + '" data-act="mesai">' + ik('ay') + (S.mesai.acik ? 'Mesaiyi kapat' : 'Mesaiyi aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? '' : 'pasif') + '" data-act="patronmesai">' + (S.mesai.patron ? 'Patron da kalıyor (enerji -' + PATRON_MESAI_ENERJI + '/sa)' : 'Patron akşam eve gitsin') + '</button></div></div>' +
-        hsMesaiKarti() + geceKarti() +
+        hsMesaiKarti() +
     '<div class="kart vurgulu"><h3>Dinlen</h3><div class="alt">Günü bitirir, enerjiyi doldurur. Makineler çalışmaya devam eder.</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="evegit">' + ik('ay') + 'Eve git, dinlen</button></div></div>' +
     '';
@@ -933,6 +933,12 @@ function modalIcerik() {
       (temizlenebilir ? '<div class="alt-baslik">Temizle (1 saat sürer)</div>' +
         '<button class="secenek" data-act="temizle" data-kim="patron"><div><b>Patron temizlesin</b><small>Bu sırada CAM işi ve makine işleri yapılamaz</small></div><b>' + TEMIZLIK_ENERJI + ' enerji</b></button>' +
         S.personel.filter(p => operatorHazir(p)).map(p => '<button class="secenek" data-act="temizle" data-kim="' + p.id + '"><div><b>' + p.ad + ' temizlesin</b><small>' + (S.makineler.some(m => m.operatorId === p.id) ? 'Makinesi 1 saat durur' : 'Boşta') + '</small></div></button>').join('') : '') + '</div>';
+  } else if (md.tip === 'gecesoru' || md.tip === 'gecekur') {
+    baslik = 'Gece vardiyası';
+    ic = geceKurIc(md.tip === 'gecesoru');
+  } else if (md.tip === 'gecesonuc') {
+    baslik = 'Gece vardiyası';
+    ic = '<div class="defter-ip"><b>' + (md.ok ? 'Kuruldu' : 'Kurulamadı') + '</b>' + md.metin + '</div><div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
   } else if (md.tip === 'serikabul') {
     const t = S.siparisler.teklif.find(x => x.id === md.id);
     baslik = 'Seri işi kabul et';
@@ -1335,6 +1341,7 @@ function modalKapat() {
     if (o && o.tip === 'zam') zamKarar(o.id, 'red');           // pencereyi kapatmak = zammı reddetmek
     if (o && o.tip === 'personelonay') subeIcinde(o.sube || SUBE_CUR, () => { S.kadro.bekle[o.k.tur] = S.gun + 21; });   // kapatmak = reddetmek
     if (o && o.tip === 'kalipuyari') { /* kapatmak = böyle devam */ }
+    if (o && o.tip === 'gecesoru') { const K = geceKayit(); K.soru = (K.soru || 0) + 1; K.son = S.gun; }   // kapatmak = şimdi değil
   }
   UI.modal = null;
 }
@@ -1565,6 +1572,11 @@ const EYLEMLER = {
     siparisKabul(+d.id);
   },
   serikabulonay: d => { modalKapat(); siparisKabul(+d.id); },
+  gecekurac: () => { UI.modal = { tip: 'gecekur' }; },
+  gecekuronay: () => { if (S.olaylar.some(o => o.tip === 'gecesoru')) geceSoruCevap(true); else { UI.modal = null; geceKur(); } },
+  gecekurvazgec: () => { UI.modal = null; },
+  gecesoruhayir: () => geceSoruCevap(false),
+  gecekapat: () => geceKapat(),
   pazarlik: d => pazarlikYap(+d.id),
   ucmodal: () => { UI.modal = { tip: 'uc', makineId: UI.secili }; },
   ucsec: d => { ucDegistir(UI.modal.makineId, d.tur); UI.modal = null; },

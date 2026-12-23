@@ -131,6 +131,7 @@ function yonetimGunluk() {
   vardiyaAtaTum(false);
   uzmanTakip();
   isgGunluk();
+  geceSoruGunluk();
   fmGunluk();
   vardiyaDengeKontrol();
   fazlaTakip();
@@ -174,7 +175,7 @@ function vardiyaCizelgeKarti() {
   }
   h += satir('', '<b>Bu hafta</b>', '<b>Gelecek hafta</b>') + satir('Gündüz', ad(bu.gunduz), V.rotasyon && S.mesai.gece ? ad(gel.gunduz) : ad(bu.gunduz)) + satir('Gece', ad(bu.gece), V.rotasyon && S.mesai.gece ? ad(gel.gece) : ad(bu.gece));
   h += '<div class="alt">' + (S.mesai.gece ? 'Rotasyon: ' + haftayaKalan() + ' gün sonra (Pazartesi).' : 'Gece vardiyası kapalı: ikinci sorumlu boşta, rotasyon yok.') + '</div>';
-  h += '<div class="butonlar"><button class="btn kucuk ' + (V.rotasyon ? 'birincil' : '') + '" style="flex:1" data-act="vardayar" data-a="rotasyon">Rotasyon: ' + (V.rotasyon ? 'açık' : 'kapalı') + '</button><button class="btn kucuk ' + (V.ekipDon ? 'birincil' : '') + '" style="flex:1" data-act="vardayar" data-a="ekipDon">Ekip döner: ' + (V.ekipDon ? 'evet' : 'hayır') + '</button></div>';
+  h += '<div class="alt">Rotasyon ve ekip ayarları: Vardiya ayarları kartında.</div>';
   const tab = (baslik, d, adlar) => '<div class="alt-baslik" style="margin:6px 0 2px">' + baslik + '</div>' +
     satir('', '<b>Gündüz' + (adlar ? ' · ' + adlar.gunduz : '') + '</b>', '<b>Gece' + (adlar ? ' · ' + adlar.gece : '') + '</b>') +
     satir('Parça', d.gunduz.parca, d.gece.parca) + satir('Hurda', d.gunduz.hurda, d.gece.hurda) + satir('Arıza (uç dahil)', d.gunduz.ariza + d.gunduz.uc, d.gece.ariza + d.gece.uc);
@@ -558,7 +559,7 @@ function personelIhtiyaci() {
     if (rg.gunduz > rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: 'robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; } }
   // 2. operatörsüz sıradan makine
   const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !robotModu(m));
-  if (bos && km.gunduz < kg.gunduz) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
+  if (bos && km.gunduz < kg.gunduz && !vardiyaDengeOneri()) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
   // 3. kalıphane: proje yetişmeyecekse kalıpçı
   if (S.sanayi && S.proje && kalipciler().length < kalipciGerek() && projeGecikmeTahmin() > 0) {
     const kim = kararVerici('kalipci'), a = adaySec(adaylar('Kalıpçı'), kim.karakter);

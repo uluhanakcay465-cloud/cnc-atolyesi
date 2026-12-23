@@ -101,7 +101,6 @@ function prAyarIc() {
   const yapan = (typeof atamaYapan === 'function') && (atamaYapan('gunduz') || atamaYapan('gece'));
   return yetkiKarti() +
     '<div class="satir"><span>Otomatik atama</span><b>' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</b></div>' +
-    (yapan ? '<div class="butonlar"><button class="btn kucuk ' + (atamaOtoAcik() ? 'birincil' : '') + '" style="flex:1" data-act="atamaoto">Otomatik atama: ' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</button></div>' : '<div class="alt">Otomatik atama için vardiya sorumlusu ya da fabrika müdürü gerekir.</div>') +
     '<div class="satir"><span>Gece vardiyası rotasyonu</span><b>' + GECE_ROTASYON_GUN + ' günde bir</b></div>' +
     '<div class="alt">Vardiya ve mesai ayarları: Ofis > Vardiyalar.</div>';
 }
