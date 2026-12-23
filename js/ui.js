@@ -173,7 +173,7 @@ function ustCiz() {
     '<div class="rozetler">' +
       '<span class="rz yildiz">' + ik('yildiz') + yildizSayisi().toFixed(1) + ' itibar</span>' +
       '<span class="rz">' + ik('cek') + S.cekler.length + ' çek</span>' +
-      '<span class="rz ' + (kalan <= 3 ? 'uyar' : '') + '">' + ik('takvim') + 'Maaşa ' + kalan + ' gün</span>' +
+      '<span class="rz ' + (kalan <= 3 ? 'uyar' : '') + '" data-act="takvimac">' + ik('takvim') + 'Maaşa ' + kalan + ' gün</span>' +
       (S.mesai.acik ? '<span class="rz uyar">' + ik('ay') + 'Mesai ' + saatYaz(MESAI_BITIS) + '</span>' : '') +
     '</div>';
 }
@@ -401,7 +401,7 @@ function cncAktifKarti(o) {
   const kalan = o.sonGun - S.gun, yuzde = Math.round(o.iyi / o.adet * 100);
   const m = o.makineId ? makineBul(o.makineId) : null;
   const durum = !o.makineId ? (o.onayBekler ? 'Sorumlu patronun onayını bekliyor: makineyi seç, "Program yükle"' : S.sorumlu ? 'Sorumlu boş makine arıyor' : 'Program bekliyor: makineyi seç, "Program yükle"') : (o.bitti ? 'Bitti, teslim bekliyor' : !o.programli ? 'Program yazılıyor…' : 'Üretimde: ' + m.ad);
-  return '<div class="kart bolum-cnc">' +
+  return '<div class="kart bolum-cnc' + (UI.takvimVurgu === o.id ? ' vurgulu' : '') + '" id="is-' + o.id + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
     (o.paket ? paketAsama(2) : '') +
     '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
@@ -790,7 +790,7 @@ function ofisSayfa() {
     ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
     ['ayar', 'Ayarlar', 'Sürüm ' + OYUN_SURUM.no, ayarIc]
   ];
-  return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
+  return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="btn kucuk" style="margin-left:auto;margin-right:8px" data-act="takvimac">Takvim</button><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
     bolumler.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
 }
 
@@ -1340,8 +1340,9 @@ function arayuzCiz(zorla) {
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
   const ekran = $('ekran');
-  const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa }[UI.sekme];
+  const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa, takvim: takvimSayfa }[UI.sekme];
   htmlYaz(ekran, sayfa());
+  takvimSonrasi();
   const dokumda = UI.sekme === 'atolye' && !!S.dokum && UI.atolyeSekme === 'dokum';
   const m = !dokumda && UI.secili && UI.sekme === 'atolye' ? makineBul(UI.secili) : null;
   const dk = dokumda && UI.dokumSecili && dokumEkipmanDef(UI.dokumSecili);
@@ -1352,7 +1353,7 @@ function arayuzCiz(zorla) {
   else sheet.classList.remove('acik');
   htmlYaz($('alt'), SEKMELER.map(s => {
     const rozet = s.id === 'siparis' && S.siparisler.aktif.some(o => !o.makineId) ? '<span class="nokta" style="top:4px;right:calc(50% - 20px)">!</span>' : '';
-    return '<button data-act="sekme" data-s="' + s.id + '" class="' + (UI.sekme === s.id ? 'secili' : '') + '">' + rozet + ik(s.ikon) + s.ad + '</button>';
+    return '<button data-act="sekme" data-s="' + s.id + '" class="' + (UI.sekme === s.id || (s.id === 'ofis' && UI.sekme === 'takvim') ? 'secili' : '') + '">' + rozet + ik(s.ikon) + s.ad + '</button>';
   }).join(''));
   modalCiz();
   iflasCiz();
@@ -1407,7 +1408,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...OGRETICI_EYLEM,
+  ...OGRETICI_EYLEM, ...TAKVIM_EYLEM,
   ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,

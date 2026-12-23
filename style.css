@@ -594,3 +594,24 @@ body { background: #191715; }
 .ipucu b { color: var(--iyi); font: 600 11.5px var(--baslik); text-transform: uppercase; letter-spacing: .5px; }
 .ipucu .btn { align-self: flex-end; min-height: 34px; }
 .akor-ic > .ipucu { margin: 0; }
+
+/* ---- Takvim (v111) ---- */
+.tk-aciklama { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; color: var(--yazi2); }
+.tk-lej { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 6px; background: #6b645b; }
+.tk-lej.iyi, .tk-nokta { background: #6b645b; }
+.tk-lej.iyi, .tk-satir.iyi .tk-nokta { background: var(--iyi); }
+.tk-lej.sari, .tk-satir.sari .tk-nokta { background: var(--vurgu); }
+.tk-lej.kotu, .tk-satir.kotu .tk-nokta { background: var(--kritik, #E5484D); }
+.tk-gun { background: var(--panel); border: 1px solid var(--kenar); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tk-gun.bugun { border-color: var(--vurgu); }
+.tk-bas { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--baslik); }
+.tk-bas b { font-size: 14px; } .tk-bas span { font-size: 12px; color: var(--yazi2); }
+.tk-satir { display: flex; align-items: center; gap: 9px; text-align: left; width: 100%; min-height: 48px; padding: 6px 9px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--kenar); border-left-width: 4px; color: var(--yazi); }
+.tk-satir.iyi { border-left-color: var(--iyi); } .tk-satir.sari { border-left-color: var(--vurgu); } .tk-satir.kotu { border-left-color: var(--kritik, #E5484D); background: #2b1f1f; }
+.tk-nokta { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.tk-ic { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tk-ic small { font: 600 10.5px var(--baslik); color: var(--yazi2); text-transform: uppercase; letter-spacing: .4px; }
+.tk-ic b { font: 600 13.5px var(--metin); overflow-wrap: anywhere; }
+.tk-ic em { font-style: normal; font-size: 12px; color: var(--yazi2); overflow-wrap: anywhere; }
+.tk-tutar { flex: none; font: 700 13px var(--baslik); color: var(--iyi); } .tk-tutar.gider { color: var(--uyari); }
+.tk-bos { font-size: 12px; color: var(--yazi2); padding: 2px 4px; }

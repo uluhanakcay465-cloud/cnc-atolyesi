@@ -573,3 +573,9 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - Eylemler: `ogratla`, `ogrgec`, `ogrbitir`, `ogrtekrar` (Ayarlar/Yardım'da "Öğreticiyi tekrar göster"), `yardimac`, `ipucukapat`.
 - Ekran ipuçları `IPUCLARI` (ofis, sanayi, dokum, robot, isg, belge, sube): `ipucuKart(id)` ekran içinde bir kez, "Anladım" ile kapanır; `S.ipucu`. Eski kayıtta `ipucuSessiz()` o an açık ekranları görülmüş sayar. Öğretici sürerken ipucu çıkmaz.
 - Yardım: Ayarlar kartındaki "Yardım" düğmesi, `yardim` modalı, `YARDIM_KARTLARI` (9 kart).
+
+## Teslim takvimi (v111, aşama 2)
+- `js/takvim.js` (yeni): `UI.sekme = 'takvim'` sayfası (alt çubukta sekmesi yok, Ofis seçili görünür). Açılış: Ofis başlığındaki "Takvim" düğmesi ve üstteki "Maaşa N gün" rozeti (`takvimac`).
+- `takvimOlaylar()`: 30 gün; teslimler (aktif iş, dökümhane işi, büyük proje), maaş günü (maaş+kira ve taksit; kasa + o güne kadar vadesi gelen çek yetmezse kırmızı), çek vadeleri, Hacı Usta borcu, İSG/belge/gözetim denetimi. Gecikmiş iş "Bugün" altında.
+- `takvimTahmin(o)`: makine hızı (`makineHizi`) × operatör seviyesi × 0.9 verim, hafta içi 10 sa / Cumartesi 5 sa / Pazar yok (+ akşam mesaisi açıksa), kalan adet × cycle. Yeşil: bitiş < son gün, sarı: son gün / makine-operatör yok / sırada, kırmızı: gecikir. Seri işlerde parti teslimi olduğu için nötr. Doğruluk: 6 kayıt görüntüsünde işlerin çoğu ±1 gün (genelde 0 veya hafif kötümser); birkaç uç değer var (işin sonradan başka makineye geçmesi vb.).
+- Satıra dokunma (`takvimgit`): teslim → Siparişler > Aktif işler, kart `id="is-<id>"` ile ortaya kaydırılır ve 3,5 sn vurgulanır; maaş/çek/borç → Ofis > Kasa ve nakit; denetim → İSG ya da Kalite akordiyonu açılır.
