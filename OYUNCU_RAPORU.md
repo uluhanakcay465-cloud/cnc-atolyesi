@@ -129,3 +129,30 @@ Yorum: hesap süresi sorun değil (node'da); telefon tarayıcısında ölçülme
 ## 8. Özet
 
 Oyun orta-geç aşamalarda (sanayi → OSB → Anadolu) teknik olarak sağlam çalışıyor: hata yok, hesap hızlı, taşma yok. Asıl risk **ilk 500 gün**: gelir/gider dengesi çok dar, pazarlık gizli zorunluluk, Hamza ve zam/onay pencereleri tekrarlı, bildirim yığılıyor, ve ilk ekran kalabalık. Geç oyunda ise para anlamsızlaşıyor. Bu rapordaki dengeye dair rakamlar botlara bağlıdır; gerçek oyuncularla (özellikle iPhone'da, ilk 100 gün) doğrulanmalı.
+
+---
+
+## 9. Düzeltme turu 1: önce / sonra (v92)
+
+Aynı bot altyapısı. "Önce" = bu raporun ilk hali (v91), "sonra" = düzeltmeler sonrası. Botlar da iyileştirildi (uç stoğu ve operatör alımı artık düşük nakitte de yapılıyor, "dikkatsiz/tembel" aday tercih edilmiyor): bunlar oyun değil bot hatasıydı, karşılaştırma bunu içerir. Gerçek oyuncuda doğrulanmadı.
+
+| Ölçüm | Önce | Sonra |
+|---|---|---|
+| Sıfırdan 365 gün, batma (tip başına) | Yeni 2/3, Hırslı 3/3, Temkinli 0/3 (9 koşu, tohum 11/22/33) | Yeni **2/7**, Hırslı 5/7, Temkinli 3/7 (21 koşu, tohum 11–77) |
+| Büyüme kararına (Sanayi aşaması) ulaşan | **0/9** (kasa hiç 150 bin olmadı, max 22–82 bin) | Yeni 5/7 (ort. gün **208**, 169–267), Hırslı 6/7 (ort. **188**, 121–278), Temkinli 3/7 (ort. **173**, 109–262) |
+| İlk ayın sonunda kasa (12 bin başlangıç) | 11–25 bin | çoğu koşuda 26–42 bin (en kötü 6 bin) |
+| Sanayi'den önce batan | 5/9 | Yeni 2/7, Hırslı 1/7, Temkinli 1/7 |
+| Sanayi'den sonra batan | – | Hırslı 4/7, Temkinli 2/7, Yeni 0/7 |
+| Pencere çıkan gün oranı (OSB senaryosu, 400 gün) | %64 | **%17–21** (3 tohum); Şube senaryosu %11–13, Anadolu %16–19 |
+| Hamza penceresi (400 gün) | 133 | **2** |
+| Zam penceresi (OSB, 400 gün) | 68 | 0 tek tek; ayda bir toplu ekran (örnek 3–4 kişilik liste, 390 px'te taşma yok) |
+| "Operatör yok/hasta" iken boşta uygun kişi (OSB, 258 gün öğlen ölçümü) | 11 gün | **0** (gerçek kayıt gün 560'tan 7 gün de 0) |
+| Kalıpçısız kalıp projesi | kabul edilebiliyordu | kabul edilemez ("Bu proje en az 2 kalıpçı gerektirir (şu an 0)…") |
+
+Ne yapıldı: sanayi öncesi küçük işletme fiyat desteği (1 makine ×1,42 → 6 makine ×1,06), 1–2 makinede yedek operatör şartı kalktı (kadro kartı "2 gerekli" demez), babanın defterine pazarlık ipucu (pazarlık ek kazanç), Hamza 30 gün sonra bir kez daha sorar sonra susar, zamlar aylık toplu ekran (yetkili müdür bütçe içinde kendisi verir), kritik uyarı penceresi en sık 8 günde bir (iflas riski gibi önemliler hariç), geçilen denetimler pencere açmaz, kalıp projesi kalıpçı şartı.
+
+**Hâlâ açık (bir sonraki tur adayı):**
+- Sanayi sitesine geçince gider sıçrıyor (kira ×3, CAM maaşı ~9,5 bin vb.): geçişten sonra 4–10 makinede botların yarısından fazlası 60–150 gün içinde batıyor (aylık gider 45–110 bin, kredi + büyük/uzun işlerde nakit bağlanması). Gerçek oyuncu bu eşiği daha dikkatli geçebilir; ama geçiş sonrası ilk 100 gün için bir "emniyet" (kira/CAM zorunluluğunu ertelemek, ilk 3 ay indirim) düşünülmeli.
+- Seed varyansı yüksek: aynı politika farklı tohumda ya 342 bin kasaya çıkıyor ya 120. günde batıyor; 7 koşu ile oranlar ±%20 oynar.
+- Kasa 150 bine yalnız büyüme yatırımına dokunmayan oyuncuda ulaşıyor; botlar sürekli makine aldığı için "nakit olarak 150 bin" ölçüsünde gün hep sonradır. Sanayi aşamasına geçiş günü (yukarıdaki tablo) daha anlamlı ölçüdür.
+- Pencere oranı botların ISG/kalite ihmali yüzünden şişkin olabilir; gerçek oyuncuda daha düşük beklenir.
