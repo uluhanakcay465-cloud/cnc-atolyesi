@@ -95,6 +95,7 @@ function iaYoneticiler(add) {
       add({ rol: 'isg', grup: 'yon', id: 'isg-' + k, ad: d.ad, rolAd: 'İSG', maas, oz: { ad: k === 'osgb' ? 'Dış hizmet' : 'Kadrolu', aciklama: d.aciklama }, kilit: kil, hemen: true, hire: () => isgEkipAyar(k), var: () => !isg().ekip[k] });
     }
   }
+  if (!sube) iaHamza(add);   // sabit karakter: Hamza Yiğit
   if (!sube) {   // genel müdür
     if (!S.gm) {
       if (!subeVar()) kilitli('gm', 'Genel müdür', 'Genel müdür: en az 2 tesis gerekli (şu an 1)');
@@ -139,7 +140,7 @@ function iaVeri() {
   v.L.forEach(c => { c.tesis = tid; });
   return v;
 }
-const IA_YON_ROLLER = [{ k: 'tum', ad: 'Tümü' }, { k: 'fm', ad: 'Fabrika müdürü' }, { k: 'vsor', ad: 'Vardiya sor.' }, { k: 'ksor', ad: 'Kalıphane sor.' }, { k: 'isg', ad: 'İSG' }, { k: 'kal', ad: 'Kalite sor.' }, { k: 'gm', ad: 'Genel müdür' }, { k: 'sm', ad: 'Şube müdürü' }];
+const IA_YON_ROLLER = [{ k: 'tum', ad: 'Tümü' }, { k: 'fm', ad: 'Fabrika müdürü' }, { k: 'vsor', ad: 'Vardiya sor.' }, { k: 'ksor', ad: 'Kalıphane sor.' }, { k: 'hamza', ad: 'Stajyer sor.' }, { k: 'isg', ad: 'İSG' }, { k: 'kal', ad: 'Kalite sor.' }, { k: 'gm', ad: 'Genel müdür' }, { k: 'sm', ad: 'Şube müdürü' }];
 const iaRolListe = (v) => iaDurum().grup === 'yon' ? IA_YON_ROLLER.filter(r => r.k === 'tum' || v.L.some(c => c.rol === r.k)) : IA_ROLLER.filter(r => {
   if (r.k === 'tum' || r.k === 'operator') return true;
   if (r.k === 'ayar') return S.makineler.some(m => m.robot);

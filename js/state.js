@@ -61,6 +61,7 @@ function bosDurum() {
     sorumluAdaylari: [], sorumluAdayGunu: 0,
     sorumlu2: null,           // ikinci vardiya sorumlusu (gece vardiyası açıkken): sorumlu ile aynı alanlar + kurallar
     vard: vardVarsayilan(),   // vardiya rotasyonu, haftalık sayaçlar, devir notu sayaçları
+    hamza: null,              // Stajyer sorumlusu Hamza Yiğit (js/hamza.js)
     fm: null, fmAdaylari: [], fmAdayGunu: 0, yatirimBakiye: 0, yatirimBitis: 0,
     kalipSor: null, kalipSorAdaylari: [], pYetki: pYetkiVarsayilan(), kadro: { sonOneri: 0 },
     subeler: subeSifirla(),   // şubeler (js/sube.js); null = tek tesis
@@ -139,6 +140,7 @@ function yukle() {
     S.mesai = Object.assign({ acik: false, patron: false, gece: false, geceSorumlu: false }, S.mesai);
     for (const b of S.bildirimler) if (b.sev === undefined) { b.sev = b.tip === 'kotu' ? 2 : b.tip === 'uyari' ? 1 : 0; b.okundu = true; }   // eski kayıtlar: yeni seviye sistemi, eskiler okundu
     for (const p of S.personel) p.xp = Math.max(p.xp || 0, SEVIYE_XP[p.seviye] || 0);   // yeni tecrübe sistemine geçiş
+    if (typeof hamzaKontrol === 'function') hamzaKontrol();   // eski kayıtta stajyer varsa Hamza Usta gelir
     return true;
   } catch (e) { return false; }
 }

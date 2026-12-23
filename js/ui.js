@@ -496,7 +496,7 @@ function stajOzet() {
     return '<div class="satir"><span>' + st.ad + ' <small>· ' + stajOz(st).ad + '</small></span><b style="text-align:right">' + g + ' · ' + kalan + '</b></div>';
   }).join('');
   return '<div class="kart"><div class="satir"><span>Kontenjan</span><b>' + stajSay() + ' / ' + stajKontenjan() + ' <small>(her ' + STAJ_MAKINE_ORAN + ' makineye 1)</small></b></div>' +
-    (stajMudurYonetir() ? '<div class="alt">Alım ve görev dağılımını fabrika müdürü yapıyor.</div>' : '') + sat + '</div>';
+    (hamzaKadroda() ? '<div class="alt">Görev dağılımını Hamza Usta yapıyor' + (stajMudurYonetir() ? '; alımı fabrika müdürü' : '') + '.</div>' : stajMudurYonetir() ? '<div class="alt">Alım ve görev dağılımını fabrika müdürü yapıyor.</div>' : '') + sat + '</div>';
 }
 function okulKarti() {
   const o = okul(), it = Math.round(o.itibar);
@@ -512,7 +512,7 @@ function stajKartlari() {
     const oz = stajOz(st), okul = stajOkulda(st);
     const durum = st.mezun ? '<span class="et sari">Mezun oldu: karar bekliyor</span>' : okul ? '<span class="et sari">Okulda</span>' : '<span class="et iyi">Atölyede</span>';
     const usta = st.ustaId ? personelBul(st.ustaId) : null;
-    const gorevSecici = st.tur === 'lise' && !st.mezun && !stajMudurYonetir() ?
+    const gorevSecici = st.tur === 'lise' && !st.mezun && !stajMudurYonetir() && !hamzaKadroda() ?
       '<div class="alt-baslik" style="margin:2px 0 0">Görev</div><div class="segment" style="flex-direction:column">' +
       Object.entries(STAJ_GOREVLERI).filter(([k]) => k !== 'cam').map(([k, g]) =>
         '<button data-act="stajgorev" data-id="' + st.id + '" data-g="' + k + '" class="' + (st.gorev === k ? 'secili' : '') + '" style="text-align:left;padding:6px 12px">' + g.ad + (k === 'usta' && st.gorev === 'usta' ? ' · ' + (usta ? usta.ad : '?') : '') + '<br><small style="font:400 11px var(--metin);opacity:.8">' + g.aciklama + '</small></button>').join('') + '</div>'
@@ -599,7 +599,7 @@ function personelSayfa() {
   } else if (sek === 'dokum') {
     ic = '<div class="alt-baslik">Dökümhane ekibi</div>' + dokumEkipBolumu();
   } else if (sek === 'staj') {
-    ic = '<div class="alt-baslik">Stajyerler (' + stajSay() + '/' + stajKontenjan() + ')</div>' + stajOzet() + okulKarti() + stajKartlari();
+    ic = '<div class="alt-baslik">Stajyerler (' + stajSay() + '/' + stajKontenjan() + ')</div>' + hamzaKart() + stajOzet() + okulKarti() + stajKartlari();
   } else {
     ic = ofisPersonelBolumu() + '<div class="alt-baslik">Sonra gelecek departmanlar</div>' +
       '<div class="kart bolum-ofis">' + Object.values(OFIS_DEPARTMANLARI).filter(d => !d.hazir).map(d => '<div class="satir"><span>' + d.ad + '</span><b>Yakında</b></div>').join('') + '</div>';
@@ -749,13 +749,13 @@ function buyumeCiz() {
 // Aylık gider özeti: bölüm bölüm
 function giderKarti() {
   const k = kiraParcalari(), mesai = S.personel.reduce((t, p) => t + biriken(p), 0), taksit = taksitToplami();
-  const cnc = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + mesai;
+  const cnc = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + hamzaMaas() + mesai;
   const D = S.dokum, dokum = D ? dokumMaas() + k.dokum + Math.round(D.kwhAy * DOKUM_ELEKTRIK) : 0;
   const ortak = k.cnc + taksit + disHizmetUcret();
   const s = (a, b) => '<div class="satir"><span>' + a + '</span><b>' + tl(b) + '</b></div>';
   const bas = (ad, sinif, t) => '<div class="gider-bas ' + sinif + '"><b>' + ad + '</b><span>' + tl(t) + '</span></div>';
   return '<div class="kart"><h3>Aylık giderler</h3>' +
-    bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (camcilar().length ? s('CAM programcıları (' + camcilar().length + ')', camciMaasToplam()) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
+    bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (hamzaMaas() ? s('Stajyer sorumlusu (Hamza Yiğit)', hamzaMaas()) : '') + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (camcilar().length ? s('CAM programcıları (' + camcilar().length + ')', camciMaasToplam()) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
     (D ? bas('Dökümhane', 'bolum-dokum', dokum) + s('Dökümhane ekibi maaşları', dokumMaas()) + s('Dökümhane kira payı', k.dokum) + s('Bu ay elektrik (tahmini)', Math.round(D.kwhAy * DOKUM_ELEKTRIK)) : '') +
     (ofisKurulu() ? bas('Ofis', 'bolum-ofis', ofisMaas() + k.ofis) + s('Ofis uzmanları maaşları', ofisMaas()) + s('Ofis kirası', k.ofis) : '') +
     bas('Tazminat', 'bolum-ofis', tzAy()) + s('Son 30 günde ödenen kıdem, ihbar ve izin', tzAy()) + (tzBekleyenTutar() ? s('İhbarda çalışanlara ayrılırken ödenecek', tzBekleyenTutar()) : '') +
@@ -903,6 +903,9 @@ function modalIcerik() {
   } else if (md.tip === 'hediye') {
     baslik = ik('hediye') + ' Hediye geldi!';
     ic = hediyeModalIc(md.id);
+  } else if (md.tip === 'hamza') {
+    baslik = 'Stajyer sorumlusu';
+    ic = hamzaModalIc();
   } else if (md.tip === 'attoren') {
     baslik = AT_ADI;
     ic = atTorenIc();
@@ -969,7 +972,7 @@ function modalIcerik() {
     baslik = 'Staj bitti';
     if (!st) ic = '<div class="bos-mesaj">Stajyer artık yok.</div>';
     else {
-      const sv = stajSeviye(st), mm = Math.round(SEVIYE_MAAS[sv] * sehir().maasCarpan / 100) * 100;
+      const sv = stajMezunSeviye(st), mm = Math.round(SEVIYE_MAAS[sv] * sehir().maasCarpan / 100) * 100;
       ic = '<div class="defter-ip"><b>Mezun oldu</b>' + st.ad + ' 6 aylık stajını tamamladı. Mezun oldu, işe almak ister misin?</div>' +
         '<div class="satir"><span>Tecrübesi</span><b>Seviye ' + sv + '</b></div><div class="satir"><span>Maaşı</span><b>' + tl(mm) + '/ay</b></div>' +
         '<div class="satir"><span>Sadakati</span><b>Yüksek</b></div>' + (fabrikaMuduru() ? '<div class="alt"><b>' + fabrikaMuduru().ad + '</b> önce yedek operatör olarak almayı öneriyor.</div>' : '') + '<div class="alt">İşe alırsan tecrübesiyle operatör olarak devam eder; atölyeye bağlı, başka firmaya geçme ihtimali düşük.</div>' +
@@ -1274,6 +1277,7 @@ function arayuzCiz(zorla) {
   buyumeEkraniKontrol();
   olayAyikla();
   if (!UI.modal && !UI.acilis && S.hediye && S.hediye.bekle && S.hediye.bekle.length && !S.iflas && !S.olaylar.length) { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: S.hediye.bekle.shift() }; }
+  if (!UI.modal && !UI.acilis && !S.iflas && !S.olaylar.length && hamzaModalGerek()) hamzaModalAc();
   if (!UI.modal && S.sira && S.sira.torenBekle && !S.iflas && !S.olaylar.length) { S.sira.torenBekle = false; UI.modal = { tip: 'sirayil' }; }
   if (!UI.modal && S.at && S.at.torenBekle && !S.iflas && !S.olaylar.length) { S.at.torenBekle = false; UI.modal = { tip: 'attoren' }; }
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
@@ -1344,7 +1348,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...ISEALIM_EYLEM,
+  ...ISEALIM_EYLEM, ...HAMZA_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

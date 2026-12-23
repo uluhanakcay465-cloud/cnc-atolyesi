@@ -532,3 +532,9 @@ body { background: #191715; }
 .ia-kilit .ia-m { color: var(--yazi2); font-size: 12px; }
 .ia-kilit .ia-r.ia-sart { grid-row: 2 / 4; align-self: start; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--uyari); }
 .ia-grup .ia-chip { flex: 1 1 0; }
+
+/* Hamza Usta (stajyer sorumlusu) */
+.hamza-ust{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.hamza-ust h3{margin:0 0 4px}
+.hamza-portre{flex:none;border-radius:8px}
+.hamza-rozet{background:#F5B83D;color:#14110f;border-color:#F5B83D;font-weight:700}

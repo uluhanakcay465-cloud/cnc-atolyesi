@@ -172,6 +172,22 @@ const ART = (() => {
       '<circle cx="20" cy="17" r="7.4" fill="#e8b88a" stroke="#14110f" stroke-width="1"/>' + sapka + kkd + '</svg>';
   }
 
+  // Hamza Usta (Stajyer sorumlusu): sakallı, iş tulumlu usta portresi
+  function hamza(px) {
+    return '<svg class="hamza-portre" viewBox="0 0 40 40" style="width:' + (px || 56) + 'px;height:' + (px || 56) + 'px" aria-hidden="true">' +
+      '<rect x="1" y="1" width="38" height="38" rx="8" fill="#2a2f33" stroke="#F5B83D" stroke-width="1.4"/>' +
+      '<path d="M5 39q0-9 10-11h10q10 2 10 11z" fill="#2F5F8F" stroke="#14110f" stroke-width="1"/>' +
+      '<path d="M14 28l3 9M26 28l-3 9" stroke="#e0b24a" stroke-width="2" stroke-linecap="round"/><rect x="17" y="32" width="6" height="5" rx="1" fill="#244b73" stroke="#14110f" stroke-width=".8"/>' +
+      '<path d="M15.500 27.500l4.500 4l4.500-4" fill="#d9d4c7" stroke="#14110f" stroke-width=".8"/>' +
+      '<ellipse cx="12.500" cy="17" rx="1.800" ry="2.600" fill="#d9a77c" stroke="#14110f" stroke-width=".7"/><ellipse cx="27.500" cy="17" rx="1.800" ry="2.600" fill="#d9a77c" stroke="#14110f" stroke-width=".7"/>' +
+      '<circle cx="20" cy="16.500" r="7.800" fill="#e2b088" stroke="#14110f" stroke-width="1"/>' +
+      '<path d="M12.200 18.500q0 10.500 7.800 10.500q7.800 0 7.800-10.500q-3 4.200-7.800 4.200q-4.800 0-7.800-4.200z" fill="#cfcfca" stroke="#14110f" stroke-width=".9"/>' +
+      '<path d="M15.500 21.500q4.500-2.500 9 0q-4.500 1.800-9 0z" fill="#e8e8e3" stroke="#14110f" stroke-width=".6"/>' +
+      '<circle cx="17" cy="15.500" r=".9" fill="#14110f"/><circle cx="23" cy="15.500" r=".9" fill="#14110f"/><path d="M15.200 13.500q1.800-1.200 3.600 0M21.200 13.500q1.800-1.200 3.600 0" stroke="#bdbdb8" stroke-width="1.200" fill="none" stroke-linecap="round"/>' +
+      '<path d="M11.800 12.500q0-7 8.200-7q8.200 0 8.200 7q-8.200-2.500-16.400 0z" fill="#5d5648" stroke="#14110f" stroke-width="1"/><path d="M11.500 12.800q8.500-2.800 17 0l1.500 1.200q-10.200-2.200-20 0z" fill="#46402f" stroke="#14110f" stroke-width=".8"/>' +
+      '</svg>';
+  }
+
   // ---------------------------------------------------------------
   // Makine: üstten görünüş (eski = Anadolu VM-600 tarzı, modern = beyaz-gri)
   // ---------------------------------------------------------------
@@ -465,5 +481,5 @@ const ART = (() => {
     } catch (e) { /* yoksay */ }
   }
 
-  return { sanayiResim, dokumhaneResim, ofisResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, isg: isgG, makine, kova, yerTalas, acilis, sehir, kuruluma };
+  return { hamza, sanayiResim, dokumhaneResim, ofisResim, sanayiDuvar, zeminDoku, duvar, kose, kapi, raf, camMasasi, kisi, isg: isgG, makine, kova, yerTalas, acilis, sehir, kuruluma };
 })();
