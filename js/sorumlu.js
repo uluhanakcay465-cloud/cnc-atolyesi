@@ -388,7 +388,8 @@ function camciSaat(gece) {
     if (!c.gorev || (camVardiya(c) === 'gece') !== !!gece) continue;
     const g = c.gorev;
     if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { c.gorev = null; continue; }
-    if (--g.saat <= 0) programTamam(g, 'CAM programcısı ' + c.ad, () => { c.gorev = null; });
+    g.saat -= haftaDenge(gece);
+    if (g.saat <= 0) programTamam(g, 'CAM programcısı ' + c.ad, () => { c.gorev = null; });
   }
 }
 

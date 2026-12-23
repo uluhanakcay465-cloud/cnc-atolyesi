@@ -282,6 +282,7 @@ const robotAyarKapsam = (m, v) => robotAyarDurum(m, v).ok;
 const ROBOT_NEDEN = {
   ayar: ['Ayar operatörü yok', 'Ayar yok'],
   palet: ['Palet boş', 'Palet boş'],
+  haftasonu: ['Hafta sonu: insan vardiyası yok ve ışıksız üretim (AR-GE) yok', 'Hafta sonu'],
   gecekapali: ['Gece vardiyası kapalı ve ışıksız üretim (AR-GE) yok', 'Gece kapalı'],
   gecesor: ['Gece nöbetçi sorumlu yok, gece vardiyası açılamıyor', 'Gece sor. yok'],
   geceteknyok: ['Gece robot teknisyeni yok', 'Gece tekn. yok'],
@@ -311,6 +312,7 @@ function robotNedenTemel(m, gece) {
   if (!gece) return !robotAyarKapsam(m, 'gunduz') ? 'ayar' : R.kalan <= 0 ? 'palet' : null;
   if (!S.mesai.gece && !ik) return 'gecekapali';
   if (!ik) {
+    if (!insanGeceVar()) return 'haftasonu';
     if (!geceAcikMi()) return !S.sorumlu ? 'gecesor' : !robotGeceTekn() ? 'geceteknyok' : 'gecevard';
     if (!robotKapsamli(m, 'gece')) return robotGeceTekn() ? 'gecekapsam' : 'geceteknyok';
     if (!robotAyarKapsam(m, 'gece')) return 'geceayar';
@@ -324,7 +326,7 @@ const robotNedenKisa = (m, gece) => { const k = robotNedenK(m, gece); return k ?
 function robotCalisma(m, gece) {
   const v = gece ? 'gece' : 'gunduz', kapsam = robotKapsamli(m, v), ad = robotAyarDurum(m, v), ayar = ad.ok, yavas = ad.yavas;
   if (!gece) return { ok: ayar, kapsam, ayar, yavas, gozetimsiz: false };
-  const personelli = geceAcikMi() && kapsam && ayar;
+  const personelli = geceAcikMi() && insanGeceVar() && kapsam && ayar;
   if (argeVar('isikkapali')) return { ok: true, kapsam: personelli, ayar, yavas: personelli && yavas, gozetimsiz: !personelli };
   return personelli ? { ok: true, kapsam: true, ayar, yavas, gozetimsiz: false } : { ok: false, kapsam: false, ayar, yavas: false, gozetimsiz: false };
 }

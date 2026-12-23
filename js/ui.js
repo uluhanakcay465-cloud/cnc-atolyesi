@@ -162,7 +162,7 @@ function ustCiz() {
   return '' +
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
-      '<div class="ust-ad"><b class="ust-baslik">' + firmaUstHtml() + sehirYazi() + '</b><span>Gün ' + S.gun + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
+      '<div class="ust-ad"><b class="ust-baslik">' + firmaUstHtml() + sehirYazi() + '</b><span>Gün ' + S.gun + ' · ' + HAFTA_KISA[haftaGunu()] + ' · ' + ayAdi() + ' · ' + saatYaz(S.saat) + (hsFazlaMi() ? ' · hafta sonu mesaisi' : fazlaMesaiMi() ? ' · fazla mesai' : mesaiMi() ? '' : haftaSonuMu() && !(geceSaatiMi() && geceAcikMi() && insanGeceVar()) ? ' · tatil' : geceSaatiMi() && geceAcikMi() ? ' · gece vardiyası' : ' · mesai dışı') + '</span></div>' +
       '<div class="ust-para"><b class="' + (S.para < 0 ? 'eksi' : '') + '">' + tlKisa(S.para) + '</b><span class="' + (net >= 0 ? 'art' : 'eks') + '">' + (net >= 0 ? '+' : '') + tlKisa(net) + ' bugün</span></div>' +
       '<button class="zil" data-act="zil" aria-label="Bildirimler">' + ik('zil') + (okunmamis() ? '<span class="say' + (okunmamisKritik() ? ' kritik' : '') + '">' + okunmamis() + '</span>' : '') + '</button>' +
     '</div>' +
@@ -808,7 +808,7 @@ function ofisSayfa() {
     '<div class="alt">18:00-' + saatYaz(MESAI_BITIS) + ' arası makineler çalışır. Mesai ücreti saatlik maaşın ' + MESAI_UCRET_CARPANI + ' katı, ay sonu maaşa eklenir. Mesaide hata ihtimali biraz artar. ' + MORAL_ASIRI_MESAI_GUN + ' günden fazla üst üste mesai moral bozar, geç kalma ve hastalık artar; ' + MORAL_TOPARLANMA_GUN + ' gün mesaisiz geçince moral toparlanır.</div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? 'tehlike' : 'birincil') + '" data-act="mesai">' + ik('ay') + (S.mesai.acik ? 'Mesaiyi kapat' : 'Mesaiyi aç') + '</button></div>' +
     '<div class="butonlar"><button class="btn ' + (S.mesai.acik ? '' : 'pasif') + '" data-act="patronmesai">' + (S.mesai.patron ? 'Patron da kalıyor (enerji -' + PATRON_MESAI_ENERJI + '/sa)' : 'Patron akşam eve gitsin') + '</button></div></div>' +
-        geceKarti() +
+        hsMesaiKarti() + geceKarti() +
     '<div class="kart vurgulu"><h3>Dinlen</h3><div class="alt">Günü bitirir, enerjiyi doldurur. Makineler çalışmaya devam eder.</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="evegit">' + ik('ay') + 'Eve git, dinlen</button></div></div>' +
     '';
@@ -1568,6 +1568,7 @@ const EYLEMLER = {
   ucal: d => ucSatinAl(d.tur, +d.n),
   evegit: () => eveGit(),
   mesai: () => mesaiDegistir(),
+  hsmesai: () => hsMesaiDegistir(),
   patronmesai: () => patronMesaiDegistir(),
   yenioyun: () => { UI.modal = { tip: 'yenioyun' }; },
   yenioyunonay: () => { yeniOyunBaslat(); },

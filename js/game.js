@@ -28,7 +28,30 @@ const makineBul = id => S.makineler.find(m => m.id === id) || null;
 const personelBul = id => S.personel.find(p => p.id === id) || null;
 const aktifSiparis = id => S.siparisler.aktif.find(o => o.id === id) || null;
 const ozellikDef = p => OZELLIKLER[p.ozellik];
-const mesaiBitisSaati = () => (S.mesai && S.mesai.acik) ? MESAI_BITIS : AYAR.mesaiBit;
+// ---- Hafta sonu: Pazar insan vardiyası yok, Cumartesi yarım gün; isteyen "hafta sonu mesaisi" açar (ücret 2 kat, moral düşer). Robotlar 7/24 kurallarıyla çalışır ----
+const CUMARTESI_BITIS = 13, HS_UCRET_CARPANI = 2, HS_MORAL_DUSUS = 4;
+const HAFTA_KISA = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const haftaSonuMu = () => haftaGunu() >= 5;
+const hsAcikMi = () => !!(S.mesai && S.mesai.hsAcik);
+const normalMesaiBitis = () => haftaGunu() === 6 ? AYAR.mesaiBas : haftaGunu() === 5 ? CUMARTESI_BITIS : AYAR.mesaiBit;
+const insanGeceVar = () => !haftaSonuMu() || hsAcikMi();                   // Cumartesi ve Pazar gecesi insan vardiyası yok (hafta sonu mesaisi açıksa var)
+const mesaiBitisSaati = () => haftaSonuMu() ? (hsAcikMi() ? AYAR.mesaiBit : normalMesaiBitis()) : ((S.mesai && S.mesai.acik) ? MESAI_BITIS : AYAR.mesaiBit);
+// Hafta sonu mesaisi saati (Cmt 13:00 sonrası, Pazar, hafta sonu geceleri): ücret 2 kat
+const hsFazlaMi = () => haftaSonuMu() && hsAcikMi() && ((S.saat >= normalMesaiBitis() && S.saat < AYAR.mesaiBit) || geceSaatiMi());
+// Hafta sonu kaybı normal saatlerin üretimine yedirilir: haftalık toplam üretim 7 gün çalışan haftayla aynı kalır (oyun zorlaşmaz)
+function haftaDenge(gece, rb) {
+  if (fazlaMesaiMi() || hsFazlaMi()) return 1;
+  if (gece) return (rb && argeVar('isikkapali')) ? 1 : 7 / 5;
+  const tam = AYAR.mesaiBit - AYAR.mesaiBas;
+  return 7 * tam / (5 * tam + (CUMARTESI_BITIS - AYAR.mesaiBas));
+}
+// Kabul edilen işin süresi: hafta sonu günleri düşük kapasiteli sayılır, süre o kadar uzar (üretim dengesi haftaya göre ayarlı)
+function teslimSuresiAyarla(sure) {
+  const f = haftaDenge(false), kap = g => { const d = ((S.gun + g - 1) % 7); return d === 6 ? 0 : d === 5 ? f * (CUMARTESI_BITIS - AYAR.mesaiBas) / (AYAR.mesaiBit - AYAR.mesaiBas) : f; };
+  let acc = 0, d = 0;
+  while (acc < sure - 1e-9 && d < sure * 3 + 7) { d++; acc += kap(d); }
+  return Math.max(sure, d);
+}
 const mesaiMi = () => S.saat >= AYAR.mesaiBas && S.saat < mesaiBitisSaati();
 const fazlaMesaiMi = () => S.saat >= AYAR.mesaiBit && mesaiMi();   // akşam mesaisi saati mi?
 
@@ -36,7 +59,7 @@ const fazlaMesaiMi = () => S.saat >= AYAR.mesaiBit && mesaiMi();   // akşam mes
 const geceSaatiMi = () => S.saat >= GECE_BASLANGIC;
 const vardiyaDisiMi = () => S.saat >= mesaiBitisSaati();                     // mesai bitti: akşam, gece ve sabaha kadar (insan vardiyası dışı ya da gece vardiyası)
 // Gün sonu: ışıksız üretim varsa gün 24 saat sürer (robotlar akşam ve sabah da çalışır), yoksa gece vardiyasıyla 06:00, o da yoksa mesai bitişi
-const gunSonuSaati = () => isiksizGeceVar() ? AYAR.mesaiBas + 24 : (geceAcikMi() || subeGeceIstiyor()) ? GECE_BITIS : mesaiBitisSaati();
+const gunSonuSaati = () => (isiksizGeceVar() || subeIsiksizVar()) ? AYAR.mesaiBas + 24 : ((geceAcikMi() && insanGeceVar()) || subeGeceIstiyor()) ? GECE_BITIS : mesaiBitisSaati();
 const geceOperatorlar = () => S.makineler.map(m => personelBul(m.geceOperatorId)).filter((p, i, a) => p && a.indexOf(p) === i);
 // Açık sayılması için: oyuncu açtı + vardiya sorumlusu var + en az 1 gece operatörü bir makineye atanmış
 const geceAcikMi = () => !!(S.mesai && S.mesai.gece && (S.sorumlu || argeVar('isikkapali')) && (geceOperatorlar().length || robotGeceTekn()));
@@ -47,7 +70,7 @@ const sorumluMaasEf = () => sorumlular().reduce((t, sr) => t + srMaas(sr), 0);
 const aktifOperator = m => personelBul(geceSaatiMi() && geceAcikMi() ? m.geceOperatorId : m.operatorId);
 
 // Program süresi yazısı (0.5 = 30 dk)
-function progYaz(h) { return h < 1 ? Math.round(h * 60) + ' dk' : (h % 1 ? h + ' sa' : h + ' saat'); }
+function progYaz(h) { h = Math.round(h * 10) / 10; return h < 1 ? Math.round(h * 60) + ' dk' : (h % 1 ? h + ' sa' : h + ' saat'); }
 const programEnerji = o => Math.round(6 + 3 * o.prog);
 
 // Moral (eski kayıtlarda yoksa 100 say)
@@ -90,12 +113,13 @@ const aylikGider = () => kira() + S.personel.reduce((t, p) => t + maasEf(p), 0) 
 // Makinenin anlık durumu (kayıtlı değil, hesaplanır)
 function makineDurum(m) {
   if (tasiniyor()) return { k: 'servis', ad: 'Taşınma sürüyor', sinif: 'bekle' };
+  if (haftaSonuMu() && !mesaiMi() && !robotModu(m) && !(m.durSaat > 0) && !m.arizaTur) return { k: 'gece', ad: 'Hafta sonu tatili', sinif: 'bekle' };
   if (S.gun < m.kurulumGunu) return { k: 'kurulum', ad: 'Devreye alınıyor', sinif: 'bekle' };
   if (m.arizaTur === 'uc') return { k: 'uc', ad: 'Uç kırıldı', sinif: 'kotu' };
   if (m.arizaTur === 'ariza') return { k: 'ariza', ad: m.servisBitis ? 'Ucuz servis yolda' : 'Arızalı', sinif: 'kotu' };
   if (m.durSaat > 0) return { k: 'servis', ad: m.durSebep || 'Serviste', sinif: 'bekle' };
   const gece = geceSaatiMi() || (vardiyaDisiMi() && robotModu(m) && isiksizGeceVar());
-  if (gece ? !((geceAcikMi() && m.geceOperatorId) || (robotModu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) { const nd = (gece && robotModu(m)) ? robotNeden(m, true) : null; return { k: 'gece', ad: nd || 'Mesai dışı', sinif: nd ? 'uyari' : 'bekle' }; }
+  if (gece ? !((geceAcikMi() && insanGeceVar() && m.geceOperatorId) || (robotModu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) { const nd = (gece && robotModu(m)) ? robotNeden(m, true) : null; return { k: 'gece', ad: nd || 'Mesai dışı', sinif: nd ? 'uyari' : 'bekle' }; }
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (!o) return { k: 'bos', ad: 'Boşta', sinif: 'bekle' };
@@ -133,7 +157,7 @@ function hataOrani(m, p) {
   if (p === ROBOT_OP && !m.rbKapsam) h += ROBOT_KAPSAMSIZ_HATA;   // teknisyen kapsamı dışındaki robot hücresi
   const sip = m.siparisId ? aktifSiparis(m.siparisId) : null;
   if (sip && !m.hamBu) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
-  if (fazlaMesaiMi() && p !== ROBOT_OP) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
+  if ((fazlaMesaiMi() || hsFazlaMi()) && p !== ROBOT_OP) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
   if (geceSaatiMi() && p !== ROBOT_OP) h += GECE_EK_HATA;                   // gece vardiyası
   h -= m.yukselt * 0.005;
   if (argeVar('titresim')) h *= 0.85;
@@ -262,8 +286,8 @@ function zamanAdimi() {
 // Oyunda 1 saat ilerler
 function saatIlerlet() {
   if (S.iflas) return;                                  // atölye kapandı
-  const gece = geceAcikMi() || subeGeceIstiyor() || isiksizGeceVar();        // bir şubede gece vardiyası açıksa gün gece boyu sürer
-  if (S.saat >= gunSonuSaati()) { if (gece && geceAcikMi()) vardiyaDevir('gece'); yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
+  const gece = (geceAcikMi() && insanGeceVar()) || subeGeceIstiyor() || isiksizGeceVar() || subeIsiksizVar();        // bir şubede gece vardiyası açıksa gün gece boyu sürer
+  if (S.saat >= gunSonuSaati()) { if (gece && geceAcikMi() && insanGeceVar()) vardiyaDevir('gece'); yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();
   else if (isiksizGeceVar()) robotAksamSaati();                                     // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri; ışıksız üretim yoksa üretim yok
@@ -283,8 +307,9 @@ function saatIlerlet() {
 function robotAksamSaati() { for (const m of S.makineler) if (robotModu(m)) makineSaat(m, true); }
 function geceSaati() {
   const sabah = S.saat >= GECE_BITIS;                       // 06:00-08:00 (ışıksız üretimde gün 24 saat sürer): yalnız robot hücreleri
-  for (const m of S.makineler) if (!sabah || robotModu(m)) makineSaat(m, true);
-  if (sabah) return;
+  const insan = insanGeceVar();                              // hafta sonu geceleri insan vardiyası yok: yalnız robot hücreleri
+  for (const m of S.makineler) if ((!sabah && insan) || robotModu(m)) makineSaat(m, true);
+  if (sabah || !insan) return;
   yedekSaat(true);
   camciSaat(true);
   const gs = geceSorumlu();
@@ -299,13 +324,13 @@ function saatMaliyeti() {
 
 function mesaiSaati() {
   // Akşam mesaisinde patron ancak kalıyorsa çalışır; kalırsa enerjisi hızlı düşer
-  const fazla = fazlaMesaiMi();
+  const fazla = fazlaMesaiMi() || hsFazlaMi();
   const patronVar = !CEVRIMDISI.aktif && patronBurada() && (!fazla || (S.mesai.patron && !S.patron.evde));   // kapalıyken patron atölyede değil
   if (fazla && patronVar) enerjiHarca(PATRON_MESAI_ENERJI);
   // Patronun CAM işi
   const g = S.patron.gorev;
   if (g && patronVar && !patronTemizlikte()) {
-    g.saat--;
+    g.saat -= haftaDenge(false);
     if (g.saat <= 0) programBitti(g);
   }
   const temiz = S.temizlik;
@@ -396,13 +421,14 @@ function makineSaat(m, gece) {
     return;
   }
 
-  if (fazlaMesaiMi() && !rb) {                            // fazla mesai: ücret 1.5 kat, ay sonu maaşa eklenir
-    p.mesaiBugun = true;
-    p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
+  if ((fazlaMesaiMi() || hsFazlaMi()) && !rb) {            // fazla mesai: ücret 1.5 kat (hafta sonu 2 kat), ay sonu maaşa eklenir
+    const hs = hsFazlaMi();
+    p.mesaiBugun = true; if (hs) p.hsBugun = true;
+    p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * (hs ? HS_UCRET_CARPANI : MESAI_UCRET_CARPANI);
   }
   const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
   if (rb) m.rbCalisti = hsNow();                                   // robot bu saat çalıştı (son 7 gün kaydı)
-  m.ilerleme += hiz * ((rb && rb.yavas) ? AYAR_YAVASLAMA : 1);   // ayar operatörü eksikken geniş kapsamdaki robot biraz yavaş
+  m.ilerleme += hiz * ((rb && rb.yavas) ? AYAR_YAVASLAMA : 1) * haftaDenge(gece, rb);   // ayar operatörü eksikken geniş kapsamdaki robot biraz yavaş
   m.yerEk = yer ? yer.hata : 0;
   while (m.ilerleme >= o.cycle && !(rb && m.robot.kalan <= 0)) {
     m.ilerleme -= o.cycle;
@@ -535,7 +561,7 @@ function siparisKabul(id, sessiz) {
   if (!musteriDenetimi(t)) { kaydet(); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
-    sonGun: S.gun + t.sure, programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
+    sonGun: S.gun + (t.seri ? t.sure : teslimSuresiAyarla(t.sure)), programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
   }));
   if (t.seri) seriKabul(S.siparisler.aktif[S.siparisler.aktif.length - 1], t);
   S.istat.kabul++;
@@ -1025,6 +1051,7 @@ function moralGunluk() {
     let mo = moralDeger(p);
     const geceYorgun = geceCalisan(p) && S.makineler.some(m => m.geceOperatorId === p.id) && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN;   // haftadan uzun süredir aynı gece vardiyasında
     if (geceYorgun) mo -= GECE_MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
+    if (p.hsBugun) { mo -= HS_MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1); p.hsBugun = false; }   // hafta sonu mesaisi
     if (p.ardisikMesai > MORAL_ASIRI_MESAI_GUN) mo -= MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
     else if (!geceYorgun && p.mesaisizGun >= MORAL_TOPARLANMA_GUN) mo += MORAL_TOPARLANMA * (1 - kirlilik());   // kirli ortamda moral zor toparlanır
     mo -= KIRLI_MORAL_DUSUS * kirlilik();                                                     // kirli zemin moral bozar
@@ -1146,6 +1173,12 @@ function mesaiDegistir() {
   S.mesai.acik = !S.mesai.acik;
   if (!S.mesai.acik) S.mesai.patron = false;
   toast(S.mesai.acik ? 'Akşam mesaisi açıldı: ' + saatYaz(MESAI_BITIS) + '\'ye kadar.' : 'Akşam mesaisi kapandı.', S.mesai.acik ? 'iyi' : 'bilgi');
+  kaydet();
+}
+
+function hsMesaiDegistir() {
+  S.mesai.hsAcik = !S.mesai.hsAcik;
+  toast(S.mesai.hsAcik ? 'Hafta sonu mesaisi açıldı: ücret ' + HS_UCRET_CARPANI + ' kat, moral düşer.' : 'Hafta sonu mesaisi kapandı.', S.mesai.hsAcik ? 'iyi' : 'bilgi');
   kaydet();
 }
 

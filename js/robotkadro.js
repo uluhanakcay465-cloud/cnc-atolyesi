@@ -31,9 +31,10 @@ function robotPaletGunSonu() {
     const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
     if (!o || !o.programli) continue;
     if (R.palet === ROBOT_PALET.length - 1) continue;                       // otomatik besleme: 24 saat yeter
-    const parcaSaat = makineDef(m).hiz * m.carp.hiz / o.cycle, gerek = Math.ceil(parcaSaat * (argeVar('isikkapali') ? AYAR.mesaiBas + 24 - mesaiBitisSaati() : GECE_BITIS - GECE_BASLANGIC));   // gözetimsiz pencere: ışıksızda mesai bitişinden sabaha kadar
+    const parcaSaat = makineDef(m).hiz * m.carp.hiz / o.cycle, gerek = Math.ceil(parcaSaat * (argeVar('isikkapali') ? robotGozetimsizSaat() : GECE_BITIS - GECE_BASLANGIC));   // gözetimsiz pencere: ışıksızda mesai bitişinden insan vardiyasının döneceği sabaha kadar (Cumartesi 13:00'te Pazartesi 08:00'e kadar)
     if (R.kalan < gerek) yetmez.push(kisaAd(m) + ' (' + Math.max(0, R.kalan) + '/' + gerek + ')');
   }
+  robotHaftaSonuKontrol();
   if (doldu) bildir('Mesai bitmeden ' + doldu + ' robot hücresinin paleti tam dolduruldu.', 'bilgi', { sev: 0 });
   if (yetmez.length) robotPaletOneri(yetmez);
   if (yetmez.length) bildir('Palet gece için yetmeyecek: ' + yetmez.slice(0, 4).join(', ') + (yetmez.length > 4 ? ' +' + (yetmez.length - 4) : '') + ' (kalan/gereken parça). Robotlar gece paletin bittiği saatte durur; büyük palet ya da otomatik besleme düşün.', 'uyari', { sev: 1, popup: false });
@@ -104,7 +105,7 @@ function ayarKartBlok() {
    ROBOT 7/24: ışıksız üretim, otomatik besleme, kardeş takım magazini, nöbetçi teknisyen, çalışma kaydı
    - Işıksız üretim (AR-GE) varsa robot, seri işte gün boyu 24 saat çalışır (akşam/gece/sabah gözetimsiz; mesai saatlerinde ayar operatörü ister).
      Yoksa yalnızca o saatte vardiyada robot teknisyeni + ayar operatörü varsa çalışır.
-   - Oyunda hafta sonu tatili yoktur (insan vardiyaları 7 gün çalışır): hafta sonu normal gün sayılır.
+   - Hafta sonu (v74): Pazar insan vardiyası yok, Cumartesi 08-13; robotlar ışıksız üretimle hafta sonu da çalışır (bkz. dosya sonu).
    - Gözetimsiz saatlerde duruş sebepleri: palet bitti, uç bitti (kardeş takım yok), sıkışma/arıza (nöbetçi yoksa gözetimli saate kadar).
    ===================================================================== */
 const KARDES_UCRET = 38000;               // robot başına kardeş takım (yedek uç) magazini
@@ -165,7 +166,7 @@ function robotDurmaKodu(m) {
   if (!o || o.bitti || !o.programli || !robotModu(m)) return 'i';
   const k = robotNedenK(m, vardiyaDisiMi());
   if (!k) { if (m.durSaat > 0) return /Palet/.test(m.durSebep || '') ? 'p' : /Uç/.test(m.durSebep || '') ? 'u' : 'z'; const G = m.rbIst && m.rbIst.gunler[m.rbIst.gunler.length - 1], onc = G && G.h[(S.saat + 23) % 24]; return (onc === 'p' || onc === 'z' || onc === 's' || onc === 'u') ? onc : 'd'; }   // servis duruşunun ikinci saati önceki sebeple sayılır
-  return ({ ayar: 'a', geceayar: 'a', palet: 'p', ucbitti: 'u', ucstok: 'u', sikisma: 's', nobetbekle: 's', gecekapali: 'v', gecesor: 'v', gecevard: 'v', geceteknyok: 't', gecekapsam: 't' })[k] || 'd';
+  return ({ ayar: 'a', geceayar: 'a', palet: 'p', ucbitti: 'u', ucstok: 'u', sikisma: 's', nobetbekle: 's', haftasonu: 'v', gecekapali: 'v', gecesor: 'v', gecevard: 'v', geceteknyok: 't', gecekapsam: 't' })[k] || 'd';
 }
 function robotIstatSaat() {
   const saat = S.saat % 24;
@@ -327,4 +328,41 @@ function robotIhtiyacKarti() {
   else if (say < I.gerek) t = 'Seri işler için ' + I.gerek + ' robot gerekir; ' + say + ' var, ' + (I.gerek - say) + ' robot daha yeterli.';
   else t = 'Seri işler için ' + I.gerek + ' robot yeterli' + (say > I.gerek ? ', ' + (I.gerek + 1) + '. robot boşta kalır.' : '; sayı doğru.');
   return '<div class="kart">' + robotLimitSatiri() + '<div class="alt">' + t + ' <small>(' + I.makine.toFixed(1).replace('.', ',') + ' makine-eşdeğeri, 7/24 hesabıyla)</small></div></div>';
+}
+
+/* =====================================================================
+   HAFTA SONU (v74)
+   - Pazar insan vardiyası yok, Cumartesi 08:00-13:00; robotlar 7/24 kurallarıyla (ışıksız üretim, otomatik besleme, kardeş takım, nöbetçi) hafta sonu da çalışır
+   - Cuma akşamı müdür palet / uç / nöbetçi durumunu kontrol edip uyarır
+   ===================================================================== */
+// Mesai bitişinden insan vardiyasının döneceği ana kadar gözetimsiz kalınan saat (Cumartesi: Pazartesi sabahına kadar 43 saat)
+function robotGozetimsizSaat() {
+  let h = AYAR.mesaiBas + 24 - mesaiBitisSaati();
+  if (haftaGunu() === 5 && !hsAcikMi()) h += 24;
+  return h;
+}
+function robotHaftaSonuKontrol() {
+  if (haftaGunu() !== 4 || S.saat !== mesaiBitisSaati() || hsAcikMi()) return;
+  const tid = typeof SUBE_CUR !== 'undefined' && subedeMi() ? SUBE_CUR : 'ana';
+  S.cumaKontrol = S.cumaKontrol || {};
+  if (S.cumaKontrol[tid] === S.gun) return;
+  S.cumaKontrol[tid] = S.gun;
+  const robs = ayarModuMakineler().filter(m => m.siparisId && aktifSiparis(m.siparisId) && aktifSiparis(m.siparisId).programli);
+  if (!robs.length) return;
+  const ik = argeVar('isikkapali'), pencere = 24 - CUMARTESI_BITIS + 24 + AYAR.mesaiBas;      // Cumartesi 13:00 - Pazartesi 08:00
+  const sorun = [], palet = [], uc = [];
+  for (const m of robs) {
+    const o = aktifSiparis(m.siparisId), parcaSaat = makineDef(m).hiz * m.carp.hiz / o.cycle;
+    if (m.robot.palet < ROBOT_PALET.length - 1 && ROBOT_PALET[m.robot.palet] < Math.ceil(parcaSaat * pencere)) palet.push(kisaAd(m));
+    const tuk = 100 / MATERYALLER[o.malzeme].omurParca / UCLAR[m.ucTur].omur * (o.asinma || 1) * parcaSaat * pencere;
+    if (!m.robot.kardes && (m.ucOmru - tuk) < ROBOT_UC_ESIK) uc.push(kisaAd(m));
+  }
+  if (!ik) sorun.push('Işıksız üretim araştırması yok: robotlar hafta sonu duracak (Pazar vardiya yok)');
+  if (palet.length) sorun.push('Palet Pazartesiye yetmez: ' + palet.slice(0, 4).join(', ') + (palet.length > 4 ? ' +' + (palet.length - 4) : '') + ' (büyük palet ya da otomatik besleme gerek)');
+  if (uc.length) sorun.push('Uç hafta sonuna yetmeyebilir, kardeş takım yok: ' + uc.slice(0, 4).join(', ') + (uc.length > 4 ? ' +' + (uc.length - 4) : ''));
+  if (ik && !nobetci()) sorun.push('Nöbetçi robot teknisyeni yok: hafta sonu sıkışma Pazartesiye kadar sürer');
+  const kim = kararVerici('gunduz'), ad = kim ? kim.unvan + ' ' + kim.ad : 'Müdür';
+  if (!sorun.length) { bildir(ad + ': Cuma kontrolü tamam. ' + robs.length + ' robot hafta sonu için hazır (palet, uç, nöbetçi).', 'iyi', { sev: 0, popup: false }); return; }
+  bildir(ad + ' Cuma kontrolü: ' + sorun.join('. ') + '. Cumartesi 13:00\'te paletler yeniden dolar.', 'uyari', { sev: 1, popup: false, onemli: true, git: { sekme: 'magaza' } });
+  if (kim) kararLog(kim, ad + ': Cuma günü robotlar için hafta sonu uyarısı verdi.', 'bilgi');
 }

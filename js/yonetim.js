@@ -728,3 +728,12 @@ function camciAdayKartlari() {
     '<div class="etiketler"><span class="et ' + (a.cam >= 4 ? 'iyi' : '') + '">CAM ' + yildizYaz(a.cam) + '</span></div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="camcial" data-id="' + a.id + '" data-v="gunduz">Gündüze al</button>' + (gece ? '<button class="btn" data-act="camcial" data-id="' + a.id + '" data-v="gece">Geceye al</button>' : '') + '</div></div>').join('');
 }
+
+// Ofis > Vardiya: hafta sonu mesaisi kartı (Pazar tatil, Cumartesi 08:00-13:00; açılırsa Cmt öğleden sonra ve Pazar çalışılır)
+function hsMesaiKarti() {
+  const a = hsAcikMi(), isk = argeVar('isikkapali'), nr = S.makineler.filter(m => robotMu(m)).length;
+  return '<div class="kart ' + (a ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Hafta sonu</h3><span class="et ' + (a ? 'sari' : '') + '">' + (a ? 'MESAİ AÇIK' : HAFTA_GUNLERI[haftaGunu()]) + '</span></div>' +
+    '<div class="alt">Pazar tatil, Cumartesi ' + saatYaz(AYAR.mesaiBas) + '-' + saatYaz(CUMARTESI_BITIS) + ' çalışılır; insan vardiyaları dışında üretim durur. Hafta sonu kaybı hafta içi üretime yedirilir, teslim süreleri buna göre ayarlıdır. Hafta sonu mesaisi açılırsa Cumartesi ' + saatYaz(CUMARTESI_BITIS) + ' sonrası ve Pazar makineler ' + saatYaz(AYAR.mesaiBit) + '\'e kadar çalışır: ücret saatlik maaşın ' + HS_UCRET_CARPANI + ' katı, her çalışılan hafta sonu günü moral düşer (-' + HS_MORAL_DUSUS + ').' +
+    (nr ? ' Robot hücreleri ' + (isk ? 'ışıksız üretimle hafta sonu da çalışır; Cuma günü müdür palet, uç ve nöbetçiyi kontrol eder.' : 'ışıksız üretim araştırılmadığı için hafta sonu duracak.') : '') + '</div>' +
+    '<div class="butonlar"><button class="btn ' + (a ? 'tehlike' : 'birincil') + '" data-act="hsmesai">' + ik('ay') + (a ? 'Hafta sonu mesaisini kapat' : 'Hafta sonu mesaisini aç') + '</button></div></div>';
+}

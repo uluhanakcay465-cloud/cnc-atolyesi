@@ -114,9 +114,16 @@ ofisAyKapat = function () {
 // ---- Saat / gün akışı ----
 function subeUretim() {
   if (S.iflas) return;
-  if ((geceAcikMi() || isiksizGeceVar()) && geceSaatiMi()) { subeDoluluk(true); geceSaati(); }
+  if ((geceAcikMi() || isiksizGeceVar()) && geceSaatiMi()) { subeDoluluk(true); geceSaati(); }      // 22:00-06:00; 06:00-08:00 yalnız robot (geceSaati içinde)
   else if (S.saat < mesaiBitisSaati()) { subeDoluluk(false); mesaiSaati(); }
-  if (S.saat + 1 === mesaiBitisSaati()) vardiyaDevir('gunduz');
+  else if (isiksizGeceVar()) { subeDoluluk(true); robotAksamSaati(); }                              // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri
+  robotIstatSaat();                                                                                 // tesisin robot çalışma kaydı (son 7/30 gün)
+  { const s0 = S.saat; S.saat++; try { atamaSaat(); } finally { S.saat = s0; } }                   // ayar operatörü, robot işi dağıtımı, nöbetçi: şubede de ana tesisle aynı kurallar
+  if (S.saat + 1 === mesaiBitisSaati()) { vardiyaDevir('gunduz'); robotPaletGunSonu(); }            // paletler tam dolar, Cuma hafta sonu kontrolü
+}
+// Başka bir tesiste ışıksız üretim (robot + iş) varsa gün 24 saat sürer: akşam ve sabah robot saatleri o tesis için de işlenir
+function subeIsiksizVar() {
+  return !!(S.subeler && S.subeler.liste.some(b => b.id !== SUBE_CUR && b.ctx && argeVar('isikkapali') && b.ctx.makineler.some(m => m.robot && S.gun >= m.robot.kurGun && m.siparisId)));
 }
 // Ana tesiste gece kapalıyken bir şubede açıksa gün gece boyunca sürer
 function subeGeceIstiyor() {

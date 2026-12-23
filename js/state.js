@@ -50,7 +50,7 @@ function bosDurum() {
     hiz: 1,                   // 0 = durdur
     sonId: 1,
     patron: { enerji: 100, gorev: null },
-    mesai: { acik: false, patron: false, gece: false, geceSorumlu: false },   // akşam mesaisi: açık mı, patron da kalıyor mu
+    mesai: { acik: false, patron: false, gece: false, geceSorumlu: false, hsAcik: false },   // akşam mesaisi: açık mı, patron da kalıyor mu
     yerler: [],               // {id, makineId, gelen:{tip, ikinciEl, gun}}
     makineler: [],
     personel: [],

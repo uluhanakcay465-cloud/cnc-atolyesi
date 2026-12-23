@@ -398,3 +398,14 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - **Robotu sök:** `robotSok` bedelin %50'si (hücre + palet yükseltmeleri + kardeş takım) iade; iki adımlı onay (`UI.sokOnay`). Başka makineye taşıma yapılmadı.
 - Yerleştirme önceliği zaten `seriMakineSirala`'da (seri → robotlu, diğerleri robotsuz önce).
 - Testler: scratchpad t920 (sınır/engel/ihtiyaç/sök/az kullanım), UX s850 390/360 temiz.
+
+## Hafta sonu, şubelerde akşam/sabah robot saatleri (v74)
+- **Hafta sonu** (game.js, `mesaiBitisSaati` artık güne bağlı; takvim `haftaGunu()` = (gün-1)%7, gün 1 Pazartesi): Pazar insan vardiyası yok, Cumartesi 08-13. `S.mesai.hsAcik` (Ofis > Vardiyalar > Hafta sonu kartı) açıksa Cmt 13:00 sonrası, Pazar ve hafta sonu geceleri 18:00'e kadar çalışılır: ücret `HS_UCRET_CARPANI`=2 (normal fazla mesai 1.5), her çalışılan hafta sonu günü moral `-HS_MORAL_DUSUS`=4 (`p.hsBugun`, `moralGunluk`). Tesis başına.
+- İnsan geceleri: `insanGeceVar()`; Cmt/Paz gecesi yalnız hsAcik ile. `geceSaati` hafta sonu yalnız robot makinelerini çalıştırır. Gündüz durumu "Hafta sonu tatili".
+- **Robotlar:** ışıksız üretimle 7/24 kurallarıyla (gözetimsiz) hafta sonu çalışır. Işıksız yoksa `robotNedenTemel` → `haftasonu` sebebi. Cuma mesai bitişinde (`robotPaletGunSonu` → `robotHaftaSonuKontrol`) müdür palet (Cmt 13:00-Pzt 08:00 = 43 saat), uç (kardeş takımsız), nöbetçi ve ışıksız durumunu denetler ve uyarır; her şey yolundaysa "Cuma kontrolü tamam" der. `robotGozetimsizSaat()` Cumartesi 43 saati sayar (palet-yetmez uyarısı).
+- **Denge:** hafta sonu kaybı normal saatlere yedirilir (`haftaDenge`: gündüz ×1.27, gece ×1.4; fazla mesai/hafta sonu mesaisi saatlerinde ×1; gözetimsiz robot gecesinde ×1) → haftalık üretim 7 gün çalışan haftayla aynı. CAM programlama süreleri de aynı çarpanla. Kabul edilen normal işin teslimi `teslimSuresiAyarla` ile hafta sonu günleri kadar uzar (seri işler hariç). Ölçüm (insan makineleri, 6 hafta): hafta toplamı eski sürümün ~%95'i.
+- Üst barda günün kısa adı (Pzt..Paz), hafta sonu "tatil" / "hafta sonu mesaisi" etiketi.
+- **Şubeler** (sube.js `subeUretim`): akşam (mesai bitişi-22) robot saatleri (`robotAksamSaati`), 06-08 sabah robot saatleri, `robotIstatSaat`, `robotPaletGunSonu` ve `atamaSaat` (ayar operatörü/robot işi dağıtımı; eskiden şubelerde hiç çalışmıyordu) artık şubede de işlenir. `subeIsiksizVar()` ana tesiste robot yoksa bile gün 24 saat sürer.
+- **t700 "fm bozuk":** hata değildi; test çıktısının başlığı (`MOD ORAN`) yani "fm modu, bozuk dağılım" senaryosu. Sonuç satırında hata 0, vardiya dağılımı 37/9'dan 24/22'ye bir günde dengeleniyor; haftalık rotasyonda 24/22 ↔ 22/24 gidip gelmesi tasarım (gerek 22/22, 46 operatör).
+- **kayitlar/kayit.json** silinmemiş (324 KB, 22 Aralık 19:40); `gun7.js` testi göreli yolla çağrılınca bulamadı. Mutlak yolla çalışıyor.
+- Testler (scratchpad): t930-t935 (hafta sonu, Cuma kontrolü, şube robotları, süre tablosu), UX s860 390/360.
