@@ -164,6 +164,7 @@ function hataOrani(m, p) {
   if (argeVar('titresim')) h *= 0.85;
   h *= (argeVar('cmm') ? 0.88 : 1) * kaliteHurdaCarpan();
   if (argeVar('robot')) h *= 0.97;
+  if (osbAktif()) h *= osbHataCarpan(m);
   return sinirla(h, 0.005, 0.85);
 }
 
@@ -465,7 +466,7 @@ function makineSaat(m, gece) {
 
 // Şehre bağlı kalite cezası (örn. Bursa'da otomotiv): hatalı parça başına parça fiyatının oranı
 function kaliteCezasi(o) {
-  const oran = (sehir().kaliteCeza[o.kategori] || 0) * (o.projeId ? PROJE_KALITE_CEZA : 1) * (argeVar('titresim') ? 0.7 : 1) * kaliteCezaCarpan();
+  const oran = (sehir().kaliteCeza[o.kategori] || 0) * osbKaliteCezaCarpan() * (o.projeId ? PROJE_KALITE_CEZA : 1) * (argeVar('titresim') ? 0.7 : 1) * kaliteCezaCarpan();
   if (!oran) return;
   const ceza = Math.round(o.fiyat / o.adet * oran);
   paraEkle(-ceza);

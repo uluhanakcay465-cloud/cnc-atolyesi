@@ -506,6 +506,7 @@ function topluAl(n) {
 // Parça/döküm malzeme gideri: önce toplu stoktan düşer (parası zaten ödendi), kalan için normal fiyat
 function malzemeMaliyeti(taban) {
   const O = S.ofis;
+  taban *= osbMalzemeCarpan();
   const dg = daginiklik();
   if (dg.israf > 0) { S.dag.israf += taban * dg.israf; taban *= 1 + dg.israf; }   // dağınıklık: malzeme israfı
   let kalan = taban;

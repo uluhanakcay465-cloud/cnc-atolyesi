@@ -77,7 +77,7 @@ function robotHazirla(m, rb, gece) {
   }
   return true;
 }
-const robotArizaCarpan = m => (m.robot && robotModu(m)) ? (m.rbKapsam ? ROBOT_KAPSAMLI_ARIZA : ROBOT_KAPSAMSIZ_ARIZA) * (m.robotGozetimsiz ? 1.1 : 1) : 1;
+const robotArizaCarpan = m => (m.robot && robotModu(m)) ? (m.rbKapsam ? ROBOT_KAPSAMLI_ARIZA : ROBOT_KAPSAMSIZ_ARIZA) * (m.robotGozetimsiz ? 1.1 : 1) * osbRobotArizaCarpan(m) : 1;
 // Gece gözetimsiz uç kırığı: sensör yoksa makine durmaz, sabaha kadar hurda çıkar
 function gizliUcKirigi(m, o) {
   m.ucKirikGizli = true; m.gizliHurda = 1;

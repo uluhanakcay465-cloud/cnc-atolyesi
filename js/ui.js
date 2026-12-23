@@ -281,14 +281,14 @@ function atolyeIc() {
   const hamzaFig = hamzaKadroda() && (S.stajyerler.length || !subedeMi()) ? '<div class="ekip-uye hamza-gez">' + ART.hamza(34) + '<small>Hamza Usta</small></div>' : '';
   const liste = !!(S.sanayi && UI.atolyeGorunum === 'liste');
   const gorunumSecici = S.sanayi ? '<div class="span6"><div class="segment"><button data-act="gorunum" data-g="harita" class="' + (liste ? '' : 'secili') + '">Harita</button><button data-act="gorunum" data-g="liste" class="' + (liste ? 'secili' : '') + '">Liste (bölümler)</button></div></div>' : '';
-  const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : 'Sanayi Sitesi') + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW (%' + kwYuzde() + ')' + (S.sanayi.kesinti ? ' · KESİNTİ' : '') + ' · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
+  const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : (osbAktif() ? 'OSB fabrikası' : 'Sanayi Sitesi')) + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW (%' + kwYuzde() + ')' + (S.sanayi.kesinti ? ' · KESİNTİ' : '') + ' · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
   return '<div class="zemin' + (S.sanayi ? ' sanayi' : '') + '">' +
     '<div class="duvar span6">' + (S.sanayi ? ART.sanayiDuvar(ayAdi(), S.gun, S.saat % 24) : ART.duvar(ayAdi(), S.gun, S.saat % 24)) + '</div>' + altyapiSatiri +
     '<div class="obje span2">' + ART.kapi() + '<b>Kapı</b></div>' +
     '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
     '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ART.camMasasi(camMesgul) + '<b>CAM masası</b>' +
       (camMesgul ? '<span>' + Math.ceil(g.saat) + ' sa</span>' : '<span>Babanın defteri</span>') + '</div>' +
-    gorunumSecici + robotAtolyeSatiri() + (liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
+    gorunumSecici + robotAtolyeSatiri() + (osbAktif() ? osbAtolyeGovde(liste) : liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
     '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +

@@ -36,7 +36,7 @@ const atModelAcik = id => id === 'vm600yn' ? !!atS().tamam : (!!AT_MODELLER[id] 
 const atStok = id => { const A = at2S(); if (!A.stok[id]) A.stok[id] = { iyi: 0, kusur: 0 }; return A.stok[id]; };
 const atServisciler = () => S.personel.filter(p => p.gorev === AT_SERVIS && p.durum === 'ok');
 const atMontajHiz = () => [0, 1, 1.4, 1.8, 2][Math.min(4, atMontajcilar().length)];
-const atKapasite = () => Math.min(8, atMontajcilar().length * 2);
+const atKapasite = () => Math.min(8, atMontajcilar().length * 2 + osbMontajEk());
 const atGovdeOwn = () => !!S.dokum && dokumHazir().ok;
 const atUretimMaliyet = id => Math.round(AT_MODELLER[id].maliyet * (atGovdeOwn() ? 1 : 1.25) * (atS().atKontrol ? 0.88 : 1) / 100) * 100;
 function atKusurOlasilik() {

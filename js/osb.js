@@ -176,3 +176,88 @@ const OSB_EYLEM = {
   osbtasihepsi: () => { osbHepsiniTasi(); },
   osbhol: () => { osbHolAl(); }
 };
+
+/* ---------------- Bölümler: sekmeler + bölüm sorumluları (v88) ---------------- */
+const OSB_SOR_MAAS = [0, 55000, 85000, 120000];
+const OSB_SOR_ETKI = {   // seviye başına etki (bölümün ne işe yaradığı)
+  eks3: 'hurda -%8', hassas: 'hurda -%8', kopru: 'hurda -%8', robot: 'robot arızası -%7',
+  montaj: 'montaj kapasitesi +1', kalite: 'kalite cezası -%15', depo: 'malzeme maliyeti -%3'
+};
+function osbSor(id) { const o = osbS(); return o && o.sor ? o.sor[id] || null : null; }
+const osbSorSev = id => (osbAktif() && osbSor(id) ? osbSor(id).seviye : 0);
+const osbSorMaas = () => { const o = osbS(); return o && o.sor && osbAktif() && S.fm ? Object.values(o.sor).reduce((t, s) => t + s.maas, 0) : 0; };
+// Etkiler (oyun içi kancalar)
+function osbHataCarpan(m) { const b = osbBolum(m); return (b === 'eks3' || b === 'hassas' || b === 'kopru') ? 1 - 0.08 * osbSorSev(b) : 1; }
+const osbRobotArizaCarpan = m => (m.robot && robotModu(m)) ? 1 - 0.07 * osbSorSev('robot') : 1;
+const osbKaliteCezaCarpan = () => 1 - 0.15 * osbSorSev('kalite');
+const osbMalzemeCarpan = () => 1 - 0.03 * osbSorSev('depo');
+const osbMontajEk = () => osbSorSev('montaj');
+
+function osbSorAta(id) {
+  const o = osbS(); if (!o || !osbAktif() || !S.fm || osbSor(id)) return;
+  if (!OSB_BOLUMLER.some(b => b.id === id)) return;
+  const ad = ISIMLER[Math.floor(Math.random() * ISIMLER.length)];
+  o.sor = o.sor || {}; o.sor[id] = { ad, seviye: 1, maas: OSB_SOR_MAAS[1], gun: S.gun };
+  bildir(osbBolumAd(id) + ' sorumlusu olarak ' + ad + ' başladı (fabrika müdürü ' + S.fm.ad + '\'a bağlı). Aylık ' + tl(OSB_SOR_MAAS[1]) + '.', 'iyi', { sev: 1 });
+}
+function osbSorTerfi(id) {
+  const s = osbSor(id); if (!s || s.seviye >= 3) return;
+  s.seviye++; s.maas = OSB_SOR_MAAS[s.seviye];
+  bildir(s.ad + ' ' + osbBolumAd(id) + ' sorumlusu olarak terfi etti. Aylık ' + tl(s.maas) + '.', 'iyi', { sev: 1 });
+}
+function osbSorCikar(id) { const o = osbS(); if (o && o.sor && o.sor[id]) { delete o.sor[id]; bildir(osbBolumAd(id) + ' sorumlusu görevden ayrıldı.', 'bilgi', { sev: 0 }); } }
+
+function osbBolumDurum(id) {
+  const ms = osbBolumMakineleri(id);
+  const calisan = ms.filter(m => makineDurum(m).k === 'calisiyor').length;
+  const sorun = ms.filter(m => m.arizaTur).length;
+  return { ms, calisan, sorun };
+}
+function osbSekmeSatiri(sek) {
+  const sat = (id, ad, ozet, sorun) => '<button class="ia-chip' + (sek === id ? ' secili' : '') + '" data-act="osbsekme" data-s="' + id + '">' + ad + ' <small>' + ozet + '</small>' + (sorun ? ' <i class="kirmizi-nokta" aria-label="Sorun var"></i>' : '') + '</button>';
+  let h = '<div class="span6 ia-chips">' + sat('tum', 'Tümü', S.makineler.length, S.makineler.some(m => m.arizaTur));
+  OSB_BOLUMLER.forEach(b => {
+    const d = osbBolumDurum(b.id), makineli = ['eks3', 'hassas', 'kopru', 'robot'].includes(b.id);
+    h += sat(b.id, b.kisa, makineli ? d.calisan + '/' + d.ms.length : (osbSor(b.id) ? '✓' : '—'), d.sorun > 0);
+  });
+  return h + '</div>';
+}
+function osbBolumKarti(id) {
+  const b = OSB_BOLUMLER.find(x => x.id === id), d = osbBolumDurum(id), s = osbSor(id), makineli = ['eks3', 'hassas', 'kopru', 'robot'].includes(id);
+  let h = '<div class="kart span6"><div class="kart-ust"><div><h3>' + b.ad + '</h3><div class="alt">' + (makineli ? d.ms.length + ' makine · ' + d.calisan + ' çalışıyor' + (d.sorun ? ' · ' + d.sorun + ' arızalı' : '') : OSB_BOLUMTEXT[id]) + '</div></div></div>';
+  if (!S.fm) h += '<div class="alt">Bölüm sorumlusu fabrika müdürüne bağlı çalışır. Önce fabrika müdürü ata.</div>';
+  else if (s) h += '<div class="satir"><span>Sorumlu</span><b>' + s.ad + ' · seviye ' + s.seviye + '</b></div><div class="satir"><span>Maaş</span><b>' + tl(s.maas) + '/ay</b></div><div class="alt">Etki: ' + OSB_SOR_ETKI[id] + ' (seviye başına)</div><div class="butonlar">' +
+    (s.seviye < 3 ? '<button class="btn" data-act="osbsorterfi" data-b="' + id + '">Terfi (' + tl(OSB_SOR_MAAS[s.seviye + 1]) + '/ay)</button>' : '') + '<button class="btn ikincil" data-act="osbsorcikar" data-b="' + id + '">Görevden al</button></div>';
+  else h += '<div class="alt">Sorumlu yok. Atarsan: ' + OSB_SOR_ETKI[id] + ' (seviye başına, en çok 3).</div><div class="butonlar"><button class="btn" data-act="osbsorata" data-b="' + id + '">Sorumlu ata (' + tl(OSB_SOR_MAAS[1]) + '/ay)</button></div>';
+  return h + '</div>';
+}
+const OSB_BOLUMTEXT = {
+  montaj: 'Anadolu Tezgâh montajı ve parça birleştirme burada yapılır.',
+  kalite: 'Ölçüm odası, CMM ve kalite belgeleri burada.',
+  depo: 'Malzeme ve mamul deposu, forklift alanı.'
+};
+function osbListeGrup(id) {
+  const b = OSB_BOLUMLER.find(x => x.id === id), d = osbBolumDurum(id);
+  return '<div class="lg"><div class="lg-baslik"><b>' + b.ad + '</b><span>' + d.calisan + '/' + d.ms.length + ' çalışıyor</span></div>' + d.ms.map(makineSatiri).join('') + '</div>';
+}
+function osbAtolyeGovde(liste) {
+  const sek = UI.osbSekme || 'tum';
+  const makineli = ['eks3', 'hassas', 'kopru', 'robot'];
+  let h = osbSekmeSatiri(sek);
+  if (sek !== 'tum') h += osbBolumKarti(sek);
+  if (sek !== 'tum' && !makineli.includes(sek)) return h;
+  if (liste) {
+    const ids = sek === 'tum' ? makineli : [sek];
+    const bos = S.yerler.filter(y => !y.makineId).length;
+    h += '<div class="liste span6">' + ids.map(osbListeGrup).join('') + (sek === 'tum' && bos ? '<div class="lg"><div class="lg-baslik"><b>Boş yerler</b><span>' + bos + '</span></div><div class="lr bos" data-act="bosyer"><i class="ld"></i><div class="lr-ad"><b>' + bos + ' boş yer</b><small>Mağaza\'dan makine al</small></div></div></div>' : '') + '</div>';
+    return h;
+  }
+  if (sek === 'tum') return h + S.yerler.map(yerKarti).join('');
+  return h + osbBolumDurum(sek).ms.map(makineKarti).join('');
+}
+Object.assign(OSB_EYLEM, {
+  osbsekme: d => { UI.osbSekme = d.s; },
+  osbsorata: d => { osbSorAta(d.b); },
+  osbsorterfi: d => { osbSorTerfi(d.b); },
+  osbsorcikar: d => { osbSorCikar(d.b); }
+});
