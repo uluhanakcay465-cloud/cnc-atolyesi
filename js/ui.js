@@ -867,6 +867,9 @@ function modalIcerik() {
   } else if (md.tip === 'pdetay') {
     baslik = prDetayBaslik(md.k);
     ic = prDetayIc(md.k);
+  } else if (md.tip === 'robotsinir') {
+    baslik = 'Robotlu makine sınırı';
+    ic = robotSinirModalIc();
   } else if (md.tip === 'hamza') {
     baslik = 'Stajyer sorumlusu';
     ic = hamzaModalIc();
@@ -1242,6 +1245,7 @@ function arayuzCiz(zorla) {
   olayAyikla();
   if (!UI.modal && !UI.acilis && S.hediye && S.hediye.bekle && S.hediye.bekle.length && !S.iflas && !S.olaylar.length) { UI.hediyeAlMesaj = null; UI.modal = { tip: 'hediye', id: S.hediye.bekle.shift() }; }
   if (!UI.modal && !UI.acilis && !S.iflas && !S.olaylar.length && hamzaModalGerek()) hamzaModalAc();
+  if (!UI.modal && !UI.acilis && !S.iflas && !S.olaylar.length && typeof robotSinirModalGerek === 'function' && robotSinirModalGerek()) UI.modal = { tip: 'robotsinir' };
   if (!UI.modal && S.sira && S.sira.torenBekle && !S.iflas && !S.olaylar.length) { S.sira.torenBekle = false; UI.modal = { tip: 'sirayil' }; }
   if (!UI.modal && S.at && S.at.torenBekle && !S.iflas && !S.olaylar.length) { S.at.torenBekle = false; UI.modal = { tip: 'attoren' }; }
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }

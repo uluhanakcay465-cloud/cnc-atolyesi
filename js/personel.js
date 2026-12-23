@@ -117,7 +117,7 @@ function personelSayfa() {
   const bol = [];
   if (S.makineler.length) bol.push(['kadro', 'Kadro ve ihtiyaç', ek ? ek + ' eksik' : fz ? fz + ' fazla' : 'Tam', prKadroIc(), !!ek]);
   if (S.makineler.length) bol.push(['vardiya', 'Vardiya atamaları', S.makineler.length + ' makine', vardiyaAtamaKarti(true), false]);
-  if (robotlar().length) bol.push(['robot', 'Robot ve ayar kapsamı', robotlar().length + ' robot', atamaRobotKarti(), false]);
+  if (robotlar().length) bol.push(['robot', 'Robot ve ayar kapsamı', robotlar().length + ' robot', robotSinirSatiri() + atamaRobotKarti(), false]);
   bol.push(['yon', 'Yöneticiler', prYoneticiSay() + ' kişi', prYoneticiIc(), false]);
   bol.push(['staj', 'Stajyerler', stajSay() + ' stajyer' + (hamzaKadroda() ? ' · Hamza Usta' : ''), hamzaKart() + stajOzet() + okulKarti() + stajKartlari(), false]);
   bol.push(['ayar', 'Ayarlar ve yetkiler', 'Otomatik: ' + (atamaOtoAcik() ? 'açık' : 'kapalı'), prAyarIc(), false]);

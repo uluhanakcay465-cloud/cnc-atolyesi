@@ -310,9 +310,33 @@ function robotFazlaGunluk() {
 function fazlaOzetYazi(H) {
   return H.toplam + ' kişi fazla' + (H.robot ? ' (robot nedeniyle ' + H.robot + (H.diger ? ', diğer ' + H.diger : '') + ')' : '');
 }
+// v83: robot sayısı azalınca gereğinden fazla kalan robot teknisyenleri (vardiya başına robotTeknGerek); operatöre geri dönebilirler
+function teknFazlaKisiler() {
+  const G = robotTeknGerek(), out = [];
+  for (const v of ['gunduz', 'gece']) {
+    const L = S.personel.filter(p => p.gorev === ROBOT_GOREV && !p.ihbarGun && !p.kursBitis && vardiyaOf(p) === v);
+    const n = Math.max(0, L.length - (G[v] || 0));
+    if (n) out.push(...L.sort((a, b) => (a.seviye - b.seviye) || ((b.iseGun || 0) - (a.iseGun || 0))).slice(0, n));
+  }
+  return out;
+}
+function teknOperatoreDon(id, sessiz) {
+  const p = personelBul(id);
+  if (!p || p.gorev !== ROBOT_GOREV) return false;
+  p.gorev = 'Operatör'; p.ayar = false;
+  const N = typeof nobetKayit === 'function' ? nobetKayit() : null; if (N && N.kisi === p.id) N.kisi = null;
+  if (!sessiz) { bildir(p.ad + ' robot teknisyenliğinden operatörlüğe döndü.', 'bilgi', { sev: 0, popup: false }); vardiyaAtaTum(false); kaydet(); }
+  return true;
+}
+function teknFazlaBolum() {
+  const T = teknFazlaKisiler();
+  if (!T.length) return '';
+  return '<div class="alt-baslik">Fazla robot teknisyeni (' + T.length + ')</div><div class="alt">Robot sayısı azaldığı için gerekenden fazla: ' + T.map(p => p.ad + ' (' + (vardiyaOf(p) === 'gece' ? 'gece' : 'gündüz') + ', sev. ' + p.seviye + ')').slice(0, 6).join(', ') + (T.length > 6 ? ' +' + (T.length - 6) : '') + '. Operatöre döndürülünce tezgâh ataması otomatik yapılır.</div>' +
+    '<div class="butonlar"><button class="btn birincil" data-act="tekndon">Hepsini operatöre döndür (' + T.length + ')</button></div>';
+}
 function robotFazlaKart() {
   const H = fazlaHesap();
-  if (!H.toplam && !H.denge) return '';
+  if (!H.toplam && !H.denge) { const T = teknFazlaKisiler(); return T.length ? '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel</div><div class="alt"><b>' + T.length + ' robot teknisyeni fazla</b> (robot sayısı azaldı); operatöre döndürülebilir.</div><div class="butonlar"><button class="btn birincil" data-act="fazlayonet">Fazla personeli yönet</button></div>' : ''; }
   const yazi = H.toplam ? '<b>' + fazlaOzetYazi(H) + '</b>. Gündüz ' + (H.gunduz >= 0 ? '+' : '') + H.gunduz + ', gece ' + (H.gece >= 0 ? '+' : '') + H.gece + '.' : 'Toplam kadro yeterli; vardiyalar dengesiz.';
   return '<div class="alt-baslik" style="margin:4px 0 0">Fazla personel</div><div class="alt">' + yazi + (robotDogalAktif() ? ' Doğal azalma açık: işe alım donduruldu.' : '') + '</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="fazlayonet">Fazla personeli yönet</button></div>';
@@ -322,10 +346,11 @@ function tzKidemYazi(k) {
   return g >= 360 ? Math.floor(g / 360) + ' yıl ' + Math.floor((g % 360) / 30) + ' ay' : Math.floor(g / 30) + ' ay';
 }
 const fazlaRolAd = p => p.gorev === UZMAN_GOREV ? '5 eksen' : p.ayar ? 'Ayar op.' : 'Operatör';
-function fazlaModalIc() {
+function fazlaModalIc() { return teknFazlaBolum() + fazlaModalIc0(); }
+function fazlaModalIc0() {
   const H = fazlaHesap(), L = fazlaKisiler();
   const kucuk = (act, id, ad, sinif) => '<button class="btn ' + (sinif || '') + '" style="flex:1;padding:6px 4px;font-size:12px" data-act="' + act + '" data-id="' + id + '">' + ad + '</button>';
-  if (!H.toplam && !H.denge) return '<div class="alt">Fazla personel yok: kart ile aynı hesap (gerekli ' + H.kg.toplam + ', mevcut ' + (H.km.gunduz + H.km.gece) + ').' + (robotDogalAktif() ? ' Doğal azalma tamamlandı.' : '') + '</div><div class="butonlar"><button class="btn" data-act="modalkapat">Tamam</button></div>';
+  if (!H.toplam && !H.denge) return '<div class="alt">Fazla operatör yok: kart ile aynı hesap (gerekli ' + H.kg.toplam + ', mevcut ' + (H.km.gunduz + H.km.gece) + ').' + (robotDogalAktif() ? ' Doğal azalma tamamlandı.' : '') + '</div><div class="butonlar"><button class="btn" data-act="modalkapat">Tamam</button></div>';
   let h = '<div class="alt"><b>Gerekli ' + H.kg.toplam + ', mevcut ' + (H.km.gunduz + H.km.gece) + '</b> (gündüz ' + H.km.gunduz + '/' + H.kg.gunduz + ', gece ' + H.km.gece + '/' + H.kg.gece + '). ' + (H.toplam ? fazlaOzetYazi(H) + '.' : 'Toplam kadro yeterli.') + '</div>';
   // 1. adım: vardiya dengesi
   if (H.denge) {
@@ -364,6 +389,7 @@ function fazlaVardiyaKaydir(id) {
 }
 
 const TAZMINAT_EYLEM = {
+  tekndon: () => { let n = 0; for (const p of teknFazlaKisiler()) if (teknOperatoreDon(p.id, true)) n++; if (n) { bildir(n + ' fazla robot teknisyeni operatöre döndü.', 'bilgi', { sev: 0, popup: false }); vardiyaAtaTum(false); kaydet(); } },
   cikarac: d => cikarAc([{ tur: d.tur, id: d.id === undefined || d.id === '' ? undefined : (isNaN(+d.id) ? d.id : +d.id), uid: d.uid === undefined ? undefined : +d.uid, s: d.s, k: d.k }]),
   cikaronay: () => cikarOnay(),
   cikarihbar: d => { if (UI.modal && UI.modal.tip === 'cikar') UI.modal.ihbar = d.v === 'calis' ? 'calis' : 'pesin'; },

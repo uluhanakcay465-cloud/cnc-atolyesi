@@ -226,16 +226,60 @@ function robotAtolyeSatiri() {
    - Son 30 gün seri işte çalışma oranı; %30 altı sökme önerisi; "Robotu sök" (bedelin %50'si iade)
    ===================================================================== */
 const ROBOT_ORAN_VARSAYILAN = 25, ROBOT_AZ_ESIK = 0.30, ROBOT_AZ_MIN_GUN = 14, ROBOT_SOK_IADE = 0.5;
-const robotOranAyar = () => S.robotOran || ROBOT_ORAN_VARSAYILAN;
-const robotLimit = () => Math.max(1, Math.floor(S.makineler.length * robotOranAyar() / 100));
+const ROBOT_SINIR_VARSAYILAN = 2;                 // v83: tesis başına sabit robotlu makine sınırı (yüzde yok)
+const robotLimit = () => Math.max(1, Math.min(30, S.robotSabit || ROBOT_SINIR_VARSAYILAN));
 const robotSayisiTum = () => S.makineler.filter(m => m.robot).length;           // kurulmakta olanlar dahil
 function robotOranDegistir(d) {
-  S.robotOran = Math.max(5, Math.min(100, robotOranAyar() + d));
+  S.robotSabit = Math.max(1, Math.min(30, robotLimit() + d));
   kaydet();
 }
+// Sınırı aşan robotlar: en çok kullanılan 'lim' tanesi kalır, kalanlar (en az kullanılanlar) sökülür
+function robotSinirFazlalar() {
+  const lim = robotLimit(), L = S.makineler.filter(m => m.robot);
+  if (L.length <= lim) return [];
+  const puan = m => { const a = robotAyOzet(m); return a.calisan * 1000 + (robotMu(m) ? 100 : 0) + ((m.siparisId && aktifSiparis(m.siparisId) && aktifSiparis(m.siparisId).seri) ? 50 : 0) + (m.robot.palet || 0) * 5 + (m.robot.kardes ? 1 : 0); };
+  return L.sort((a, b) => puan(b) - puan(a) || a.id - b.id).slice(lim);
+}
+function robotSokTamIade(m) {            // kural değişikliği bizden: hücre + palet + otomatik besleme + kardeş takım bedelinin tamamı
+  let t = ROBOT_HUCRE_UCRET + (m.robot && m.robot.kardes ? KARDES_UCRET : 0);
+  for (let k = 1; k <= (m.robot.palet || 0); k++) t += ROBOT_PALET_UCRET[k] || 0;
+  return t;
+}
+function robotSinirinaIndir() {
+  const L = robotSinirFazlalar();
+  if (!L.length) { UI.sinirOnay = false; UI.modal = null; return; }
+  let iade = 0;
+  for (const m of L) {
+    iade += robotSokTamIade(m);
+    m.robot = null; m.rbKapsam = false; m.robotGozetimsiz = false; m.rbAy = null; m.rbIst = null;
+  }
+  paraEkle(iade);
+  UI.sinirOnay = false; UI.modal = null;
+  S.robotSinirSor = 0;
+  bildir(L.length + ' robot sökülüp robotlu makine sayısı sınıra (' + robotLimit() + ') indirildi; bedelin tamamı iade edildi: ' + tl(iade) + '. Makineler operatörlü çalışır, atama operatör dağıtıyor.', 'bilgi');
+  ayarYenile(true);
+  try { vardiyaAtaTum(true); } catch (e) { /* atama kapalıysa sessiz */ }
+  kaydet();
+}
+function robotSinirSatiri() {
+  const L = robotSinirFazlalar();
+  if (!L.length) return '';
+  const iade = L.reduce((t, m) => t + robotSokTamIade(m), 0);
+  if (UI.sinirOnay) return '<div class="satir"><span>' + L.length + ' robot sökülecek<small class="alt" style="display:block">En az kullanılanlar; bedelin tamamı iade: ' + tl(iade) + '</small></span><span style="display:flex;gap:6px"><button class="btn kucuk birincil" data-act="robotsinir">Evet, sök</button><button class="btn kucuk" data-act="robotsinirvazgec">Vazgeç</button></span></div>';
+  return '<div class="satir"><span>Sınırı ' + L.length + ' robot aşıyor<small class="alt" style="display:block">Sökülürse iade: ' + tl(iade) + ' (tamamı)</small></span><button class="btn kucuk birincil" data-act="robotsinironay">Robotları sınıra indir</button></div>';
+}
 function robotLimitSatiri() {
-  const o = robotOranAyar();
-  return '<div class="satir"><span>Robotlu makine sınırı<small class="alt" style="display:block">Makinelerin en fazla %' + o + "'i · bu tesiste " + robotSayisiTum() + '/' + robotLimit() + '</small></span><span style="display:flex;gap:6px;align-items:center"><button class="btn kucuk" data-act="robotoran" data-d="-5" aria-label="Azalt">−</button><b>%' + o + '</b><button class="btn kucuk" data-act="robotoran" data-d="5" aria-label="Artır">+</button></span></div>';
+  const o = robotLimit();
+  return '<div class="satir"><span>Robotlu makine sınırı<small class="alt" style="display:block">Tesis başına en fazla ' + o + ' · şu an ' + robotSayisiTum() + '/' + o + '</small></span><span style="display:flex;gap:6px;align-items:center"><button class="btn kucuk" data-act="robotoran" data-d="-1" aria-label="Azalt">−</button><b>' + o + '</b><button class="btn kucuk" data-act="robotoran" data-d="1" aria-label="Artır">+</button></span></div>' + robotSinirSatiri();
+}
+// Açılışta: eski kayıtta sınırı aşan robot varsa toplu sökme önerilir (onay istenir)
+function robotSinirModalGerek() { return !!S && !S.iflas && robotSinirFazlalar().length > 0 && S.gun >= (S.robotSinirSor || 0); }
+function robotSinirModalIc() {
+  const L = robotSinirFazlalar(), iade = L.reduce((t, m) => t + robotSokTamIade(m), 0);
+  return '<div class="defter-ip"><b>Robot düzeni değişti</b>Tesis başına robotlu makine sınırı artık ' + robotLimit() + '. Sende ' + robotSayisiTum() + ' robot var. En çok kullanılan ' + robotLimit() + ' robot kalır, en az kullanılan ' + L.length + ' robot sökülür.</div>' +
+    '<div class="satir"><span>Sökülecek</span><b>' + L.length + ' robot</b></div><div class="satir"><span>İade (bedelin tamamı)</span><b>' + tl(iade) + '</b></div>' +
+    '<div class="alt">Kural değişikliği bizden kaynaklandığı için hücre, palet, otomatik besleme ve kardeş takım bedeli eksiksiz iade edilir. Makineler hemen operatörlü çalışır; ayar operatörü ve robot teknisyeni ihtiyacı azalır, fazlalar Personel ekranında görünür.</div>' +
+    '<div class="butonlar"><button class="btn birincil" data-act="robotsinir">Robotları sınıra indir</button><button class="btn" data-act="robotsinirsonra">Sonra</button></div>';
 }
 const robotKurulabilir = m => !!(m && !m.robot && !robotKurEngeli(m));
 // Seri işlerin 7/24 robotla kaç makineye ihtiyaç duyduğu (aktif + beklenen teklif/sözleşme)
@@ -316,6 +360,10 @@ function robotAzUyari() {
 }
 Object.assign(ROBOT7_EYLEM, {
   robotoran: d => robotOranDegistir(+d.d),
+  robotsinironay: () => { UI.sinirOnay = true; },
+  robotsinirvazgec: () => { UI.sinirOnay = false; },
+  robotsinir: () => robotSinirinaIndir(),
+  robotsinirsonra: () => { S.robotSinirSor = S.gun + 7; UI.modal = null; kaydet(); },
   robotsokonay: d => { UI.sokOnay = +d.id; },
   robotsokiptal: () => { UI.sokOnay = null; },
   robotsok: d => robotSok(+d.id),

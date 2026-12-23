@@ -461,3 +461,11 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Maliyet: `IS_MAKINE_MALIYET` (eks3 0, köprü 0.05, 3+2 0.04, 5 eksen 0.08). Üst makinede yapılan normal iş için `parcaBitti` her parçada birim fiyatın farkı kadar ek gider yazar (`o.ustMal`); iş kartında "5 eksende yapılıyor · +%N maliyet" etiketi.
 - Kuyruk: `turKuyruk` 3 eksen kuyruğu 5 günü aşınca fazlayı boş 3+2/5 eksen kapasiteye taşır (en fazla `TUR_TASMA_PAY`*5 gün); 5 eksen ve köprü işi asla taşmaz. `turSecim` teklif kabulünde kullanılır (`sorumlu.js`).
 - Sınırlar: köprü "boyut uygunsa" için boyut modeli yok; her normal 3 eksen iş köprüye girebilir. Telefonda denenmedi; node + headless Edge (390/360) test edildi.
+
+## Robot düzeni sadeleştirme (v83)
+- Robotlu makine sınırı artık TESİS BAŞINA SABİT 2 (`ROBOT_SINIR_VARSAYILAN`, `robotLimit()` js/robotkadro.js; yüzde ayarı kalktı, `S.robotOran` artık okunmuyor). Oyuncu Ayarlar/Mağaza'daki −/+ ile değiştirir (`S.robotSabit`, 1-30).
+- Toplu sökme `robotSinirinaIndir()`: en çok kullanılan N robot (son 30 gün çalışma saati, sonra aktif/seri iş, palet, kardeş takım) kalır, kalanlar sökülür; hücre + palet + otomatik besleme + kardeş takım bedelinin TAMAMI iade (`robotSokTamIade`). Tek tek sökme %50 aynı. Düğme "Robotları sınıra indir": Mağaza robot kartı (`robotLimitSatiri`) ve Personel > Robot ve ayar kapsamı. Sınırı aşan eski kayıtta açılışta modal (`robotsinir`) onay ister; "Sonra" 7 gün susturur (`S.robotSinirSor`).
+- Sökülen makineler `robotModu` dışına çıkar, `vardiyaAtaTum(true)` hemen operatör atar (mevcut fazla operatörler, gerekirse 5 eksen uzmanları).
+- Robot teknisyeni/ayar ihtiyacı sayıdan hesaplandığı için otomatik düşer. Gereğinden fazla teknisyen Fazla personel penceresinde "Fazla robot teknisyeni" bölümünde (`teknFazlaKisiler`) listelenir; "Hepsini operatöre döndür" (`tekndon`, `teknOperatoreDon`). Operatör fazlası hesabı (`fazlaHesap`) değişmedi.
+- Gerçek kayıt (gün 560): 15 robot -> 2, iade ₺2.431.000 (13 robot), teknisyen ihtiyacı 4/4 -> 1/1 (8 teknisyen -> 6 fazla), 7 gün oynatıldı: işli makinede operatörsüz 0.
+- Sınır: simülasyonda (node) siparişler az üretildiği için işli makine sayısı 9->3 düştü; operatörsüz iş ölçümü bu yüzden dar bir örnek. iPhone'da denenmedi.
