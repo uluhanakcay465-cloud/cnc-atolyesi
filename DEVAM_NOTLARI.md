@@ -432,3 +432,8 @@ Kapasite botu dolu fabrikayı simüle ettiği için bu sonuçlar, atölyenin bo�
 - Bildirim: 5+ günde bir (%50) "Hamza Usta: ..." sıcak mesajlar (stajyer adıyla); mezun olunca ayrıca. 
 - Görünüm: `ART.hamza(px)` (art.js, sakallı iş tulumlu usta portresi), `hamzaKart()` Personel > Stajyerler başında ("Stajyer sorumlusu · Hamza Yiğit", "Efsane usta" rozeti `.hamza-rozet`). İşe alım ekranı Yöneticiler grubunda `iaHamza`: gelmeden kilitli kart (şart yazılı), teklifteyken "Özel karakter" adayı (hemen işe alım); şube bağlamında görünmez (ana tesiste kalır).
 - Test: scratchpad t950 (işlevsel), UX s890 390/360.
+
+## v79: s870 kesinleşti, Hamza haritada, hafta sonu robot kadrosu ücreti
+- s870 'detay' adımı hatası kod hatası DEĞİL: `adayUret` sanayi sitesinde kalıpçı/5 eksen çıkarabildiği için 3 adayın hepsi operatör dışı olabiliyor (6 çalıştırmanın 2'sinde patladı). Test kurulumuna sabit Operatör adayı eklendi; düzeltmeden sonra 6/6 temiz.
+- Atölye haritasında stajyer satırının başında hareketli küçük Hamza figürü (`.hamza-gez`, `ART.hamza(34)`; şubede yalnız stajyer varsa). `prefers-reduced-motion`'da durur.
+- Hafta sonu mesaisi (2 kat) artık robot teknisyeni ve ayar operatörü için de işler: `robotKadroHsUcret()` (game.js, saatIlerlet içinde): robot hücresi varsa, hazır (hasta/kurs/ihbar dışı) ve o saatin vardiyasındaki kişiye saat başı maaş/AYLIK_CALISMA_SAATI x 2 yazılır, moral düşüşü (`hsBugun`) uygulanır. Makine başında zaten ücreti yazılan kişiye ikinci kez eklenmez (`ucretHs`). Sabah 06-08 saatlerinde insan olmadığı için ödenmez. Test: t960 (HS=1/0).

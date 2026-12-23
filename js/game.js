@@ -292,6 +292,7 @@ function saatIlerlet() {
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();
   else if (isiksizGeceVar()) robotAksamSaati();                                     // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri; ışıksız üretim yoksa üretim yok
   robotIstatSaat();                                                                 // robot çalışma/durma kaydı (son 7 gün)
+  robotKadroHsUcret();                                                              // hafta sonu mesaisinde robot teknisyeni ve ayar operatörü de ek ücret alır
   S.saat++;
   atamaSaat();                                                                    // tüm atamalar tek modülde (js/atama.js): ayar, robot işi, 5 eksen, tutarlılık kontrolü
   if (S.saat === mesaiBitisSaati()) robotPaletGunSonu();                         // gündüz vardiyası biterken paletler tam dolar, gece yetmezse uyarı
@@ -305,6 +306,18 @@ function saatIlerlet() {
 
 // Gece vardiyası saati: sadece gece operatörü olan makineler çalışır; patron yok
 function robotAksamSaati() { for (const m of S.makineler) if (robotModu(m)) makineSaat(m, true); }
+// Hafta sonu mesaisi (2 kat ücret): makine başında olmayan robot teknisyeni ve ayar operatörü de o saat için ek ücret alır, morali düşer
+function robotKadroHsUcret() {
+  if (!hsFazlaMi() || !S.makineler.some(m => robotModu(m))) return;
+  const gece = geceSaatiMi();
+  if (gece && S.saat >= GECE_BITIS) return;                  // sabah 06-08: yalnız robot hücreleri, insan yok
+  for (const p of S.personel) {
+    if (!(p.gorev === ROBOT_GOREV || p.ayar) || !operatorHazir(p) || p.ihbarGun || p.kursBitis) continue;
+    if ((p.vardiya === 'gece') !== gece || p.ucretHs === hsNow()) continue;
+    p.ucretHs = hsNow(); p.mesaiBugun = true; p.hsBugun = true;
+    p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * HS_UCRET_CARPANI;
+  }
+}
 function geceSaati() {
   const sabah = S.saat >= GECE_BITIS;                       // 06:00-08:00 (ışıksız üretimde gün 24 saat sürer): yalnız robot hücreleri
   const insan = insanGeceVar();                              // hafta sonu geceleri insan vardiyası yok: yalnız robot hücreleri
@@ -424,6 +437,7 @@ function makineSaat(m, gece) {
   if ((fazlaMesaiMi() || hsFazlaMi()) && !rb) {            // fazla mesai: ücret 1.5 kat (hafta sonu 2 kat), ay sonu maaşa eklenir
     const hs = hsFazlaMi();
     p.mesaiBugun = true; if (hs) p.hsBugun = true;
+    p.ucretHs = hsNow();                                     // bu saatin ücreti yazıldı (robot kadrosu ikinci kez eklenmesin)
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * (hs ? HS_UCRET_CARPANI : MESAI_UCRET_CARPANI);
   }
   const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();

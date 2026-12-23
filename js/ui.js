@@ -278,6 +278,7 @@ function atolyeIc() {
   const g = S.patron.gorev;
   const kl = Math.min(100, kovaYuzde());
   const stajyerler = S.stajyerler.filter(st => !st.mezun).map(st => '<div class="ekip-uye">' + ART.kisi('stajyer', stajIsbasi(st) && st.gorev !== 'cam', 34, stajOkulda(st)) + '<small>' + st.ad + (stajOkulda(st) ? ' · okulda' : '') + '</small></div>').join('');
+  const hamzaFig = hamzaKadroda() && (S.stajyerler.length || !subedeMi()) ? '<div class="ekip-uye hamza-gez">' + ART.hamza(34) + '<small>Hamza Usta</small></div>' : '';
   const liste = !!(S.sanayi && UI.atolyeGorunum === 'liste');
   const gorunumSecici = S.sanayi ? '<div class="span6"><div class="segment"><button data-act="gorunum" data-g="harita" class="' + (liste ? '' : 'secili') + '">Harita</button><button data-act="gorunum" data-g="liste" class="' + (liste ? 'secili' : '') + '">Liste (bölümler)</button></div></div>' : '';
   const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : 'Sanayi Sitesi') + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW (%' + kwYuzde() + ')' + (S.sanayi.kesinti ? ' · KESİNTİ' : '') + ' · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
@@ -292,7 +293,7 @@ function atolyeIc() {
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
     camcilar().map(c => '<div class="obje span3 kisi-obje">' + ART.kisi('camci', !!c.gorev, 40) + '<b>CAM: ' + c.ad + '</b><span>' + (c.gorev ? 'Program yazıyor (' + progYaz(c.gorev.saat) + ')' : (camVardiya(c) === 'gece' ? 'Gece · boşta' : 'Boşta')) + '</span></div>').join('') +
-    (stajyerler ? '<div class="obje span6 ekip">' + stajyerler + '</div>' : '') +
+    ((stajyerler || hamzaFig) ? '<div class="obje span6 ekip">' + hamzaFig + stajyerler + '</div>' : '') +
     denetciObje() +
     '<div class="kose span6">' + ART.kose() + '</div>' +
     '</div>';

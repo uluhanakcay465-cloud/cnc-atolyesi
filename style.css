@@ -538,3 +538,7 @@ body { background: #191715; }
 .hamza-ust h3{margin:0 0 4px}
 .hamza-portre{flex:none;border-radius:8px}
 .hamza-rozet{background:#F5B83D;color:#14110f;border-color:#F5B83D;font-weight:700}
+.hamza-gez { animation: hamzaGez 7s ease-in-out infinite; }
+.hamza-gez .hamza-portre { border-radius: 6px; }
+@keyframes hamzaGez { 0%,100% { transform: translateX(-4px); } 50% { transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) { .hamza-gez { animation: none; } }
