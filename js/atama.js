@@ -186,7 +186,7 @@ function atamaOtoDegistir() { S.vard.oto = !atamaOtoAcik(); kaydet(); }
 // B. Kadro oranları ve vardiya dengesi
 // ---------------------------------------------------------------------
 // Her açık vardiya için gerekli operatör = makine sayısı + her 10 makineye 1 yedek (yukarı yuvarla)
-const yedekGerek = n => Math.ceil(n / ATAMA_ORAN.yedek);
+const yedekGerek = n => n < 3 ? 0 : Math.ceil(n / ATAMA_ORAN.yedek);   // 1-2 makineli dükkânda yedek operatör zorunlu değil
 
 // Vardiyalar arası dengesizlik: bir vardiyada fazla, diğerinde eksik varsa kaydırılacak kişi sayısı
 function vardiyaDengeOneri() {

@@ -62,6 +62,10 @@ const HURDACI_FIYAT_CARPANI = 0.8;
 
 // Genel sipariş fiyat çarpanı (1 = olduğu gibi; kasa çok hızlı artıyorsa düşür)
 const GENEL_FIYAT_CARPANI = 0.86;
+// Küçük işletme desteği: az makineli dükkânda siparişler daha iyi fiyatlanır (yerel esnaf/komşu atölye işleri), pazarlık yapmadan da kâr edilebilsin.
+// Makine sayısı arttıkça kademeli sönümlenir; 7+ makinede 1 (etkisiz).
+const KUCUK_ISLETME_CARPAN = [1, 1.42, 1.37, 1.30, 1.22, 1.13, 1.06];   // [makine sayısı] 1..6
+const kucukIsletmeCarpan = () => { const n = (typeof S !== 'undefined' && S.makineler) ? S.makineler.filter(m => !m.atRezerve).length : 7; return (S && S.sanayi) ? 1 : (KUCUK_ISLETME_CARPAN[Math.max(1, n)] || 1); };
 
 // Acil siparişler: çıkma ihtimali, fiyat çarpanı (süre çok sıkı olur, mesai işe yarar)
 const ACIL_OLASILIK = 0.25;
@@ -633,7 +637,7 @@ const DEFTER_NOTLARI = [
   { gun: 6,  metin: "Mehmet'in elinde sabır var. Ona kıymet ver, giden usta geri gelmez." },
   { gun: 9,  metin: "Çek senettir ama ekmek değildir. Kasada nakit bulundur." },
   { gun: 12, metin: "Tezgâhı sev, sana küsmez. Bakımını aksatma." },
-  { gun: 16, metin: "Pazarlıkta ağzını sıkı tut ama müşteriyi kırma. Yarın yine kapıdan girecek." },
+  { gun: 8,  metin: "Pazarlık ekmeğin üstündeki tereyağıdır: teklifteki fiyatla da kâr ederiz. Teklife dokunup 'Pazarlık yap' dersen %10-20 fazlasını koparabilirsin; tutmazsa eski fiyat geçer, ama ağzını sıkı tut, müşteriyi kırma. Yarın yine kapıdan girecek. — Baban" },
   { gun: 21, metin: "Yorgun elle program yazılmaz. Dinlenmek de işin parçası." },
   { gun: 27, metin: "Bir gün buradan büyük bir fabrika çıkar derdim. Sen yaparsın." }
 ];
