@@ -115,7 +115,7 @@ function ogreticiCiz() {
   const a = bitisAdim ? null : OGR_ADIMLAR[O.adim];
   const kritikAcik = $('kritik') && $('kritik').className !== 'gizli';
   const modalUygun = !UI.modal || (a && a.modal.includes(UI.modal.tip));
-  if (kritikAcik || !modalUygun) { el.className = 'gizli'; ogreticiHalka(); return; }
+  if (kritikAcik || !modalUygun || (S.olaylar && S.olaylar.length && !UI.modal)) { el.className = 'gizli'; ogreticiHalka(); return; }
   const metin = bitisAdim ? 'Atölye artık senin patron. Takıldığında Ofis > Ayarlar > Yardım\'a bak; her yeni ekranda da kısa bir ipucu çıkacak. Bu defteri Ayarlar\'dan tekrar açabilirsin.' : (typeof a.metin === 'function' ? a.metin() : a.metin);
   const html = '<div class="ogr-kart"><div class="ogr-ust"><span class="ogr-et">Babanın defteri</span><span class="ogr-no">' + (bitisAdim ? 'Hazırsın' : (O.adim + 1) + '/' + OGR_TOPLAM + ' · ' + a.ad) + '</span></div>' +
     '<div class="ogr-metin">' + metin + '</div>' +
@@ -149,11 +149,16 @@ const IPUCLARI = {
   sube: { ad: 'Şubeler', metin: 'Şube, ayrı bir tesis demek: kendi makinesi, personeli ve kasası olur. Ana tesisten şubeye geçip yönetebilirsin.', var: () => typeof subeVar === 'function' && subeVar() }
 };
 
+// Başka bir pencere/ekran açıkken ipucu çıkmaz; pencere kapanınca gösterilir
+function pencereAcikMi() {
+  return !!(UI.modal || UI.buyume || UI.acilis || UI.sehirSecimi || UI.testMenu || S.iflas || (typeof firmaEkraniAcik === 'function' && firmaEkraniAcik()) || (S.olaylar && S.olaylar.length) || (UI.kritik && UI.kritik.length));
+}
 function ipucuKart(id) {
   const t = IPUCLARI[id];
   if (!t || !S || !S.ipucu || S.ipucu[id]) return '';
   try { if (!t.var()) return ''; } catch (e) { return ''; }
   if (S.ogretici && !S.ogretici.bitti) return '';       // öğretici sürerken ipucu çıkmaz
+  if (pencereAcikMi()) return '';
   return '<div class="ipucu"><b>İpucu · ' + t.ad + '</b><span>' + t.metin + '</span><button class="btn kucuk" data-act="ipucukapat" data-i="' + id + '">Anladım</button></div>';
 }
 // Eski kayıt: açık olan ekranların ipuçları sessizce görülmüş sayılır
