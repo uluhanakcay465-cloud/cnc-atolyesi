@@ -18,7 +18,8 @@ const HAMZA_XP = 1.3;                // stajyerler +%30 daha hızlı tecrübe ka
 const HAMZA_HATA = 0.6;              // acemi hataları -%40
 const HAMZA_ITIBAR = 1.5;            // okul itibarı 1,5 kat hızlı artar
 const HAMZA_IYI_ARTI = 0.15;         // hevesli/meraklı aday çıkma şansına eklenen
-const HAMZA_YENIDEN_GUN = 3;         // pencere cevapsız kapatılırsa kaç gün sonra tekrar sorulur
+const HAMZA_YENIDEN_GUN = 30;        // "Şimdi değil" denirse bir kez daha sorulana kadar geçen gün; ikinci reddden sonra bir daha kendiliğinden sorulmaz (Stajyerler bölümünden elle çağrılır)
+const HAMZA_SORU_MAX = 2;            // kendiliğinden açılan teklif penceresi en fazla kaç kez
 const HAMZA_ZAM_ARALIK = 120;        // zam isteme aralığı (gün)
 const HAMZA_ZAM_ORAN = 0.1;
 const HAMZA_MESAJ_ARALIK = 5;
@@ -49,10 +50,15 @@ function hamzaKontrol() {
 }
 function hamzaModalGerek() {
   const H = S && S.hamza; if (!H) return false;
-  if (S.gun - (H.gosterGun === undefined ? -99 : H.gosterGun) < HAMZA_YENIDEN_GUN) return false;
-  return H.durum === 'teklif' || (H.durum === 'kadro' && !!H.zamBekleyen);
+  if (H.durum === 'teklif') {
+    const soru = H.soru || 0;
+    if (soru >= HAMZA_SORU_MAX) return false;                                 // iki kez sorduk, bir daha sormayız
+    return soru === 0 || S.gun - (H.gosterGun === undefined ? -99 : H.gosterGun) >= HAMZA_YENIDEN_GUN;
+  }
+  if (S.gun - (H.gosterGun === undefined ? -99 : H.gosterGun) < 3) return false;
+  return H.durum === 'kadro' && !!H.zamBekleyen;
 }
-function hamzaModalAc() { S.hamza.gosterGun = S.gun; UI.modal = { tip: 'hamza' }; }
+function hamzaModalAc(elle) { if (!elle && S.hamza.durum === 'teklif') S.hamza.soru = (S.hamza.soru || 0) + 1; S.hamza.gosterGun = S.gun; UI.modal = { tip: 'hamza' }; }
 
 function hamzaKabul() {
   if (hamzaDurum() !== 'teklif') return;
@@ -130,7 +136,7 @@ function hamzaModalIc() {
     '<div class="defter-ip"><b>' + HAMZA_UNVAN + ' · ' + HAMZA_AD + '</b>' + HAMZA_TANITIM + '</div>' +
     '<div class="satir"><span>Seviye</span><b>' + HAMZA_SEVIYE + '</b></div><div class="satir"><span>Maaş</span><b>' + tl(hamzaMaasTeklif()) + '/ay</b></div>' +
     '<div class="alt">Stajyerlerin tecrübesi +%30, acemi hataları -%40; mezunlar bir seviye yüksek başlar, okul itibarı daha hızlı artar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' +
-    '<div class="butonlar"><button class="btn birincil" data-act="hamzakabul">Kadroya al</button><button class="btn" data-act="modalkapat">Sonra</button></div>';
+    '<div class="butonlar"><button class="btn birincil" data-act="hamzakabul">Kadroya al</button><button class="btn" data-act="modalkapat">Şimdi değil</button></div>';
   if (H.zamBekleyen) {
     const yeni = Math.round(H.maas * (1 + HAMZA_ZAM_ORAN) / 100) * 100;
     return '<div class="hamza-ust">' + ART.hamza(72) + '<div><h3>Hamza Usta zam istiyor</h3></div></div>' +
@@ -150,7 +156,7 @@ function iaHamza(add) {
   else add({ rol: 'hamza', grup: 'yon', id: 'kilit-hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, maas: 0, etiket2: 'Efsane usta', kilit: 'Stajyer sorumlusu Hamza Yiğit: ilk stajyer alınınca ya da okul protokolü kurulunca kendisi gelir', hire: () => {}, var: () => true });
 }
 const HAMZA_EYLEM = {
-  hamzaac: () => { if (hamzaDurum() === 'teklif') hamzaModalAc(); },
+  hamzaac: () => { if (hamzaDurum() === 'teklif') hamzaModalAc(true); },
   hamzakabul: () => { hamzaKabul(); UI.modal = null; },
   hamzazam: d => { hamzaZamKarar(d.s === 'ver'); UI.modal = null; }
 };
