@@ -287,7 +287,7 @@ function atolyeIc() {
     '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
     '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ART.camMasasi(camMesgul) + '<b>CAM masası</b>' +
       (camMesgul ? '<span>' + Math.ceil(g.saat) + ' sa</span>' : '<span>Babanın defteri</span>') + '</div>' +
-    gorunumSecici + (liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
+    gorunumSecici + robotAtolyeSatiri() + (liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
     '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
@@ -685,7 +685,7 @@ function magazaSayfa() {
     '<div class="etiketler"><span class="et sari">Stok: ' + S.stok[tur] + '</span><span class="et">Ömür x' + u.omur + '</span></div>' +
     '<div class="butonlar"><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="1">+1 al</button><button class="btn" data-act="ucal" data-tur="' + tur + '" data-n="5">+5 al · ' + tl(Math.round(u.fiyat * 5 * (1 - ofisIndirim()) * (ofisTedarikci() ? ofisTedarikci().fiyat : 1))) + '</button></div></div>').join('');
   return '<div class="sayfa"><h2>Mağaza</h2>' +
-    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + kopyaKartDugmesi(SUBE_CUR) + makineKartlari + altyapiKartlari() + isgMagazaKartlari() + robotMagazaKarti() +
+    (S.sanayi ? '<div class="kart">' + enerjiCubuk() + '<div class="butonlar"><button class="btn kucuk" data-act="trafomodal" style="flex:1">Ek trafo / elektrik</button></div></div>' : '') + '<div class="alt-baslik">Makineler</div>' + kopyaKartDugmesi(SUBE_CUR) + makineKartlari + altyapiKartlari() + isgMagazaKartlari() + robotMagazaKarti() + nobetKarti() +
     (S.sanayi ? '' : '<div class="kart"><div class="kart-ust"><div><h3>Yeni makine yeri</h3><div class="alt">Atölyeyi genişlet (' + S.yerler.length + '/' + maxYer() + ')</div></div><div class="fiyat" style="font-size:15px">' + tl(AYAR.yerFiyati) + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (S.yerler.length >= maxYer() ? 'pasif' : '') + '" data-act="yeral">Yer aç</button></div></div>') +
     '<div class="alt-baslik">Talaş ekipmanı</div>' +
@@ -1348,6 +1348,7 @@ function reklamIzle(tip, ekstra, bitti) {
 
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
+  ...ROBOT7_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

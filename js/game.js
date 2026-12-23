@@ -34,6 +34,9 @@ const fazlaMesaiMi = () => S.saat >= AYAR.mesaiBit && mesaiMi();   // akşam mes
 
 // ---- Gece vardiyası ----
 const geceSaatiMi = () => S.saat >= GECE_BASLANGIC;
+const vardiyaDisiMi = () => S.saat >= mesaiBitisSaati();                     // mesai bitti: akşam, gece ve sabaha kadar (insan vardiyası dışı ya da gece vardiyası)
+// Gün sonu: ışıksız üretim varsa gün 24 saat sürer (robotlar akşam ve sabah da çalışır), yoksa gece vardiyasıyla 06:00, o da yoksa mesai bitişi
+const gunSonuSaati = () => isiksizGeceVar() ? AYAR.mesaiBas + 24 : (geceAcikMi() || subeGeceIstiyor()) ? GECE_BITIS : mesaiBitisSaati();
 const geceOperatorlar = () => S.makineler.map(m => personelBul(m.geceOperatorId)).filter((p, i, a) => p && a.indexOf(p) === i);
 // Açık sayılması için: oyuncu açtı + vardiya sorumlusu var + en az 1 gece operatörü bir makineye atanmış
 const geceAcikMi = () => !!(S.mesai && S.mesai.gece && (S.sorumlu || argeVar('isikkapali')) && (geceOperatorlar().length || robotGeceTekn()));
@@ -91,7 +94,7 @@ function makineDurum(m) {
   if (m.arizaTur === 'uc') return { k: 'uc', ad: 'Uç kırıldı', sinif: 'kotu' };
   if (m.arizaTur === 'ariza') return { k: 'ariza', ad: m.servisBitis ? 'Ucuz servis yolda' : 'Arızalı', sinif: 'kotu' };
   if (m.durSaat > 0) return { k: 'servis', ad: m.durSebep || 'Serviste', sinif: 'bekle' };
-  const gece = geceSaatiMi();
+  const gece = geceSaatiMi() || (vardiyaDisiMi() && robotModu(m) && isiksizGeceVar());
   if (gece ? !((geceAcikMi() && m.geceOperatorId) || (robotModu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) { const nd = (gece && robotModu(m)) ? robotNeden(m, true) : null; return { k: 'gece', ad: nd || 'Mesai dışı', sinif: nd ? 'uyari' : 'bekle' }; }
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
@@ -260,9 +263,11 @@ function zamanAdimi() {
 function saatIlerlet() {
   if (S.iflas) return;                                  // atölye kapandı
   const gece = geceAcikMi() || subeGeceIstiyor() || isiksizGeceVar();        // bir şubede gece vardiyası açıksa gün gece boyu sürer
-  if (S.saat >= (gece ? GECE_BITIS : mesaiBitisSaati())) { if (gece && geceAcikMi()) vardiyaDevir('gece'); yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
+  if (S.saat >= gunSonuSaati()) { if (gece && geceAcikMi()) vardiyaDevir('gece'); yeniGun(); return; }   // gece vardiyası yoksa geceyi atla
   if (gece && geceSaatiMi()) geceSaati();
-  else if (S.saat < mesaiBitisSaati()) mesaiSaati();                              // mesai dışı saatlerde (18-22) üretim yok
+  else if (S.saat < mesaiBitisSaati()) mesaiSaati();
+  else if (isiksizGeceVar()) robotAksamSaati();                                     // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri; ışıksız üretim yoksa üretim yok
+  robotIstatSaat();                                                                 // robot çalışma/durma kaydı (son 7 gün)
   S.saat++;
   atamaSaat();                                                                    // tüm atamalar tek modülde (js/atama.js): ayar, robot işi, 5 eksen, tutarlılık kontrolü
   if (S.saat === mesaiBitisSaati()) robotPaletGunSonu();                         // gündüz vardiyası biterken paletler tam dolar, gece yetmezse uyarı
@@ -275,8 +280,11 @@ function saatIlerlet() {
 }
 
 // Gece vardiyası saati: sadece gece operatörü olan makineler çalışır; patron yok
+function robotAksamSaati() { for (const m of S.makineler) if (robotModu(m)) makineSaat(m, true); }
 function geceSaati() {
-  for (const m of S.makineler) makineSaat(m, true);
+  const sabah = S.saat >= GECE_BITIS;                       // 06:00-08:00 (ışıksız üretimde gün 24 saat sürer): yalnız robot hücreleri
+  for (const m of S.makineler) if (!sabah || robotModu(m)) makineSaat(m, true);
+  if (sabah) return;
   yedekSaat(true);
   camciSaat(true);
   const gs = geceSorumlu();
@@ -285,7 +293,7 @@ function geceSaati() {
 
 // Bir saatIlerlet() adımının kapsadığı oyun saati (gün atlama adımı gece boyunca ya da akşamdan sabaha kadar sayılır)
 function saatMaliyeti() {
-  const sonu = (geceAcikMi() || isiksizGeceVar()) ? GECE_BITIS : mesaiBitisSaati();
+  const sonu = isiksizGeceVar() ? AYAR.mesaiBas + 24 : geceAcikMi() ? GECE_BITIS : mesaiBitisSaati();
   return S.saat >= sonu ? 24 + AYAR.mesaiBas - S.saat : 1;
 }
 
@@ -393,6 +401,7 @@ function makineSaat(m, gece) {
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI;
   }
   const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
+  if (rb) m.rbCalisti = hsNow();                                   // robot bu saat çalıştı (son 7 gün kaydı)
   m.ilerleme += hiz * ((rb && rb.yavas) ? AYAR_YAVASLAMA : 1);   // ayar operatörü eksikken geniş kapsamdaki robot biraz yavaş
   m.yerEk = yer ? yer.hata : 0;
   while (m.ilerleme >= o.cycle && !(rb && m.robot.kalan <= 0)) {

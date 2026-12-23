@@ -48,15 +48,29 @@ function robotHazirla(m, rb, gece) {
   if (R.kalan < ROBOT_PALET[R.palet] * 0.2 && R.kalan > 0 && rb.ayar && !rb.gozetimsiz) R.kalan = ROBOT_PALET[R.palet];   // ayar operatörü paleti makine durmadan değiştirir
   if (m.operatorId || m.geceOperatorId) { m.operatorId = null; m.geceOperatorId = null; }   // kurulum sürerken atanmış operatör serbest kalır
   m.rbKapsam = !!rb.kapsam; m.robotGozetimsiz = !!rb.gozetimsiz;
+  if (R.palet === ROBOT_PALET.length - 1 && R.kalan < ROBOT_PALET[R.palet] * 0.2) R.kalan = ROBOT_PALET[R.palet];   // otomatik besleme: palet kendi dolar (24 saat, gece ve gözetimsiz saatler dahil)
+  if (R.sikisma) {                                       // sıkışma: gözetimli saatte teknisyen/ayar operatörü açar, gözetimsizde nöbetçi gelene kadar durur
+    if (rb.gozetimsiz) return false;
+    R.sikisma = 0; m.rbStop = { hs: hsNow(), k: 's' }; return false;                       // gözetimli saat: bu saat kaybolur
+  }
+  if (m.siparisId && m.ucOmru <= ROBOT_UC_ESIK) {       // uç bitti: gözetimli saatte ayar operatörü, gözetimsizde kardeş takım değiştirir
+    const tur = robotUcTur(m);
+    if (rb.gozetimsiz && !R.kardes) return false;        // Uç bitti, kardeş takım yok
+    if (!tur) { if (R.ucUyari !== S.gun) { R.ucUyari = S.gun; bildir(m.ad + ': uç bitti ama stokta uç yok. Mağaza\'dan uç al!', 'kotu', { sev: 1, popup: false, git: { sekme: 'atolye', makine: m.id } }); } return false; }
+    S.stok[tur]--; m.ucOmru = 100; m.ucTur = tur; m.ucUyarildi = false;
+    if (rb.gozetimsiz) R.kardesSay = (R.kardesSay || 0) + 1;
+    else { m.rbStop = { hs: hsNow(), k: 'u' }; return false; }                            // ayar operatörü ucu değiştirdi: bu saat kaybolur
+  }
   if (R.kalan <= 0) {
     const dolduran = rb.kapsam || (!gece && S.stajyerler.some(st => stajIsbasi(st)));
     if (!dolduran) {
       if (R.boslog !== S.gun) { R.boslog = S.gun; bildir(m.ad + ': robot paleti boş, dolduracak teknisyen ya da stajyer yok.', 'uyari', { sev: 1, popup: false, git: { sekme: 'atolye', makine: m.id } }); }
       return false;
     }
-    R.kalan = ROBOT_PALET[R.palet]; m.durSaat = 1; m.durSebep = 'Palet dolduruluyor';
+    R.kalan = ROBOT_PALET[R.palet]; m.durSaat = 1; m.durSebep = 'Palet dolduruluyor'; m.rbStop = { hs: hsNow(), k: 'p' };
     return false;
   }
+  if (rb.gozetimsiz && robotSikismaDene(m)) return false;      // gözetimsizde sıkışma
   if (rb.gozetimsiz) {                                  // ışıksız: ek elektrik + bakım aşınması
     paraEkle(-Math.round(((makineDef(m).kw || 0) + ROBOT_KW) * ISIKSIZ_KW_UCRET));
     m.ekAsinma = (m.ekAsinma || 0) + ISIKSIZ_ASINMA;
@@ -337,7 +351,7 @@ function robotSheetBlok(m) {
   return '<div class="kart" style="margin:8px 0 0"><div class="kart-ust"><h3 style="font-size:14px">Robot hücresi</h3><span class="et ' + (hazir ? 'iyi' : 'sari') + '">' + (hazir ? (m.robotGozetimsiz && geceSaatiMi() ? 'Işıksız çalışıyor' : 'Hazır') : 'Kuruluyor ' + Math.max(0, R.kurGun - S.gun) + ' gün') + '</span></div>' +
     '<div class="satir"><span>Palet (' + ROBOT_PALET_AD[R.palet] + ')</span><b>' + Math.max(0, R.kalan) + '/' + kap + '</b></div><div class="cubuk ' + (yuzde < 15 ? 'uyari' : 'iyi') + '"><i style="width:' + yuzde + '%"></i></div>' +
     '<div class="alt">' + (hazir ? (robotKapsamli(m, 'gunduz') ? 'Teknisyen kapsamında.' : 'Teknisyen kapsamı dışında: arıza ve hata artar, paleti stajyer ya da sen doldurursun.') : '') + (m.sensor ? ' Takım sensörü takılı.' : '') + '</div>' +
-    robotSheetNeden(m) + atamaRobotSheet(m) +
+    robotSheetNeden(m) + atamaRobotSheet(m) + robotIstatKart(m) +
     '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="robotdoldur" data-id="' + m.id + '">Paleti doldur</button></div></div>';
 }
 function robotMagazaKarti() {
@@ -355,6 +369,7 @@ function robotMagazaKarti() {
       const R = m.robot, sonraki = R.palet < ROBOT_PALET.length - 1 ? R.palet + 1 : -1;
       h += '<div class="satir" style="flex-wrap:wrap"><span>' + kisaAd(m) + ' · robot · ' + Math.max(0, R.kalan) + '/' + ROBOT_PALET[R.palet] + '</span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
         (sonraki >= 0 ? '<button class="btn kucuk" data-act="robotpalet" data-id="' + m.id + '">' + ROBOT_PALET_AD[sonraki] + ' ' + tlKisa(ROBOT_PALET_UCRET[sonraki]) + '</button>' : '<span class="et iyi">Otomatik besleme ✓</span>') +
+        (R.kardes ? '<span class="et iyi">Kardeş takım ✓</span>' : '<button class="btn kucuk" data-act="kardesal" data-id="' + m.id + '">Kardeş takım ' + tlKisa(KARDES_UCRET) + '</button>') +
         (m.sensor ? '<span class="et iyi">Sensör ✓</span>' : '<button class="btn kucuk" data-act="sensoral" data-id="' + m.id + '">Sensör ' + tlKisa(SENSOR_UCRET) + '</button>') + '</span></div>';
     }
   }

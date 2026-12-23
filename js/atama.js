@@ -287,9 +287,25 @@ const ROBOT_NEDEN = {
   geceteknyok: ['Gece robot teknisyeni yok', 'Gece tekn. yok'],
   gecekapsam: ['Gece robot teknisyeni kapsamı yetmiyor', 'Gece tekn. az'],
   geceayar: ['Gece ayar operatörü yok', 'Gece ayar yok'],
-  gecevard: ['Gece vardiyası açılamadı', 'Gece kapalı']
+  gecevard: ['Gece vardiyası açılamadı', 'Gece kapalı'],
+  ucbitti: ['Uç bitti, kardeş takım yok', 'Uç bitti'],
+  ucstok: ['Uç bitti ama stokta uç yok (Mağaza > Uç)', 'Uç stoğu yok'],
+  sikisma: ['Robot sıkıştı, nöbetçi teknisyen yok: gözetimli saate kadar duruyor', 'Sıkıştı'],
+  nobetbekle: ['Robot sıkıştı, nöbetçi teknisyen yolda (1-2 saat)', 'Nöbetçi yolda']
 };
+// Temel sebepler (ayar/palet/gece kadrosu) + 7/24 sebepleri (sıkışma, uç)
 function robotNedenK(m, gece) {
+  const k = robotNedenTemel(m, gece);
+  if (k || !robotModu(m)) return k;
+  const gz = gece && robotCalisma(m, true).gozetimsiz;
+  if (m.robot.sikisma && gz) return nobetci() ? 'nobetbekle' : 'sikisma';
+  if (m.siparisId && m.ucOmru <= ROBOT_UC_ESIK) {
+    if (gz && !m.robot.kardes) return 'ucbitti';
+    if (!robotUcTur(m)) return 'ucstok';
+  }
+  return null;
+}
+function robotNedenTemel(m, gece) {
   if (!robotModu(m)) return null;
   const R = m.robot, ik = argeVar('isikkapali');
   if (!gece) return !robotAyarKapsam(m, 'gunduz') ? 'ayar' : R.kalan <= 0 ? 'palet' : null;
@@ -597,7 +613,7 @@ function atamaRobotKarti() {
       (nedenler.length ? '<div class="alt ' + ((b.ng && b.ng.ton === 'kotu') || (b.nn && b.nn.ton === 'kotu') ? 'kotu' : '') + '">' + nedenler.join(' · ') + '</div>' : '') + '</div>';
   };
   const G = robotKapsamHaritasi('gunduz'), N = S.mesai.gece ? robotKapsamHaritasi('gece') : null;
-  return '<div class="kart"><div class="kart-ust"><div><h3>Robot teknisyeni ve ayar kapsamı</h3><div class="alt">Teknisyen: her ' + ATAMA_ORAN.robotTekn + ' robota 1 · ayar operatörü: her ' + ATAMA_ORAN.ayar + ' seri robotlu makineye 1 (vardiya başına)</div></div></div>' +
+  return '<div class="kart"><div class="kart-ust"><div><h3>Robot teknisyeni ve ayar kapsamı</h3><div class="alt">Nöbetçi: ' + (nobetci() ? nobetci().ad : 'yok') + '</div><div class="alt">Teknisyen: her ' + ATAMA_ORAN.robotTekn + ' robota 1 · ayar operatörü: her ' + ATAMA_ORAN.ayar + ' seri robotlu makineye 1 (vardiya başına)</div></div></div>' +
     '<div class="satir"><span>Kapsam dışı robot</span><b class="' + (G.teknYok.length || (N && N.teknYok.length) ? 'kotu' : 'iyi') + '">gündüz ' + G.teknYok.length + (N ? ' · gece ' + N.teknYok.length : '') + '</b></div>' +
     robs.map(satir).join('') + '</div>';
 }
@@ -693,7 +709,7 @@ function atamaOzet() {
 // ---------------------------------------------------------------------
 function atamaSaat() {
   if (!S.makineler.length) return;
-  if (S.makineler.some(m => m.robot)) { ayarYenile(); robotIsDagit(); }   // önce robot ayarı ve seri işin boşalan robota verilmesi
+  if (S.makineler.some(m => m.robot)) { ayarYenile(); robotIsDagit(); robotNobetSaat(); }   // önce robot ayarı, seri işin boşalan robota verilmesi, nöbetçi müdahalesi
   uzmanGeriDon();                                                           // 5 eksen operatörü kendi tezgâhına döner
   atamaKontrol();                                                           // tutarlılık: boş makine/boşta kişi, çift atama, kapsam
 }
@@ -712,4 +728,49 @@ function atamaRobotSheet(m) {
   if (!robotMu(m)) return '';
   const b = atamaRobotBilgi(m);
   return '<div class="alt">Gündüz: teknisyen ' + b.g.tekn + (robotModu(m) ? ', ayar ' + b.g.ayar : '') + (b.n ? ' · Gece: teknisyen ' + b.n.tekn + (robotModu(m) ? ', ayar ' + b.n.ayar : '') : '') + '</div>';
+}
+
+// ---------------------------------------------------------------------
+// M. Nöbetçi robot teknisyeni (gece, akşam ve gözetimsiz saatler için)
+//    Robot sıkışması / bitmiş uç / küçük arıza olursa 1-2 saatte müdahale eder; yoksa robot gözetimli saate kadar durur.
+//    Müdür yetkisi açıksa nöbeti kendisi ayarlar; değilse öneri yazar.
+// ---------------------------------------------------------------------
+function nobetKayit() { if (!S.nobet) S.nobet = { kisi: null, mudahale: 0, masraf: 0, ucret: 0, gun: 0, son: '' }; return S.nobet; }
+function nobetci() { const N = nobetKayit(), p = N.kisi ? personelBul(N.kisi) : null; return (p && p.gorev === ROBOT_GOREV && operatorHazir(p)) ? p : null; }
+function nobetAta(id) {
+  const p = personelBul(id), N = nobetKayit();
+  if (!p || p.gorev !== ROBOT_GOREV) { toast('Nöbetçi bir robot teknisyeni olmalı.', 'uyari'); return; }
+  N.kisi = p.id;
+  bildir(p.ad + ' nöbetçi robot teknisyeni oldu (' + tl(NOBET_UCRET) + '/gün). Gece ve gözetimsiz saatlerde robot arızasına 1-2 saatte gelir.', 'bilgi', { sev: 0, popup: false });
+}
+function nobetKaldir() { const N = nobetKayit(); N.kisi = null; }
+// Günlük: nöbet ücreti, ayrılan nöbetçi, müdür otomatik nöbet
+function nobetGunluk() {
+  const N = nobetKayit();
+  if (N.kisi && !personelBul(N.kisi)) N.kisi = null;
+  if (N.kisi) { paraEkle(-NOBET_UCRET); N.ucret += NOBET_UCRET; N.gun++; }
+  const gz = S.makineler.some(m => robotMu(m) && robotModu(m) && m.siparisId) && (argeVar('isikkapali') || S.mesai.gece);
+  if (N.kisi || !gz) return;
+  const tek = S.personel.filter(p => p.gorev === ROBOT_GOREV && !p.kursBitis && !p.ihbarGun).sort((a, b) => ((b.vardiya === 'gece') - (a.vardiya === 'gece')) || b.seviye - a.seviye);
+  if (!tek.length) return;
+  const K0 = S.kadro; K0.bekle = K0.bekle || {};
+  const kim = kararVerici('gunduz'); if (!kim) return;
+  if (S.pYetki.acik && fabrikaMuduru() && S.pYetki.butce >= NOBET_UCRET * 30) {
+    nobetAta(tek[0].id);
+    kararLog(kim, kim.unvan + ' ' + kim.ad + ' nöbetçi robot teknisyeni olarak ' + tek[0].ad + "'i atadı (" + tl(NOBET_UCRET) + '/gün): gece ve gözetimsiz saatlerde robot arızasına bakar.', 'bilgi');
+  } else if (S.gun >= (K0.bekle.nobet || 0)) {
+    K0.bekle.nobet = S.gun + 14;
+    kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: robotlar gece/akşam gözetimsiz çalışıyor, nöbetçi robot teknisyeni atayalım (' + tl(NOBET_UCRET) + '/gün). Mağaza > Robot hücresi.', 'bilgi');
+  }
+}
+// Mağaza > Robot hücresi: nöbetçi teknisyen kartı
+function nobetKarti() {
+  if (!S.makineler.some(m => m.robot)) return '';
+  const N = nobetKayit(), n = nobetci(), tek = S.personel.filter(p => p.gorev === ROBOT_GOREV);
+  let h = '<div class="kart"><div class="kart-ust"><div><h3>Nöbetçi robot teknisyeni</h3><div class="alt">Gece ve gözetimsiz saatlerde robot sıkışması, bitmiş uç ya da küçük arızada ' + NOBET_SURE[0] + '-' + NOBET_SURE[1] + ' saatte müdahale eder. Nöbet ücreti ' + tl(NOBET_UCRET) + '/gün. Nöbetçi yoksa robot gözetimli saate kadar durur. Oyunda hafta sonu tatili yoktur: nöbet gece ve akşam içindir.</div></div></div>';
+  h += '<div class="satir"><span>Nöbetçi</span><b class="' + (n ? 'iyi' : 'kotu') + '">' + (n ? n.ad : N.kisi ? 'nöbetçi hazır değil' : 'yok') + '</b></div>';
+  h += '<div class="alt">Müdahale ' + N.mudahale + ' · nöbet ücreti toplam ' + tl(N.ucret) + (N.masraf ? ' · arıza masrafı ' + tl(N.masraf) : '') + (N.son ? ' · son: ' + N.son : '') + '</div>';
+  if (!tek.length) h += '<div class="alt">Önce bir robot teknisyeni işe al.</div>';
+  else h += '<div class="butonlar">' + tek.map(p => '<button class="btn kucuk ' + (N.kisi === p.id ? 'birincil' : '') + '" data-act="nobetata" data-id="' + p.id + '">' + p.ad.split(' ')[0] + (p.vardiya === 'gece' ? ' (gece)' : '') + '</button>').join('') + (N.kisi ? '<button class="btn kucuk" data-act="nobetkaldir">Nöbeti kaldır</button>' : '') + '</div>';
+  return h + '</div>';
 }

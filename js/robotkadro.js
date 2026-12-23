@@ -30,7 +30,8 @@ function robotPaletGunSonu() {
     if (!geceCalisir) continue;
     const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
     if (!o || !o.programli) continue;
-    const parcaSaat = makineDef(m).hiz * m.carp.hiz / o.cycle, gerek = Math.ceil(parcaSaat * (GECE_BITIS - GECE_BASLANGIC));
+    if (R.palet === ROBOT_PALET.length - 1) continue;                       // otomatik besleme: 24 saat yeter
+    const parcaSaat = makineDef(m).hiz * m.carp.hiz / o.cycle, gerek = Math.ceil(parcaSaat * (argeVar('isikkapali') ? AYAR.mesaiBas + 24 - mesaiBitisSaati() : GECE_BITIS - GECE_BASLANGIC));   // gözetimsiz pencere: ışıksızda mesai bitişinden sabaha kadar
     if (R.kalan < gerek) yetmez.push(kisaAd(m) + ' (' + Math.max(0, R.kalan) + '/' + gerek + ')');
   }
   if (doldu) bildir('Mesai bitmeden ' + doldu + ' robot hücresinin paleti tam dolduruldu.', 'bilgi', { sev: 0 });
@@ -48,6 +49,7 @@ function robotKadroGunluk() {
     bildir(m.ad + ': köprülü tezgâhta robot hücresi çalışmaz, söküldü. Ücret iade edildi: ' + tl(iade) + '.', 'bilgi');
   }
   if (S.makineler.some(m => m.robot)) ayarYenile();
+  nobetGunluk();
 }
 
 // ---- Toplam kadro (tüm roller) ----
@@ -95,4 +97,120 @@ function ayarKartBlok() {
   const kim = atamaYapan('gunduz') || atamaYapan('gece');
   return '<div class="alt-baslik" style="margin:4px 0 0">Ayar operatörü eksik: ' + eks + '</div><div class="alt">' + (kim && atamaOtoAcik() ? kim.ad + ' önce fazla operatörlerden atar, yetmezse işe alım önerilir/yapılır.' : 'Fazla operatörlerden ata; yetmezse işe al.') + '</div>' +
     '<div class="butonlar"><button class="btn" data-act="ayaratama">Fazla operatörlerden ayar operatörü ata</button></div>';
+}
+
+/* =====================================================================
+   ROBOT 7/24: ışıksız üretim, otomatik besleme, kardeş takım magazini, nöbetçi teknisyen, çalışma kaydı
+   - Işıksız üretim (AR-GE) varsa robot, seri işte gün boyu 24 saat çalışır (akşam/gece/sabah gözetimsiz; mesai saatlerinde ayar operatörü ister).
+     Yoksa yalnızca o saatte vardiyada robot teknisyeni + ayar operatörü varsa çalışır.
+   - Oyunda hafta sonu tatili yoktur (insan vardiyaları 7 gün çalışır): hafta sonu normal gün sayılır.
+   - Gözetimsiz saatlerde duruş sebepleri: palet bitti, uç bitti (kardeş takım yok), sıkışma/arıza (nöbetçi yoksa gözetimli saate kadar).
+   ===================================================================== */
+const KARDES_UCRET = 38000;               // robot başına kardeş takım (yedek uç) magazini
+const ROBOT_UC_ESIK = 8;                  // uç ömrü (%) bu değere inince değişmeli: gözetimsizde kardeş takım şart
+const ROBOT_SIKISMA_OLASILIK = 0.004;     // çalışan robot hücresinde saatlik sıkışma ihtimali (teknisyen kapsamındaysa x0.7, değilse x1.5)
+const NOBET_UCRET = 900;                  // nöbetçi robot teknisyenine günlük nöbet ücreti
+const NOBET_SURE = [1, 2];                // nöbetçi müdahale süresi (saat)
+const ROBOT_IST_ETIKET = { c: 'Çalıştı', v: 'Vardiya/gözetim yok (gece kapalı, ışıksız üretim yok)', a: 'Ayar operatörü yok', t: 'Teknisyen kapsamı yok', p: 'Palet boş', u: 'Uç bitti (kardeş takım yok / stok yok)', s: 'Sıkışma (nöbetçi bekleniyor)', z: 'Arıza / bakım', i: 'İş yok / seri değil / program', d: 'Diğer' };
+
+const robotUcTur = m => (S.stok[m.ucTur] > 0 ? m.ucTur : Object.keys(UCLAR).find(t => S.stok[t] > 0)) || null;
+// Kardeş takım magazini: uç ömrü bitince makine yedek uca kendisi geçer (stoktan düşülür)
+function kardesAl(mid) {
+  const m = makineBul(mid);
+  if (!m || !m.robot || m.robot.kardes) return;
+  if (S.para < KARDES_UCRET) { toast('Kardeş takım magazini ' + tl(KARDES_UCRET), 'uyari'); return; }
+  paraEkle(-KARDES_UCRET); m.robot.kardes = true;
+  bildir(kisaAd(m) + ': kardeş takım magazini takıldı. Uç ömrü bitince robot yedek uca kendisi geçer (uç stoktan düşer).', 'iyi', { sev: 0 });
+  kaydet();
+}
+// Gözetimsiz saatte müdahale gereken sorun (nöbetçi bakar): sıkışma, bitmiş uç, küçük arıza
+function robotNobetSorunu(m) {
+  if (m.robot.sikisma) return 'sikisma';
+  if (m.arizaTur === 'uc') return 'uc';
+  if (m.arizaTur === 'ariza' && m.arizaDetay && !m.arizaDetay.buyuk && !m.servisBitis) return 'ariza';
+  if (m.siparisId && m.ucOmru <= ROBOT_UC_ESIK && !m.robot.kardes) return 'uc';
+  return null;
+}
+function robotNobetSaat() {
+  const n = nobetci(); if (!n) return;
+  const hs = hsNow(), N = nobetKayit();
+  let say = 0;
+  for (const m of S.makineler) {
+    if (!robotMu(m) || !robotModu(m) || !m.siparisId) continue;
+    const s = robotNobetSorunu(m);
+    if (!s) { m.nobetGel = 0; continue; }
+    if (!robotCalisma(m, vardiyaDisiMi()).gozetimsiz) continue;           // gözetimli saatte normal mekanizma (ayar operatörü/teknisyen/sorumlu)
+    if (!m.nobetGel) { m.nobetGel = hs + NOBET_SURE[0] + Math.floor(Math.random() * (NOBET_SURE[1] - NOBET_SURE[0] + 1)); continue; }
+    if (hs < m.nobetGel || say >= 2) continue;
+    if (s === 'sikisma') { m.robot.sikisma = 0; }
+    else if (s === 'uc') { const tur = robotUcTur(m); if (!tur) continue; S.stok[tur]--; m.ucOmru = 100; m.ucTur = tur; if (m.arizaTur === 'uc') m.arizaTur = null; }
+    else if (s === 'ariza') { const u = arizaUcret(m); paraEkle(-u); m.arizaTur = null; m.arizaDetay = null; N.masraf += u; }
+    m.durSaat = 1; m.durSebep = 'Nöbetçi müdahale etti'; m.nobetGel = 0; say++; N.mudahale++;
+    N.son = n.ad.split(' ')[0] + ' ' + kisaAd(m) + ' (' + ({ sikisma: 'sıkışma', uc: 'uç değişimi', ariza: 'küçük arıza' })[s] + '), g' + S.gun + ' s' + (S.saat % 24);
+  }
+}
+// Gözetimsiz saatte rastgele sıkışma (robotHazirla'dan)
+function robotSikismaDene(m) {
+  const R = m.robot;
+  if (R.sikisma || !sansli(ROBOT_SIKISMA_OLASILIK * (m.rbKapsam ? 0.7 : 1.5))) return false;
+  R.sikisma = hsNow();
+  return true;
+}
+// Son 7 gün çalışma kaydı: her robot için günlük 24 saatlik dizi (c çalıştı, diğerleri durma sebebi kodu); simüle edilmeyen saat 'v' sayılır
+function robotDurmaKodu(m) {
+  if (m.rbStop && m.rbStop.hs === hsNow()) return m.rbStop.k;
+  if (m.arizaTur || (m.durSaat > 0 && !/Palet|Uç|Nöbetçi|Robot sıkışması/.test(m.durSebep || ''))) return 'z';
+  const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
+  if (!o || o.bitti || !o.programli || !robotModu(m)) return 'i';
+  const k = robotNedenK(m, vardiyaDisiMi());
+  if (!k) { if (m.durSaat > 0) return /Palet/.test(m.durSebep || '') ? 'p' : /Uç/.test(m.durSebep || '') ? 'u' : 'z'; const G = m.rbIst && m.rbIst.gunler[m.rbIst.gunler.length - 1], onc = G && G.h[(S.saat + 23) % 24]; return (onc === 'p' || onc === 'z' || onc === 's' || onc === 'u') ? onc : 'd'; }   // servis duruşunun ikinci saati önceki sebeple sayılır
+  return ({ ayar: 'a', geceayar: 'a', palet: 'p', ucbitti: 'u', ucstok: 'u', sikisma: 's', nobetbekle: 's', gecekapali: 'v', gecesor: 'v', gecevard: 'v', geceteknyok: 't', gecekapsam: 't' })[k] || 'd';
+}
+function robotIstatSaat() {
+  const saat = S.saat % 24;
+  for (const m of S.makineler) {
+    if (!robotMu(m)) continue;
+    if (!m.rbIst) m.rbIst = { gunler: [] };
+    let G = m.rbIst.gunler[m.rbIst.gunler.length - 1];
+    if (!G || G.g !== S.gun) { G = { g: S.gun, h: new Array(24).fill('') }; m.rbIst.gunler.push(G); if (m.rbIst.gunler.length > 8) m.rbIst.gunler.shift(); }
+    const simsiz = S.saat >= mesaiBitisSaati() && S.saat < GECE_BASLANGIC && !isiksizGeceVar();      // ışıksız üretim yok: akşam saatleri simüle edilmez, robot çalışamaz
+    G.h[saat] = m.rbCalisti === hsNow() ? 'c' : simsiz ? 'v' : robotDurmaKodu(m);
+  }
+}
+// Son n tamamlanmış günün özeti: { n gün, saat, calisan, kodlar }
+function robotIstOzet(m, n) {
+  const L = m.rbIst ? m.rbIst.gunler.filter(G => G.g < S.gun).slice(-(n || 7)) : [];
+  const kod = {}; let c = 0;
+  for (const G of L) for (let h = 0; h < 24; h++) { const k = G.h[h] || 'v'; kod[k] = (kod[k] || 0) + 1; if (k === 'c') c++; }
+  return { gun: L.length, saat: L.length * 24, calisan: c, oran: L.length ? c / (L.length * 24) : 0, kod };
+}
+function robotBolumOzet() {
+  let top = 0, c = 0, g = 0;
+  for (const m of S.makineler) { if (!robotMu(m)) continue; const o = robotIstOzet(m, 7); top += o.saat; c += o.calisan; g = Math.max(g, o.gun); }
+  return { saat: top, calisan: c, oran: top ? c / top : 0, gun: g };
+}
+function robotIstatKart(m) {
+  if (!robotMu(m)) return '';
+  const o = robotIstOzet(m, 7), ik = argeVar('isikkapali');
+  let h = '<div class="alt"><b>Son ' + (o.gun >= 7 ? '7 gün' : (o.gun || 0) + ' gün') + ' çalışma oranı: ' + (o.gun ? '%' + Math.round(o.oran * 100) + ' (' + o.saat + ' saatin ' + o.calisan + "'i)" : 'henüz veri yok') + '</b></div>';
+  if (o.gun) {
+    const dok = Object.keys(o.kod).filter(k => k !== 'c').sort((a, b) => o.kod[b] - o.kod[a]).map(k => ROBOT_IST_ETIKET[k] + ': ' + o.kod[k] + ' sa');
+    if (dok.length) h += '<div class="alt">Durma sebepleri: ' + dok.join(' · ') + '</div>';
+  }
+  if (!ik) h += '<div class="alt kotu">7/24 için Işıksız üretim araştırması gerekli (AR-GE > Otomasyon). Şimdilik yalnız teknisyen ve ayar operatörü olan saatlerde çalışır.</div>';
+  const R = m.robot;
+  h += '<div class="alt">Palet: ' + ROBOT_PALET_AD[R.palet] + (R.palet === ROBOT_PALET.length - 1 ? ' (24 saat besler)' : '') + ' · Kardeş takım: ' + (R.kardes ? 'var' + (R.kardesSay ? ' (' + R.kardesSay + ' geçiş)' : '') : 'yok') + ' · Nöbetçi: ' + (nobetci() ? nobetci().ad.split(' ')[0] : 'yok') + '</div>';
+  if (!R.kardes) h += '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="kardesal" data-id="' + m.id + '">Kardeş takım ' + tlKisa(KARDES_UCRET) + '</button></div>';
+  return h;
+}
+const ROBOT7_EYLEM = {
+  kardesal: d => kardesAl(+d.id),
+  nobetata: d => { nobetAta(+d.id); kaydet(); },
+  nobetkaldir: () => { nobetKaldir(); kaydet(); },
+};
+// Atölye ekranı: robotlu bölümün son 7 gün 7/24 kullanım oranı
+function robotAtolyeSatiri() {
+  if (!S.makineler.some(m => robotMu(m))) return '';
+  const o = robotBolumOzet(), ik = argeVar('isikkapali');
+  return '<div class="obje span6 altyapi-satir"><b>Robotlu bölüm 7/24</b><span>' + (o.gun ? 'Son ' + (o.gun >= 7 ? '7 gün' : o.gun + ' gün') + ': %' + Math.round(o.oran * 100) + ' (' + o.saat + ' robot-saatin ' + o.calisan + "'i)" : 'henüz veri yok') + (ik ? '' : ' · ışıksız üretim yok') + '</span></div>';
 }
