@@ -17,8 +17,8 @@ function kiraParcalari() {
   const cnc = S.dokum ? Math.round(AYAR.kira * sehir().kiraCarpan * (S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) / 50) * 50 : toplam;
   return { cnc, dokum: toplam - cnc, ofis };
 }
-const aktifLimit = () => (S && S.sanayi) ? SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0] : AYAR.maxAktifSiparis;
-const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? SANAYI_KADEMELER[S.sanayi.kademe || 0].yer : AYAR.maxYer;
+const aktifLimit = () => (S && S.sanayi) ? (osbAktif() ? osbAktifLimit() : SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0]) : AYAR.maxAktifSiparis;
+const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? (osbAktif() ? osbYer() : SANAYI_KADEMELER[S.sanayi.kademe || 0].yer) : AYAR.maxYer;
 // İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
 // Uyum hiyerarşisi js/atama.js'deki IS_UYUM tablosundadır (5 eksen > 3+2 > 3 eksen; köprülü ayrı)
 const makineUygunIs = (m, o) => !m.atRezerve && IS_UYUM[isTur(o)].includes(makineTur(m));
@@ -576,7 +576,7 @@ function teklifUret(kilitsiz) {
   const temsil = !ag && !ih && temsilciVar() && sansli(DIS_HIZMET.temsilci.pay);
   const adetEk = (ag || ih) ? 0 : (temsilciVar() ? (temsil ? satisAdetEk() : 0) : satisAdetEk());   // Satış: sipariş büyüklüğü
   const tasarimli = !ag && !ih && !p.sertifika && tasarimliSec();   // Proje tasarım: fikir getiren müşteri
-  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? SANAYI_ADET_CARPAN[S.sanayi.kademe || 0] : 1) * (1 + adetEk));
+  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? (osbAdetCarpan() || SANAYI_ADET_CARPAN[S.sanayi.kademe || 0]) : 1) * (1 + adetEk));
   const odeme = ih ? { gun: ih.def.vade, carpan: 1 } : odemeSec();
   const acil = !ih && sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
@@ -598,7 +598,7 @@ const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3)
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun);
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());
   if (S.siparisler.teklif.length > AYAR.maxTeklif + ek) S.siparisler.teklif.length = AYAR.maxTeklif + ek;
@@ -1033,6 +1033,7 @@ function yeniGun() {
   robotKadroGunluk();
   atGunluk();
   muzeGunluk();
+  osbGunluk();
   if (S.raporlar && S.raporlar.length) raporGonder();
 
   personelOlaylari();

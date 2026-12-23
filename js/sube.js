@@ -154,7 +154,7 @@ function subeGunluk() {
   if (geceAcikMi()) vardiyaDevir('gece');
   subeHurdaGuncelle(subeBul(SUBE_CUR));
   moralGunluk(); stajGunluk(); sorumluGunluk(); yonetimGunluk(); personelOlaylari(); zeminGunluk(); makineTeslimGunluk();
-  if (S.sanayi) projeGunluk();
+  if (S.sanayi) { projeGunluk(); osbGunluk(); }
   gecikmeKontrol(); teklifleriYenile(false);
   if (S.gun - S.adayGunu >= AYAR.adayYenilemeGun) adaylariYenile();
   if (typeof montajGunluk === 'function') montajGunluk();

@@ -571,6 +571,7 @@ function personelSekmeleri(sek) {
 
 // Kapasite kademesi ve bölümler
 function kademeKartlari() {
+  if (osbAktif()) return '<div class="kart"><div class="kart-ust"><div><h3>OSB fabrikası · ' + osbYer() + ' makine yeri</h3><div class="alt">Yeni hol yatırımları Ofis > Departmanlar > OSB fabrikası kartındadır.</div></div></div></div>';
   const k = sanayiKademe(), sonraki = SANAYI_KADEMELER[k + 1], hb = TESIS_BOLUMLERI.hassas;
   let h = '<div class="kart"><div class="kart-ust"><div><h3>' + SANAYI_KADEMELER[k].ad + ' · ' + maxYer() + ' makine yeri</h3><div class="alt">' + (sonraki ? 'Sonraki: ' + sonraki.ad + ' (' + sonraki.yer + ' yer). Kira artar.' : 'Tam kapasite.') + '</div></div><div class="fiyat" style="font-size:15px">' + (sonraki ? tl(sonraki.ucret) : '') + '</div></div>' +
     '<div class="butonlar"><button class="btn ' + (sonraki ? 'birincil' : 'pasif') + '" data-act="genislet">' + (sonraki ? sonraki.buton : 'En büyük hâli') + '</button></div></div>';
@@ -679,6 +680,7 @@ function buyumeKartlari() {
   if (b.bekliyor) h += '<div class="kart proje-kart"><div class="kart-ust"><h3>Büyüme kararı bekliyor</h3><span class="et sari">Babanın defteri</span></div><div class="alt">Dükkân artık dar geliyor: Sanayi Sitesi mi, Dökümhane mi? Karar kalıcıdır.</div><div class="butonlar"><button class="btn birincil" data-act="buyumeac">Karara git</button></div></div>';
   else if (b.ikinciAcik && buyumeSecilebilir().length) h += '<div class="kart proje-kart"><div class="kart-ust"><h3>İkinci büyüme yolu açıldı</h3><span class="et iyi">' + BUYUME_YOLLAR[buyumeSecilebilir()[0]].ad + '</span></div><div class="alt">Atölye yeterince büyüdü: seçmediğin yolu da açabilirsin.</div><div class="butonlar"><button class="btn birincil" data-act="buyumeac">Aç</button></div></div>';
   if (S.dokum) h += '<div class="kart"><div class="kart-ust"><h3>Dökümhane</h3><span class="et iyi">Yol 2</span></div><div class="satir"><span>Ekip maaşı</span><b>' + tl(dokumMaas()) + '/ay</b></div><div class="satir"><span>Kira (iki bina)</span><b>' + tl(kira()) + '/ay</b></div><div class="satir"><span>Elektrik bu ay</span><b>' + Math.round(S.dokum.kwhAy).toLocaleString('tr-TR') + ' kWh</b></div></div>';
+  h += osbOfisKarti();
   if (S.sanayi) h += '<div class="kart"><div class="kart-ust"><h3>Sanayi Sitesi</h3><span class="et iyi">Yol 1</span></div><div class="satir"><span>Kira</span><b>' + tl(kira()) + '/ay</b></div><div class="satir"><span>Elektrik</span><b>' + kwKullanim() + '/' + kwKapasite() + ' kW</b></div><div class="satir"><span>Kapasite</span><b>' + SANAYI_KADEMELER[sanayiKademe()].ad + ' · ' + maxYer() + ' yer</b></div>' + (bolumVar('hassas') ? '<div class="satir"><span>Hassas işleme bölümü</span><b>Kurulu</b></div>' : '') + '</div>';
   return h;
 }
@@ -1321,7 +1323,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM,
+  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

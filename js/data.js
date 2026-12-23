@@ -591,6 +591,8 @@ const SEKMELER = [
 
 // ---- Babanın defteri: durum bazlı ipuçları (kosul true olan görünür) ----
 const DEFTER_IPUCLARI = [
+  { id: 'osb', ad: 'OSB fabrikası', metin: "Oğlum, sanayi sitesi artık sana dar geliyor. İşler büyüdü, kasan doldu, belgen de tamam. Organize Sanayi Bölgesi'nde kendi arsan, kendi fabrikan olsun; babanın hayaliydi. Ofis'ten kararını ver.",
+    kosul: S => !!S.sanayi && !!S.sanayi.osbHaber && !S.sanayi.osb },
   { id: 'ilk-siparis', ad: 'İlk sipariş', metin: "Önce Siparişler'e bak oğlum. İlk siparişi kabul et; küçük iş de olsa kasaya girer.",
     kosul: S => S.istat.kabul === 0 },
   { id: 'program', ad: 'Program yükle', metin: "Siparişi aldın. Şimdi tezgâhı seç, 'Program yükle'ye bas. Program yazmadan tezgâh çalışmaz; CAM masası bana hep vakit alırdı.",

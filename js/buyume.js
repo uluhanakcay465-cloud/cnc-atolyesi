@@ -239,6 +239,7 @@ const bolumVar = id => !!(S && S.sanayi && S.sanayi.bolumler && S.sanayi.bolumle
 const sanayiKademe = () => (S && S.sanayi && S.sanayi.kademe) || 0;
 // Kiraya binen ek çarpan: kademe + kurulu bölümler
 function sanayiKiraEk() {
+  if (osbAktif()) return osbKiraEk();
   let c = SANAYI_KADEMELER[sanayiKademe()].kira;
   for (const id in TESIS_BOLUMLERI) if (bolumVar(id)) c *= TESIS_BOLUMLERI[id].kira || 1;
   return c;
