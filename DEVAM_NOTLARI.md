@@ -528,3 +528,7 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - Eski kayıtlar: `S.isg` / `S.kalite` hiç silinmez; sanayide `hazirBitis` yoksa hiçbir şey değişmez. Dükkân kayıtlarındaki ekipman/belge geçişte geçerli kalır.
 - Eski `ISG_CEZA_DUKKAN` tavanı kaldırıldı (sistem artık dükkânda kapalı).
 - Bot: `isgBot()` hazırlık sürecinde OSGB/KKD/tüp/eğitim alır (`ISGBOT=0` kapatır).
+
+## İlk İSG denetimi: süre (v102)
+- `isgDenetim`: `S.isg.hazirBitis` olan (sanayi/dökümhaneye bu sürümden sonra geçen) kayıtlarda ilk denetim ceza yerine eksik listesi + `ISG_ILK_SURE_GUN` (30) gün süre verir (`I.sure`, modal `sonuc:'sure'`, Ofis İSG kartında geri sayım). Süre dolunca `I.sonraki = bitis` ile gelen denetim normal kurallarla işler (eksik sürüyorsa ceza). `I.ilkTamam` sonrası her şey normal. İlk denetimde puan >= 80 ya da hiç eksik yoksa süre verilmez, normal geçer.
+- Eski sanayi kayıtları (`hazirBitis` yok) etkilenmez.

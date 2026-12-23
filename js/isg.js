@@ -24,6 +24,7 @@ const ISG_EKIP = {
 };
 const ISG_EKIP_BONUS_PAY = 0.85;           // ekipman puanı bu orana ölçeklenir, ekip bonusu üstüne eklenir (en çok 100)
 const ISG_DENETIM_GUN = 365, ISG_KAZA_DENETIM = [3, 8], ISG_KAZA_DENETIM_OLASILIK = 0.5;
+const ISG_ILK_SURE_GUN = 30;          // ilk denetimde eksikleri düzeltme süresi
 const ISG_HAZIRLIK_GUN = 90;           // sanayi/dökümhane geçişinden sonra denetimsiz hazırlık süresi
 const ISG_CEZA_EKSIK = 6000, ISG_CEZA_MAX = 150000, ISG_DURDURMA_GUN = 3;
 const ISG_MORAL_YUKSEK = 75, ISG_MORAL_DUSUK = 35;
@@ -205,6 +206,19 @@ function isgDenetim() {
   const I = isg(), puan = isgPuan(), kal = isgKalemler();
   const eksik = kal.filter(x => x.oran < 0.5);
   const olcek = Math.max(1, Math.sqrt(S.makineler.length / 4));
+  // Sanayiye geçişten sonraki İLK denetim: ceza yok, eksik listesi + düzeltme süresi; süre sonunda eksik sürerse normal ceza
+  if (I.hazirBitis && !I.ilkTamam) {
+    if (!I.sure && puan < 80 && eksik.length) {
+      const bitis = S.gun + ISG_ILK_SURE_GUN, adlar = eksik.map(x => x.ad);
+      I.sure = { bitis, eksik: adlar };
+      I.son = { gun: S.gun, puan, ceza: 0, eksik: adlar, durdur: [], sonuc: 'sure', bitis };
+      I.sonraki = bitis;
+      S.olaylar.push({ tip: 'isgdenetim', puan, ceza: 0, eksik: adlar, durdur: [], sonuc: 'sure', bitis });
+      bildir('İş müfettişi ilk denetimi: İSG puanı %' + puan + '. Ceza yok; ' + adlar.length + ' eksik için ' + ISG_ILK_SURE_GUN + ' gün süre verildi (gün ' + bitis + ').', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
+      return;
+    }
+    I.sure = null; I.ilkTamam = true;   // ilk denetim geçildi ya da süre doldu: bu denetim normal kurallarla
+  }
   let ceza = 0, durdur = [];
   if (puan < 80) ceza = Math.min(ISG_CEZA_MAX, Math.round(eksik.length * ISG_CEZA_EKSIK * (puan < 50 ? 2 : 1) * olcek / 100) * 100);
   if (puan < 50 && S.dokum && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) { I.durdur.dokum = S.gun + ISG_DURDURMA_GUN; durdur.push('dökümhane'); }
@@ -236,7 +250,8 @@ function isgOfisKarti() {
     '<div class="butonlar"><button class="btn" style="flex:1" data-act="isgegitim">Eğitim ver · ' + tl(isgEgitimMaliyet()) + '</button><button class="btn" style="flex:1" data-act="isgoryant">Oryantasyon · ' + tl(isgOryantMaliyet()) + '</button></div>' +
     (fabrikaMuduru() ? '<div class="alt">' + (S.pYetki.acik ? 'Fabrika müdürü KKD yenilemesini, eğitimi ve oryantasyonu bütçe içinde kendisi yapar.' : 'Personel yetkisi kapalı: müdür İSG yenilemelerini yapmaz.') + '</div>' : '') +
     kalem +
-    (dn ? '<div class="alt">Son denetim (gün ' + dn.gun + '): %' + dn.puan + (dn.ceza ? ', ceza ' + tl(dn.ceza) : ', ceza yok') + '.</div>' : '') + '</div>';
+    (I.sure ? '<div class="alt kotu">Düzeltme süresi: gün ' + I.sure.bitis + ' (' + Math.max(0, I.sure.bitis - S.gun) + ' gün kaldı). Eksikler: ' + I.sure.eksik.join(', ') + '.</div>' : '') +
+    (dn && dn.sonuc !== 'sure' ? '<div class="alt">Son denetim (gün ' + dn.gun + '): %' + dn.puan + (dn.ceza ? ', ceza ' + tl(dn.ceza) : ', ceza yok') + '.</div>' : '') + '</div>';
 }
 function isgMagazaKartlari() {
   if (dukkanMu()) return '';
@@ -255,6 +270,8 @@ function isgMagazaKartlari() {
     Object.keys(ISG_MADDELER).map(kart).join('');
 }
 function isgDenetimModal(o) {
+  if (o.sonuc === 'sure') return '<div class="defter-ip"><b>İş müfettişi ilk denetimi</b>İSG puanı %' + o.puan + '. Yeni işletmesin: bu sefer ceza yok. Eksikleri ' + ISG_ILK_SURE_GUN + ' gün içinde (gün ' + o.bitis + ') düzeltmezsen müfettiş yeniden gelir ve ceza keser.</div>' +
+    '<div class="alt">Eksikler: ' + o.eksik.join(', ') + '.</div><div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
   return '<div class="defter-ip"><b>İş müfettişi denetimi</b>İSG puanı %' + o.puan + (o.sonuc === 'gecti' ? ': denetim başarıyla geçildi, personel memnun.' : '.') + '</div>' +
     (o.ceza ? '<div class="satir"><span>İdari para cezası</span><b class="kotu">' + tl(o.ceza) + '</b></div>' : '') +
     (o.durdur.length ? '<div class="satir"><span>Geçici üretim durdurma</span><b class="kotu">' + o.durdur.join(', ') + ' · ' + ISG_DURDURMA_GUN + ' gün</b></div>' : '') +
