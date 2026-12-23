@@ -831,7 +831,7 @@ function krediKarti() {
 
 function ayarlarKart() {
   return '<div class="kart"><h3>Ayarlar</h3>' + firmaAyarBlogu() + (typeof robotLimitSatiri === 'function' && (argeVar('robot') || robotSayisiTum()) ? robotLimitSatiri() : '') + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
-    '<div class="butonlar" style="margin-top:8px"><button class="btn" data-act="yardimac">Yardım</button><button class="btn" data-act="ogrtekrar">Öğreticiyi tekrar göster</button></div>' +
+    '<div class="butonlar" style="margin-top:8px"><button class="btn" data-act="basarimac">Başarımlar (' + Object.keys(S.basarim.ac).length + '/' + BASARIMLAR.length + ')</button><button class="btn" data-act="yardimac">Yardım</button><button class="btn" data-act="ogrtekrar">Öğreticiyi tekrar göster</button></div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Uyarıları da ekranda göster</b><span class="et ' + (S.ayarlar.uyariEkranda ? 'sari' : '') + '">' + (S.ayarlar.uyariEkranda ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -897,6 +897,9 @@ function modalIcerik() {
   } else if (md.tip === 'kopya') {
     baslik = 'Makine parkı kopyala';
     ic = kopyaModalIc();
+  } else if (md.tip === 'basarimlar') {
+    baslik = 'Başarımlar';
+    ic = basarimEkrani();
   } else if (md.tip === 'yardim') {
     baslik = 'Yardım';
     ic = yardimIc();
@@ -1363,6 +1366,7 @@ function arayuzCiz(zorla) {
   testCiz();
   acilisCiz();
   if (typeof ogreticiCiz === 'function') ogreticiCiz();
+  if (typeof basarimKontrol === 'function' && Date.now() - (UI.basarimSon || 0) > BASARIM_KONTROL_ARA) { UI.basarimSon = Date.now(); basarimKontrol(); }
   if (UI.kaydirIste !== undefined) { KD.yazdiZaman = kdSimdi(); KD.yazdiNeden = 'sekme değişimi'; ekran.scrollTop = UI.kaydirIste; UI.kaydirIste = undefined; }
   kdYaz();
 }
@@ -1408,7 +1412,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...OGRETICI_EYLEM, ...TAKVIM_EYLEM,
+  ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM,
   ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,

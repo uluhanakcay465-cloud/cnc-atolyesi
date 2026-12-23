@@ -615,3 +615,21 @@ body { background: #191715; }
 .tk-ic em { font-style: normal; font-size: 12px; color: var(--yazi2); overflow-wrap: anywhere; }
 .tk-tutar { flex: none; font: 700 13px var(--baslik); color: var(--iyi); } .tk-tutar.gider { color: var(--uyari); }
 .tk-bos { font-size: 12px; color: var(--yazi2); padding: 2px 4px; }
+
+/* ---- Başarımlar (v111) ---- */
+#basarimband { position: absolute; left: 12px; right: 12px; z-index: 80; pointer-events: none; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: #2b261c; border: 1.5px solid var(--vurgu); box-shadow: 0 6px 20px rgba(0,0,0,.55); opacity: 0; transform: translateY(-14px); transition: opacity .3s ease, transform .3s ease; }
+#basarimband.goster { opacity: 1; transform: translateY(0); }
+.bb-ik { font-size: 22px; color: var(--vurgu); flex: none; }
+.bb-ic { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bb-ic small { font: 600 10.5px var(--baslik); color: var(--vurgu); text-transform: uppercase; letter-spacing: .5px; }
+.bb-ic b { font: 600 14px var(--baslik); overflow-wrap: anywhere; }
+.bb-odul { flex: none; font: 700 13px var(--baslik); color: var(--iyi); }
+.basarim { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--kenar); opacity: .55; filter: grayscale(1); }
+.basarim.acik { opacity: 1; filter: none; background: #2b261c; border-color: #6b5724; }
+.basarim .bs-ik { flex: none; font-size: 20px; color: var(--yazi2); line-height: 1.2; width: 22px; text-align: center; }
+.basarim.acik .bs-ik { color: var(--vurgu); }
+.basarim div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.basarim b { font: 600 14px var(--baslik); }
+.basarim small { font-size: 12.5px; color: var(--yazi2); line-height: 1.35; overflow-wrap: anywhere; }
+.basarim em { font-style: normal; font-size: 12px; color: var(--iyi); }
+.basarim:not(.acik) em { color: var(--yazi2); }

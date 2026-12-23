@@ -673,6 +673,7 @@ function teslimEt(o, m) {
   if (o.projeId) { projeParti(o, m); return; }          // büyük proje partisi: ödeme proje planına göre
   if (o.ihr) { const f0 = o.fiyat; o.fiyat = Math.round(f0 * S.kur / o.kur0 / 10) * 10; o.kurFarki = o.fiyat - f0; }   // ihracat: euro teslim günkü kurla TL'ye çevrilir
   const gec = S.gun - o.sonGun;
+  if (typeof basarimSeri === 'function') basarimSeri(gec > 0);
   musteriTeslim(o.musteri, gec > 0);
   let tutar = o.fiyat;
   if (gec > 0) {
@@ -712,6 +713,7 @@ function gecikmeKontrol() {
     if (gec <= 0) continue;
     if (!o.gecUyari) {
       o.gecUyari = true;
+      if (typeof basarimSeri === 'function') basarimSeri(true);
       S.itibar = sinirla(S.itibar - 3, 0, 100);
       bildir(o.musteri + ' işinin teslim günü geçti! Her gün ödeme düşüyor.', 'kotu');
     }

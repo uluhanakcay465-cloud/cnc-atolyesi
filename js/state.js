@@ -105,7 +105,8 @@ function bosDurum() {
     sonZaman: 0,              // oyundan son çıkış (ms): kapalıyken ilerleme için
     ayarlar: { uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} },   // oyuncu ayarları
     ogretici: null,           // yeni oyuncu öğreticisi (js/ogretici.js); eski kayıtlarda null = açılmaz
-    ipucu: {}                 // gösterilmiş ekran ipuçları
+    ipucu: {},                // gösterilmiş ekran ipuçları
+    basarim: typeof basarimVarsayilan === 'function' ? basarimVarsayilan() : null   // başarımlar (js/basarim.js)
   };
 }
 
@@ -138,6 +139,7 @@ function yukle() {
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }, S.ayarlar);
+    if (typeof basarimSessiz === 'function') { if (!v.basarim) basarimSessiz(); else S.basarim = Object.assign(basarimVarsayilan(), v.basarim, { ac: Object.assign({}, v.basarim.ac) }); }   // eski kayıt: hak edilmiş başarımlar sessizce açılır
     if (!v.ipucu && typeof ipucuSessiz === 'function') { S.ipucu = {}; ipucuSessiz(); }   // eski kayıt: açık ekranların ipuçları sessizce görülmüş sayılır
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
     S.vard = Object.assign(vardVarsayilan(), S.vard);
