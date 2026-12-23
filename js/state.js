@@ -201,13 +201,15 @@ function bildirimGit(metin) {
 }
 
 // Ekranın ortasındaki kritik pencere: günde en çok bu kadar; fazlası sessizce kutuya düşer (zilde kırmızı sayı)
-const KRITIK_GUNLUK = 2;
+const KRITIK_GUNLUK = 1;
+const KRITIK_ARA_GUN = 8;             // iki bilgi/uyarı penceresi arasında en az bu kadar gün (önemli olanlar hariç)
 function kritikPencereHakki(sec) {
   if (sec.onemli) return true;                                   // iflas riski gibi: her zaman açılır
   if (S.ayarlar && S.ayarlar.sessiz) return false;               // Sessiz mod: yalnızca önemliler pencere olur
-  const k = S.kritikSay = (S.kritikSay && S.kritikSay.gun === S.gun) ? S.kritikSay : { gun: S.gun, n: 0 };
+  const k = S.kritikSay = (S.kritikSay && S.kritikSay.gun === S.gun) ? S.kritikSay : { gun: S.gun, n: 0, son: (S.kritikSay && S.kritikSay.son) || -99 };
   if (k.n >= KRITIK_GUNLUK) return false;
-  k.n++;
+  if (S.gun - k.son < KRITIK_ARA_GUN) return false;           // pencere yorgunluğu: son uyarı penceresinden sonra birkaç gün sessiz (bildirim kutusunda yine görünür)
+  k.n++; k.son = S.gun;
   return true;
 }
 // Şubedeki olaylar: şube başına günde tek özet satırı (ayrıntı satırın altında)

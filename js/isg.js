@@ -190,7 +190,7 @@ function isgDenetim() {
   const sonuc = puan >= 80 ? 'gecti' : durdur.length ? 'durdu' : 'ceza';
   I.son = { gun: S.gun, puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc };
   I.sonraki = S.gun + ISG_DENETIM_GUN + rastgeleTam(-30, 30);
-  S.olaylar.push({ tip: 'isgdenetim', puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc });
+  if (durdur.length) S.olaylar.push({ tip: 'isgdenetim', puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc });   // yalnızca üretimi durduran denetim pencere açar; geçilen/cezalı denetim bildirimde yazar
   bildir('İş müfettişi denetimi: İSG puanı %' + puan + (ceza ? ', idari para cezası ' + tl(ceza) : ', ceza yok') + (durdur.length ? ', üretim durduruldu: ' + durdur.join(', ') : '') + '.', sonuc === 'gecti' ? 'iyi' : 'kotu', { sev: 1, popup: false });
   if (sonuc === 'gecti') for (const p of S.personel) p.moral = Math.min(100, moralDeger(p) + 3);
 }

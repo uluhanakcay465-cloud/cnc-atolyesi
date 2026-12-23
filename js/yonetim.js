@@ -648,8 +648,10 @@ function personelKararlari() {
   if (S.pYetki.max && kadroToplamMevcut() >= yetkiMax() && k.tur !== 'kurs')   // otomatik sınırda rol bazlı eksik işe alımı engellemez; elle sınır tüm rolleri sayar
     asan.push('kadro sınırı (' + yetkiMax() + ' kişi) aşılıyor');
   if (k.maliyet > yetkiButceKalan()) asan.push('aylık bütçe (' + tl(Y.butce) + ') aşılıyor');
-  if (asan.length) {                                      // sınırın dışı: patrona sor
-    K0.bekle[k.tur] = S.gun + 3;
+  if (asan.length) {                                      // sınırın dışı: patrona sor (en fazla 20 günde bir pencere; arada talepler bekler)
+    if (S.gun < (K0.bekle.onayGenel || 0)) { K0.bekle[k.tur] = S.gun + 5; return; }
+    K0.bekle.onayGenel = S.gun + 20;
+    K0.bekle[k.tur] = S.gun + 14;
     S.olaylar.push({ tip: 'personelonay', k: { tur: k.tur, aday: k.aday, personel: k.personel && { id: k.personel.id, ad: k.personel.ad }, makine: k.makine && { id: k.makine.id, ad: k.makine.ad }, vardiya: k.vardiya, maliyet: k.maliyet, kim: { ad: k.kim.ad, karakter: k.kim.karakter, unvan: k.kim.unvan, kalip: !!k.kim.kalip, srId: k.kim.sr ? k.kim.sr.id : 0 }, metin: k.metin }, sebep: asan.join(', ') });
     bildir(k.kim.unvan + ' ' + k.kim.ad + ' onay istiyor: ' + k.metin + ' (' + asan.join(', ') + ').', 'uyari', { sev: 1, popup: false });
     return;

@@ -1320,7 +1320,7 @@ function modalKapat() {
     const o = S.olaylar.shift();
     if (o && o.tip === 'mezun') mezunKarar(o.id, false);      // pencereyi kapatmak = işe almamak
     if (o && o.tip === 'zam') zamKarar(o.id, 'red');           // pencereyi kapatmak = zammı reddetmek
-    if (o && o.tip === 'personelonay') subeIcinde(o.sube || SUBE_CUR, () => { S.kadro.bekle[o.k.tur] = S.gun + 10; });   // kapatmak = reddetmek
+    if (o && o.tip === 'personelonay') subeIcinde(o.sube || SUBE_CUR, () => { S.kadro.bekle[o.k.tur] = S.gun + 21; });   // kapatmak = reddetmek
     if (o && o.tip === 'kalipuyari') { /* kapatmak = böyle devam */ }
   }
   UI.modal = null;

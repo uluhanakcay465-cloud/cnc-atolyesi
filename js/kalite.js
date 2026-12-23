@@ -114,7 +114,7 @@ function kazaKaydi() { if (SUBE_CUR !== 'ana') S.kalite.sonKazaS[SUBE_CUR] = S.g
 const kazaGunu = () => SUBE_CUR === 'ana' ? S.kalite.sonKaza : (S.kalite.sonKazaS[SUBE_CUR] === undefined ? -9999 : S.kalite.sonKazaS[SUBE_CUR]);
 const hurdaOranSite = () => { const b = S.subeler && subeBul(SUBE_CUR); return b && b.hurdaOran !== undefined ? b.hurdaOran : S.kalite.hurdaOran; };
 
-function kaliteSonucModal(o) { S.olaylar.push(Object.assign({ tip: 'denetimsonuc' }, o)); }
+function kaliteSonucModal(o) { if (o.sonuc === 'gecti' && o.tur !== 'basvuru') return; S.olaylar.push(Object.assign({ tip: 'denetimsonuc' }, o)); }   // gözetim/müşteri denetimi geçilirse pencere açılmaz (bildirimde yazar)
 
 // Başvuru / gözetim denetimi sonucu
 function kaliteDenetimYap() {
