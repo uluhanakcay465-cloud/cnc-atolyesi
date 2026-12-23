@@ -407,6 +407,10 @@ function cevrimdisiIlerle(sn) {
 // ---------------------------------------------------------------------
 // Makine çalışması
 // ---------------------------------------------------------------------
+// Makinenin bir saatlik üretim hızı (iş birimi/saat). Takvim tahmini (js/takvim.js) de aynı formülü kullanır.
+function uretimHizi(m, p, o, gece, yer) {
+  return makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
+}
 function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
   if (tasiniyor()) return;                               // Sanayi Sitesi'ne taşınma: üretim durur
@@ -451,7 +455,7 @@ function makineSaat(m, gece) {
     p.ucretHs = hsNow();                                     // bu saatin ücreti yazıldı (robot kadrosu ikinci kez eklenmesin)
     p.mesaiUcret = (p.mesaiUcret || 0) + p.maas / AYLIK_CALISMA_SAATI * (hs ? HS_UCRET_CARPANI : MESAI_UCRET_CARPANI);
   }
-  const hiz = makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
+  const hiz = uretimHizi(m, p, o, gece, yer);
   if (rb) m.rbCalisti = hsNow();                                   // robot bu saat çalıştı (son 7 gün kaydı)
   m.ilerleme += hiz * ((rb && rb.yavas) ? AYAR_YAVASLAMA : 1) * haftaDenge(gece, rb);   // ayar operatörü eksikken geniş kapsamdaki robot biraz yavaş
   m.yerEk = yer ? yer.hata : 0;

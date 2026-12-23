@@ -106,6 +106,7 @@ function bosDurum() {
     ayarlar: { uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} },   // oyuncu ayarları
     ogretici: null,           // yeni oyuncu öğreticisi (js/ogretici.js); eski kayıtlarda null = açılmaz
     ipucu: {},                // gösterilmiş ekran ipuçları
+    toplamCiro: 0,            // oyun boyu toplam ciro (ayrı sayaç; kasadan türetilmez)
     basarim: typeof basarimVarsayilan === 'function' ? basarimVarsayilan() : null   // başarımlar (js/basarim.js)
   };
 }
@@ -139,7 +140,11 @@ function yukle() {
     S.kurallar = Object.assign({}, SORUMLU_KURAL_VARSAYILAN, S.kurallar);
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }, S.ayarlar);
-    if (typeof basarimSessiz === 'function') { if (!v.basarim) basarimSessiz(); else S.basarim = Object.assign(basarimVarsayilan(), v.basarim, { ac: Object.assign({}, v.basarim.ac) }); }   // eski kayıt: hak edilmiş başarımlar sessizce açılır
+    if (v.toplamCiro === undefined) S.toplamCiro = (v.basarim && v.basarim.ciro) || 0;   // sayaç yoksa 0'dan başlar (v111-115 kayıtlarında sayılmış ciro varsa o taşınır)
+    if (typeof basarimSessiz === 'function') {   // eski kayıt: hak edilmiş başarımlar sessizce açılır
+      if (!v.basarim) basarimSessiz();
+      else { S.basarim = Object.assign(basarimVarsayilan(), v.basarim, { ac: Object.assign({}, v.basarim.ac) }); delete S.basarim.ciro; }   // eski ciro alanı artık S.toplamCiro
+    }
     if (!v.ipucu && typeof ipucuSessiz === 'function') { S.ipucu = {}; ipucuSessiz(); }   // eski kayıt: açık ekranların ipuçları sessizce görülmüş sayılır
     S.dis = Object.assign({ musavir: false, temsilci: false }, S.dis);
     S.vard = Object.assign(vardVarsayilan(), S.vard);

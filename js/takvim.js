@@ -6,38 +6,120 @@
    Sayfa: UI.sekme === 'takvim' (alt çubukta sekmesi yok; Ofis başlığındaki ve üstteki "Maaşa N gün" rozetinden açılır).
    ===================================================================== */
 const TAKVIM_GUN = 30;
-const TAKVIM_VERIM = 0.9;          // arıza, hurda, bekleme payı
+const TAKVIM_UFUK = 160;                       // tahmin en çok bu kadar gün ileriye bakar
+const TAKVIM_VERIM = [1.0, 0.82];              // [iyimser, kötümser]: arıza, hurda, bekleme payı
+const TAKVIM_SIRA_CARPAN = 1.8, TAKVIM_SIRA_EK = 2;   // kötümser senaryoda atanmamış işin bekleme süresi: bekleme × 1,8 + 2 gün (yeni gelen işler, uyumsuzluk, boş operatör)
+const TAKVIM_SIRA_SLACK = 0.5;                    // ... ya da son güne kalan sürenin yarısı (hangisi büyükse)
+// Arıza süresi: sorumlu limit içindeki arızayı kendisi giderir; büyük arıza (limit üstü) ya da sorumlu yoksa patronun onayı/müdahalesi beklenir, günlerce açık kalabilir
+const takvimArizaEk = m => (typeof sorumluCozerMi === 'function' && sorumluCozerMi('ariza') && (!m.arizaDetay || m.arizaDetay.ucret <= ((S.kurallar && S.kurallar.harcamaLimit) || 0))) ? 2 : 10;
 
-// Bir günde makinenin çalışacağı saat (hafta içi mesai, Cumartesi yarım gün, Pazar yok); bugün kalan saatle sınırlanır
-function takvimCalisSaat(gun) {
-  const dow = (gun - 1) % 7;
-  let bit = dow === 6 ? AYAR.mesaiBas : dow === 5 ? CUMARTESI_BITIS : AYAR.mesaiBit;
-  if (dow < 5 && S.mesai && S.mesai.acik) bit = MESAI_BITIS;
-  let bas = AYAR.mesaiBas;
-  if (gun === S.gun) bas = Math.max(bas, Math.min(S.saat, 24));
-  return Math.max(0, bit - bas);
+// Bir makinenin gün gün "etkin çalışma saati" (haftaya denge çarpanı dahil; üretim formülüyle aynı):
+// hafta içi mesai, Cumartesi yarım gün, Pazar yok; akşam mesaisi, hafta sonu mesaisi ve gece vardiyası açıksa onlar da.
+function takvimSaatler(m, iyimser) {
+  const tam = AYAR.mesaiBit - AYAR.mesaiBas, denge = 7 * tam / (5 * tam + (CUMARTESI_BITIS - AYAR.mesaiBas));
+  const hs = !!(S.mesai && S.mesai.hsAcik), mesai = !!(S.mesai && S.mesai.acik);
+  const gece = geceAcikMi() && !!m.geceOperatorId;
+  const robot = robotModu(m);
+  const R = [];
+  for (let d = 0; d < TAKVIM_UFUK; d++) {
+    const g = S.gun + d, dow = (g - 1) % 7;
+    let h;
+    if (dow < 5) h = tam * denge + (mesai ? (MESAI_BITIS - AYAR.mesaiBit) : 0);
+    else if (dow === 5) h = hs ? tam : (CUMARTESI_BITIS - AYAR.mesaiBas) * denge;
+    else h = hs ? tam : 0;
+    if (d === 0) h *= 1 - Math.max(0, Math.min(1, (S.saat - AYAR.mesaiBas) / tam));      // bugünün geçen kısmı
+    if (gece && (dow < 5 || hs)) h += (GECE_BITIS - GECE_BASLANGIC) * 7 / 5;
+    if (robot) h = iyimser ? Math.max(h, 18) : h;                                         // robot hücresi gece/hafta sonu da çalışabilir: iyimser 18 sa/gün
+    R.push(h);
+  }
+  return R;
 }
 
-// Aktif işin tahmini bitiş günü: {gun, durum:'iyi'|'sari'|'kotu'|'belirsiz', not}
+// Makine saat dizisiyle işi bitirme zamanı: başlangıç t0 (gün, kesirli), iş miktarı is (hız × saat birimi)
+function takvimIlerle(R, hiz, t0, is) {
+  if (is <= 0) return t0;
+  let d = Math.floor(t0), kes = t0 - d;
+  for (; d < R.length; d++, kes = 0) {
+    const kap = hiz * R[d] * (1 - kes);
+    if (kap >= is && kap > 0) return d + kes + is / (hiz * R[d]);
+    is -= kap;
+  }
+  return TAKVIM_UFUK;
+}
+
+function takvimOperator(m) { return robotModu(m) ? ROBOT_OP : personelBul(m.operatorId); }
+
+// Tüm aktif işler için {gun:[iyimser, kötümser]|null, not}: aynı makinenin önündeki iş ve atanmamış işlerin kuyruğu hesaba katılır
+let TAKVIM_ONBELLEK = { k: '', v: null };
+function takvimPlan() {
+  const k = S.gun + ':' + S.saat + ':' + S.siparisler.aktif.length + ':' + S.makineler.length + ':' + (S.mesai ? S.mesai.acik : 0);
+  if (TAKVIM_ONBELLEK.k === k) return TAKVIM_ONBELLEK.v;
+  const sonuc = {};
+  const bekleyen = S.siparisler.aktif.filter(o => !o.seri && !o.bitti && !(o.makineId && makineBul(o.makineId) && makineBul(o.makineId).siparisId === o.id)).sort((a, b) => a.sonGun - b.sonGun || a.id - b.id);
+  for (let sen = 0; sen < 2; sen++) {
+    const iyimser = sen === 0, verim = TAKVIM_VERIM[sen];
+    const bos = {};                                       // makine -> boşalma zamanı (gün, kesirli)
+    const SA = {};
+    const mk = S.makineler.filter(m => !m.atRezerve);
+    for (const m of mk) { SA[m.id] = takvimSaatler(m, iyimser); bos[m.id] = (S.gun < m.kurulumGunu ? m.kurulumGunu - S.gun : 0) + (m.durSaat > 0 ? m.durSaat / 10 : 0) + (m.arizaTur ? (iyimser ? 0.5 : takvimArizaEk(m)) : 0); }
+    const bitir = (m, o, t0, devam) => {                   // işi bu makinede t0'dan başlatıp bitiş zamanını döndürür
+      const p = takvimOperator(m);
+      if (!p) return null;
+      let is = Math.max(0, o.adet - o.iyi) * o.cycle - (devam ? (m.ilerleme || 0) : 0);
+      const hiz = uretimHizi(m, p, o, false, null) * verim;
+      let t = t0;
+      if (!o.programli) {                                  // program yazılıyor ya da yazılacak (iş saati olarak, günlük ~10 sa)
+        const g = S.patron.gorev && S.patron.gorev.siparisId === o.id ? S.patron.gorev.saat : o.prog * camCarpani();
+        t += g / 10;
+      }
+      return takvimIlerle(SA[m.id], hiz, t, is);
+    };
+    // 1) makinesinde çalışan işler
+    for (const o of S.siparisler.aktif) {
+      if (o.seri || o.bitti) continue;
+      const m = o.makineId ? makineBul(o.makineId) : null;
+      if (!m || m.siparisId !== o.id) continue;
+      const t = bitir(m, o, bos[m.id], true);
+      if (t == null) { (sonuc[o.id] = sonuc[o.id] || {}).yok = 'Operatör yok'; continue; }
+      bos[m.id] = t;
+      (sonuc[o.id] = sonuc[o.id] || { t: [] }).t[sen] = t;
+      if (m.arizaTur) sonuc[o.id].ariza = true;
+    }
+    // 2) atanmamış işler: son güne göre sırayla, uyumlu ve operatörlü en erken boşalacak makineye
+    for (const o of bekleyen) {
+      if (o.makineId && makineBul(o.makineId) && makineBul(o.makineId).siparisId === o.id) continue;
+      let en = null, enT = Infinity;
+      for (const m of mk) {
+        if (!makineUygunIs(m, o) || !takvimOperator(m) || m.durdu) continue;
+        if (bos[m.id] < enT) { enT = bos[m.id]; en = m; }
+      }
+      const r = sonuc[o.id] = sonuc[o.id] || { t: [] };
+      if (!en) { r.yok = 'Uygun makine/operatör yok'; continue; }
+      // kötümser bekleme: sonradan gelen, son günü daha yakın işler sıranın önüne geçebilir (en erken son gün önce atanır); süresi uzun olan işler daha çok bekler
+      const t = bitir(en, o, iyimser ? enT : Math.max(enT * TAKVIM_SIRA_CARPAN + TAKVIM_SIRA_EK, TAKVIM_SIRA_SLACK * Math.max(0, o.sonGun - S.gun)), false);
+      if (t == null) { r.yok = 'Operatör yok'; continue; }
+      bos[en.id] = t; r.t[sen] = t; r.sirada = true;
+    }
+  }
+  TAKVIM_ONBELLEK = { k, v: sonuc };
+  return sonuc;
+}
+
+// Aktif işin tahmini: {gun:[ilk,son]|null, durum, not}
 function takvimTahmin(o) {
   const kalanGun = o.sonGun - S.gun;
-  if (o.bitti) return { gun: S.gun, durum: 'iyi', not: 'Bitti, teslim bekliyor' };
-  if (o.sonGun < S.gun) return { gun: S.gun, durum: 'kotu', not: (S.gun - o.sonGun) + ' gün gecikti' };
+  if (o.bitti) return { gun: [S.gun, S.gun], durum: 'iyi', not: 'Bitti, teslim bekliyor' };
+  if (o.sonGun < S.gun) return { gun: null, durum: 'kotu', not: (S.gun - o.sonGun) + ' gün gecikti' };
   if (o.seri) return { gun: null, durum: 'n', not: 'Seri iş: parti teslimi' };
-  const m = o.makineId ? makineBul(o.makineId) : null;
-  if (!m) return { gun: null, durum: kalanGun <= 1 ? 'kotu' : 'sari', not: 'Makine atanmadı' };
-  if (m.siparisId !== o.id) return { gun: null, durum: 'sari', not: 'Makinede sırada' };
-  const p = personelBul(m.operatorId);
-  if (!p && !(typeof robotModu === 'function' && robotModu(m))) return { gun: null, durum: kalanGun <= 1 ? 'kotu' : 'sari', not: 'Operatör yok' };
-  const hiz = makineHizi(m) * (p ? 1 + 0.03 * (p.seviye - 1) : 1) * TAKVIM_VERIM;
-  let is = Math.max(0, o.adet - o.iyi) * o.cycle - (m.ilerleme || 0);
-  if (!o.programli) is += hiz * 3;                                   // program yazılırken makine bekler
-  if (hiz <= 0) return { gun: null, durum: 'sari', not: 'Makine çalışmıyor' };
-  let g = S.gun;
-  for (let i = 0; i < 150 && is > 0; i++, g++) is -= hiz * takvimCalisSaat(g);
-  const bitis = Math.max(S.gun, g - 1);
-  const durum = bitis > o.sonGun ? 'kotu' : bitis === o.sonGun ? 'sari' : 'iyi';
-  return { gun: bitis, durum, not: durum === 'kotu' ? 'Tahmin: ' + (bitis - o.sonGun) + ' gün gecikir' : durum === 'sari' ? 'Tahmin: son güne yetişir' : 'Tahmin: yetişir' };
+  const r = takvimPlan()[o.id];
+  if (!r || !r.t || r.t[0] == null || r.t[1] == null || r.t[0] >= TAKVIM_UFUK) return { gun: null, durum: kalanGun <= 1 ? 'kotu' : 'sari', not: (r && r.yok) || 'Tahmin yapılamıyor' };
+  const g0 = S.gun + Math.floor(r.t[0]), g1 = S.gun + Math.floor(r.t[1]);          // t: bugünden itibaren gün (0 = bugün)
+  const durum = g0 > o.sonGun ? 'kotu' : g1 <= o.sonGun ? 'iyi' : 'sari';
+  const aralik = g1 - g0 >= 1;
+  const gunMetin = x => x - S.gun <= 0 ? 'bugün' : (x - S.gun) + ' gün';
+  const bit = aralik ? (g0 - S.gun <= 0 ? 'bugün' : (g0 - S.gun)) + '-' + gunMetin(g1) : gunMetin(g0);
+  const nedenler = (r.sirada ? ' · sırada bekliyor' : '') + (r.ariza ? ' · makine arızalı' : '');
+  return { gun: [g0, g1], durum, not: 'Tahmini bitiş: ' + bit + (aralik || g0 - S.gun > 0 ? ' sonra' : '') + nedenler + (durum === 'kotu' ? ' (son günü aşıyor)' : '') };
 }
 
 // Olay listesi: [{gun, tur, durum, ad, alt, tutar, id?}]

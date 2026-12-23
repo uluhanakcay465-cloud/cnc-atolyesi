@@ -1,7 +1,7 @@
 'use strict';
 /* =====================================================================
    basarim.js — Başarımlar (v111, aşama 3)
-   S.basarim = { ac: {id: gün}, ciro: toplam ciro, seri: gecikmesiz teslim serisi }
+   S.basarim = { ac: {id: gün}, seri: gecikmesiz teslim serisi }; toplam ciro ayrı sayaçta: S.toplamCiro (ofis.js ofisGelir)
    Her başarım küçük bir ödül verir (para ya da uç), açılınca ekranın üstünde kısa bir bant çıkar (pencere değil).
    Eski kayıtlarda zaten hak edilmiş olanlar ödülsüz ve bildirimsiz açılır (basarimSessiz).
    ===================================================================== */
@@ -38,14 +38,14 @@ const BASARIMLAR = [
   { id: 'makine10', ad: '10 makine', ne: 'Atölyende 10 makine çalıştır.', sart: () => S.makineler.length >= 10, odul: { para: 30000 }, ilerleme: () => S.makineler.length + '/10' },
   { id: 'makine25', ad: '25 makine', ne: 'Atölyende 25 makine çalıştır.', sart: () => S.makineler.length >= 25, odul: { para: 120000 }, ilerleme: () => S.makineler.length + '/25' },
   { id: 'kasa100', ad: 'İlk 100 bin', ne: 'Kasada bir an ₺100.000\'e ulaş.', sart: () => (S.istat.maxPara || 0) >= 100000, odul: { uc: { pahali: 5 } } },
-  { id: 'ciro1', ad: '1 milyon ciro', ne: 'Toplam cirona ₺1.000.000 ulaş.', sart: () => S.basarim.ciro >= 1e6, odul: { para: 30000 }, ilerleme: () => bsCiroYaz(S.basarim.ciro, 1e6) },
-  { id: 'ciro10', ad: '10 milyon ciro', ne: 'Toplam cirona ₺10.000.000 ulaş.', sart: () => S.basarim.ciro >= 1e7, odul: { para: 200000 }, ilerleme: () => bsCiroYaz(S.basarim.ciro, 1e7) },
+  { id: 'ciro1', ad: '1 milyon ciro', ne: 'Toplam cirona ₺1.000.000 ulaş.', sart: () => (S.toplamCiro || 0) >= 1e6, odul: { para: 30000 }, ilerleme: () => bsCiroYaz(S.toplamCiro || 0, 1e6) },
+  { id: 'ciro10', ad: '10 milyon ciro', ne: 'Toplam cirona ₺10.000.000 ulaş.', sart: () => (S.toplamCiro || 0) >= 1e7, odul: { para: 200000 }, ilerleme: () => bsCiroYaz(S.toplamCiro || 0, 1e7) },
   { id: 'yildiz5', ad: 'Beş yıldız', ne: 'İtibarını 5 yıldıza çıkar.', sart: () => S.itibar >= 99.5, odul: { para: 25000 }, ilerleme: () => (S.itibar / 20).toFixed(1).replace('.', ',') + '/5 yıldız' },
   { id: 'yil1', ad: 'Bir yıl ayakta', ne: 'Atölyeyi batırmadan 365. güne ulaş.', sart: () => S.gun >= 365, odul: { para: 20000 }, ilerleme: () => 'Gün ' + S.gun + '/365' },
   { id: 'yil2', ad: 'İki yıl ayakta', ne: 'Atölyeyi batırmadan 730. güne ulaş.', sart: () => S.gun >= 730, odul: { para: 50000 }, ilerleme: () => 'Gün ' + S.gun + '/730' }
 ];
 
-function basarimVarsayilan() { return { ac: {}, ciro: 0, seri: 0 }; }
+function basarimVarsayilan() { return { ac: {}, seri: 0 }; }
 
 function basarimOdulMetin(od) {
   if (od.para) return tl(od.para);
@@ -77,15 +77,13 @@ function basarimKontrol(sessiz) {
   }
   return n;
 }
-// Eski kayıt: hak edilmiş olanlar ödülsüz açılır; ciro ve seri tahmini kurulur
+// Eski kayıt: hak edilmiş olanlar ödülsüz açılır; seri tahmini kurulur. Toplam ciro sayacı 0'dan başlar (kasadan tahmin edilmez)
 function basarimSessiz() {
   S.basarim = basarimVarsayilan();
-  S.basarim.ciro = Math.max(0, S.istat.maxPara || 0);
   S.basarim.seri = (S.istat.gecikme || 0) === 0 ? (S.istat.teslim || 0) : 0;
   basarimKontrol(true);
 }
-// Teslim ve ciro sayaçları (game.js teslimEt / ofisGelir)
-function basarimCiro(tutar) { if (S.basarim && tutar > 0) S.basarim.ciro += tutar; }
+// Teslim serisi sayacı (game.js teslimEt / gecikmeKontrol)
 function basarimSeri(gecikti) { if (S.basarim) S.basarim.seri = gecikti ? 0 : S.basarim.seri + 1; }
 
 // Kısa bant (pencere değil): sırayla 3,2 sn gösterilir

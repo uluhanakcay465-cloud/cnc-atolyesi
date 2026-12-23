@@ -247,7 +247,7 @@ const cekKesintiCarpan = () => 1 - muhasebeOran('cek');
 // Gelir kaydı ve ay sonu raporu
 // ---------------------------------------------------------------------
 function ofisGelir(tur, tutar, o) {
-  if (typeof basarimCiro === 'function') basarimCiro(tutar);
+  if (tutar > 0) S.toplamCiro = (S.toplamCiro || 0) + tutar;            // oyun boyu toplam ciro (başarımlar bu sayaca bakar)
   subeCiro(tutar);
   if (S.say) { S.say.ciro[1] += tutar; if (o && o.vade > 0) S.say.cek[1] += tutar; }
   if (o && o.temsil) { const k = Math.round(tutar * DIS_HIZMET.temsilci.komisyon); paraEkle(-k); if (S.ofis) S.ofis.ay.komisyon += k; }
