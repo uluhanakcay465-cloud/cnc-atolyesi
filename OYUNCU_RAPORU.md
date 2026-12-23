@@ -184,3 +184,113 @@ Bulgu: dükkân aşamasında İSG idari cezası 4 makineli atölyeye 60.000 TL'y
 | Sanayi sonrası toplam batma (365 gün içinde) | 0/5 | 0/5 (bot hazırlık notlarına uyarak OSGB/KKD/tüp alırsa; uymazsa 2/5) |
 
 Notlar: örnek küçük. Dükkân batışı değişmedi, yani bu iki batış İSG/kalite yüzünden değil (bot kaynaklı). Büyüme günü ort. 37 gün öne geldi (tohum sayısı az, yön işareti sayılmalı). Botun İSG davranışı (hazırlık ipuçlarına uyma) bu turda eklendi; "önce" koşusunda bot İSG'yi hiç yapmıyordu.
+
+## 12. Oyuncu testi 2. tur: 10 bot, 1000 gün (v105, kod değiştirilmedi)
+
+Yöntem: 10 bot sırayla, sıfırdan, 1000 gün (batan bot orada durur), tohum 101-110, hızlı vm modu. Botlar uyarıları/defteri makul dikkate alır, yeni oyuncu botu bazen görmezden gelir. Oyun hatası (konsol/istisna) 10 botta da 0. Bu bölüm yalnız ölçüm ve öneridir; oyun kodu bu turda değişmedi.
+
+### 12.1 Tek tablo
+
+| Bot | Sanayi/Dökümhane | Gece | Sonuç | Kasa 100/300/500/750/1000 (bin ₺) | Değer 100→1000 (M ₺) | Sıra (300 firma) | Makine 100→1000 |
+|---|---|---|---|---|---|---|---|
+| Yeni, Konya | 375 | - (soru gelmedi) | 1000 gün yaşadı | 15/80/174/107/2149 | 0,8→21,2 | 297→65 | 2→14 |
+| Yeni, Bursa | 249 | 256 | yaşadı | 23/33/176/115/221 | 2,3→4,7 | 232→218 | 3→11 |
+| Yeni, İzmir* | 239 | 246 | yaşadı | 48/205/391/180/623 | 1,1→9,7 | 258→89 | 2→14 |
+| Hırslı, Bursa | 190 | yok | **battı g451** | 34/190/266/-/- | 1,4→11,8 | 258→101 | 2→12 |
+| Hırslı, İstanbul | 295 | yok | **battı g541** | 33/105/88/53/- | 0,7→3,4 | 298→202 | 2→8 |
+| Hırslı, Ankara | 276 | 283 | **battı g451** | 5/111/39/-/- | 0→2,5 | 301→218 | 1→5 |
+| Temkinli, Konya | 259 | 266 | **battı g841** | 19/91/405/64/58 | 0,2→4,9, sonra 0 | 301→203→301 | 1→8 |
+| Temkinli, İstanbul | 207 | 214 | yaşadı | 43/139/698/946/1113 | 1,1→11,5 | 265→135 | 2→12 |
+| Dökümhane yolu (Bursa) | 339 | 346 | **battı g571** | 21/60/148/90/- | 0,4→2,0 | 301→240 | 2→4 |
+| Robot/seri (İstanbul) | 175 | 182 | **battı g301** | 41/38/-/-/- | 2,4→1,9 | 220→232 | 4→4 |
+
+*İzmir ve (ilk robot koşusundaki) Kocaeli oyunda `secilebilir:false`; bot iç başlatmayla koştu, gerçek oyuncu bu şehirlerle başlayamaz. Kocaeli'li robot koşusu g151'de battı, tabloya İstanbul'lusu girdi.
+Aşama günleri: Anadolu Tezgâh, OSB ve şube hiçbir botta açılmadı (gün 1000'e kadar). "Fabrika müdürü" aşaması yalnız Konya ve İzmir yeni botlarda (g905 ve g983) ve temkinli İstanbul'da (g593) geldi.
+
+### 12.2 Batma: 5/10 (hırslı 3/3, temkinli 1/2, dökümhane 1/1, robot 1/1, yeni 0/3)
+
+Batmaların hepsi aynı kalıp: **sanayi + gece vardiyası sonrası 175-590 gün içinde, "üst üste 2 maaş günü ödenemedi"**. Gece vardiyası kurulunca (bot soruya g+7'de "evet" der) 4-5 makineli atölyenin kadrosu 4-5 kişiden 10-12 kişiye çıkıyor.
+
+| Bot | Batış anı gider/ay | Maaş+kira | Makine / kişi | Not |
+|---|---|---|---|---|
+| Hırslı Bursa | 170k | 148,7k + 21,3k | 13 / 15 | yatırım kredisi haciz uyarısı, para -9k |
+| Hırslı İstanbul | 139k | 118,6k + 20,4k | 8 / 9 | para -45k, 47 geciken sipariş |
+| Hırslı Ankara | 178k | 165k + 12,3k | 5 / 12 | gün 300'de borç 272k, 5 makineye 12 kişi |
+| Temkinli Konya | 178k | 169k + 8,4k | 8 / 18 | çok kişi, parça başı kâr düşük (hurda 6,7k) |
+| Dökümhane | 138k | 133,6k + 4,9k | 4 / 10 | İSG denetim cezaları toplam 264k, para -61k |
+| Robot/seri | 155k | 139,5k + 15,7k | 4 / 10 | 4 makineye 10 kişi, kredi taksidi ödenemedi |
+
+Kasa akışı (ledger, batan botlarda): tahsil edilen çekler + teslimler geliri; en büyük gider kalemi `yeniGun` (maaş/kira) 0,7-1,0M, ikincisi parça maliyeti 0,35-1,0M, ardından yatırım ödemeleri (hırslı Bursa 664k), İSG denetim cezaları (dökümhane 264k) ve altyapı/sanayi genişletme (hırslı Bursa 585k).
+
+### 12.3 Pencere, uyarı, bildirim
+
+- Günde ortalama kritik uyarı 0,03-0,12; olay (modal) 0,03-0,08; pencere açık gün oranı %6-17. Yani oyun çoğu gün sessiz. Bu iyi bir şey ama 300-700. günlerde etkileşim az, oyuncu "izliyor" hissine kayabilir.
+- Okunmamış bildirim 1000. günde (veya batışta): 16-34 (yeni botlar), 18-33 (diğerleri), **robot/seri 61/100**. Limit 100'e hiçbir botta ulaşmadı ama robot/seri botunda 300 günde 61 birikti. Uyarı olmayan bildirimler de "okunmamış" sayılıyor mu belirsiz (okunmamış = uyarı sayısına eşit çıktı: hepsi uyarı).
+- Olay türleri 1000 günde: proje 18-20, toplu zam 17-21, "eksi" (kasa eksiye düştü) 7-23 (hırslı İstanbul 23), servis 3-7, denetim sonucu 1-3, haciz 1.
+
+### 12.4 Atölye sağlığı
+
+| Bot | Çalışan makine % | Boş makine % | Boşta operatör (ort.) | "Operatör yok" % | Talaş taşma günü | Talaş ziyanı | Çelişki |
+|---|---|---|---|---|---|---|---|
+| Yeni Konya | 75 | 16 | %17 | 0,8 | 399 | 241k | 3 |
+| Yeni Bursa | 53 | 39 | %38 | 0,5 | 449 | 306k | 2 |
+| Yeni İzmir | 58 | 34 | %34 | 0,2 | 370 | 179k | 0 |
+| Hırslı Bursa | 74 | 16 | %9 | 1,2 | 100 | 40k | 0 |
+| Hırslı İstanbul | 57 | 24 | %10 | 2,3 | 292 | 327k | 0 |
+| Hırslı Ankara | 52 | 36 | %25 | 1,4 | 30 | 5k | 0 |
+| Temkinli Konya | 47 | 45 | %36 | 0,3 | 185 | 45k | 0 |
+| Temkinli İstanbul | 61 | 31 | %29 | 0,2 | 249 | 108k | 0 |
+| Dökümhane | 56 | 29 | %26 | 1,8 | 284 | 319k | 0 |
+| Robot/seri | 48 | 37 | %39 | 2,2 | 118 | 142k | 0 |
+
+Makine doluluğu ortalama %47-75; "boş" makine yüzdesi %16-45. Boşta personel (yeni botlarda %17-38) gece vardiyası sonrası belirgin: kadro büyüyor, makine sayısı büyümüyor. Talaş taşması her botta 30-449 gün sürdü; ziyan 5k-327k (yeni Bursa 306k). Hırslı Bursa'da talaş kutusu doluluğu %112 görüldü.
+
+### 12.5 Kolay ve sıkıcı dönemler
+
+- **Çok kolay:** yeni Konya g905 fabrika müdürü sonrası kasa 2,1M, şirket değeri 21M (g1000), temkinli İstanbul g750-1000 kasa 0,9-1,1M durup duruyor. Para birikiyor ama harcanacak yeni hedef az (ISO, ilk 50, AR-GE "tezgâhını tasarla" 1000 günde hâlâ kilitli).
+- **Sıkıcı/durağan:** yeni Bursa g300-500 4 makine, sıra 223→226 (200 gün değişmedi); gece vardiyası sonrası yeni Bursa ve temkinli botlar 4-6 makinede 150-400 gün takıldı. Bu dönemde pencere ve olay neredeyse yok.
+- **Bunalma:** yeni/hırslı botlarda sanayiye geçişten sonraki ilk 150 günde kasa 40-110k ile gider 130-180k arasında; "eksi" olayı 7-23 kez.
+
+### 12.6 Performans (headless vm, hızlı mod)
+
+- Günlük hesaplama ortalaması: ilk 50 günde 3-12 ms/gün, 1000. günlere yakın en kötü **37 ms/gün** (yeni Konya, 14 makine/16 kişi); diğerleri 4-25 ms/gün. Telefonda 3-5 kat yavaş varsayılsa ≈ 0,1-0,2 sn/gün, sorun değil.
+- Kayıt boyutu (JSON): 138 KB (g150) → 190-223 KB (g1000). Artış doğrusala yakın, yavaş; localStorage sınırı (5 MB) için güvenli. Bildirim ve defter sınırları işe yarıyor.
+
+### 12.7 Önceki rapora göre
+
+Düzelenler:
+- Yeni oyuncu botu 3/3 1000 gün yaşadı (tur 1-3'te dükkân aşamasında batma 2/7 idi). İSG/kalite dükkânda kapalı olduğu için ilk 250 günde baskı yok.
+- Sanayiye geçişten sonraki ilk 90 günde batma yok (burada 10 botta 0).
+- Hata sayısı 0, konsol temiz, gece sihirbazı 6 botta sorunsuz kuruldu, "Operatör yok" %0,2-2,3 (eski turda %5+ seviyeleri görülüyordu).
+- Fire kaynaklı batma görülmedi; İSG ilk denetimde ceza yerine süre işe yaradı (denetim sonuç olayı 1-3).
+
+Kötüleşenler / yeni:
+- **Gece vardiyası sihirbazı sonrası gider patlaması:** 4-5 makineli atölye 10-12 kişiyle gece kuruluyor, gider 3-6 katına çıkıyor, ek kazanç tahmini gerçekleşmiyor (makine sayısı sabit, doluluk %47-61).
+- Sanayi sonrası batma hırslı botta 3/3 (tur 2: 1/3), ama uzun horizon (451-541 gün) ve gece vardiyası yeni etken.
+- Talaş taşması tüm botlarda var (önceki raporda ayrı sorun değildi).
+
+### 12.8 Kalan en önemli 10 şikayet (önem sırasıyla)
+
+1. **Gece vardiyası gider şoku.** Gece vardiyası kuruluşu gideri 3-6 katına çıkarıyor (22k→130-170k/ay). Öneri: sihirbaz özetinde "kasanın kaç ayı gideri karşılar" ve "gerçek gelir/gider" göstersin; runway < 3 ay ise kurma düğmesi uyarı vermesin değil engelleyip nedenini söylesin; ek kazanç tahmini yerine makine doluluğuna bağlı sınır.
+2. **Sanayi sonrası borç tuzağı.** Hırslı/temkinli botlar 190-290k borçla batıyor (haciz uyarısı → batış 2 maaş günü içinde). Öneri: kredi taksiti ödenemeyince önce makine/krediyi yeniden yapılandırma teklifi, maaş gününe 7 gün kala "kasa yetmeyecek" uyarısı.
+3. **Büyüme duraksıyor.** Gece vardiyası sonrası makine sayısı 4-5'te 150-400 gün takılıyor (kâr tüm gece kadrosuna gidiyor). Öneri: gece kadrosu makine sayısına göre kademeli (yalnız dolu makineler), boşta personel için "ödünç ver / izin" seçeneği.
+4. **Boşta personel ve boş makine.** Doluluk %47-61, boşta operatör %17-39. Öneri: Ofis'te "bu ay boşta ödenen maaş" kartı ve "fazla personeli azalt" tek dokunuş.
+5. **Talaş taşması her botta.** 30-449 gün, ziyan 5k-327k. Öneri: kutu %80'de kritik uyarı, otomatik boşaltma sözleşmesi, taşma varsa defterde tek satır özet.
+6. **"Kasa eksiye düştü" olayı çok sık** (hırslı İstanbul 23 kez). Öneri: günlük özet tek olay, 3. günden sonra susturma.
+7. **Ortada sessizlik / hedefsizlik.** Pencere açık gün %6-17; 300-700. günlerde anlatı yok. Öneri: her ~60 günde bir "dönemsel hedef" olayı (yeni müşteri, ihale, sertifika önerisi).
+8. **Para birikip harcanmıyor.** Yeni Konya g1000 kasa 2,1M, temkinli İstanbul 1,1M. Öneri: Anadolu Tezgâh, OSB, şube erişimi gerçekten ulaşılabilir ve görünür olsun (1000 günde hiçbiri açılmadı).
+9. **Bildirim birikmesi** (robot/seri 61/100 okunmamış). Öneri: aynı türden uyarıları grupla, sınır 100'den önce "tümünü okundu say" düğmesi.
+10. **İSG denetim cezaları dökümhane yolunda ağır** (264k toplam). Öneri: denetim öncesi bir hafta ön uyarı, ceza tavanı ciroya bağlı olsun.
+
+### 12.9 Bulunan hatalar / şüpheli davranışlar (ayrı liste)
+
+- **Seçilemez şehirler iç başlatmayla koşulabiliyor** (İzmir, Kocaeli); oyun arayüzünden değil, bot kaynaklı. Hata sayılmaz ama ürün kararı olarak not.
+- Temkinli Konya: batmadan önce g750'de değer 0 / sıra 301 görünüyor (eksi net değer) ama oyun g841'e kadar devam ediyor. Net değer ≤0 olunca uyarı/erken sonlandırma yok.
+- Yeni Bursa: g481 civarı talaş taşması (taşma 233 gün, ziyan 212k), `bosPers` 5/10, okunmamış bildirim 49-67: sorumlu bunları fark etmiyor/uyarmıyor.
+- Yeni Konya: 3 "çelişik" kayıt (aynı kişi/vardiya çelişkisi), kök neden araştırılmadı.
+- Robot/seri botunda "Yatırım kredisi taksiti ödenemedi" uyarısı aynı gün 3 kez üst üste (tekrarlayan bildirim, gruplanmalı).
+- `opyok` örnekleri (operatör atanmamış makine) hırslı İstanbul ve yeni Konya'da 4-10 gözlendi; gece açıkken atama gecikmesi olabilir.
+
+### 12.10 Sınırlar
+
+Botlar gerçek oyuncu değil: gece sorusuna yeni %45, temkinli %60, hırslı %85 "evet" veriyor; gerçek oyuncu hayır diyebilir ve batmama oranı yükselir. Her profilden 1-3 koşu var, istatistiksel güç yok. Süre telefon değil masaüstü vm ölçümü. Telefonda (iPhone/Safari) test edilmedi.

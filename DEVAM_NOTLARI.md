@@ -548,3 +548,6 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - Dağınık ayarlar kaldırıldı: otomatik atama düğmesi (mudur.js atama kartı, personel.js ayarlar), rotasyon/ekip döner (vardiya çizelgesi), eski gece kartı, sorumlu kartındaki Kurallar düğmesi.
 - Fazla eleman kuralı: `iaEksikler` diğer vardiyadaki fazlayı düşer, "Eksikleri doldur" önce `vardiyaDengele` ile kaydırır, müdürün "operatörsüz makine" işe alımı vardiya dengesizliği varken beklemede.
 - `S.gelir30`: son 30 günlük günlük gelir (ek kazanç tahmini için).
+
+## Oyuncu testi 2. tur (rapor, kod yok)
+10 bot x 1000 gün koşturuldu; sonuçlar OYUNCU_RAPORU.md bölüm 12. Ana bulgu: sanayi+gece vardiyası sonrası gider şoku, 5/10 batış. Kod değişmedi.
