@@ -503,7 +503,7 @@ body { background: #191715; }
 /* ---- İşe alım ekranı ---- */
 .ia-kutu { max-height: 92%; }
 .ia-satirbas { font: 700 11px var(--baslik); color: var(--yazi2); text-transform: uppercase; letter-spacing: .04em; margin: 2px 0 -4px; }
-.ia-chips { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: none; flex: 0 0 auto; }
+.ia-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; flex: 0 0 auto; }
 .ia-chips::-webkit-scrollbar { display: none; }
 .ia-chip { flex: 0 0 auto; min-height: 36px; padding: 0 13px; border-radius: 18px; background: var(--panel2); border: 1px solid var(--kenar); font: 600 12px var(--baslik); color: var(--yazi2); white-space: nowrap; }
 .ia-chip.secili { background: var(--vurgu); border-color: var(--vurgu); color: #191715; }
