@@ -187,27 +187,27 @@ function altyapiAl(tur) {
     const sonraki = SANAYI_TRAFO[sy.trafo + 1];
     if (!sonraki) { toast('Trafo zaten en büyük kapasitede.', 'bilgi'); return; }
     ucret = sonraki.ucret; mesaj = 'Trafo yükseltildi: ' + sonraki.kw + ' kW kapasite.';
-    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(ucret)) return;
     sy.trafo++;
   } else if (tur === 'kompresor') {
     if (sy.kompresor) return;
     ucret = SANAYI_KOMPRESOR_UCRET; mesaj = 'Kompresör odası kuruldu.';
-    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(ucret)) return;
     sy.kompresor = true;
   } else if (tur === 'komp') {
     if (sy.komp) return;
     ucret = KOMP_PANO_UCRET; mesaj = 'Kompanzasyon panosu kuruldu: reaktif güç cezası biter, dökümhane elektrik faturası %' + (KOMP_INDIRIM * 100).toString().replace('.', ',') + ' düşer.';
-    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(ucret)) return;
     sy.komp = true;
   } else if (tur === 'jen') {
     if (sy.jen) return;
     ucret = JEN_UCRET; mesaj = 'Jeneratör kuruldu: elektrik kesintisinde üretim durmaz (yakıt masrafı var).';
-    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(ucret)) return;
     sy.jen = true;
   } else if (tur === 'vinc') {
     if (sy.vinc) return;
     ucret = SANAYI_VINC_UCRET; mesaj = 'Tavan vinci kuruldu: köprülü tezgâh alınabilir.';
-    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; }
+    if (S.para < ucret) { toast('Yetersiz bakiye. ' + tl(ucret) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(ucret)) return;
     sy.vinc = true;
   } else return;
   paraEkle(-ucret);
@@ -291,6 +291,7 @@ function sanayiGenislet() {
   if (!sonraki) { toast('Sanayi Sitesi zaten tam kapasitede.', 'bilgi'); return; }
   if (tasiniyor()) { toast('Taşınma bitmeden genişletilemez.', 'uyari'); return; }
   if (S.para < sonraki.ucret) { toast('Yetersiz bakiye. ' + tl(sonraki.ucret) + ' lazım.', 'uyari'); return; }
+  if (maasAlimEngeli(sonraki.ucret)) return;
   paraEkle(-sonraki.ucret);
   sy.kademe = sanayiKademe() + 1;
   while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
@@ -303,6 +304,7 @@ function bolumKur(id) {
   if (sanayiKademe() < (b.minKademe || 0)) { toast(b.ad + ' için önce ' + SANAYI_KADEMELER[b.minKademe].ad.toLowerCase() + ' kiralanmalı (ayrı alan).', 'uyari'); return; }
   if (kwKullanim() + (b.kw || 0) > kwKapasite()) { toast('Kapasite yetmiyor, ek trafo gerekli.', 'uyari'); UI.modal = { tip: 'trafo' }; return; }
   if (S.para < b.ucret) { toast('Yetersiz bakiye. ' + tl(b.ucret) + ' lazım.', 'uyari'); return; }
+  if (maasAlimEngeli(b.ucret)) return;
   paraEkle(-b.ucret);
   S.sanayi.bolumler = S.sanayi.bolumler || {};
   S.sanayi.bolumler[id] = true;

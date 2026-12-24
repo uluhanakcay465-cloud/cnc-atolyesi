@@ -34,3 +34,18 @@ function giderOzet(ek) {
     (d.veri ? ' · tahmini kâr ' + tl(d.kar) : '') + (r ? '<br>Dikkat: gider kârın %' + Math.round(d.oran * 100) + '\'ine çıkıyor.' : '') + '</div>';
 }
 const makineAylikEk = () => Math.round(SEVIYE_MAAS[2] * sehir().maasCarpan / 100) * 100;   // makineye bir operatör gerekir
+
+// ---- Maaş günü emniyeti (alım koruması, v120) ----
+// Maaş gününe MAAS_ALIM_GUN gün kala yapılan büyük alım (makine, yer, sanayi/altyapı/bölüm) kasayı maaşın altına düşürecekse engellenir.
+// Kasa + vadesi maaş gününe kadar gelen çekler >= maaş + kira + taksit olmalı (kredi bakiyesiyle ödenen kısım kasadan düşmez).
+const MAAS_ALIM_GUN = 10;
+function maasAlimEngeli(f) {
+  if (S.iflas || !S.personel.length || !(f > 0)) return false;
+  const kalan = maasaKalan();
+  if (kalan > MAAS_ALIM_GUN) return false;
+  const nakit = S.para - Math.max(0, f - (S.yatirimBakiye || 0)) + cekVadesiGelenKredi();
+  const acik = odenecekToplam() - nakit;
+  if (acik <= 0) return false;
+  toast('Maaş gününe ' + kalan + ' gün var. Bu alımdan sonra kasa ve vadesi gelen çekler maaşa ' + tl(Math.round(acik)) + ' kısa kalır. Maaş gününden sonra tekrar dene.', 'uyari');
+  return true;
+}
