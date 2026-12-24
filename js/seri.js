@@ -160,6 +160,10 @@ function seriFiksturEngeli(o) {
 }
 // Üretilecek parti stokta hazırsa makine serbest kalır (teslim gününü bekler)
 const seriUretimGerek = o => !o.seri || (o.iyi - o.seri.teslim) < Math.min(o.seri.parti, o.adet - o.seri.teslim);
+// Üretimi bitmiş, teslim gününü bekleyen seri parti: makine kuyruğunda iş değildir ("Teslime hazır" listesinde durur)
+const seriHazirBekler = o => !!(o && o.seri && !o.makineId && !o.bitti && !o.projeId && !seriUretimGerek(o));
+const gercekBekleyenIs = () => S.siparisler.aktif.filter(o => !o.makineId && !o.bitti && !o.projeId && !seriHazirBekler(o));
+const makineyeGercekIs = m => gercekBekleyenIs().some(o => makineUygunIs(m, o));
 function fiksturBaslat(o, otomatik) {
   if (!o || !o.seri || fiksturDurum(o) !== 'yok') return false;
   const c = fiksturUcret(o);

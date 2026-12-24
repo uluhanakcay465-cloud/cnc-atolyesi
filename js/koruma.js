@@ -39,13 +39,25 @@ const makineAylikEk = () => Math.round(SEVIYE_MAAS[2] * sehir().maasCarpan / 100
 // Maaş gününe MAAS_ALIM_GUN gün kala yapılan büyük alım (makine, yer, sanayi/altyapı/bölüm) kasayı maaşın altına düşürecekse engellenir.
 // Kasa + vadesi maaş gününe kadar gelen çekler >= maaş + kira + taksit olmalı (kredi bakiyesiyle ödenen kısım kasadan düşmez).
 const MAAS_ALIM_GUN = 10;
-function maasAlimEngeli(f) {
+function maasAlimEngeli(f, devam) {
+  if (UI && UI.maasAtla) return false;                    // oyuncu uyarıyı gördü: "Yine de al"
   if (S.iflas || !S.personel.length || !(f > 0)) return false;
   const kalan = maasaKalan();
   if (kalan > MAAS_ALIM_GUN) return false;
   const nakit = S.para - Math.max(0, f - (S.yatirimBakiye || 0)) + cekVadesiGelenKredi();
   const acik = odenecekToplam() - nakit;
   if (acik <= 0) return false;
-  toast('Maaş gününe ' + kalan + ' gün var. Bu alımdan sonra kasa ve vadesi gelen çekler maaşa ' + tl(Math.round(acik)) + ' kısa kalır. Maaş gününden sonra tekrar dene.', 'uyari');
+  const mesaj = 'Maaş gününe ' + kalan + ' gün var, maaşa ' + tl(Math.round(acik)) + ' kısa kalır.';
+  if (devam && UI && UI.oyuncuAlim && typeof EYLEMLER !== 'undefined') { UI.maasOnay = { mesaj, f, devam, kalan, acik: Math.round(acik) }; UI.modal = { tip: 'maasuyari' }; return true; }   // oyuncu: uyarı + Vazgeç / Yine de al
+  toast(mesaj + ' Maaş gününden sonra tekrar dene.', 'uyari');                                   // bot / otomatik alım: engel
   return true;
+}
+
+function maasUyariIc() {
+  const d = UI.maasOnay;
+  if (!d) return '<div class="bos-mesaj">Bekleyen alım yok.</div>';
+  return '<div class="alt kotu" style="font-size:15px"><b>' + d.mesaj + '</b></div>' +
+    '<div class="satir"><span>Kasa</span><b>' + tl(S.para) + '</b></div><div class="satir"><span>Alım</span><b>' + tl(d.f) + '</b></div><div class="satir"><span>Maaş + kira + taksit</span><b>' + tl(odenecekToplam()) + '</b></div>' +
+    '<div class="alt">Maaş günü ödeme yapılamazsa itibar ve kredi notu zarar görür; üst üste iki maaş günü ödenmezse atölye kapanır. Vadesi gelen çekleri kırdırarak ya da kredi alarak açığı kapatabilirsin.</div>' +
+    '<div class="butonlar"><button class="btn" data-act="modalkapat">Vazgeç</button><button class="btn tehlike" style="flex:1" data-act="maasyine">Yine de al</button></div>';
 }

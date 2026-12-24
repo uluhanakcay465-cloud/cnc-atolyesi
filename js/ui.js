@@ -207,7 +207,7 @@ function makineKarti(m) {
   return '<div class="mk ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '">' +
     operatorRozeti(m) + et + ART.makine({ id: m.id, gorsel: makineDef(m).gorsel, k: du.k, etiket: makineDef(m).eksen === '3+2' ? '3+2' : '5X', robot: !!m.robot, karanlik: isiksizAktif(m) }) +
     '<div class="mk-ad">' + m.ad + '</div>' +
-    '<div class="mk-durum ' + du.sinif + '">' + du.ad + '</div>' +
+    '<div class="mk-durum ' + du.sinif + '"' + (du.ad === 'Boş, iş al' ? ' data-act="isal" data-id="' + m.id + '"' : '') + '>' + du.ad + '</div>' +
     '<div class="mk-yuzde"><span>%' + yuzde + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div>' +
     (patronBurada ? '<div class="patron-fig kucuk">' + ART.kisi('patron', true, 30) + '</div>' : '') + birikinti +
     '</div>';
@@ -370,10 +370,10 @@ function projeKarti() {
 
 const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span>';
 
-function cncTeklifKarti(o) {
-  return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + '">' +
+function cncTeklifKarti(o, bosUygun) {
+  return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + (bosUygun ? ' bos-uygun' : '') + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
-    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') +
@@ -400,7 +400,7 @@ function aktifKartlari(ac, anahtar) {
 function cncAktifKarti(o) {
   const kalan = o.sonGun - S.gun, yuzde = Math.round(o.iyi / o.adet * 100);
   const m = o.makineId ? makineBul(o.makineId) : null;
-  const durum = !o.makineId ? (o.onayBekler ? 'Sorumlu patronun onayını bekliyor: makineyi seç, "Program yükle"' : S.sorumlu ? 'Sorumlu boş makine arıyor' : 'Program bekliyor: makineyi seç, "Program yükle"') : (o.bitti ? 'Bitti, teslim bekliyor' : !o.programli ? 'Program yazılıyor…' : 'Üretimde: ' + m.ad);
+  const durum = !o.makineId ? (seriHazirBekler(o) ? 'Parti hazır (' + (o.iyi - o.seri.teslim) + ' adet), teslim gününü bekliyor' : o.onayBekler ? 'Sorumlu patronun onayını bekliyor: makineyi seç, "Program yükle"' : S.sorumlu ? 'Sorumlu boş makine arıyor' : 'Program bekliyor: makineyi seç, "Program yükle"') : (o.bitti ? 'Bitti, teslim bekliyor' : !o.programli ? 'Program yazılıyor…' : 'Üretimde: ' + m.ad);
   return '<div class="kart bolum-cnc' + (UI.takvimVurgu === o.id ? ' vurgulu' : '') + '" id="is-' + o.id + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
     (o.paket ? paketAsama(2) : '') +
@@ -417,15 +417,20 @@ function siparisSayfa() {
   const kindDokum = x => x.tur === 'paket' ? 'paket' : 'dokum';
   const tc = goster('isleme') ? S.siparisler.teklif : [];
   const dt = dk ? dk.teklif.filter(t => goster(kindDokum(t))) : [];
-  const ac = S.siparisler.aktif.filter(o => goster(o.paket ? 'paket' : 'isleme'));
+  const acTum = S.siparisler.aktif.filter(o => goster(o.paket ? 'paket' : 'isleme')), hazir = acTum.filter(seriHazirBekler), ac = acTum.filter(o => !seriHazirBekler(o));
   const di = dk ? dk.isler.filter(x => goster(kindDokum(x))) : [];
   const nTeklif = tc.length + dt.length, nAktif = ac.length + di.length;
   let ic = '';
   if (UI.siparisSekme === 'teklif') {
-    const kartlar = (goster('isleme') ? projeTeklifKarti() : '') + tc.map(cncTeklifKarti).join('') + dt.map(dokumTeklifKarti).join('');
+    const bosM = S.makineler.filter(m => S.gun >= m.kurulumGunu && !m.atRezerve && makineDurum(m).ad === 'Boş, iş al' && (!UI.bosMakine || m.id === UI.bosMakine));
+    const uygun = o => !sertifikaKilitli(o) && bosM.some(m => makineUygunIs(m, o));
+    const tcS = tc.map((o, i) => ({ o, u: uygun(o), i })).sort((a, b) => (b.u - a.u) || (a.i - b.i));   // boş makineye uyan teklifler öne
+    const bosBilgi = bosM.length ? '<div class="alt">' + (UI.bosMakine && bosM.length === 1 ? bosM[0].ad + ' boş' : bosM.length + ' makine boş') + ': uygun teklifler en üstte.</div>' : '';
+    const kartlar = bosBilgi + (goster('isleme') ? projeTeklifKarti() : '') + tcS.map(x => cncTeklifKarti(x.o, x.u)).join('') + dt.map(dokumTeklifKarti).join('');
     ic = kartlar || (S.projeTeklif && goster('isleme') ? '' : '<div class="bos-mesaj">Bu başlıkta şu an teklif yok. Yarın yenileri gelir.</div>');
   } else {
-    const kartlar = (goster('isleme') ? projeKarti() : '') + aktifKartlari(ac, (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : '') + '|' + f) + di.map((x, i) => dokumIsKarti(x, i)).join('');
+    const kartlar = (goster('isleme') ? projeKarti() : '') + aktifKartlari(ac, (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : '') + '|' + f) + di.map((x, i) => dokumIsKarti(x, i)).join('') +
+      (hazir.length ? '<div class="alt-baslik">Teslime hazır (' + hazir.length + ')</div><div class="alt">Üretimi bitmiş partiler; teslim günü gelince teslim edilir. Makineye iş sayılmaz.</div>' + hazir.map(cncAktifKarti).join('') : '');
     ic = kartlar || (S.proje && goster('isleme') ? '' : '<div class="bos-mesaj">Bu başlıkta aktif iş yok. Teklifler sekmesinden sipariş kabul et.</div>');
   }
   const filtre = dk ? '<div class="segment sfiltre">' + [['tumu', 'Tümü'], ['isleme', 'İşleme'], ['dokum', 'Döküm'], ['paket', 'Paket']].map(([k, a]) => '<button data-act="sfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>' +
@@ -900,6 +905,9 @@ function modalIcerik() {
   } else if (md.tip === 'basarimlar') {
     baslik = 'Başarımlar';
     ic = basarimEkrani();
+  } else if (md.tip === 'maasuyari') {
+    baslik = 'Maaş günü uyarısı';
+    ic = maasUyariIc();
   } else if (md.tip === 'tamirkarar') {
     baslik = 'Tamir kararı';
     ic = tamirKararIc(m);
@@ -1360,7 +1368,7 @@ function arayuzCiz(zorla) {
   else if (dk) { htmlYaz(sheet, dokumSheetCiz()); sheet.classList.add('acik'); }
   else sheet.classList.remove('acik');
   htmlYaz($('alt'), SEKMELER.map(s => {
-    const rozet = (s.id === 'siparis' && S.siparisler.aktif.some(o => !o.makineId)) || (s.id === 'atolye' && S.makineler.some(m => m.arizaTur === 'ariza' && m.arizaBekle)) ? '<span class="nokta" style="top:4px;right:calc(50% - 20px)">!</span>' : '';
+    const rozet = (s.id === 'siparis' && S.siparisler.aktif.some(o => !o.makineId && !seriHazirBekler(o))) || (s.id === 'atolye' && S.makineler.some(m => m.arizaTur === 'ariza' && m.arizaBekle)) ? '<span class="nokta" style="top:4px;right:calc(50% - 20px)">!</span>' : '';
     return '<button data-act="sekme" data-s="' + s.id + '" class="' + (UI.sekme === s.id || (s.id === 'ofis' && UI.sekme === 'takvim') ? 'secili' : '') + '">' + rozet + ik(s.ikon) + s.ad + '</button>';
   }).join(''));
   modalCiz();
@@ -1414,6 +1422,7 @@ function reklamIzle(tip, ekstra, bitti) {
   );
 }
 
+function oyuncuAlim(fn) { UI.oyuncuAlim = true; try { fn(); } finally { UI.oyuncuAlim = false; } }   // maaş günü alım uyarısı yalnız oyuncu dokunuşunda pencere açar
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
@@ -1423,12 +1432,13 @@ const EYLEMLER = {
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,
   hiz: d => hizAyarla(+d.h),
-  sekme: d => { const e0 = kaydirAnahtar(); UI.sekme = d.s; if (d.s !== 'atolye') { UI.secili = null; UI.dokumSecili = null; } kaydirGec(e0); },
+  sekme: d => { const e0 = kaydirAnahtar(); UI.sekme = d.s; if (d.s !== 'siparis') UI.bosMakine = null; if (d.s !== 'atolye') { UI.secili = null; UI.dokumSecili = null; } kaydirGec(e0); },
   psekme: d => { const e0 = kaydirAnahtar(); UI.personelSekme = d.s; kaydirGec(e0); },
   sfiltre: d => { UI.siparisFiltre = d.f; },
   dokumsec: d => { UI.dokumSecili = UI.dokumSecili === d.id ? null : d.id; },
   personeldokum: () => { const e0 = kaydirAnahtar(); UI.sekme = 'personel'; pfDurum().bolum = 'dokum'; pfDurum().hepsi = false; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   ssekme: d => { UI.siparisSekme = d.s; },
+  isal: d => { UI.bosMakine = +d.id; UI.siparisSekme = 'teklif'; UI.sekme = 'siparis'; UI.secili = null; UI.dokumSecili = null; },
   sec: d => { UI.secili = UI.secili === +d.id ? null : +d.id; },
   sheetkapat: () => { UI.secili = null; UI.dokumSecili = null; },
   bosyer: () => { UI.sekme = 'magaza'; UI.secili = null; },
@@ -1491,7 +1501,7 @@ const EYLEMLER = {
   buyumeiptal: () => { UI.buyumeOnay = null; },
   buyumekapat: () => buyumeKapat(),
   buyumeac: () => { UI.buyume = true; UI.buyumeOnay = null; UI.buyumeHiz = S.hiz; if (S.hiz) hizAyarla(0); },
-  altyapi: d => altyapiAl(d.t),
+  altyapi: d => oyuncuAlim(() => altyapiAl(d.t)),
   isgal: d => isgAl(d.id),
   gmal: d => gmAl(+d.id),
   gmcikar: () => cikarAc([{ tur: 'gm' }]),
@@ -1562,8 +1572,8 @@ const EYLEMLER = {
     hizAyarla(1);
   },
   gorunum: d => { UI.atolyeGorunum = d.g; },
-  genislet: () => sanayiGenislet(),
-  bolumkur: d => bolumKur(d.b),
+  genislet: () => oyuncuAlim(() => sanayiGenislet()),
+  bolumkur: d => oyuncuAlim(() => bolumKur(d.b)),
   atolyesekme: d => { const e0 = kaydirAnahtar(); UI.atolyeSekme = d.s; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   dokumekip: d => dokumEkipmanAl(d.id),
   dokumguvenlik: () => dokumGuvenlikAl(),
@@ -1657,8 +1667,9 @@ const EYLEMLER = {
   durdur: () => durdurBaslat(UI.secili),
   yukselt: () => makineYukselt(UI.secili),
   iseal: d => iseAl(+d.id),
-  satinal: d => makineSatinAl(d.tip, d.ie === '1'),
-  yeral: () => yerSatinAl(),
+  satinal: d => oyuncuAlim(() => makineSatinAl(d.tip, d.ie === '1')),
+  maasyine: () => { const d = UI.maasOnay; UI.maasOnay = null; UI.modal = null; if (d) { UI.maasAtla = true; try { d.devam(); } finally { UI.maasAtla = false; } } },
+  yeral: () => oyuncuAlim(() => yerSatinAl()),
   ucal: d => ucSatinAl(d.tur, +d.n),
   evegit: () => eveGit(),
   mesai: () => mesaiDegistir(),

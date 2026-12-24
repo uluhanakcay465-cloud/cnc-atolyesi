@@ -125,7 +125,7 @@ function makineDurum(m) {
   if (gece ? !((geceAcikMi() && insanGeceVar() && m.geceOperatorId) || (robotModu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) { const nd = (gece && robotModu(m)) ? robotNeden(m, true) : null; return { k: 'gece', ad: nd || 'Mesai dışı', sinif: nd ? 'uyari' : 'bekle' }; }
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
-  if (!o) return { k: 'bos', ad: 'İş yok', sinif: 'bekle' };
+  if (!o) { const is = makineyeGercekIs(m); return { k: 'bos', ad: is ? 'İş var, atanıyor' : 'Boş, iş al', sinif: is ? 'bekle' : 'uyari' }; }
   if (o.bitti) return { k: 'teslim', ad: 'Teslim bekliyor', sinif: 'bekle' };
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
   if (robotModu(m)) {
@@ -645,7 +645,7 @@ function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
   if (sertifikaKilitli(t)) { toast('Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }
-  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
+  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket && !seriHazirBekler(x)).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   if (!musteriDenetimi(t)) { kaydet(); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
@@ -1015,7 +1015,7 @@ function makineSatinAl(tip, ikinciEl) {
   const d = MAKINELER[tip];
   if (d.sadece === 'sanayi' && !S.sanayi) { toast('Bu tezgâh sadece Sanayi Sitesi\'nde kurulur.', 'uyari'); return; }
   const fiyat = ikinciEl ? d.satin.ikinciEl.fiyat : d.satin.yeni.fiyat;
-  if (!yatirimYeter(fiyat)) { toast('Yetersiz bakiye. ' + tl(fiyat) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(fiyat)) return;
+  if (!yatirimYeter(fiyat)) { toast('Yetersiz bakiye. ' + tl(fiyat) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(fiyat, () => makineSatinAl(tip, ikinciEl))) return;
   const yer = S.yerler.find(y => !y.makineId && !y.gelen);
   if (!yer) { toast('Boş makine yeri yok. Önce yeni yer aç.', 'uyari'); return; }
   const engel = altyapiEngeli(d);
@@ -1029,7 +1029,7 @@ function makineSatinAl(tip, ikinciEl) {
 function yerSatinAl() {
   if (S.yerler.length >= maxYer()) { toast('Atölyeye daha fazla makine sığmaz.', 'uyari'); return; }
   if (!yatirimYeter(AYAR.yerFiyati)) { toast('Yetersiz bakiye.', 'uyari'); return; }
-  if (maasAlimEngeli(AYAR.yerFiyati)) return;
+  if (maasAlimEngeli(AYAR.yerFiyati, () => yerSatinAl())) return;
   yatirimOde(AYAR.yerFiyati);
   S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
   bildir('Atölyeyi genişlettin: yeni makine yeri açıldı.', 'iyi');

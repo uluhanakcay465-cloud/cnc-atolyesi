@@ -633,3 +633,6 @@ body { background: #191715; }
 .basarim small { font-size: 12.5px; color: var(--yazi2); line-height: 1.35; overflow-wrap: anywhere; }
 .basarim em { font-style: normal; font-size: 12px; color: var(--iyi); }
 .basarim:not(.acik) em { color: var(--yazi2); }
+
+.kart.bos-uygun { border-color: var(--iyi); }
+.mk-durum[data-act="isal"] { text-decoration: underline; }

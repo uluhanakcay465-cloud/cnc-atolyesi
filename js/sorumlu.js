@@ -265,7 +265,7 @@ function minKarEf(t) {
 function sorumluSiparis(sr, fmCagri) {
   const fmu = fabrikaMuduru();
   if (fmu && (sr !== fmu || !fmCagri)) return;            // fabrika müdürü varsa teklif ve pazarlığı yalnızca o yapar
-  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket).length >= aktifLimit()) return;
+  if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket && !seriHazirBekler(x)).length >= aktifLimit()) return;
   // Makine türü kapasitesi: dolu türe iş alma (not düş, karar patrona kalsın); az dolu türleri tercih et
   const kq = turKuyruk();
   for (const t of S.siparisler.teklif) {
