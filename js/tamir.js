@@ -6,6 +6,7 @@
    - Makine tamirdeyken m.tamir = {bitis, ad, ucret} ve m.durSaat = TAMIR_DUR (üretim, atama ve sorumlu mantığı durSaat'e zaten bakar).
    - 30 günde 3. arıza: "büyük bakım ya da sat" önerisi (olay 'cokariza').
    ===================================================================== */
+const KUCUK_ARIZA_LIMIT = 2000, KUCUK_ARIZA_PARCA = 0.30, KUCUK_ARIZA_SAAT = 5;   // ≤₺2.000: sorumlu/ayar operatörü kendisi onarır, yalnız parça parası, yarım gün
 const TAMIR_OTO_LIMIT = 25000;         // bu tutara kadar tamir kendiliğinden başlar
 const TAMIR_KARAR_GUN = 1;             // limit üstünde karar süresi
 const SERVIS_BORC_VADE = 30;           // kasa yetmezse servise borç vadesi
@@ -20,7 +21,23 @@ const tamirdeMi = m => !!(m && m.tamir);
 const tamirKararBekleyen = () => S.makineler.filter(m => m.arizaTur === 'ariza' && m.arizaBekle);
 
 // Ücreti öder; kasa yetmezse servise borç yazar. {borc:true|false}
+// Küçük arızayı kendisi onarabilecek biri var mı: vardiya sorumlusu ya da hazır ayar operatörü
+const kucukOnarimYapan = () => S.sorumlu || (S.personel || []).find(p => p.ayar && typeof operatorHazir === 'function' && operatorHazir(p)) || null;
+function kucukOnarim(m, det) {
+  if (det.ucret > KUCUK_ARIZA_LIMIT || !kucukOnarimYapan()) return false;
+  const parca = Math.round(det.ucret * KUCUK_ARIZA_PARCA / 10) * 10;
+  if (S.para < parca) return false;
+  paraEkle(-parca);
+  m.arizaTur = null; m.arizaDetay = null; m.arizaBekle = 0; m.servisBitis = 0; m.farkSaat = 0; m.ilerleme = 0;
+  m.durSaat = KUCUK_ARIZA_SAAT; m.durSebep = 'Küçük arıza onarılıyor';
+  S.istat.kucukOnarim = (S.istat.kucukOnarim || 0) + 1; S.istat.kucukTutar = (S.istat.kucukTutar || 0) + parca;
+  S.istat.tamirSay = (S.istat.tamirSay || 0) + 1; S.istat.tamirGun = (S.istat.tamirGun || 0) + 0.5;
+  S.istat.tamirTutar = (S.istat.tamirTutar || 0) + parca;
+  if (S.vard) { const v = suVardiya(); if (S.vard.devir[v]) S.vard.devir[v].onarim = (S.vard.devir[v].onarim || 0) + 1; }
+  return true;
+}
 function tamirOde(m, ucret, ad) {
+  S.istat.tamirTutar = (S.istat.tamirTutar || 0) + ucret;
   if (S.para >= ucret) { paraEkle(-ucret); return false; }
   S.borclar.push({ id: yeniId(), tur: 'servis', ad: 'Servis borcu · ' + kisaAd(m), tutar: ucret, vade: S.gun + SERVIS_BORC_VADE, makineId: m.id, neden: ad });
   S.istat.servisBorc = (S.istat.servisBorc || 0) + 1;
@@ -52,7 +69,8 @@ function arizaKarar(m, tasima) {
     m.arizaGun = (m.arizaGun || []).filter(g => S.gun - g < ARIZA_SIK_GUN); m.arizaGun.push(S.gun);
     m.arizaBas = S.gun;
   }
-  if (det.ucret <= TAMIR_OTO_LIMIT) tamirBaslat(m);
+  if (kucukOnarim(m, det)) { /* sessiz: yalnız vardiya özetine yazılır */ }
+  else if (det.ucret <= TAMIR_OTO_LIMIT) tamirBaslat(m);
   else {
     m.arizaBekle = S.gun + TAMIR_KARAR_GUN;
     bildir(m.ad + ' arızalandı: ' + det.ad + '. Tamir ' + tl(det.ucret) + ' (' + tamirSure(det) + ' gün). Karar ver: tamir et ya da makineyi sat. Karar vermezsen gün ' + m.arizaBekle + '\'de tamir kendiliğinden başlar.', 'kotu',

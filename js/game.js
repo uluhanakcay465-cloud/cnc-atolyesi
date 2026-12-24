@@ -208,6 +208,7 @@ function arizaUret(m) {
   m.arizaDetay = buyuk
     ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
     : { ad: sec(ARIZALAR.kucuk), buyuk: false, ucret: Math.round(d.onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
+  S.istat.arizaSay = (S.istat.arizaSay || 0) + 1; S.istat.arizaTutar = (S.istat.arizaTutar || 0) + m.arizaDetay.ucret;
   if (typeof arizaKarar === 'function') { arizaKarar(m); return; }
   bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu', { git: { sekme: 'atolye', makine: m.id }, sorumluCozer: 'ariza' });
 }

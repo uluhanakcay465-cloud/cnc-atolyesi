@@ -60,6 +60,7 @@ function vardiyaDevir(v) {
   if (d.hurda) par.push(d.hurda + ' hurda');
   if (d.uc) par.push(d.uc + ' uç kırıldı');
   if (d.ariza) par.push(d.ariza + ' arıza');
+  if (d.onarim) par.push(d.onarim + ' küçük arızayı kendisi onardı');
   const bk = S.makineler.filter(m => S.gun >= m.kurulumGunu && !m.arizaTur && bakimKalan(m) <= 1);
   if (bk.length) par.push(kisaAd(bk[0]) + (bk.length > 1 ? ' ve ' + (bk.length - 1) + ' makinede' : "'de") + ' bakım gerekiyor');
   const metin = (sr ? ilgi(sr.ad) + ' ' : '') + (v === 'gece' ? 'gece' : 'gündüz') + ' vardiyası: ' + par.join(', ') + '.';
