@@ -22,6 +22,8 @@ const tamirKararBekleyen = () => S.makineler.filter(m => m.arizaTur === 'ariza' 
 
 // Ücreti öder; kasa yetmezse servise borç yazar. {borc:true|false}
 // Küçük arızayı kendisi onarabilecek biri var mı: vardiya sorumlusu ya da hazır ayar operatörü
+// Günlük özet (Mesai bitti bildirimine eklenir)
+const kucukOnarimOzet = () => S.kucukBugun && S.kucukBugun.gun === S.gun && S.kucukBugun.n ? ' Bugün ' + S.kucukBugun.n + ' küçük arıza ' + (S.kucukBugun.kim ? S.kucukBugun.kim + ' tarafından ' : 'kendi kendine ') + 'onarıldı (parça ' + tl(S.kucukBugun.tutar) + ').' : '';
 const kucukOnarimYapan = () => S.sorumlu || (S.personel || []).find(p => p.ayar && typeof operatorHazir === 'function' && operatorHazir(p)) || null;
 function kucukOnarim(m, det) {
   if (det.ucret > KUCUK_ARIZA_LIMIT || !kucukOnarimYapan()) return false;
@@ -30,6 +32,8 @@ function kucukOnarim(m, det) {
   paraEkle(-parca);
   m.arizaTur = null; m.arizaDetay = null; m.arizaBekle = 0; m.servisBitis = 0; m.farkSaat = 0; m.ilerleme = 0;
   m.durSaat = KUCUK_ARIZA_SAAT; m.durSebep = 'Küçük arıza onarılıyor';
+  if (!S.kucukBugun || S.kucukBugun.gun !== S.gun) S.kucukBugun = { gun: S.gun, n: 0, tutar: 0, kim: '' };
+  S.kucukBugun.n++; S.kucukBugun.tutar += parca; S.kucukBugun.kim = (kucukOnarimYapan().ad || '').split(' ')[0];
   S.istat.kucukOnarim = (S.istat.kucukOnarim || 0) + 1; S.istat.kucukTutar = (S.istat.kucukTutar || 0) + parca;
   S.istat.tamirSay = (S.istat.tamirSay || 0) + 1; S.istat.tamirGun = (S.istat.tamirGun || 0) + 0.5;
   S.istat.tamirTutar = (S.istat.tamirTutar || 0) + parca;

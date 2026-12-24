@@ -51,7 +51,7 @@ function geriOdemeMetin(b) { return !b || b.ay === null ? 'belirsiz' : b.ay > 36
 function geriOdemeSatiri(tip) {
   const d = MAKINELER[tip], y = geriOdemeBilgi(tip, false), i = d.satin.ikinciEl ? geriOdemeBilgi(tip, true) : null;
   const sinif = y && y.ay !== null && y.ay <= 6 ? 'iyi' : y && y.ay !== null && y.ay <= 12 ? 'sari' : 'kotu';
-  return '<div class="alt">Tahmini geri ödeme (iş kuyruğuna göre): <b class="' + sinif + '">' + geriOdemeMetin(y) + '</b>' + (i ? ' · ikinci el ' + geriOdemeMetin(i) : '') + '</div>';
+  return (typeof giderOzet === 'function' ? giderOzet(makineAylikEk()) : '') + '<div class="alt">Tahmini geri ödeme (iş kuyruğuna göre): <b class="' + sinif + '">' + geriOdemeMetin(y) + '</b>' + (i ? ' · ikinci el ' + geriOdemeMetin(i) : '') + '</div>';
 }
 
 // ---- Makine önerisi ----

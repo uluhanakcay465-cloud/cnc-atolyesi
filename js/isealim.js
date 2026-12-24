@@ -242,6 +242,12 @@ function iaDetay(c, v, D) {
   h += '<div class="alt-baslik" style="margin:4px 0 0">İşe alma</div>' + sat('Tesis', subeVar() ? subeAd(c.tesis) : sehir().ad);
   if (vardSec) h += '<div class="segment"><button data-act="iavard" data-v="gunduz" class="' + (vard !== 'gece' ? 'secili' : '') + '">Gündüz</button><button data-act="iavard" data-v="gece" class="' + (vard === 'gece' ? 'secili' : '') + (geceOk ? '' : ' pasif') + '">Gece</button></div>' +
     (!geceOk && vard === 'gece' ? '<div class="alt kotu">Gece vardiyası için önce vardiya sorumlusu gerekir.</div>' : '');
+  h += giderOzet(c.maas);
+  if (D.hireOnay === iaKey(c)) {   // kasada 1 maaşlık para yok: onay sor
+    h += '<div class="alt kotu">Kasada ' + tl(S.para) + ' var; bir aylık maaş ' + tl(c.maas) + '. Maaş günü ödeme sıkışabilir. Yine de işe alınsın mı?</div>' +
+      '<div class="butonlar"><button class="btn" data-act="iahireiptal">Vazgeç</button><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '" data-onay="1">Yine de işe al</button></div></div></div>';
+    return h;
+  }
   h += '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '">İşe al · ' + tl(c.maas) + '/ay</button></div></div></div>';
   return h;
 }
@@ -251,7 +257,7 @@ function iaDoldurOnay(v, D) {
   let h = '<div class="ia-ust" data-act="iadoldoniptal"><div class="ia-panel" data-act="modalic"><div class="sheet-tutamak"></div><div class="modal-bas"><h3>Eksikleri doldur</h3><button class="kapat" data-act="iadoldoniptal" aria-label="Kapat">' + ik('kapat') + '</button></div>';
   h += P.plan.length ? P.plan.map(x => sat(x.c.ad + ' <small>· ' + x.c.rolAd + (x.v === 'gece' ? ' · gece' : '') + '</small>', tl(x.c.maas))).join('') : '<div class="bos-mesaj">Uygun aday yok.</div>';
   if (P.eksikKalan) h += '<div class="alt kotu">' + P.eksikKalan + ' eksik için aday yok.</div>';
-  h += '<div class="satir toplam"><span>Toplam aylık maliyet</span><b>' + tl(P.toplam) + '</b></div>' +
+  h += '<div class="satir toplam"><span>Toplam aylık maliyet</span><b>' + tl(P.toplam) + '</b></div>' + giderOzet(P.toplam) + (S.para < P.toplam ? '<div class="alt kotu">Kasada bu kişilerin bir aylık maaşı yok (' + tl(S.para) + '). Maaş günü sıkışabilir.</div>' : '') +
     '<div class="alt">Her eksik için en uygun aday (tecrübe/maliyet) seçildi. Maaşlar ay sonu ödenir.</div>' +
     '<div class="butonlar"><button class="btn" data-act="iadoldoniptal">Vazgeç</button>' + (P.plan.length ? '<button class="btn birincil" style="flex:1" data-act="iadoldoruygula">' + P.plan.length + ' kişiyi işe al</button>' : '') + '</div></div></div>';
   return h;
@@ -293,15 +299,18 @@ const ISEALIM_EYLEM = {
   iatesis: d => { const D = iaDurum(); D.tesis = d.t; D.secili = null; D.rol = null; },
   iavard: d => { iaDurum().vard = d.v; },
   iasirala: d => { iaDurum().sirala = d.s; },
-  iasec: d => { iaDurum().secili = d.k; },
+  iasec: d => { iaDurum().secili = d.k; iaDurum().hireOnay = null; },
   iadetaykapat: () => { iaDurum().secili = null; },
   iahire: d => {
     const D = iaDurum(), v = iaVeri(), c = v.L.find(x => iaKey(x) === D.secili);
     if (!c) { D.secili = null; return; }
     if (c.kilit) return;
     if (d.v === 'gece' && c.vard && !c.vardiyaKendi && !v.gece) { toast('Gece vardiyası için önce vardiya sorumlusu gerekir.', 'uyari'); return; }
+    if (S.para < c.maas && !d.onay) { D.hireOnay = iaKey(c); return; }   // 1 maaşlık para yoksa onay
+    D.hireOnay = null;
     if (iaHire(c, d.v)) { D.secili = null; kaydet(); }
   },
+  iahireiptal: () => { iaDurum().hireOnay = null; },
   iadoldur: () => { iaDurum().onay = true; },
   iadoldoniptal: () => { iaDurum().onay = false; },
   iadoldoruygula: () => iaDoldurUygula(),

@@ -312,7 +312,7 @@ function saatIlerlet() {
   if (S.saat === 11 || S.saat === 14) teklifTakviye();
   talasYonetSaat();
   if (S.saat === mesaiBitisSaati()) vardiyaDevir('gunduz');
-  if (S.saat === mesaiBitisSaati() && !gece) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.', 'bilgi', false);
+  if (S.saat === mesaiBitisSaati() && !gece) bildir('Mesai bitti. Makineler yarın sabaha kadar durdu.' + (typeof kucukOnarimOzet === 'function' ? kucukOnarimOzet() : ''), 'bilgi', false);
   eksiKontrol();
   kaydet();
 }
@@ -624,8 +624,15 @@ function teklifleriYenile(ilk) {
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun && !(dukkanMu() && o.sertifika));
   const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
-  while (S.siparisler.teklif.length < Math.max(hedef, ilk ? 4 + ek : 0)) S.siparisler.teklif.push(teklifUret());
-  if (S.siparisler.teklif.length > AYAR.maxTeklif + ek) S.siparisler.teklif.length = AYAR.maxTeklif + ek;
+  // Hedef yalnız kilitsiz teklifle sayılır: belge ister diye kilitli kalan işler (Ankara'da savunma) havuzu doldurup iş miktarını yarıya indirmesin
+  const kilitsiz = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o)).length, kilitli = () => S.siparisler.teklif.length - kilitsiz(), ust = AYAR.maxTeklif + ek, KILITLI_MAX = 3;
+  let guv = 0;
+  while (kilitsiz() < Math.max(hedef, ilk ? 4 + ek : 0) && guv++ < 80) {
+    let o = teklifUret(), d = 0;
+    while (sertifikaKilitli(o) && kilitli() >= KILITLI_MAX && d++ < 15) o = teklifUret();   // vitrinde en çok 3 kilitli iş görünür, gerisi kilitsiz
+    S.siparisler.teklif.push(o);
+  }
+  if (S.siparisler.teklif.length > ust + KILITLI_MAX) S.siparisler.teklif.length = ust + KILITLI_MAX;
   // Sertifikalı işler kilitli kalsa bile en az birkaç kilitsiz teklif olsun
   const tk = S.siparisler.teklif;
   while (tk.filter(o => !o.sertifika).length < MIN_KILITSIZ_TEKLIF) {
@@ -1044,6 +1051,7 @@ function yeniGun() {
   S.patron.enerji = Math.min(100, S.patron.enerji + 45);
   S.gelir30 = S.gelir30 || []; S.gelir30.push(S.bugun.gelir || 0); if (S.gelir30.length > 90) S.gelir30.shift();   // gece vardiyası kazanç tahmini için son 30 gün geliri
   S.bugun = { gelir: 0, gider: 0 };
+  if (typeof korumaGunluk === 'function') korumaGunluk();   // gider/kâr uyarısı
 
   moralGunluk();
 
