@@ -176,7 +176,8 @@ function hataOrani(m, p) {
 function arizaOrani(m) {
   const o = (makineDef(m).arizaTaban * m.carp.ariza + Math.max(0, -bakimKalan(m)) * ARIZA_GUNLUK_ARTIS) * ARIZA_CARPAN * robotArizaCarpan(m);
   const sr = suSorumlu();
-  return (sr && srKural(sr).bakimSorumlu) ? o * sorumluKarakter(sr).ariza : o;   // titiz sorumlu belirtileri erken görür
+  const bb = (m.bbGun && S.gun - m.bbGun < 120) ? 0.4 : 1;                       // büyük bakım: 120 gün arıza ihtimali %60 az
+  return bb * ((sr && srKural(sr).bakimSorumlu) ? o * sorumluKarakter(sr).ariza : o);   // titiz sorumlu belirtileri erken görür
 }
 
 // Arıza üst sınırı: son 30 günde tesis başına en çok ceil(makine/6) arıza (büyük tesiste de arızalar sınırsız birikmez)
@@ -207,6 +208,7 @@ function arizaUret(m) {
   m.arizaDetay = buyuk
     ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
     : { ad: sec(ARIZALAR.kucuk), buyuk: false, ucret: Math.round(d.onarimUcret * ARIZA_KUCUK_UCRET / 10) * 10 };
+  if (typeof arizaKarar === 'function') { arizaKarar(m); return; }
   bildir(m.ad + ' arıza yaptı: ' + (buyuk ? m.arizaDetay.ad.charAt(0).toLocaleUpperCase('tr-TR') + m.arizaDetay.ad.slice(1) : m.arizaDetay.ad) + '. Servis ' + tl(m.arizaDetay.ucret) + ' istiyor.', 'kotu', { git: { sekme: 'atolye', makine: m.id }, sorumluCozer: 'ariza' });
 }
 const arizaUcret = m => m.arizaDetay ? m.arizaDetay.ucret : makineDef(m).onarimUcret;
@@ -801,6 +803,7 @@ function bakimYap(makineId) {
   if (m.arizaTur === 'uc') { toast('Önce kırık ucu değiştir.', 'uyari'); return; }
   if (m.durSaat > 0) { toast('Makine zaten serviste.', 'uyari'); return; }
   if (S.patron.enerji < 3) { toast('Patron çok yorgun, dinlen.', 'uyari'); return; }
+  if (ariza && typeof tamirKararIc === 'function') { UI.modal = { tip: 'tamirkarar', makineId: m.id }; return; }   // tamir kararı penceresi
   if (ariza && m.servisBitis) { toast('Ucuz servis yolda, bekle.', 'uyari'); return; }
   const ucret = ariza ? arizaUcret(m) : d.bakimUcret;
   paraEkle(-ucret);
@@ -1233,6 +1236,7 @@ function makineTeslimGunluk() {
       if (robotIste) robotKur(m.id, true); else if (kopyaMi) kopyaOperatorAta(m);
     }
   }
+  if (typeof tamirGunluk === 'function') tamirGunluk();   // biten tamirler, karar süresi dolanlar, servis borçları
   for (const m of S.makineler) {                         // ucuz servis geldi mi?
     if (m.servisBitis && S.gun >= m.servisBitis) {
       m.servisBitis = 0;
@@ -1242,7 +1246,7 @@ function makineTeslimGunluk() {
   }
   for (const m of S.makineler) {
     if (m.kurulumGunu && S.gun === m.kurulumGunu) bildir(m.ad + ' devreye alındı, çalışmaya hazır.', 'iyi');
-    if (m.durSaat > 0) m.durSaat = 0; // gece boyu servis biter
+    if (m.durSaat > 0 && !m.tamir) m.durSaat = 0; // gece boyu servis biter (tamir günlerce sürer)
   }
 }
 
@@ -1285,7 +1289,7 @@ function patronMesaiDegistir() {
 // Para sıkışıklığı: çek kırdırma, kredi, Hacı Usta, iflas
 // ---------------------------------------------------------------------
 const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + b.taksit, 0);
-const odenecekToplam = () => S.personel.reduce((t, p) => t + maasEf(p) + biriken(p), 0) + ekMaas() + kira() + taksitToplami();
+const odenecekToplam = () => S.personel.reduce((t, p) => t + maasEf(p) + biriken(p), 0) + ekMaas() + kira() + taksitToplami() + (typeof servisBorcuVadeli === 'function' ? servisBorcuVadeli() : 0);   // + maaş gününe kadar vadesi gelen servis borcu
 
 // Maaş gününe kadar vadesi gelecek çekler dahil, kasa maaşı karşılamıyor mu?
 function maasYetmiyor() {

@@ -266,7 +266,7 @@ function bolumSekmeleri(sek) {
 }
 
 function atolyeCiz() {
-  const ip = (S.sanayi ? ipucuKart('sanayi') : '') || ipucuKart('robot');
+  const ip = tamirKararKarti() + ((S.sanayi ? ipucuKart('sanayi') : '') || ipucuKart('robot'));
   if (!S.dokum) return ip + atolyeIc();
   const sek = UI.atolyeSekme === 'dokum' ? 'dokum' : 'atolye';
   return bolumSekmeleri(sek) + (sek === 'dokum' ? ipucuKart('dokum') + dokumBolumu() : ip + atolyeIc());
@@ -748,7 +748,7 @@ function ofisSayfa() {
     return '<div class="satir" style="flex-wrap:wrap"><span>' + c.musteri + ' · ' + (c.vade - S.gun) + ' gün sonra</span><b>' + tl(c.tutar) + '</b>' +
       '<button class="btn kucuk" style="flex:1 1 100%" data-act="cekkirdir" data-id="' + c.id + '">Kırdır: ' + tl(c.tutar * (1 - oran)) + ' (kesinti %' + +(oran * 100).toFixed(1) + ')</button></div>';
   }).join('') || '<div class="alt">Bekleyen çek yok.</div>';
-  const borclar = S.borclar.map(b => '<div class="satir"><span>' + b.ad + (b.tur === 'haci' ? ' · gün ' + b.vade + "'de" : ' · ' + b.kalanTaksit + ' taksit kaldı' + (b.geciken ? ' · GECİKMİŞ ' + tl(b.geciken) : '')) + '</span><b>' + tl(b.tur === 'haci' ? b.tutar : b.taksit) + (b.tur === 'kredi' ? '/ay' : '') + '</b></div>').join('');
+  const borclar = S.borclar.map(b => '<div class="satir"><span>' + b.ad + (b.tur === 'haci' || b.tur === 'servis' ? ' · gün ' + b.vade + "'de" : ' · ' + b.kalanTaksit + ' taksit kaldı' + (b.geciken ? ' · GECİKMİŞ ' + tl(b.geciken) : '')) + '</span><b>' + tl(b.tur === 'haci' || b.tur === 'servis' ? b.tutar : b.taksit) + (b.tur === 'kredi' ? '/ay' : '') + '</b></div>').join('');
 
   const toplamCek = S.cekler.reduce((t, c) => t + c.tutar, 0);
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
@@ -900,6 +900,12 @@ function modalIcerik() {
   } else if (md.tip === 'basarimlar') {
     baslik = 'Başarımlar';
     ic = basarimEkrani();
+  } else if (md.tip === 'tamirkarar') {
+    baslik = 'Tamir kararı';
+    ic = tamirKararIc(m);
+  } else if (md.tip === 'cokariza') {
+    baslik = 'Çok arıza yapan makine';
+    ic = cokArizaIc(S.olaylar[0] || {});
   } else if (md.tip === 'yardim') {
     baslik = 'Yardım';
     ic = yardimIc();
@@ -1034,7 +1040,6 @@ function modalIcerik() {
       ac('mesai', 'Gerekirse akşam mesaisi açsın', k.mesai, 'Teslim yaklaşınca mesaiyi o açar') +
       (S.dokum ? ac('dokumSorumlu', 'Dökümhane işlerini sorumlu yönetsin', k.dokumSorumlu, 'Uygun döküm siparişini alır, boşken kendi ham parçanı döker') : '') +
       ac('bakimSorumlu', 'Bakımları sorumlu planlasın', k.bakimSorumlu, 'Bakımı boş ana denk getirir, küçük arızaları kendisi çözer') +
-      (k.bakimSorumlu ? '<div class="satir"><span>Onaysız harcama sınırı</span><b>' + tl(k.harcamaLimit) + '</b></div><div class="segment"><button data-act="kural" data-h="' + hh + '" data-a="harcamaLimit" data-d="-' + HARCAMA_LIMIT_ADIM + '">-' + HARCAMA_LIMIT_ADIM + '</button><button data-act="kural" data-h="' + hh + '" data-a="harcamaLimit" data-d="' + HARCAMA_LIMIT_ADIM + '">+' + HARCAMA_LIMIT_ADIM + '</button></div><div class="alt">Bundan pahalı servis için sana onay sorar.</div>' : '') +
       ac('programSorumlu', 'Programları sorumlu yazsın', k.programSorumlu, k.programSorumlu ? 'Sen karışmazsın; CAM becerisi ' + sr.cam + '/5' : 'Programı sen yüklersin (bana bırak)') +
       '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
   } else if (md.tip === 'proje') {
@@ -1309,7 +1314,7 @@ function acilisCiz() {
 }
 
 // Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
-const SESSIZ_OLAY = ['maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct'];
+const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct'];
 function olayAyikla() {
   if (!S.olaylar.length) return;
   const eski = S.olaylar.length;
@@ -1355,7 +1360,7 @@ function arayuzCiz(zorla) {
   else if (dk) { htmlYaz(sheet, dokumSheetCiz()); sheet.classList.add('acik'); }
   else sheet.classList.remove('acik');
   htmlYaz($('alt'), SEKMELER.map(s => {
-    const rozet = s.id === 'siparis' && S.siparisler.aktif.some(o => !o.makineId) ? '<span class="nokta" style="top:4px;right:calc(50% - 20px)">!</span>' : '';
+    const rozet = (s.id === 'siparis' && S.siparisler.aktif.some(o => !o.makineId)) || (s.id === 'atolye' && S.makineler.some(m => m.arizaTur === 'ariza' && m.arizaBekle)) ? '<span class="nokta" style="top:4px;right:calc(50% - 20px)">!</span>' : '';
     return '<button data-act="sekme" data-s="' + s.id + '" class="' + (UI.sekme === s.id || (s.id === 'ofis' && UI.sekme === 'takvim') ? 'secili' : '') + '">' + rozet + ik(s.ikon) + s.ad + '</button>';
   }).join(''));
   modalCiz();
@@ -1412,7 +1417,7 @@ function reklamIzle(tip, ekstra, bitti) {
 const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
-  ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM,
+  ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
   ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
@@ -1610,6 +1615,7 @@ const EYLEMLER = {
     if (k.sube && S.subeler && k.sube !== SUBE_CUR && subeBul(k.sube)) subeGor(k.sube);      // şubeye yalnızca "git"e basınca geçilir
     const g = k.git || { sekme: 'atolye' }, e0 = kaydirAnahtar();
     UI.sekme = g.sekme; UI.secili = (g.sekme === 'atolye' && g.makine && makineBul(g.makine)) ? g.makine : null;
+    if (g.modal === 'tamirkarar' && g.makine && makineBul(g.makine)) UI.modal = { tip: 'tamirkarar', makineId: g.makine };   // kritik tamir bildirimi: karar ekranı açılır
     if (g.sekme === 'atolye') UI.atolyeSekme = g.bolum || 'atolye';
     kaydirGec(e0);
   },

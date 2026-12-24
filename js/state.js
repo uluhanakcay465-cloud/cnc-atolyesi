@@ -141,6 +141,7 @@ function yukle() {
     S.buyume = Object.assign({ bekliyor: false, goruldu: false, secim: null, yapilan: [], ikinciAcik: false }, S.buyume);   // yeni kurallar varsayılanla dolsun
     S.ayarlar = Object.assign({ uyariEkranda: false, sessiz: false, kayDebug: false, akor: {} }, S.ayarlar);
     if (v.toplamCiro === undefined) S.toplamCiro = (v.basarim && v.basarim.ciro) || 0;   // sayaç yoksa 0'dan başlar (v111-115 kayıtlarında sayılmış ciro varsa o taşınır)
+    if (typeof tamirYukle === 'function') tamirYukle();      // onay bekleyen eski arızalar yeni tamir kuralına göre işlenir
     if (typeof basarimSessiz === 'function') {   // eski kayıt: hak edilmiş başarımlar sessizce açılır
       if (!v.basarim) basarimSessiz();
       else { S.basarim = Object.assign(basarimVarsayilan(), v.basarim, { ac: Object.assign({}, v.basarim.ac) }); delete S.basarim.ciro; }   // eski ciro alanı artık S.toplamCiro

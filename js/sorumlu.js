@@ -462,6 +462,7 @@ function sorumluBakim(sr) {
 
 // Arızalı makineye bakar: küçükse kendisi çözer, büyükse harcama sınırına göre servisi çağırır ya da onay ister
 function sorumluAriza(sr) {
+  if (typeof arizaKarar === 'function') return;            // v117: tamirler tamir.js'te kendiliğinden başlar (limit üstü kararı oyuncuya)
   const kr = sorumluKarakter(sr);
   for (const m of S.makineler) {
     if (m.arizaTur !== 'ariza' || m.servisBitis || m.durSaat > 0) continue;

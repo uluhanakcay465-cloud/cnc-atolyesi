@@ -17,7 +17,7 @@ const yatAktifMakine = () => S.makineler.filter(m => S.gun >= m.kurulumGunu && !
 // Taksit öncesi aylık net kâr: son (en çok) 90 günlük ortalama gelir x kâr payı - maaş, ek maaş ve kira
 function aylikNetKar() {
   const g = yatGelirGun(90);
-  return Math.round(g * 30 * YAT_KAR_PAYI - (odenecekToplam() - taksitToplami()));
+  return Math.round(g * 30 * YAT_KAR_PAYI - (odenecekToplam() - taksitToplami() - (typeof servisBorcuVadeli === 'function' ? servisBorcuVadeli() : 0)));
 }
 
 // Kredi sonrası maaş gününde nakit yeter mi: kasa + maaş gününe kadar vadesi gelecek çekler (+ işletme kredisi nakdi) >= maaş + kira + taksitler (yeni taksit dahil)

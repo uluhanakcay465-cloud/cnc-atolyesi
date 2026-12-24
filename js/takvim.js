@@ -10,8 +10,12 @@ const TAKVIM_UFUK = 160;                       // tahmin en çok bu kadar gün i
 const TAKVIM_VERIM = [1.0, 0.82];              // [iyimser, kötümser]: arıza, hurda, bekleme payı
 const TAKVIM_SIRA_CARPAN = 1.8, TAKVIM_SIRA_EK = 2;   // kötümser senaryoda atanmamış işin bekleme süresi: bekleme × 1,8 + 2 gün (yeni gelen işler, uyumsuzluk, boş operatör)
 const TAKVIM_SIRA_SLACK = 0.5;                    // ... ya da son güne kalan sürenin yarısı (hangisi büyükse)
-// Arıza süresi: sorumlu limit içindeki arızayı kendisi giderir; büyük arıza (limit üstü) ya da sorumlu yoksa patronun onayı/müdahalesi beklenir, günlerce açık kalabilir
-const takvimArizaEk = m => (typeof sorumluCozerMi === 'function' && sorumluCozerMi('ariza') && (!m.arizaDetay || m.arizaDetay.ucret <= ((S.kurallar && S.kurallar.harcamaLimit) || 0))) ? 2 : 10;
+// Tamirdeki makine: tamirin bittiği gün boşalır (kötümser +1 gün); karar bekleyen büyük arıza: karar günü + tamir süresi
+function takvimTamirGun(m, iyimser) {
+  if (m.tamir) return Math.max(0, m.tamir.bitis - S.gun) + (iyimser ? 0 : 1);
+  if (m.arizaTur === 'ariza') { const det = m.arizaDetay || arizaVarsayilanDetay(m); return Math.max(0, (m.arizaBekle || S.gun) - S.gun) * (iyimser ? 0 : 1) + tamirSure(det) + (iyimser ? 0 : 1); }
+  return 0;
+}
 
 // Bir makinenin gün gün "etkin çalışma saati" (haftaya denge çarpanı dahil; üretim formülüyle aynı):
 // hafta içi mesai, Cumartesi yarım gün, Pazar yok; akşam mesaisi, hafta sonu mesaisi ve gece vardiyası açıksa onlar da.
@@ -61,7 +65,7 @@ function takvimPlan() {
     const bos = {};                                       // makine -> boşalma zamanı (gün, kesirli)
     const SA = {};
     const mk = S.makineler.filter(m => !m.atRezerve);
-    for (const m of mk) { SA[m.id] = takvimSaatler(m, iyimser); bos[m.id] = (S.gun < m.kurulumGunu ? m.kurulumGunu - S.gun : 0) + (m.durSaat > 0 ? m.durSaat / 10 : 0) + (m.arizaTur ? (iyimser ? 0.5 : takvimArizaEk(m)) : 0); }
+    for (const m of mk) { SA[m.id] = takvimSaatler(m, iyimser); bos[m.id] = (S.gun < m.kurulumGunu ? m.kurulumGunu - S.gun : 0) + (m.durSaat > 0 && !m.tamir ? m.durSaat / 10 : 0) + takvimTamirGun(m, iyimser); }
     const bitir = (m, o, t0, devam) => {                   // işi bu makinede t0'dan başlatıp bitiş zamanını döndürür
       const p = takvimOperator(m);
       if (!p) return null;
@@ -83,7 +87,7 @@ function takvimPlan() {
       if (t == null) { (sonuc[o.id] = sonuc[o.id] || {}).yok = 'Operatör yok'; continue; }
       bos[m.id] = t;
       (sonuc[o.id] = sonuc[o.id] || { t: [] }).t[sen] = t;
-      if (m.arizaTur) sonuc[o.id].ariza = true;
+      if (m.tamir) sonuc[o.id].ariza = 'makine tamirde'; else if (m.arizaTur) sonuc[o.id].ariza = 'tamir kararı bekliyor';
     }
     // 2) atanmamış işler: son güne göre sırayla, uyumlu ve operatörlü en erken boşalacak makineye
     for (const o of bekleyen) {
@@ -118,7 +122,7 @@ function takvimTahmin(o) {
   const aralik = g1 - g0 >= 1;
   const gunMetin = x => x - S.gun <= 0 ? 'bugün' : (x - S.gun) + ' gün';
   const bit = aralik ? (g0 - S.gun <= 0 ? 'bugün' : (g0 - S.gun)) + '-' + gunMetin(g1) : gunMetin(g0);
-  const nedenler = (r.sirada ? ' · sırada bekliyor' : '') + (r.ariza ? ' · makine arızalı' : '');
+  const nedenler = (r.sirada ? ' · sırada bekliyor' : '') + (r.ariza ? ' · ' + r.ariza : '');
   return { gun: [g0, g1], durum, not: 'Tahmini bitiş: ' + bit + (aralik || g0 - S.gun > 0 ? ' sonra' : '') + nedenler + (durum === 'kotu' ? ' (son günü aşıyor)' : '') };
 }
 
@@ -133,11 +137,15 @@ function takvimOlaylar() {
   if (S.dokum) for (const x of S.dokum.isler) ekle({ gun: x.sonGun, tur: 'dokum', id: x.id, durum: x.sonGun < S.gun ? 'kotu' : 'n', ad: (x.tur === 'ic' ? 'Kendi ham parçan' : x.musteri) + ' · döküm', alt: x.yapilan + '/' + x.adet + ' adet' + (x.sonGun < S.gun ? ' · ' + (S.gun - x.sonGun) + ' gün gecikti' : '') });
   if (S.proje) { const gt = projeGecikmeTahmin(); ekle({ gun: S.proje.sonGun, tur: 'proje', durum: gt > 0 ? 'kotu' : 'iyi', ad: 'Büyük proje · ' + S.proje.musteri, alt: S.proje.biten + '/' + S.proje.adet + ' adet · ' + (gt > 0 ? '~' + gt + ' gün gecikme tahmini' : 'tahmin: zamanında'), tutar: S.proje.fiyat }); }
   // maaş günü: maaş + kira + taksit; nakit (kasa + o güne kadar vadesi gelen çekler) yetiyor mu
-  const mg = S.gun + maasaKalan(), gerek = odenecekToplam(), tk = taksitToplami();
+  const mg = S.gun + maasaKalan(), gerek = odenecekToplam(), tk = taksitToplami(), sb = typeof servisBorcuVadeli === 'function' ? servisBorcuVadeli(mg) : 0;
   const nakit = S.para + S.cekler.filter(c => c.vade <= mg).reduce((t, c) => t + c.tutar, 0);
-  ekle({ gun: mg, tur: 'maas', durum: nakit >= gerek ? 'n' : 'kotu', ad: 'Maaş günü', alt: 'Maaş + kira ' + tl(gerek - tk) + (tk ? ' · taksit ' + tl(tk) : '') + (nakit >= gerek ? '' : ' · nakit yetmiyor (eksik ' + tl(gerek - nakit) + ')'), tutar: gerek, gider: true });
+  ekle({ gun: mg, tur: 'maas', durum: nakit >= gerek ? 'n' : 'kotu', ad: 'Maaş günü', alt: 'Maaş + kira ' + tl(gerek - tk - sb) + (tk ? ' · taksit ' + tl(tk) : '') + (sb ? ' · servis borcu ' + tl(sb) : '') + (nakit >= gerek ? '' : ' · nakit yetmiyor (eksik ' + tl(gerek - nakit) + ')'), tutar: gerek, gider: true });
   for (const c of S.cekler) ekle({ gun: c.vade, tur: 'cek', durum: 'iyi', ad: 'Çek vadesi · ' + c.musteri, alt: 'Kasaya girer', tutar: c.tutar });
-  for (const b of S.borclar) if (b.tur === 'haci') ekle({ gun: b.vade, tur: 'borc', durum: S.para >= b.tutar ? 'n' : 'sari', ad: b.ad, alt: 'Borç vadesi', tutar: b.tutar, gider: true });
+  for (const b of S.borclar) if (b.tur === 'haci' || b.tur === 'servis') ekle({ gun: b.vade, tur: 'borc', durum: S.para >= b.tutar ? 'n' : 'sari', ad: b.ad, alt: b.tur === 'servis' ? 'Servis borcu vadesi' : 'Borç vadesi', tutar: b.tutar, gider: true });
+  for (const m of S.makineler) {
+    if (m.tamir) ekle({ gun: m.tamir.bitis, tur: 'tamir', id: m.id, durum: 'sari', ad: m.ad + ' · tamir biter', alt: m.tamir.ad + (m.tamir.ucret ? ' · ' + tl(m.tamir.ucret) : '') });
+    else if (m.arizaTur === 'ariza' && m.arizaBekle) ekle({ gun: m.arizaBekle, tur: 'tamir', id: m.id, durum: 'kotu', ad: m.ad + ' · tamir kararı', alt: (m.arizaDetay ? m.arizaDetay.ad + ' · ' + tl(m.arizaDetay.ucret) + ' · ' : '') + 'karar verilmezse tamir kendiliğinden başlar' });
+  }
   if (typeof dukkanMu === 'function' && !dukkanMu() && S.isg && S.isg.sonraki >= S.gun) ekle({ gun: S.isg.sonraki, tur: 'denetim', id: 'isg', durum: typeof isgPuan === 'function' && isgPuan() < 70 ? 'sari' : 'n', ad: 'İSG denetimi', alt: 'İSG puanı %' + (typeof isgPuan === 'function' ? isgPuan() : '-') });
   const K = S.kalite;
   if (K && K.basvuru && K.basvuru.tarih >= S.gun) ekle({ gun: K.basvuru.tarih, tur: 'denetim', id: 'belge', durum: 'sari', ad: 'Belge denetimi · ' + (BELGELER[K.basvuru.belge] ? BELGELER[K.basvuru.belge].ad : K.basvuru.belge), alt: 'Belge başvuru denetimi' });
@@ -145,7 +153,7 @@ function takvimOlaylar() {
   return L;
 }
 
-const TAKVIM_ROZET = { teslim: 'Teslim', dokum: 'Döküm', proje: 'Proje', maas: 'Ödeme', cek: 'Çek', borc: 'Borç', denetim: 'Denetim' };
+const TAKVIM_ROZET = { tamir: 'Tamir', teslim: 'Teslim', dokum: 'Döküm', proje: 'Proje', maas: 'Ödeme', cek: 'Çek', borc: 'Borç', denetim: 'Denetim' };
 
 function takvimSatir(e) {
   const gider = e.gider, tutar = e.tutar ? '<b class="tk-tutar ' + (gider ? 'gider' : '') + '">' + (gider ? '-' : '') + tlKisa(e.tutar) + '</b>' : '';
@@ -163,7 +171,7 @@ function takvimSayfa() {
     const E = L.filter(e => e.gun === g);
     if (!E.length && g !== S.gun) { if (!bos) bosBas = g; bos++; continue; }
     bosYaz(g);
-    const sira = { teslim: 0, proje: 1, dokum: 2, maas: 3, borc: 4, cek: 5, denetim: 6 };
+    const sira = { tamir: -1, teslim: 0, proje: 1, dokum: 2, maas: 3, borc: 4, cek: 5, denetim: 6 };
     E.sort((a, b) => sira[a.tur] - sira[b.tur]);
     h += '<div class="tk-gun' + (g === S.gun ? ' bugun' : '') + '"><div class="tk-bas"><b>Gün ' + g + ' · ' + HAFTA_KISA[(g - 1) % 7] + '</b><span>' + gunEtiket(g) + '</span></div>' +
       (E.length ? E.map(takvimSatir).join('') : '<div class="tk-bos">Bugün olay yok</div>') + '</div>';
@@ -176,7 +184,8 @@ const TAKVIM_EYLEM = {
   takvimac: () => { UI.sekme = 'takvim'; UI.secili = null; UI.dokumSecili = null; },
   takvimgit: d => {
     const t = d.t;
-    if (t === 'teslim' || t === 'dokum' || t === 'proje') {
+    if (t === 'tamir') { UI.sekme = 'atolye'; UI.atolyeSekme = 'atolye'; UI.secili = +d.id; }
+    else if (t === 'teslim' || t === 'dokum' || t === 'proje') {
       UI.sekme = 'siparis'; UI.siparisSekme = 'aktif'; UI.siparisFiltre = 'tumu'; UI.secili = null;
       UI.takvimVurgu = t === 'teslim' ? +d.id : null; UI.takvimKaydir = t === 'teslim' ? +d.id : 0;
     } else {
