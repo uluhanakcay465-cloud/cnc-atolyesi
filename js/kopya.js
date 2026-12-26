@@ -10,7 +10,7 @@ const KOPYA_ONCE_GUN = 3;       // makine gelmeden kaç gün önce kadroya sayı
 const KOPYA_EKTRAFO_GUN = 16;   // özet ekranında ek trafo için tahmini süre
 
 const kopyaListe = () => (S.kopyalar = S.kopyalar || []);
-const defTur = d => d.kopru ? 'kopru' : (d.eksenSeviye || 0) >= 2 ? 'eks5' : (d.eksenSeviye || 0) === 1 ? 'eks32' : 'eks3';
+const defTur = d => d.torna ? (d.torna >= 2 ? 'tornac' : 'torna') : d.kopru ? 'kopru' : (d.eksenSeviye || 0) >= 2 ? 'eks5' : (d.eksenSeviye || 0) === 1 ? 'eks32' : 'eks3';
 const satilikMi = tip => !!(MAKINELER[tip] && MAKINELER[tip].satin && MAKINELER[tip].satin.yeni);
 // Mağazada satılmayan model (ör. babadan kalma tezgâh) aynı türdeki en ucuz satılık modelle karşılanır
 function kopyaSatilik(tip) {

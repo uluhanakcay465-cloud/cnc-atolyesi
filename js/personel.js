@@ -18,7 +18,7 @@ function prKayitlar() {
   for (const p of S.personel) {
     const m = S.makineler.find(x => x.operatorId === p.id || x.geceOperatorId === p.id);
     const kalip = p.gorev === 'Kalıpçı';
-    const rol = kalip ? 'Kalıpçı' : p.gorev === UZMAN_GOREV ? '5 eksen' : p.gorev === ROBOT_GOREV ? 'Robot tekn.' : (p.ayar ? 'Ayar op.' : (!m ? 'Yedek op.' : 'Operatör'));
+    const rol = kalip ? 'Kalıpçı' : p.gorev === UZMAN_GOREV ? '5 eksen' : p.gorev === TORNA_GOREV ? 'Torna op.' : p.gorev === ROBOT_GOREV ? 'Robot tekn.' : (p.ayar ? 'Ayar op.' : (!m ? 'Yedek op.' : 'Operatör'));
     let sorun = '', ton = '';
     if (p.ihbarGun) { sorun = 'İhbarda'; ton = 'kotu'; }
     else if (p.durum === 'rapor') { sorun = 'Raporlu'; ton = 'kotu'; }

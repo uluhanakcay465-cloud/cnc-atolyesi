@@ -58,7 +58,7 @@ function geriOdemeSatiri(tip) {
 function makineOneriAday() {
   let en = null;
   for (const [tip, d] of Object.entries(MAKINELER)) {
-    if (!d.satin || !d.satin.yeni || d.uzman || (d.eksenSeviye || 0) > 0 || d.kopru || (d.sadece === 'sanayi' && !S.sanayi) || altyapiEngeli(d)) continue;
+    if (!d.satin || !d.satin.yeni || d.uzman || (d.eksenSeviye || 0) > 0 || d.kopru || d.torna || (d.sadece === 'sanayi' && !S.sanayi) || altyapiEngeli(d)) continue;
     const b = geriOdemeBilgi(tip, false);
     if (b && b.ay !== null && (!en || b.ay < en.b.ay)) en = { tip, b };
   }

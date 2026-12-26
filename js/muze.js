@@ -109,13 +109,13 @@ function muzeMakineBlok(m) {
   return '<div class="alt" style="margin-top:8px">Babanın tezgâhı satılamaz; müzeye konabilir (olduğu gibi ya da restore ederek).</div><div class="butonlar"><button class="btn ' + (e ? 'pasif' : 'birincil') + '" data-act="muzekoymodal">Müzeye koy</button></div>' + (e ? '<div class="alt">' + e + '</div>' : '');
 }
 // ---- Makine dağılımı tavsiyesi ----
-const DAGILIM_AD = { eks3: '3 eksen', eks32: '3+2', eks5: '5 eksen', kopru: 'Köprülü' };
-const DAGILIM_ONERI = { eks3: 60, eks32: 15, eks5: 15, kopru: 10 };
+const DAGILIM_AD = { eks3: '3 eksen', eks32: '3+2', eks5: '5 eksen', kopru: 'Köprülü', torna: 'Torna', tornac: 'Döner takımlı torna' };
+const DAGILIM_ONERI = { eks3: 60, eks32: 15, eks5: 15, kopru: 10, torna: 20, tornac: 10 };
 const DAGILIM_SEHIR = { ankara: { eks3: -7, eks32: 2, eks5: 5 }, istanbul: { eks3: -2, eks5: 2 }, bursa: { eks3: -4, kopru: 4 }, konya: { eks3: 5, eks5: -3, kopru: -2 }, kocaeli: { eks3: -3, kopru: 3 }, izmir: { eks3: -2, eks32: 2 }, kayseri: { eks3: 2, kopru: 2, eks5: -4 }, eskisehir: { eks3: -3, eks5: 3 } };
 const dagilimOneri = () => { const o = Object.assign({}, DAGILIM_ONERI), s = DAGILIM_SEHIR[S.sehir] || {}; for (const k in s) o[k] += s[k]; return o; };
-const makineDefTur = d => d.kopru ? 'kopru' : d.uzman ? 'eks5' : (d.eksenSeviye || 0) >= 1 ? 'eks32' : 'eks3';
+const makineDefTur = d => d.torna ? (d.torna >= 2 ? 'tornac' : 'torna') : d.kopru ? 'kopru' : d.uzman ? 'eks5' : (d.eksenSeviye || 0) >= 1 ? 'eks32' : 'eks3';
 function dagilimSayim() {
-  const c = { eks3: 0, eks32: 0, eks5: 0, kopru: 0 }, N = S.makineler.filter(m => !m.atRezerve).length;
+  const c = { eks3: 0, eks32: 0, eks5: 0, kopru: 0, torna: 0, tornac: 0 }, N = S.makineler.filter(m => !m.atRezerve).length;
   for (const m of S.makineler) if (!m.atRezerve) c[makineTur(m)]++;
   return { c, N };
 }
@@ -133,7 +133,7 @@ function dagilimMagazaNot(tip, d) {
 function dagilimKarti() {
   const { c, N } = dagilimSayim(), o = dagilimOneri();
   if (!N) return '';
-  const satir = ['eks3', 'eks32', 'eks5', 'kopru'].filter(t => c[t] || o[t] >= 10).map(t => { const d = dagilimDoluluk(t), pay = Math.round(c[t] / N * 100); return '<div class="satir"><span>' + DAGILIM_AD[t] + '</span><span><b>' + c[t] + '</b> · %' + pay + ' <small class="alt">(önerilen %' + o[t] + ')</small> · doluluk ' + (d === null ? '—' : '%' + d) + '</span></div>'; }).join('');
+  const satir = ['eks3', 'eks32', 'eks5', 'kopru', 'torna', 'tornac'].filter(t => c[t] || o[t] >= 10).map(t => { const d = dagilimDoluluk(t), pay = Math.round(c[t] / N * 100); return '<div class="satir"><span>' + DAGILIM_AD[t] + '</span><span><b>' + c[t] + '</b> · %' + pay + ' <small class="alt">(önerilen %' + o[t] + ')</small> · doluluk ' + (d === null ? '—' : '%' + d) + '</span></div>'; }).join('');
   return '<div class="span6"><div class="kart"><div class="kart-ust"><h3>Makine dağılımı</h3></div>' + satir + '<div class="alt">Doluluk: son 30 günde açık saatlerde çalışma oranı. Dağılım yalnız tavsiyedir; gelen iş türleri mevcut parka göre belirlenir.</div></div></div>';
 }
 const MUZE_EYLEM = {

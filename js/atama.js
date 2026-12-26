@@ -26,10 +26,11 @@ const ROBOT_TEKNISYEN_ORAN = ATAMA_ORAN.robotTekn, CAM_MAKINE_ORAN = ATAMA_ORAN.
 //    robotSeri: robot hücreli makinede SERİ iş (operatörsüz); robotDisi: robotlu ama seri olmayan iş/5 eksen/kalıp → robot devre dışı, operatör gerekir
 const ATAMA_KURAL = {
   rol: {
-    'Operatör':          { normal: 1,         eks32: 1,          eks5: 0,          kopru: 1, robotSeri: 'ayar',          robotDisi: 1,         yedek: 1 },
-    '5 Eksen Operatörü': { normal: 'gecici',  eks32: 'oncelik',  eks5: 'oncelik', kopru: 1, robotSeri: 'ayar (yalnız fazla)', robotDisi: 'gecici', yedek: 1 },
-    'Robot Teknisyeni':  { normal: 0,         eks32: 0,          eks5: 0,          kopru: 0, robotSeri: 'kapsam',        robotDisi: 'kapsam',  yedek: 0 },
-    'Kalıpçı':           { normal: 'kalip',   eks32: 'kalip',    eks5: 0,          kopru: 'kalip', robotSeri: 0,          robotDisi: 'kalip',   yedek: 0 },
+    'Operatör':          { normal: 1,         eks32: 1,          eks5: 0,          torna: 0, tornac: 0, kopru: 1, robotSeri: 'ayar',          robotDisi: 1,         yedek: 1 },
+    'Torna Operatörü':   { normal: 0,         eks32: 0,          eks5: 0,          torna: 1, tornac: 1, kopru: 0, robotSeri: 'ayar',          robotDisi: 1,         yedek: 1 },
+    '5 Eksen Operatörü': { normal: 'gecici',  eks32: 'oncelik',  eks5: 'oncelik', torna: 0, tornac: 0, kopru: 1, robotSeri: 'ayar (yalnız fazla)', robotDisi: 'gecici', yedek: 1 },
+    'Robot Teknisyeni':  { normal: 0,         eks32: 0,          eks5: 0,          torna: 0, tornac: 0, kopru: 0, robotSeri: 'kapsam',        robotDisi: 'kapsam',  yedek: 0 },
+    'Kalıpçı':           { normal: 'kalip',   eks32: 'kalip',    eks5: 0,          torna: 0, tornac: 0, kopru: 'kalip', robotSeri: 0,          robotDisi: 'kalip',   yedek: 0 },
   },
   // 3) ÖNCELİK SIRASI (her atama turunda bu sırayla yapılır; kilitli atamalara dokunulmaz)
   oncelik: [
@@ -46,13 +47,13 @@ const ATAMA_KURAL = {
 //    5 eksen makine: 5 eksen + 3+2 + 3 eksen işi; 3+2 makine: 3+2 + 3 eksen işi (5 eksen yapamaz); 3 eksen makine: yalnız 3 eksen işi;
 //    köprülü: büyük parça/kalıp blokları (yalnız o işleri köprülü yapar) + istenirse normal 3 eksen işi de yapabilir; boyut kontrolü YOK,
 //    normal işte en son tercih (+0.5 fazlalık), +%5 maliyet ve normal tezgâhtan yavaş. Dev kalıp yalnız köprülüde.
-const IS_UYUM = { eks3: ['eks3', 'eks32', 'eks5', 'kopru'], eks32: ['eks32', 'eks5'], eks5: ['eks5'], kopru: ['kopru'] };
+const IS_UYUM = { eks3: ['eks3', 'eks32', 'eks5', 'kopru'], eks32: ['eks32', 'eks5'], eks5: ['eks5'], kopru: ['kopru'], torna: ['torna', 'tornac'], tornac: ['tornac'] };   // torna işi yalnız torna makinesinde; döner takımlı torna her torna işini yapar
 //    Maliyet: makine türünün saatlik gideri (elektrik, amortisman, uzman maaşı) parça fiyatının oranı olarak; işin gerektirdiğinden pahalı makinede fark ek maliyettir.
-const IS_MAKINE_MALIYET = { eks3: 0, kopru: 0.05, eks32: 0.04, eks5: 0.08 };
+const IS_MAKINE_MALIYET = { eks3: 0, kopru: 0.05, eks32: 0.04, eks5: 0.08, torna: 0, tornac: 0.05 };
 const TUR_TASMA_PAY = 0.5;        // alt tür işleri üst makineye en çok bu kadar kuyrukla taşar (5 eksen işlerine yer kalsın)
 const isUstMaliyetOran = (m, o) => Math.max(0, (IS_MAKINE_MALIYET[makineTur(m)] || 0) - (IS_MAKINE_MALIYET[isTur(o)] || 0));
 // Fazla yetenek puanı: 0 = tam uyum; büyük = daha "üst" makine (köprülü sıradan işte biraz üst sayılır)
-const isFazla = (m, o) => { const d = makineDef(m); return Math.max(0, (d.eksenSeviye || 0) - (o.eksenGerek || 0)) + (d.kopru && !o.kopru ? 0.5 : 0); };
+const isFazla = (m, o) => { const d = makineDef(m); return Math.max(0, (d.eksenSeviye || 0) - (o.eksenGerek || 0)) + (d.kopru && !o.kopru ? 0.5 : 0) + Math.max(0, (d.torna || 0) - (o.torna || 0)); };
 // Boş makineler ve bekleyen işlerden (son gün sırasıyla) bir eşleşme seç: önce TAM uyumlu çift (5 eksen işi 5 eksen makineye),
 // tam uyum yoksa 3 eksen işi üst makineye verilir (makine boş kalmasın). Dönen: { o, adaylar } (adaylar en uygun makineden başlar)
 function isMakineEsle(musait, isler) {
@@ -71,6 +72,9 @@ function isMakineEsle(musait, isler) {
 // Elle atama engeli: sebebi yazılı
 function isUyumMesaj(m, o) {
   const d = makineDef(m);
+  if (o.torna && !d.torna) return 'Torna işi yalnız torna tezgâhında işlenir.';
+  if (o.torna > d.torna) return 'Bu iş döner takımlı (C eksenli) torna ister.';
+  if (d.torna && !o.torna) return 'Torna tezgâhı yalnız torna işi yapar.';
   if (o.kopru && !d.kopru) return 'Dev kalıp sadece köprülü tezgâhta işlenir.';
   if ((o.eksenGerek || 0) > (d.eksenSeviye || 0)) return (o.eksenGerek === 2 ? 'Bu iş 5 eksen tezgâh ister' : 'Bu iş 3+2 ya da 5 eksen tezgâh ister') + ' (bu makine ' + d.eksen + ' eksen).' + ((d.eksenSeviye || 0) === 0 ? ' 3 eksen makineye 3+2 ya da 5 eksen iş atanamaz.' : '');
   return 'Bu iş bu makineye atanamaz.';
@@ -78,7 +82,7 @@ function isUyumMesaj(m, o) {
 const ATAMA_KONTROL_MAX_KAYIT = 40;
 
 // makine türü / robot modu
-const atamaTur = m => { const d = makineDef(m); return d.kopru ? 'kopru' : d.uzman ? 'eks5' : (d.eksenSeviye || 0) >= 1 ? 'eks32' : 'normal'; };
+const atamaTur = m => { const d = makineDef(m); return d.torna ? (d.torna >= 2 ? 'tornac' : 'torna') : d.kopru ? 'kopru' : d.uzman ? 'eks5' : (d.eksenSeviye || 0) >= 1 ? 'eks32' : 'normal'; };
 function atamaIzin(p, m) { const r = p && ATAMA_KURAL.rol[p.gorev]; if (!r) return false; const v = r[atamaTur(m)]; return v === 1 || v === 'oncelik' || v === 'gecici' || v === 'kalip'; }
 
 // ---------------------------------------------------------------------
@@ -138,12 +142,15 @@ function vardiyaAta(v, tam) {
     serbest.push(m);
   }
   const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ayar && !sabit.has(p.id) && !atamaUzunYok(p));
-  const hedef = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => atamaZor(b) - atamaZor(a));
+  const hedefTum = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => atamaZor(b) - atamaZor(a));
+  const hedef = hedefTum.filter(m => !makineDef(m).torna), hedefT = hedefTum.filter(m => makineDef(m).torna);
+  const tornaOp = S.personel.filter(p => p.gorev === TORNA_GOREV && vardiyaOf(p) === v && !sabit.has(p.id) && !atamaUzunYok(p)).sort((a, b) => b.seviye - a.seviye);   // torna tezgâhına yalnız torna operatörü
   const yeni = new Map();
   // 5 eksen operatörü önceliği: (1) işi olan 5 eksen tezgâhı, (2) işi olan 3+2 tezgâh; (3) normal operatörler kalanı doldurur;
   // (4) normal operatör yetmeyen/boş işli makineye artan 5 eksen operatörü geçici gider; (5) kalanlar boş 5 eksen/3+2 tezgâhta bekler.
   const uzmanOp = havuz.filter(p => p.gorev === UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
   for (const m of serbest) yeni.set(m.id, null);
+  for (const m of hedefT) yeni.set(m.id, atamaZor(m) >= 2 ? tornaOp.shift() || null : tornaOp.pop() || null);
   for (const m of hedef.filter(x => makineDef(x).uzman && atamaOzelHazir(x))) yeni.set(m.id, uzmanOp.shift() || null);
   for (const m of hedef.filter(x => atamaOzel(x) && !makineDef(x).uzman && atamaOzelHazir(x))) { const p = uzmanOp.shift(); if (p) yeni.set(m.id, p); }
   const genel = havuz.filter(p => p.gorev !== UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
@@ -476,14 +483,14 @@ function yerineAdam(m, gece, asil, o) {
   const sr = gece ? geceSorumlu() : gunduzSorumlu();
   if (!sr) return null;
   const hs = hsNow(), uzman = !!makineDef(m).uzman, kalipIs = !!(o && o.kategori === 'kalip');
-  const uygun = q => q && q !== asil && operatorHazir(q) && q.calHs !== hs && q.alHs !== hs && !(S.temizlik && S.temizlik.kim === q.id) && (!uzman || q.gorev === UZMAN_GOREV);
+  const uygun = q => q && q !== asil && operatorHazir(q) && q.calHs !== hs && q.alHs !== hs && !(S.temizlik && S.temizlik.kim === q.id) && (!uzman || q.gorev === UZMAN_GOREV) && opTornaUyum(q, m);
   const ayni = S.personel.filter(q => vardiyaOf(q) === v);
   const kalipciMi = q => q.gorev === 'Kalıpçı';
   const slotOp = x => personelBul(gece ? x.geceOperatorId : x.operatorId);
   const imp = onemSkoru(o);
   let q = null, tur = '';
   // 1. vardiyanın yedek elemanı
-  q = ayni.filter(x => uygun(x) && !atanmisMi(x, gece) && (x.gorev === 'Operatör' || (uzman && x.gorev === UZMAN_GOREV) || (kalipIs && kalipciMi(x)))).sort((a, b) => (kalipIs ? kalipciMi(b) - kalipciMi(a) : 0) || b.seviye - a.seviye)[0];
+  q = ayni.filter(x => uygun(x) && !atanmisMi(x, gece) && (x.gorev === 'Operatör' || x.gorev === TORNA_GOREV || (uzman && x.gorev === UZMAN_GOREV) || (kalipIs && kalipciMi(x)))).sort((a, b) => (kalipIs ? kalipciMi(b) - kalipciMi(a) : 0) || b.seviye - a.seviye)[0];
   if (q) tur = 'yedek';
   // 2. boşta olan ya da daha az önemli işteki operatör
   if (!q) {
@@ -506,12 +513,12 @@ function yerineAdam(m, gece, asil, o) {
   }
   // 4. kalıphane: başka kalıpçı ya da tecrübeli operatör
   if (!q && (kalipIs || (asil && kalipciMi(asil)))) {
-    q = ayni.filter(x => uygun(x) && (kalipciMi(x) || (x.seviye >= 3 && x.gorev === 'Operatör')) && (!atanmisMi(x, gece) || makineBosMu(S.makineler.find(y => (gece ? y.geceOperatorId : y.operatorId) === x.id) || m) || onemSkoru(aktifSiparis((S.makineler.find(y => (gece ? y.geceOperatorId : y.operatorId) === x.id) || {}).siparisId)) < imp))
+    q = ayni.filter(x => uygun(x) && (kalipciMi(x) || (x.seviye >= 3 && (x.gorev === 'Operatör' || x.gorev === TORNA_GOREV))) && (!atanmisMi(x, gece) || makineBosMu(S.makineler.find(y => (gece ? y.geceOperatorId : y.operatorId) === x.id) || m) || onemSkoru(aktifSiparis((S.makineler.find(y => (gece ? y.geceOperatorId : y.operatorId) === x.id) || {}).siparisId)) < imp))
       .sort((a, b) => kalipciMi(b) - kalipciMi(a) || b.seviye - a.seviye)[0];
     if (q) tur = 'kalip';
   }
   // 5. son çare: sorumlu kendisi geçer (özel tezgâhlarda olmaz)
-  if (!q && !uzman && !sr.gorev && sr.opHs !== hs) { q = sorumluOperator(sr); tur = 'sorumlu'; sr.opHs = hs; }
+  if (!q && !uzman && !makineDef(m).torna && !sr.gorev && sr.opHs !== hs) { q = sorumluOperator(sr); tur = 'sorumlu'; sr.opHs = hs; }
   if (!q) return null;
   q.alHs = hs;
   if (tur === 'mesai') { q.mesaiBugun = true; q.mesaiUcret = (q.mesaiUcret || 0) + q.maas / AYLIK_CALISMA_SAATI * MESAI_UCRET_CARPANI; }
@@ -605,7 +612,7 @@ const atamaIdler = l => l.map(m => m.id);
 // ---------------------------------------------------------------------
 function atamaSerbestAdaylar(v, m) {          // vardiyada o makineye konabilecek, o slotta hiçbir yere atanmamış kişiler
   const gece = v === 'gece';
-  return S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && atamaIzin(p, m) && !p.ayar && !p.ihbarGun && !atamaUzunYok(p) && !(S.temizlik && S.temizlik.kim === p.id) && !atanmisMi(p, gece));
+  return S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV || p.gorev === TORNA_GOREV) && atamaIzin(p, m) && !p.ayar && !p.ihbarGun && !atamaUzunYok(p) && !(S.temizlik && S.temizlik.kim === p.id) && !atanmisMi(p, gece));
 }
 function atamaNeden(m, v) {
   const gece = v === 'gece', slot = gece ? 'geceOperatorId' : 'operatorId';
@@ -628,9 +635,10 @@ function atamaNeden(m, v) {
     if (!atamaOtoAcik()) return { k: 'otokapali', kisa: 'Oto. kapalı', tam: 'Otomatik atama kapalı: boşta ' + serbest.length + ' uygun kişi var, "Şimdi dağıt"a bas' + rd, ton: 'kotu' };
     return { k: 'bekliyor', kisa: 'Atanıyor', tam: 'Uygun boşta kişi var, bir sonraki saat atanacak' + rd, ton: 'kotu' };
   }
-  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (uzman ? p.gorev === UZMAN_GOREV : (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV)) && !p.ayar);
+  const tornaM = !!makineDef(m).torna;
+  const havuz = S.personel.filter(p => vardiyaOf(p) === v && (tornaM ? p.gorev === TORNA_GOREV : uzman ? p.gorev === UZMAN_GOREV : (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV)) && !p.ayar);
   const hasta = havuz.filter(p => atamaUzunYok(p)).length;
-  return { k: uzman ? 'uzmanyok' : 'opyok', kisa: uzman ? '5 eksen yok' : 'Operatör yok', tam: 'Uygun operatör yok' + (uzman ? ' (5 eksen)' : '') + (hasta ? ': ' + hasta + ' kişi hasta/raporlu/kursta' : havuz.length ? ': hepsi başka makinede' : '') + rd, ton: 'kotu' };
+  return { k: uzman ? 'uzmanyok' : 'opyok', kisa: tornaM ? 'Torna op. yok' : uzman ? '5 eksen yok' : 'Operatör yok', tam: 'Uygun operatör yok' + (tornaM ? ' (torna operatörü)' : uzman ? ' (5 eksen)' : '') + (hasta ? ': ' + hasta + ' kişi hasta/raporlu/kursta' : havuz.length ? ': hepsi başka makinede' : '') + rd, ton: 'kotu' };
 }
 // Robot makinesinin atama satırı: bakan teknisyen / ayar operatörü adları ve durum sebebi
 function atamaRobotBilgi(m) {

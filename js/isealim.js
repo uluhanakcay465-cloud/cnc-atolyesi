@@ -6,7 +6,7 @@
    - İşe alımın kendisi eski fonksiyonlarla yapılır (iseAl, camciAl, ofisIseAl, dokumIseAl, stajAl, kaliteKadroAl)
    ===================================================================== */
 const IA_ROLLER = [
-  { k: 'tum', ad: 'Tümü' }, { k: 'operator', ad: 'Operatör' }, { k: 'uzman', ad: '5 eksen' }, { k: 'ayar', ad: 'Ayar' }, { k: 'robot', ad: 'Robot tekn.' },
+  { k: 'tum', ad: 'Tümü' }, { k: 'operator', ad: 'Operatör' }, { k: 'uzman', ad: '5 eksen' }, { k: 'torna', ad: 'Torna' }, { k: 'ayar', ad: 'Ayar' }, { k: 'robot', ad: 'Robot tekn.' },
   { k: 'cam', ad: 'CAM' }, { k: 'kalipci', ad: 'Kalıpçı' }, { k: 'montajci', ad: 'Montajcı' }, { k: 'servis', ad: 'Servis' },
   { k: 'kalite', ad: 'Kalite' }, { k: 'ofis', ad: 'Ofis' }, { k: 'staj', ad: 'Stajyer' }, { k: 'dokum', ad: 'Döküm' }
 ];
@@ -21,7 +21,7 @@ function iaTopla() {
   const L = [], oz = k => OZELLIKLER[k] || { ad: '', aciklama: '' };
   const add = c => L.push(Object.assign({ seviye: 0, vard: false, ayrinti: [], oz: { ad: '', aciklama: '' } }, c));
   for (const a of S.adaylar) {
-    const rol = a.gorev === 'Operatör' ? 'operator' : a.gorev === UZMAN_GOREV ? 'uzman' : a.gorev === ROBOT_GOREV ? 'robot' : a.gorev === 'Kalıpçı' ? 'kalipci' :
+    const rol = a.gorev === 'Operatör' ? 'operator' : a.gorev === UZMAN_GOREV ? 'uzman' : a.gorev === TORNA_GOREV ? 'torna' : a.gorev === ROBOT_GOREV ? 'robot' : a.gorev === 'Kalıpçı' ? 'kalipci' :
       (typeof AT_MONTAJCI !== 'undefined' && a.gorev === AT_MONTAJCI) ? 'montajci' : (typeof AT_SERVIS !== 'undefined' && a.gorev === AT_SERVIS) ? 'servis' : null;
     if (!rol) continue;
     add({ rol, id: a.id, ad: a.ad, rolAd: a.gorev, seviye: a.seviye, maas: a.maas, oz: oz(a.ozellik), ozk: a.ozellik, ek: a.ozellik === 'dikkatsiz' ? 'Dikkat: bu aday daha çok hatalı parça çıkarır. Özellikle ikinci el makinede fire artar; tecrübeli birini tercih et.' : '', vard: rol !== 'montajci' && rol !== 'servis', yenile: () => AYAR.adayYenilemeGun - (S.gun - S.adayGunu), ik: ikAdayEk(),
@@ -120,6 +120,7 @@ function iaEksikler() {
     if (kadroAcik()) { ekle('cam', 'gunduz', cg.gunduz - cm.gunduz, 'Gündüz CAM: {n} programcı eksik'); ekle('cam', 'gece', cg.gece - cm.gece, 'Gece CAM: {n} programcı eksik'); }
     const uz = S.makineler.filter(m => makineDef(m).uzman).length, uk = S.personel.filter(p => p.gorev === UZMAN_GOREV).length;
     ekle('uzman', 'gunduz', uz - uk, '5 eksen: {n} operatör eksik');
+    ekle('torna', 'gunduz', S.makineler.filter(m => makineDef(m).torna).length - S.personel.filter(p => p.gorev === TORNA_GOREV).length, 'Torna: {n} torna operatörü eksik');
     if (S.sanayi) ekle('kalipci', 'gunduz', kalipciGerek() - kalipciler().length, 'Kalıpçı: {n} eksik');
     if (S.makineler.some(m => m.robot)) {
       const rt = robotTeknGerek(), tg = S.personel.filter(p => p.gorev === ROBOT_GOREV && p.vardiya !== 'gece').length, tn = S.personel.filter(p => p.gorev === ROBOT_GOREV && p.vardiya === 'gece').length;

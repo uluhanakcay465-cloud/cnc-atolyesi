@@ -146,6 +146,7 @@ const IPUCLARI = {
   robot: { ad: 'Robot hücresi', metin: 'Robot parçayı kendisi yükler ve gece gözetimsiz çalışabilir. Palet dolu ve uç ömrü yüksek olmalı, yoksa durur.', var: () => typeof robotSayisiTum === 'function' && robotSayisiTum() > 0 },
   isg: { ad: 'İş güvenliği', metin: 'Eksikler (söndürücü, KKD, levha) denetimde ceza ve kaza riski olur. Puanı yüksek tut; denetim öncesi kadro eksiklerini tamamla.', var: () => !dukkanMu() },
   belge: { ad: 'Kalite ve belgeler', metin: 'Belgeler (ISO gibi) büyük müşterilerin kilitli işlerini açar. Belge için kalite kadrosu ve denetim geçmek gerekir.', var: () => !dukkanMu() },
+  torna: { ad: 'Torna tezgâhı', metin: 'Torna dönel parçalar (mil, burç, pim, flanş) yapar; freze işi yapmaz, freze de torna işi yapmaz. Torna tezgâhına yalnız Torna Operatörü bakar (Personel > İşe al > Torna). Döner takımlı torna daha pahalı işleri de yapar.', var: () => typeof tornaToplam === 'function' && tornaToplam() > 0 },
   sube: { ad: 'Şubeler', metin: 'Şube, ayrı bir tesis demek: kendi makinesi, personeli ve kasası olur. Ana tesisten şubeye geçip yönetebilirsin.', var: () => typeof subeVar === 'function' && subeVar() }
 };
 
@@ -173,6 +174,7 @@ function ipucuSessiz() {
 const YARDIM_KARTLARI = [
   ['Makine tipleri', '3 eksen: düz parçalar, en ucuzu. 3+2 eksen: eğik yüzeyli parçalar. 5 eksen: karmaşık parçalar, pahalı ama en yüksek fiyatlı işler. Teklifteki "3+2 eksen" ve "5 eksen" etiketi, işin hangi makineyi istediğini söyler.'],
   ['İş ve makine uyumu', 'Bir iş kendi eksenini ya da daha üstünü ister: 3 eksen iş her makinede, 5 eksen iş yalnız 5 eksende yapılır. Üst makinede yapmak olur ama saatlik maliyet artar. Makineye iş vermek için makineyi seç, "Program yükle" de.'],
+  ['Torna', 'Torna (Mağaza > Sanayi Sitesi\'nde açılır) dönel parçalar yapar: mil, burç, pim, flanş, seri torna işi. Torna işi yalnız torna tezgâhında yapılır; teklif kartında "Torna gerekir" yazar ve torna yoksa kabul edilemez. C eksenli/döner takımlı torna hem bu işleri hem frezeli mil, valf gövdesi gibi daha pahalı işleri yapar. Torna tezgâhına yalnız Torna Operatörü bakar; 3 eksen operatörü tornada, torna operatörü frezede çalışamaz. Ayar operatörü robot hücresi olan her iki tezgâha da bakabilir. Uç, arıza, bakım, robot ve takvim kuralları frezeyle aynıdır.'],
   ['Uç ömrü', 'Her parça ucu aşındırır. Panelde "Uç ömrü" %25\'in altına inince kırılma riski artar, kırılırsa makine durur. Ucuz uç hızlı aşınır, pahalı uç çok uzun dayanır. Uç stoğunu Mağaza\'dan doldur.'],
   ['Çek ve kredi', 'Peşin iş hemen kasaya girer; çekli iş vade günü girer. Parası acil lazımsa Ofis\'te çeki kesintiyle kırdırırsın. Kredi taksidi her ay maaşla birlikte çekilir; taksit ödenmezse banka vade uzatma önerir, en sonunda haciz koyar.'],
   ['Vardiya', 'Gündüz vardiyası mesai saatinde çalışır. Akşam mesaisi ek ücretle makineleri uzatır. Gece vardiyası için yeterli makine, bekleyen iş ve gece kadrosu gerekir; doluluk düşükse zarar ettirir, Ofis\'teki net hesaba bak.'],

@@ -357,6 +357,21 @@ const MAKINELER = {
       ikinciEl: { fiyat: 26000, yil: 2011, arizaCarpan: 3, hassasiyetCarpan: 1.8, hizCarpan: 0.9 }
     }
   },
+  // ---- CNC torna (Sanayi Sitesi'nde açılır): mil, flanş, burç, pim gibi dönel parçalar. torna: 1 = torna, 2 = C eksenli/döner takımlı torna (hem normal torna işini hem döner takım işini yapar) ----
+  kuzey250: {
+    ad: 'Kuzey Torna KT-250', gorsel: 'torna', eksen: 2, yil: 2023, aciklama: 'CNC torna: mil, burç, pim, flanş',
+    hiz: 1.2, hassasiyet: 0.012, arizaTaban: 0.0014, kw: 15, torna: 1, sadece: 'sanayi',
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 450, onarimUcret: 1500,
+    yukseltUcret: 6000, maxYukselt: 3,
+    satin: { yeni: { fiyat: 54000 } }
+  },
+  hanse400c: {
+    ad: 'Hanse Dreh HD-400C', gorsel: 'torna', eksen: '2+C', yil: 2024, aciklama: 'C eksenli, döner takımlı torna: tek bağlamada tornalama + frezeleme',
+    hiz: 1.4, hassasiyet: 0.007, arizaTaban: 0.0016, kw: 28, torna: 2, sadece: 'sanayi', hataEk: -0.015,
+    bakimAralik: BAKIM_ARALIK_YENI, bakimUcret: 800, onarimUcret: 3000,
+    yukseltUcret: 10000, maxYukselt: 3,
+    satin: { yeni: { fiyat: 135000 } }
+  },
   // Köprülü tezgâh: sadece Sanayi Sitesi'nde, tavan vinci şart. Dev kalıp projeleri bunun üstünde çalışır.
   ponte3020: {
     ad: 'Ponte BR 3020', gorsel: 'kopru', eksen: 3, yil: 2023, aciklama: 'Köprülü tezgâh: büyük parça ve kalıp blokları',
@@ -445,6 +460,17 @@ const PARCALAR = [
   { ad: 'Türbin kanat rotoru',  kategori: 'hassas', malzeme: 'aluminyum', cycle: 2.4, fiyat: 1500, mat: 340, prog: 6, adet: [6, 18],  minItibar: 0,  eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] },
   { ad: 'Medikal implant gövdesi', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 1.7, fiyat: 1250, mat: 300, prog: 5, adet: [10, 30], minItibar: 50, eksenGerek: 2, musteriler: ['Fabrikatör Nuri', 'Kalıpçı Cemal'] },
   { ad: 'Havacılık yapısal bağlantı', kategori: 'hassas', malzeme: 'paslanmaz', cycle: 2.2, fiyat: 1600, mat: 420, prog: 6, adet: [6, 16], minItibar: 0, eksenGerek: 2, sertifika: true, musteriler: ['Fabrikatör Nuri'] },
+  // --- Torna işleri (torna: 1) ve döner takımlı torna işleri (torna: 2): yalnız torna tezgâhı kuruluysa gelir ---
+  { ad: 'Basamaklı mil',        kategori: 'genel', malzeme: 'celik',     cycle: 0.35, fiyat: 116,  mat: 24, prog: 1,   adet: [40, 120],  minItibar: 0,  torna: 1, musteriler: ['Pompacı Orhan', 'Makine İmalat Kemal', 'Değirmenci Fikret'] },
+  { ad: 'Pirinç burç',          kategori: 'genel', malzeme: 'pirinc',    cycle: 0.22, fiyat: 75,  mat: 18, prog: 0.75, adet: [80, 200], minItibar: 0,  torna: 1, musteriler: ['Tamirci Ali', 'Torna Salih Usta', 'Makine İmalat Kemal'] },
+  { ad: 'Sertleştirilmiş pim',  kategori: 'genel', malzeme: 'celik',     cycle: 0.15, fiyat: 52,  mat: 10, prog: 0.75, adet: [150, 400], minItibar: 0, torna: 1, musteriler: ['Kaportacı Veli', 'Makine İmalat Kemal'] },
+  { ad: 'Torna flanşı',         kategori: 'genel', malzeme: 'celik',     cycle: 0.3,  fiyat: 99,  mat: 24, prog: 1,   adet: [50, 140],  minItibar: 0,  torna: 1, musteriler: ['Pompacı Orhan', 'Kaportacı Veli', 'Makine İmalat Kemal'] },
+  { ad: 'Paslanmaz bağlantı parçası', kategori: 'genel', malzeme: 'paslanmaz', cycle: 0.55, fiyat: 191, mat: 48, prog: 2, adet: [20, 60], minItibar: 30, torna: 1, musteriler: ['Fabrikatör Nuri', 'Pompacı Orhan'] },
+  { ad: 'Seri torna işi (cıvata)', kategori: 'genel', malzeme: 'celik',  cycle: 0.1,  fiyat: 33,  mat: 6,  prog: 0.75, adet: [400, 1000], minItibar: 20, torna: 1, musteriler: ['Makine İmalat Kemal', 'Fabrikatör Nuri'] },
+  { ad: 'Frezeli mil (kama yuvalı)', kategori: 'genel', malzeme: 'celik',  cycle: 0.6,  fiyat: 266, mat: 55, prog: 2,   adet: [20, 70],   minItibar: 25, torna: 2, musteriler: ['Makine İmalat Kemal', 'Fabrikatör Nuri'] },
+  { ad: 'Hidrolik valf gövdesi', kategori: 'genel', malzeme: 'paslanmaz', cycle: 0.9, fiyat: 417, mat: 95, prog: 3,   adet: [15, 45],   minItibar: 35, torna: 2, musteriler: ['Hidrolikçi Recep', 'Fabrikatör Nuri'] },
+  { ad: 'Çapraz delikli flanş',  kategori: 'genel', malzeme: 'pirinc',   cycle: 0.7,  fiyat: 311, mat: 70, prog: 2.5, adet: [20, 60],   minItibar: 30, torna: 2, musteriler: ['Pompacı Orhan', 'Hidrolikçi Recep'] },
+  { ad: 'Dişli mili (döner takımlı)', kategori: 'genel', malzeme: 'celik', cycle: 1.1, fiyat: 525, mat: 120, prog: 3, adet: [10, 35],   minItibar: 40, torna: 2, musteriler: ['Fabrikatör Nuri', 'Değirmenci Fikret'] },
   // --- Büyük parça ve kalıp blokları (v85): yalnız köprülü tezgâhta yapılır, köprülü makine sayısıyla orantılı gelir ---
   { ad: 'Pres tablası (büyük)', kategori: 'kalip', malzeme: 'celik', cycle: 6.0, fiyat: 2600, mat: 800, prog: 5, adet: [6, 14], minItibar: 30, kopru: true, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
   { ad: 'Kalıp ana bloğu',      kategori: 'kalip', malzeme: 'celik', cycle: 7.5, fiyat: 3300, mat: 1000, prog: 6, adet: [5, 12], minItibar: 35, kopru: true, musteriler: ['Kalıpçı Cemal', 'Fabrikatör Nuri'] },
@@ -749,6 +775,8 @@ const SANAYI_BOLUM_BASLIK = [[0, 'Ana salon'], [8, 'Yan bölme'], [12, 'Arka hol
 const SANAYI_HASSAS_UCRET = 90000, SANAYI_HASSAS_KW = 18, SANAYI_HASSAS_KIRA = 1.12, SANAYI_HASSAS_KADEME = 1;
 // 5 eksen operatörü: normal operatörden pahalı, nadir
 const UZMAN_GOREV = '5 Eksen Operatörü';
+const TORNA_GOREV = 'Torna Operatörü';   // yalnız torna tezgâhında çalışır; frezede çalışamaz (frezeciler de tornada çalışamaz)
+const TORNA_ADAY_OLASILIK = 0.3, TORNA_MAAS_CARPAN = 1.1;   // sanayi sitesinde, torna tezgâhı varken aday çıkma payı
 // 5 eksen kursu: kendi operatörünü yetiştir (hassas işleme bölümü kurulu olmalı)
 const UZMAN_KURS_GUN = 10, UZMAN_KURS_UCRET = 15000, UZMAN_KURS_MIN_SEVIYE = 2;
 const UZMAN_MAAS_CARPAN = 1.75, UZMAN_ADAY_OLASILIK = 0.14, UZMAN_HIZ = 1.08;

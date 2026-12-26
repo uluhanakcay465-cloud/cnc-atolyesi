@@ -379,17 +379,17 @@ function kalipSorOzet() {
 // =====================================================================
 const TUR_KUYRUK_GUN = 5;            // bir türün kuyruğu bu kadar günlük işi geçtiyse sorumlu o türe yeni iş almaz
 const TUR_VERIM = 0.85;
-const TUR_SIRA = ['eks3', 'kopru', 'eks32', 'eks5'];
-const TUR_AD = { eks3: '3 eksen', kopru: 'Köprülü', eks32: '3+2 eksen', eks5: '5 eksen' };
+const TUR_SIRA = ['eks3', 'kopru', 'eks32', 'eks5', 'torna', 'tornac'];
+const TUR_AD = { eks3: '3 eksen', kopru: 'Köprülü', eks32: '3+2 eksen', eks5: '5 eksen', torna: 'Torna', tornac: 'Döner takımlı torna' };
 
-const makineTur = m => { const d = makineDef(m); return d.kopru ? 'kopru' : (d.eksenSeviye || 0) >= 2 ? 'eks5' : (d.eksenSeviye || 0) === 1 ? 'eks32' : 'eks3'; };
-const isTur = o => o.kopru ? 'kopru' : (o.eksenGerek || 0) >= 2 ? 'eks5' : (o.eksenGerek || 0) === 1 ? 'eks32' : 'eks3';
+const makineTur = m => { const d = makineDef(m); return d.torna ? (d.torna >= 2 ? 'tornac' : 'torna') : d.kopru ? 'kopru' : (d.eksenSeviye || 0) >= 2 ? 'eks5' : (d.eksenSeviye || 0) === 1 ? 'eks32' : 'eks3'; };
+const isTur = o => o.torna ? (o.torna >= 2 ? 'tornac' : 'torna') : o.kopru ? 'kopru' : (o.eksenGerek || 0) >= 2 ? 'eks5' : (o.eksenGerek || 0) === 1 ? 'eks32' : 'eks3';
 // Tür başına makine listesi, makine dizisi/sayısı/gün değişmedikçe önbellekten (turKuyruk saatte onlarca kez çağrılır; 100 makinede en büyük hesap yükü)
 let TUR_ONBELLEK = null;
 function turGruplari() {
   const a = S.makineler, c = TUR_ONBELLEK;
   if (c && c.a === a && c.n === a.length && c.g === S.gun && c.s === a[a.length - 1] && c.b === a[0]) return c.m;
-  const m = { eks3: [], kopru: [], eks32: [], eks5: [] };
+  const m = { eks3: [], kopru: [], eks32: [], eks5: [], torna: [], tornac: [] };
   for (const x of a) if (S.gun >= x.kurulumGunu) m[makineTur(x)].push(x);
   TUR_ONBELLEK = { a, n: a.length, g: S.gun, s: a[a.length - 1], b: a[0], m };
   return m;
@@ -475,7 +475,7 @@ function kadroGerek() {
   return { gunduz, gece, toplam: gunduz + gece, makine: n, robot: A.n, ayar: A, yedek: yd };
 }
 // Sayım yalnızca operatörün KAYITLI vardiyasına (p.vardiya) göre yapılır: o an mesaide olması, yerine geçmesi ya da makinede olup olmaması sayımı değiştirmez.
-const kadroOperatorMu = p => (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ihbarGun && p.kursTur !== 'robot';
+const kadroOperatorMu = p => (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV || p.gorev === TORNA_GOREV) && !p.ihbarGun && p.kursTur !== 'robot';
 function kadroMevcut() {
   const op = S.personel.filter(kadroOperatorMu);       // kalıpçı, robot teknisyeni, montajcı, servis ayrı sayılır
   const gece = op.filter(p => p.vardiya === 'gece').length;
@@ -562,7 +562,9 @@ function personelIhtiyaci() {
     if (rg.gece > rg.geceMevcut && rg.gunduz <= rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gece', maliyet: a.maas, kim: kimGunduz, metin: 'GECE robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; }
     if (rg.gunduz > rg.mevcut) { const a = adaySec(adaylar(ROBOT_GOREV), kimGunduz.karakter); if (a) return { tur: 'robotekn', aday: a, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: 'robot teknisyeni ' + a.ad + ' (' + tl(a.maas) + '/ay)' }; } }
   // 2. operatörsüz sıradan makine
-  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !robotModu(m));
+  { const bt = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && makineDef(m).torna && !robotModu(m));   // operatörsüz torna: torna operatörü
+    if (bt && S.personel.filter(p => p.gorev === TORNA_GOREV).length < S.makineler.filter(m => makineDef(m).torna && !robotModu(m)).length) { const a = adaySec(adaylar(TORNA_GOREV), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bt, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bt.ad + ' için torna operatörü ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; } }
+  const bos = S.makineler.find(m => S.gun >= m.kurulumGunu && !m.operatorId && !makineDef(m).uzman && !makineDef(m).torna && !robotModu(m));
   if (bos && km.gunduz < kg.gunduz && !vardiyaDengeOneri()) { const a = adaySec(adaylar('Operatör'), kimGunduz.karakter); if (a) return { tur: 'operator', aday: a, makine: bos, vardiya: 'gunduz', maliyet: a.maas, kim: kimGunduz, metin: bos.ad + ' için operatör ' + a.ad + ' (seviye ' + a.seviye + ', ' + tl(a.maas) + '/ay)' }; }
   // 3. kalıphane: proje yetişmeyecekse kalıpçı
   if (S.sanayi && S.proje && kalipciler().length < kalipciGerek() && projeGecikmeTahmin() > 0) {

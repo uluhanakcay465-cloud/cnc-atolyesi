@@ -269,7 +269,7 @@ function bolumSekmeleri(sek) {
 }
 
 function atolyeCiz() {
-  const ip = tamirKararKarti() + ((S.sanayi ? ipucuKart('sanayi') : '') || ipucuKart('robot'));
+  const ip = tamirKararKarti() + ((S.sanayi ? ipucuKart('sanayi') : '') || ipucuKart('robot') || ipucuKart('torna'));
   if (!S.dokum) return ip + atolyeIc();
   const sek = UI.atolyeSekme === 'dokum' ? 'dokum' : 'atolye';
   return bolumSekmeleri(sek) + (sek === 'dokum' ? ipucuKart('dokum') + dokumBolumu() : ip + atolyeIc());
@@ -376,12 +376,12 @@ const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span
 function cncTeklifKarti(o, bosUygun) {
   return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + (bosUygun ? ' bos-uygun' : '') + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
-    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + (o.torna ? '<span class="et sari">' + (o.torna >= 2 ? 'Döner takımlı torna gerekir' : 'Torna gerekir') + '</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') +
-    (kopruEngel(o) ? '<div class="alt kotu">' + kopruEngel(o) + '</div>' : '') +
-    '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) || kopruEngel(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : kopruEngel(o) ? 'Köprülü tezgâh yok' : 'Kabul et') + '</button>' +
+    (kopruEngel(o) || tornaEngel(o) ? '<div class="alt kotu">' + (kopruEngel(o) || tornaEngel(o)) + '</div>' : '') +
+    '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) || kopruEngel(o) || tornaEngel(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : kopruEngel(o) ? 'Köprülü tezgâh yok' : tornaEngel(o) ? (o.torna >= 2 ? 'Döner takımlı torna yok' : 'Torna yok') : 'Kabul et') + '</button>' +
     '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>';
 }
 
@@ -409,7 +409,7 @@ function cncAktifKarti(o) {
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
     (o.paket ? paketAsama(2) : '') +
     '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
-    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
+    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + (o.torna ? '<span class="et sari">' + (o.torna >= 2 ? 'Döner takımlı torna' : 'Torna') + '</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
     '<span class="et">' + odemeYaz(o.vade) + '</span>' + (m && !o.projeId && isUstMaliyetOran(m, o) ? '<span class="et sari" title="Üst makinede yapılıyor: saatlik maliyet daha yüksek">' + (makineTur(m) === 'eks5' ? '5 eksende' : makineTur(m) === 'eks32' ? '3+2 tezgâhta' : 'köprülüde') + ' yapılıyor · +%' + Math.round(isUstMaliyetOran(m, o) * 100) + ' maliyet</span>' : '') + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
     '<div class="alt">' + durum + '</div>' + seriAktifBlok(o) + '</div>';
 }
@@ -945,7 +945,7 @@ function modalIcerik() {
       '<div class="alt">Uç yoksa Mağaza\'dan al. Değiştirmek 1 saat sürer ve biraz enerji harcar.</div>';
   } else if (md.tip === 'operator' && m) {
     baslik = 'Operatör ata';
-    ic = S.personel.map(p => {
+    ic = S.personel.filter(p => opTornaUyum(p, m)).map(p => {
       const x = S.makineler.find(q => q.operatorId === p.id || q.geceOperatorId === p.id);
       const secili = m.operatorId === p.id || m.geceOperatorId === p.id;
       return '<button class="secenek ' + (secili ? 'secili' : '') + '" data-act="opsec" data-id="' + p.id + '"><div><b>' + p.ad + '</b><small>' + (p.vardiya === 'gece' ? 'GECE · ' : '') + (p.gorev !== 'Operatör' ? p.gorev + ' · ' : '') + 'Seviye ' + p.seviye + ' · ' + OZELLIKLER[p.ozellik].ad + (makineDef(m).uzman && p.gorev !== UZMAN_GOREV ? ' · bu tezgâhı kullanamaz' : '') + (x && x.id !== m.id ? ' · şu an ' + x.ad : '') + '</small></div><b>' + (secili ? 'Atandı' : '') + '</b></button>';
