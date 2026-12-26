@@ -216,7 +216,7 @@ function iaYenileSatir(v, c0) {
   const n = k && k.yenile ? iaIc(D.tesis, k.yenile) : null;
   let t = n === null || n === undefined ? '' : (n <= 0 ? 'Yeni adaylar bugün-yarın gelir' : 'Yeni adaylar ' + n + ' gün sonra');
   if (v.ik > 0 && k && k.ik) t += (t ? ' · ' : '') + 'İK sayesinde +' + v.ik + ' aday';
-  return t ? '<div class="alt ia-yenile">' + t + '</div>' : '';
+  return '<div class="alt ia-yenile">' + (t || '&nbsp;') + '</div>';   // boş olsa da yer tutar
 }
 function iaOzetKart(v, D) {
   if (!v.E.length) return '<div class="kart ia-ozet"><div class="kart-ust"><h3>İhtiyaç</h3><span class="et iyi">Kadro tam</span></div></div>';
@@ -233,11 +233,11 @@ function iaDetay(c, v, D) {
   const vardSec = c.vard && !c.hemen;
   const vard = D.vard || 'gunduz', geceOk = v.gece;
   const sat = (a, b) => '<div class="satir"><span>' + a + '</span><b>' + b + '</b></div>';
-  let h = '<div class="ia-ust" data-act="iadetaykapat"><div class="ia-panel" data-act="modalic"><div class="sheet-tutamak"></div>' +
+  let h = '<div class="ia-ust" data-act="iadetaykapat"><div class="ia-panel ia-detay" data-act="modalic"><div class="sheet-tutamak"></div>' +
     '<div class="modal-bas"><h3>' + c.ad + '</h3><button class="kapat" data-act="iadetaykapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="alt">' + c.rolAd + '</div>' +
     '<div class="ia-bilgi">' + (c.seviye ? sat('Tecrübe', 'Seviye ' + c.seviye + '/' + MAX_SEVIYE) : '') + sat('Aylık maaş', tl(c.maas)) + sat('Başlama', 'Hemen (aynı gün)') +
     (c.oz && c.oz.ad ? sat('Özellik', c.oz.ad) : '') + '</div>' + (c.oz && c.oz.aciklama ? '<div class="alt">' + c.oz.aciklama + '</div>' : '') + (c.ek ? '<div class="alt">' + c.ek + '</div>' : '');
-  if (c.kilit) return '<div class="ia-ust" data-act="iadetaykapat"><div class="ia-panel" data-act="modalic"><div class="sheet-tutamak"></div><div class="modal-bas"><h3>' + c.rolAd + '</h3><button class="kapat" data-act="iadetaykapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="alt kotu">' + c.kilit + '</div>' + (c.oz && c.oz.aciklama ? '<div class="alt">' + c.oz.aciklama + '</div>' : '') + '<div class="butonlar"><button class="btn pasif" style="flex:1">İşe al · şart sağlanmadı</button></div></div></div>';
+  if (c.kilit) return '<div class="ia-ust" data-act="iadetaykapat"><div class="ia-panel ia-detay" data-act="modalic"><div class="sheet-tutamak"></div><div class="modal-bas"><h3>' + c.rolAd + '</h3><button class="kapat" data-act="iadetaykapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="alt kotu">' + c.kilit + '</div>' + (c.oz && c.oz.aciklama ? '<div class="alt">' + c.oz.aciklama + '</div>' : '') + '<div class="butonlar"><button class="btn pasif" style="flex:1">İşe al · şart sağlanmadı</button></div></div></div>';
   if (c.engel && iaIc(c.tesis, c.engel)) h += '<div class="alt kotu">' + iaIc(c.tesis, c.engel) + '</div>';
   h += '<div class="alt-baslik" style="margin:4px 0 0">İşe alma</div>' + sat('Tesis', subeVar() ? subeAd(c.tesis) : sehir().ad);
   if (vardSec) h += '<div class="segment"><button data-act="iavard" data-v="gunduz" class="' + (vard !== 'gece' ? 'secili' : '') + '">Gündüz</button><button data-act="iavard" data-v="gece" class="' + (vard === 'gece' ? 'secili' : '') + (geceOk ? '' : ' pasif') + '">Gece</button></div>' +
@@ -271,9 +271,9 @@ function iaModalIc() {
   let h = '<div class="ia-chips ia-grup">' + iaChip('iagrup', 'data-g="adaylar"', 'Adaylar', D.grup !== 'yon') + iaChip('iagrup', 'data-g="yon"', 'Yöneticiler', D.grup === 'yon') + '</div>';
   if (D.grup !== 'yon') h += iaOzetKart(v, D);
   if (D.grup !== 'yon' && v.yetki.acik) h += '<div class="alt ia-mudur">Müdür eksikleri kendisi dolduruyor (bütçe: ' + tl(v.yetki.butce) + '/ay, bu ay kalan ' + tl(Math.max(0, v.yetki.kalan)) + ').</div>';
-  h += '<div class="ia-chips">' + roller.map(r => { const yg = D.grup === 'yon', n = r.k === 'tum' ? v.L.filter(c => (c.grup === 'yon') === yg && !c.kilit).length : v.L.filter(c => !c.kilit && (c.rol === r.k || (r.k === 'ayar' && c.rol === 'operator'))).length; return iaChip('iarol', 'data-r="' + r.k + '"', r.ad + (n ? ' ' + n : ''), D.rol === r.k); }).join('') + '</div>';
-  if (subeVar()) h += '<div class="ia-chips">' + S.subeler.liste.map(b => iaChip('iatesis', 'data-t="' + b.id + '"', subeAd(b.id), D.tesis === b.id)).join('') + '</div>';
-  h += '<div class="ia-chips">' + (D.grup === 'yon' ? '' : iaChip('iavard', 'data-v="gunduz"', 'Gündüz', D.vard !== 'gece') + iaChip('iavard', 'data-v="gece"', 'Gece', D.vard === 'gece') + '<i class="ia-ayrac"></i>') + IA_SIRALAR.map(([k, a]) => iaChip('iasirala', 'data-s="' + k + '"', a, D.sirala === k)).join('') + '</div>';
+  h += '<div class="ia-chips ia-iki">' + roller.map(r => { const yg = D.grup === 'yon', n = r.k === 'tum' ? v.L.filter(c => (c.grup === 'yon') === yg && !c.kilit).length : v.L.filter(c => !c.kilit && (c.rol === r.k || (r.k === 'ayar' && c.rol === 'operator'))).length; return iaChip('iarol', 'data-r="' + r.k + '"', r.ad + (n ? ' ' + n : ''), D.rol === r.k); }).join('') + '</div>';
+  if (subeVar()) h += '<div class="ia-chips ia-iki">' + S.subeler.liste.map(b => iaChip('iatesis', 'data-t="' + b.id + '"', subeAd(b.id), D.tesis === b.id)).join('') + '</div>';
+  h += '<div class="ia-chips ia-iki">' + (D.grup === 'yon' ? '' : iaChip('iavard', 'data-v="gunduz"', 'Gündüz', D.vard !== 'gece') + iaChip('iavard', 'data-v="gece"', 'Gece', D.vard === 'gece') + '<i class="ia-ayrac"></i>') + IA_SIRALAR.map(([k, a]) => iaChip('iasirala', 'data-s="' + k + '"', a, D.sirala === k)).join('') + '</div>';
   h += iaYenileSatir(v);
   h += L.length ? '<div class="ia-liste">' + L.map(c => iaKart(c, v, D, onerilen[c.rol] === c)).join('') + '</div>' : '<div class="bos-mesaj">Bu rolde şu an aday yok.' + (iaYenileSatir(v) ? '' : '') + '</div>';
   return h;

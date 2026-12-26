@@ -66,10 +66,10 @@ function prFiltreler(tum) {
   const bolumler = PR_BOLUMLER.filter(([id]) => id === 'tum' || tum.some(r => r.bolum === id));
   const roller = ['tum'].concat([...new Set(tum.map(r => r.rolK))]);
   const dikkat = tum.filter(r => r.sorun).length;
-  return '<div class="ia-chips">' + bolumler.map(([id, ad]) => chip('bolum', id, ad)).join('') + '</div>' +
-    '<div class="ia-chips">' + chip('vard', 'tum', 'Tümü') + chip('vard', 'gunduz', 'Gündüz') + chip('vard', 'gece', 'Gece') +
+  return '<div class="ia-chips ia-iki">' + bolumler.map(([id, ad]) => chip('bolum', id, ad)).join('') + '</div>' +
+    '<div class="ia-chips ia-iki">' + chip('vard', 'tum', 'Tümü') + chip('vard', 'gunduz', 'Gündüz') + chip('vard', 'gece', 'Gece') +
     '<button class="ia-chip dikkat' + (F.dikkat ? ' secili' : '') + '" data-act="pfdikkat">Dikkat gerekenler' + (dikkat ? ' ' + dikkat : '') + '</button></div>' +
-    (roller.length > 2 ? '<div class="ia-chips">' + roller.map(r => chip('rol', r, r === 'tum' ? 'Tümü' : r)).join('') + '</div>' : '') +
+    (roller.length > 2 ? '<div class="ia-chips ia-iki">' + roller.map(r => chip('rol', r, r === 'tum' ? 'Tümü' : r)).join('') + '</div>' : '') +
     '<input class="pr-ara" type="search" data-p-ara="1" placeholder="İsim ara" value="' + (F.ara || '').replace(/"/g, '&quot;') + '" autocomplete="off">';
 }
 

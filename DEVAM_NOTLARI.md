@@ -626,3 +626,12 @@ Durum `S.sanayi.osb` (tesis başına; şubede de aynı kod). **Parça 1 (v87):**
 - Makine kartı: gerçek iş yoksa "Boş, iş al" (dokununca Siparişler > Teklifler, `UI.bosMakine`); iş varsa "İş var, atanıyor". Teklifler: boş makineye uyan teklifler en üstte, yeşil çerçeve + "Boş makineye uygun" etiketi, üstte "N makine boş" satırı.
 - Ölçüm (Ankara, 20 tohum, 400 gün, saat saat, mesai içi): çalışıyor %66,3 → %70,6. Aktif iş sınırının hazır partilerle dolması (%3,8-4,9 boş saat) da kalktı (%2,7). Kalan boşluk çoğunlukla "teklif var ama bot almadı" (%12,6).
 - Bot 600 gün/20 tohum: Ankara batma 1/20 → 0/20, robot-seri 1/20 → 0/20; 500. gün makine 11,4→12,6 / 10,8→13,4; 10 bot × 1000 gün batma 0/10.
+
+## Sabit yükseklik: üst bar, personel/işe alım ekranı (v122)
+Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
+- **Asıl neden üst bar:** tarih satırı 1-3 satıra sarıyordu (ör. "· mesai dışı", "fazla mesai" eklenince), üst bar 129/135/152 px arasında oynuyordu (her gün 18:00 ve 08:00'de 17 px). Tüm ekranlar ve modalın üst kenarı kayıyordu. Düzeltme: `.ust-ad > span` her zaman 2 satır (clamp), `.rozetler` tek satır sabit 24 px (dar ekranda rozetler küçük).
+- İşe alım penceresi `.ia-kutu` sabit %92 yükseklik (eskiden rol/aday sayısına göre 516-612 px).
+- `.ia-chips.ia-iki`: işe alım (rol, vardiya/sırala, tesis) ve Personel filtre satırları 2 satır yer ayırır (76 px; Personel filtresinde 72 px), sığmazsa kendi içinde kayar.
+- `giderOzet`: her zaman 3 satır (gider / gelir+kâr / uyarı), her biri 18 px, tek satır, rakamlar tabular.
+- Aday paneli `.ia-detay` sabit yükseklik (min(500px, %80)), düğmeler alta yapışık. `iaYenileSatir` boş olsa da 17 px yer tutar. `.ia-ozet` min 88 px.
+- Aday listesi saat başı yeniden çizilmiyor (yamaCocuk): aynı gün içinde 9 saatte 0 düğüm değişimi, yalnızca gün dönümünde aday yenilenince değişir.

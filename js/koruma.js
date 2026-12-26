@@ -30,8 +30,9 @@ function korumaGunluk() {
 // Alım ekranı özeti: ek = bu alımın aylık sabit gideri
 function giderOzet(ek) {
   const d = giderDurumu(ek), r = giderRiskli(d);
-  return '<div class="alt koruma-ozet' + (r ? ' kotu' : '') + '">Bu alımdan sonra aylık sabit gider: <b>' + tl(d.gider) + '</b> · Son ay geliri: <b>' + tl(d.gelir) + '</b>' +
-    (d.veri ? ' · tahmini kâr ' + tl(d.kar) : '') + (r ? '<br>Dikkat: gider kârın %' + Math.round(d.oran * 100) + '\'ine çıkıyor.' : '') + '</div>';
+  // Sabit yükseklik: 3 satır her zaman yer tutar (sayı/uyarı değişince alt kısım oynamaz)
+  return '<div class="alt koruma-ozet' + (r ? ' kotu' : '') + '"><span>Bu alımdan sonra aylık sabit gider: <b>' + tl(d.gider) + '</b></span><span>Son ay geliri: <b>' + tl(d.gelir) + '</b>' +
+    (d.veri ? ' · tahmini kâr <b>' + tl(d.kar) + '</b>' : '') + '</span><span>' + (r ? 'Dikkat: gider kârın %' + Math.round(d.oran * 100) + '\'ine çıkıyor.' : '&nbsp;') + '</span></div>';
 }
 const makineAylikEk = () => Math.round(SEVIYE_MAAS[2] * sehir().maasCarpan / 100) * 100;   // makineye bir operatör gerekir
 
