@@ -66,7 +66,7 @@ function makineOneriAday() {
 }
 function makineOneriGunluk() {
   if (S.iflas || (typeof subedeMi === 'function' && subedeMi()) || S.gun < (S.makineOneriSon || 0) + YAT_ONERI_ARA) return;
-  if (S.olaylar.length || UI.modal || yatAktifMakine().length < 2 || tasiniyor()) return;
+  if (S.olaylar.length || UI.modal || yatAktifMakine().length < 2 || tasiniyor() || nakitDondu()) return;
   if (!S.yerler.some(y => !y.makineId && !y.gelen) || S.yerler.filter(y => y.gelen).length >= 2) return;
   const u = geceDoluluk();
   if (u === null || u < YAT_ONERI_DOLULUK || geceBekleyen() < YAT_ONERI_BEKLEYEN) return;

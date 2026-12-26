@@ -857,7 +857,7 @@ function ayarlarKart() {
     '<div class="alt">Kapalıyken ekranda sadece kritik olaylar çıkar; uyarılar zilde toplanır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="uyariayar">' + (S.ayarlar.uyariEkranda ? 'Kapat' : 'Aç') + '</button></div>' +
     '<div class="kart-ust" style="margin-top:10px"><b>Otomatik nakit koruma</b><span class="et ' + (nakitKorumaAcik() ? 'iyi' : '') + '">' + (nakitKorumaAcik() ? 'Açık' : 'Kapalı') + '</span></div>' +
-    '<div class="alt">Maaş gününe ' + MAAS_OTO_GUN + ' gün kala kasa yetmezse en kısa vadeli çekleri (kesintiyle) kendiliğinden kırdırır; müdür varsa o yapar.</div>' +
+    '<div class="alt">Maaş gününe ' + MAAS_OTO_GUN + ' gün kala kasa yetmezse en kısa vadeli çekleri (kesintiyle) kendiliğinden kırdırır; 180. günden sonra gerekirse kısa vadeli kredi çeker, yatırımları erteler, iflasa bir adım kala acil makine satar; müdür varsa o yapar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="nakitkoruma">' + (nakitKorumaAcik() ? 'Kapat' : 'Aç') + '</button></div>' +
     sesAyarKarti() + animAyarBlogu() +
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
@@ -982,6 +982,9 @@ function modalIcerik() {
   } else if (md.tip === 'gecesoru' || md.tip === 'gecekur') {
     baslik = 'Gece vardiyası';
     ic = geceKurIc(md.tip === 'gecesoru');
+  } else if (md.tip === 'nakituyari') {
+    baslik = 'Nakit sıkışıyor';
+    ic = nakitModalIc();
   } else if (md.tip === 'maasemniyet') {
     const o = S.olaylar[0] || {};
     baslik = 'Maaş günü uyarısı';
@@ -1349,7 +1352,7 @@ function acilisCiz() {
 }
 
 // Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
-const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct', 'haciteklif', 'taksiterteleme'];
+const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'nakituyari', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct', 'haciteklif', 'taksiterteleme'];
 function olayAyikla() {
   if (!S.olaylar.length) return;
   const eski = S.olaylar.length;
@@ -1457,7 +1460,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

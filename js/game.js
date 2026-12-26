@@ -1132,10 +1132,12 @@ function yeniGun() {
     const gerekliBrut = maas + mesai + kira() - tesvik;
     const gerekli = gerekliBrut - muhasebeTasarruf(gerekliBrut);   // muhasebe: vergi/ceza kaybı azalır
     haciErkenOdeme(gerekli);                             // ilk 180 gün: kasa yetmezse Hacı Usta
+    nakitMaasKurtar(gerekli);                            // 180. günden sonra: çek, kredi, yatırım erteleme, acil makine satışı
     const yetmedi = S.para < gerekli;                    // kasa karşılayamadı mı?
     paraEkle(-gerekli);
     S.personel.forEach(p => { p.mesaiUcret = 0; });
     const taksit = krediOde();
+    nakitOdenen(gerekli + taksit);
     ofisAyKapat();
     if (tesvik) { S.sanayi.tesvikSay = (S.sanayi.tesvikSay || 0) + 1; bildir('Yeni yer teşviki: kiradan ' + tl(tesvik) + ' indirim yapıldı.', 'iyi', { sev: 0, popup: false }); }
     ses('maas');
@@ -1739,6 +1741,7 @@ function stajGunluk() {
   zorlukGunluk();
   progKutupTemizle();
   camGunluk();
+  nakitGunluk();
 }
 
 // ---- Fabrika müdürü (personel yetkisi açıksa): stajyer alımı, görev dağılımı, mezun kararı ----

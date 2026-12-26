@@ -531,6 +531,7 @@ function uzmanYeterli() {
 }
 // Bir ihtiyaç bulur: { tur, aday | kursPersonel, makine, vardiya, maliyet, metin }
 function personelIhtiyaci() {
+  if (typeof nakitDondu === 'function' && nakitDondu()) return null;        // nakit sıkışıkken yatırım (işe alım) ertelenir
   const kg = kadroGerek(), km = kadroMevcut();
   const kimGunduz = kararVerici('gunduz'); if (!kimGunduz) return null;
   const adaylar = tur => S.adaylar.filter(a => a.gorev === tur);
