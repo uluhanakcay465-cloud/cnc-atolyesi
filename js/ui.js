@@ -506,10 +506,16 @@ function stajOzet() {
   return '<div class="kart"><div class="satir"><span>Kontenjan</span><b>' + stajSay() + ' / ' + stajKontenjan() + ' <small>(her ' + STAJ_MAKINE_ORAN + ' makineye 1)</small></b></div>' +
     (hamzaKadroda() ? '<div class="alt">Görev dağılımını Hamza Usta yapıyor' + (stajMudurYonetir() ? '; alımı fabrika müdürü' : '') + '.</div>' : stajMudurYonetir() ? '<div class="alt">Alım ve görev dağılımını fabrika müdürü yapıyor.</div>' : '') + sat + '</div>';
 }
+function stajUniSezonYazi() {
+  if (yazMi()) return 'Yaz stajı dönemi: üniversite öğrencileri başvurabilir.';
+  const bugun = (S.gun - 1) % 30, ileri = ((YAZ_AYLARI[0] - ayIndex() + 12) % 12 || 12) * 30 - bugun;
+  return 'Üniversite stajyerleri yalnızca yaz aylarında (' + AYLAR[YAZ_AYLARI[0]] + '–' + AYLAR[YAZ_AYLARI[YAZ_AYLARI.length - 1]] + ') gelir; sonraki dönem ' + ileri + ' gün sonra.';
+}
 function okulKarti() {
   const o = okul(), it = Math.round(o.itibar);
   return '<div class="kart"><div class="kart-ust"><div><h3>Meslek lisesi iş birliği</h3><div class="alt">' + (o.protokol ? 'Protokol aktif · her dönem ' + (OKUL_ADAY_TABAN + Math.floor(o.itibar / 40)) + ' aday' : 'Protokol yok · dönemde 1-2 aday') + '</div></div><div class="fiyat" style="font-size:15px">' + (o.protokol ? tl(OKUL_AYLIK) + '/ay' : tl(OKUL_KURULUM)) + '</div></div>' +
     '<div><div class="enerji-et"><span>Okulda itibar</span><span>%' + it + '</span></div><div class="cubuk"><i style="width:' + it + '%"></i></div></div>' +
+    '<div class="alt">Kontenjan <b>' + stajSay() + '/' + stajKontenjan() + '</b> (her ' + STAJ_MAKINE_ORAN + ' makineye 1). Meslek lisesi adayları sezondan bağımsız gelir; sonraki aday yenilenmesi ' + Math.max(0, STAJ_ADAY_YENILE_GUN - (S.gun - S.stajAdayGunu)) + ' gün sonra (' + (okul().protokol ? OKUL_ADAY_TABAN + Math.floor(o.itibar / 40) : '1-2') + ' aday). ' + stajUniSezonYazi() + '</div>' +
     '<div class="alt">İtibar arttıkça hevesli ve meraklı aday çıkma şansı yükselir (şu an %' + Math.round((OKUL_IYI_TABAN + OKUL_IYI_ITIBAR * o.itibar / 100) * 100) + '). Protokolle günlük itibar kazanılır, işe alınan her mezun ek itibar getirir.</div>' +
     '<div class="butonlar"><button class="btn ' + (o.protokol ? '' : 'birincil') + '" data-act="okulprotokol">' + (o.protokol ? 'Protokolü sonlandır' : 'Protokol imzala') + '</button></div></div>';
 }

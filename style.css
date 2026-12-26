@@ -512,7 +512,8 @@ body { background: #191715; }
 .ia-yenile { height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ia-ozet { min-height: 88px; }
 .ia-panel.ia-detay { height: min(500px, 80%); }
-.ia-panel.ia-detay > .butonlar { margin-top: auto; }
+.ia-panel.ia-detay { padding-bottom: 0; }
+.ia-panel.ia-detay > .butonlar { margin-top: auto; position: sticky; bottom: 0; background: var(--panel); padding: 8px 0 calc(16px + var(--g-alt)); z-index: 1; }   /* içerik uzarsa düğme altta yapışık kalır */
 .koruma-ozet { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
 .koruma-ozet > span { display: block; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ia-chip { flex: 0 0 auto; min-height: 36px; padding: 0 13px; border-radius: 18px; background: var(--panel2); border: 1px solid var(--kenar); font: 600 12px var(--baslik); color: var(--yazi2); white-space: nowrap; }

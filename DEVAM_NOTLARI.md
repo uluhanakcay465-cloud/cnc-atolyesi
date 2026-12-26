@@ -635,3 +635,9 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - `giderOzet`: her zaman 3 satır (gider / gelir+kâr / uyarı), her biri 18 px, tek satır, rakamlar tabular.
 - Aday paneli `.ia-detay` sabit yükseklik (min(500px, %80)), düğmeler alta yapışık. `iaYenileSatir` boş olsa da 17 px yer tutar. `.ia-ozet` min 88 px.
 - Aday listesi saat başı yeniden çizilmiyor (yamaCocuk): aynı gün içinde 9 saatte 0 düğüm değişimi, yalnızca gün dönümünde aday yenilenince değişir.
+
+## Stajyer alınamıyor teşhisi (v123)
+- Lise stajyeri için tek engel **kontenjan** (`stajKontenjan` = makine/5, en az 1). Mevsim yalnızca üniversite stajyerini (Haz–Ağu) etkiler. Fazla personel kuralı ve gider uyarısı stajı engellemiyor (gider özeti yalnızca bilgi; kasada 1 maaş yoksa "Yine de işe al" onayı var).
+- Hata: kontenjan doluyken "İşe al"a basınca `toast('uyari')` yalnızca zil bildirimine düşüyordu, ekranda hiçbir şey olmuyordu. Düzeltme: stajyer adayına `engel` (kontenjan dolu): kartta "Kontenjan dolu" etiketi, panelde kırmızı neden, düğme "İşe al · şu an alınamaz" (pasif). Tüm rollerde `engel` varsa düğme pasif.
+- İşe al ekranında Stajyer rolünde "Kontenjan a/b · yeni adaylar N gün sonra"; Personel > Stajyerler > okul kartında kontenjan, sonraki aday yenilenmesi ve üniversite sezonu (şimdi yaz değilse "sonraki dönem N gün sonra").
+- Aday paneli: içerik uzarsa panel kayar, düğme altta yapışık (sticky) kalır.

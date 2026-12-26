@@ -55,6 +55,7 @@ function iaTopla() {
     const o = STAJYER_OZELLIKLERI[a.ozellik] || { ad: '', aciklama: '' };
     add({ rol: 'staj', id: a.id, ad: a.ad, rolAd: 'Stajyer', seviye: 1, maas: a.maas, oz: o, yenile: () => STAJ_ADAY_YENILE_GUN - (S.gun - S.stajAdayGunu), ik: 0,
       ek: a.bolum + (a.tur === 'lise' ? ' · haftada 3 gün atölye, 2 gün okul · 6 ay' : ' · yaz stajı · 1-2 ay'), etiket2: a.tur === 'lise' ? 'Lise · 6 ay' : 'Üniversite',
+      engel: () => stajSay() >= stajKontenjan() ? 'Stajyer kontenjanı dolu (' + stajSay() + '/' + stajKontenjan() + '). Her ' + STAJ_MAKINE_ORAN + ' makineye 1 stajyer; makine eklenince ya da bir staj bitince yer açılır.' : '',
       hire: () => stajAl(a.id), var: () => S.stajAdaylari.some(x => x.id === a.id) });
   }
   if (S.dokum) for (const rol in DOKUM_ROLLER) {
@@ -164,6 +165,7 @@ function iaEtiketler(c, v, D) {
   const geceGerek = v.E.some(e => e.v === 'gece' && e.rol === c.rol);
   let e2 = c.etiket2 || (c.vard && geceGerek ? 'Gece uygun' : c.seviye >= 3 ? 'Tecrübeli' : (v.maasOrt && c.maas < v.maasOrt * 0.92 ? 'Uygun fiyat' : ''));
   if (c.ozk === 'dikkatsiz') e2 = 'Fire riski';
+  if (c.engel && c.rol === 'staj' && iaIc(c.tesis, c.engel)) { t.unshift('Kontenjan dolu'); e2 = ''; }
   if (e2 && e2 !== t[0]) t.push(e2);
   return t.slice(0, 2);
 }
@@ -215,6 +217,7 @@ function iaYenileSatir(v, c0) {
   const k = D.rol && D.rol !== 'tum' ? v.L.find(c => c.rol === D.rol || (D.rol === 'ayar' && c.rol === 'operator')) : v.L.find(c => c.yenile);
   const n = k && k.yenile ? iaIc(D.tesis, k.yenile) : null;
   let t = n === null || n === undefined ? '' : (n <= 0 ? 'Yeni adaylar bugün-yarın gelir' : 'Yeni adaylar ' + n + ' gün sonra');
+  if (k && k.rol === 'staj') t = 'Kontenjan ' + stajSay() + '/' + stajKontenjan() + (t ? ' · ' + t : '');
   if (v.ik > 0 && k && k.ik) t += (t ? ' · ' : '') + 'İK sayesinde +' + v.ik + ' aday';
   return '<div class="alt ia-yenile">' + (t || '&nbsp;') + '</div>';   // boş olsa da yer tutar
 }
@@ -248,6 +251,7 @@ function iaDetay(c, v, D) {
       '<div class="butonlar"><button class="btn" data-act="iahireiptal">Vazgeç</button><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '" data-onay="1">Yine de işe al</button></div></div></div>';
     return h;
   }
+  if (c.engel && iaIc(c.tesis, c.engel)) { h += '<div class="butonlar"><button class="btn pasif" style="flex:1">İşe al · şu an alınamaz</button></div></div></div>'; return h; }
   h += '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '">İşe al · ' + tl(c.maas) + '/ay</button></div></div></div>';
   return h;
 }
@@ -305,6 +309,7 @@ const ISEALIM_EYLEM = {
     const D = iaDurum(), v = iaVeri(), c = v.L.find(x => iaKey(x) === D.secili);
     if (!c) { D.secili = null; return; }
     if (c.kilit) return;
+    if (c.engel && iaIc(c.tesis, c.engel)) return;   // neden ekranda yazılı, düğme pasif
     if (d.v === 'gece' && c.vard && !c.vardiyaKendi && !v.gece) { toast('Gece vardiyası için önce vardiya sorumlusu gerekir.', 'uyari'); return; }
     if (S.para < c.maas && !d.onay) { D.hireOnay = iaKey(c); return; }   // 1 maaşlık para yoksa onay
     D.hireOnay = null;
