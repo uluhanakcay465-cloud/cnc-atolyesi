@@ -27,7 +27,9 @@ const ISG_DENETIM_GUN = 365, ISG_KAZA_DENETIM = [3, 8], ISG_KAZA_DENETIM_OLASILI
 const ISG_DENETIM_ARA_GUN = 30;        // iki İSG denetimi arası en az bu kadar gün
 const ISG_ILK_SURE_GUN = 30;          // ilk denetimde eksikleri düzeltme süresi
 const ISG_HAZIRLIK_GUN = 90;           // sanayi/dökümhane geçişinden sonra denetimsiz hazırlık süresi
-const ISG_CEZA_EKSIK = 6000, ISG_CEZA_MAX = 150000, ISG_DURDURMA_GUN = 3;
+const ISG_CEZA_EKSIK = 5000, ISG_CEZA_MAX = 150000, ISG_CEZA_KISI_TAVAN = 3500, ISG_DURDURMA_GUN = 3;
+const ISG_AGIR_PUAN = 30;               // bu puanın altı ağır ihlal: uyarı süresi verilmeden ceza
+const ISG_RISK_TABAN = 6, ISG_RISK_DOKUM = 32;   // dökümhanede risk tabanı yüksek: yatırımla ancak 'orta'ya iner
 const ISG_MORAL_YUKSEK = 75, ISG_MORAL_DUSUK = 35;
 
 function isg() {
@@ -79,8 +81,8 @@ function isgPuan() {
 // Kaza ihtimali çarpanı: puan 0 ≈ x1,4 (ekip yoksa), puan 100 ≈ x0,4
 const isgKazaCarpan = () => Math.max(0.35, Math.min(1.5, 1.3 - 0.9 * isgPuan() / 100 + (isgEkipVar() ? 0 : 0.1)));
 const isgDokumRisk = () => (S.dokum && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) ? 1.5 : 1;
-const isgDurdu = m => !!(S.isg && S.isg.durdur && S.isg.durdur.hassas > S.gun && makineDef(m).bolum === 'hassas');
-const isgDokumDurdu = () => !!(S.isg && S.isg.durdur && S.isg.durdur.dokum > S.gun);
+const isgDurdu = m => !!(S.isg && S.isg.durdur && S.isg.durdur.hassas > 0 && isgOran('makine') < 0.5 && makineDef(m).bolum === 'hassas');
+const isgDokumDurdu = () => !!(S.isg && S.isg.durdur && S.isg.durdur.dokum > 0 && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5));
 const isgGider = () => {
   if (!S || !S.isg || typeof subedeMi === 'function' && subedeMi()) return 0;
   const E = S.isg.ekip;
@@ -150,7 +152,7 @@ function isgKazaHaberi() {
   if (dukkanMu()) return;
   const I = isg();
   if (I.hazirBitis && S.gun < I.hazirBitis) return;   // hazırlık süresinde kaza denetimi gelmez
-  if (S.gun < I.sonraki - 30 && sansli(ISG_KAZA_DENETIM_OLASILIK)) {
+  if (S.gun < I.sonraki - 30 && sansli(Math.max(0.15, Math.min(0.9, ISG_KAZA_DENETIM_OLASILIK * isgRisk() / 45)))) {
     I.sonraki = Math.max(S.gun + rastgeleTam(ISG_KAZA_DENETIM[0], ISG_KAZA_DENETIM[1]), (I.son ? I.son.gun : -9999) + ISG_DENETIM_ARA_GUN);   // iki denetim arası en az 30 gün
     bildir('Kaza sonrası iş müfettişi denetime gelecek (' + (I.sonraki - S.gun) + ' gün içinde). İSG puanı %' + isgPuan() + '.', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
   }
@@ -193,6 +195,7 @@ function isgGunluk() {
   const I = isg();
   if (!I.baslangic && S.gun < 20) return;                  // ilk günlerde denetim/hatırlatma yok
   isgFmYonet();
+  isgDurdurmaKontrol();
   // moral: iyi İSG moral kazandırır, kötü İSG düşürür
   const puan = isgPuan(), dm = puan >= ISG_MORAL_YUKSEK ? 0.4 : puan < ISG_MORAL_DUSUK ? -0.5 : 0;
   if (dm) for (const p of S.personel) p.moral = Math.max(0, Math.min(100, moralDeger(p) + dm + (isg().ekip.hekim && dm > 0 ? 0.2 : 0)));
@@ -202,35 +205,51 @@ function isgGunluk() {
   if (S.gun >= I.sonraki && !isgHazirlikta() && (!I.son || S.gun - I.son.gun >= ISG_DENETIM_ARA_GUN)) isgDenetim();
 }
 
+// Ceza çalışan sayısına göre ölçeklenir: küçük firmaya düşük, büyük firmaya yüksek
+const isgCezaOlcek = () => Math.max(0.35, Math.min(4, S.personel.length / 12));
+const isgCezaTavan = () => Math.max(15000, Math.min(ISG_CEZA_MAX, S.personel.length * ISG_CEZA_KISI_TAVAN));
+// İSG risk puanı (0-100, düşük iyi): puan eksikliği + sektör tabanı (dökümhane yüksek) + uzman/hizmet yokluğu
+function isgRisk() {
+  const taban = S.dokum ? ISG_RISK_DOKUM : ISG_RISK_TABAN;
+  return Math.max(0, Math.min(100, Math.round((100 - isgPuan()) * 0.8 + taban + (isgEkipVar() ? 0 : 8))));
+}
+const isgRiskEt = r => r <= 30 ? 'düşük' : r <= 55 ? 'orta' : 'yüksek';
+// Denetim aralığı riske bağlı: risk düştükçe müfettiş daha seyrek gelir
+const isgDenetimAra = () => Math.round(ISG_DENETIM_GUN * (1.4 - isgRisk() / 100));
 function isgDenetim() {
   muzeZiyaret();
   const I = isg(), puan = isgPuan(), kal = isgKalemler();
   const eksik = kal.filter(x => x.oran < 0.5);
-  const olcek = Math.max(1, Math.sqrt(S.makineler.length / 4));
-  // Sanayiye geçişten sonraki İLK denetim: ceza yok, eksik listesi + düzeltme süresi; süre sonunda eksik sürerse normal ceza
-  if (I.hazirBitis && !I.ilkTamam) {
-    if (!I.sure && puan < 80 && eksik.length) {
-      const bitis = S.gun + ISG_ILK_SURE_GUN, adlar = eksik.map(x => x.ad);
-      I.sure = { bitis, eksik: adlar };
-      I.son = { gun: S.gun, puan, ceza: 0, eksik: adlar, durdur: [], sonuc: 'sure', bitis };
-      I.sonraki = bitis;
-      S.olaylar.push({ tip: 'isgdenetim', puan, ceza: 0, eksik: adlar, durdur: [], sonuc: 'sure', bitis });
-      bildir('İş müfettişi ilk denetimi: İSG puanı %' + puan + '. Ceza yok; ' + adlar.length + ' eksik için ' + ISG_ILK_SURE_GUN + ' gün süre verildi (gün ' + bitis + ').', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
-      return;
-    }
-    I.sure = null; I.ilkTamam = true;   // ilk denetim geçildi ya da süre doldu: bu denetim normal kurallarla
+  const kontrol = !!I.sure;                               // düzeltme süresi sonundaki kontrol
+  I.sure = null; I.ilkTamam = true;
+  const agir = puan < ISG_AGIR_PUAN;
+  // Önce uyarı: eksik var ama ihlal ağır değil -> ceza yok, 30 gün düzeltme süresi
+  if (!kontrol && !agir && puan < 80 && eksik.length) {
+    const bitis = S.gun + ISG_ILK_SURE_GUN, adlar = eksik.map(x => x.ad);
+    I.sure = { bitis, eksik: adlar };
+    I.son = { gun: S.gun, puan, ceza: 0, eksik: adlar, durdur: [], sonuc: 'sure', bitis };
+    I.sonraki = bitis;
+    S.olaylar.push({ tip: 'isgdenetim', puan, ceza: 0, eksik: adlar, durdur: [], sonuc: 'sure', bitis });
+    bildir('İş müfettişi denetimi: İSG puanı %' + puan + '. Ceza yok; ' + adlar.length + ' eksik için ' + ISG_ILK_SURE_GUN + ' gün düzeltme süresi verildi (gün ' + bitis + ').', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
+    return;
   }
   let ceza = 0, durdur = [];
-  if (puan < 80) ceza = Math.min(ISG_CEZA_MAX, Math.round(eksik.length * ISG_CEZA_EKSIK * (puan < 50 ? 2 : 1) * olcek / 100) * 100);
-  if (puan < 50 && S.dokum && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) { I.durdur.dokum = S.gun + ISG_DURDURMA_GUN; durdur.push('dökümhane'); }
-  if (puan < 40 && S.makineler.some(m => makineDef(m).bolum === 'hassas') && isgOran('makine') < 0.5) { I.durdur.hassas = S.gun + ISG_DURDURMA_GUN; durdur.push('hassas işleme bölümü'); }
+  if (puan < 80 && eksik.length) ceza = Math.min(isgCezaTavan(), Math.round(eksik.length * ISG_CEZA_EKSIK * (puan < 50 ? 1.5 : 1) * isgCezaOlcek() / 100) * 100);
+  if (puan < 50 && S.dokum && (isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) { I.durdur.dokum = S.gun; durdur.push('dökümhane'); }
+  if (puan < 40 && S.makineler.some(m => makineDef(m).bolum === 'hassas') && isgOran('makine') < 0.5) { I.durdur.hassas = S.gun; durdur.push('hassas işleme bölümü'); }
   if (ceza) paraEkle(-Math.min(ceza, Math.max(0, S.para)));
-  const sonuc = puan >= 80 ? 'gecti' : durdur.length ? 'durdu' : 'ceza';
+  const sonuc = puan >= 80 ? 'gecti' : (kontrol && !ceza && !durdur.length) ? 'gecti' : durdur.length ? 'durdu' : 'ceza';
   I.son = { gun: S.gun, puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc };
-  I.sonraki = S.gun + ISG_DENETIM_GUN + rastgeleTam(-30, 30);
+  I.sonraki = S.gun + isgDenetimAra() + rastgeleTam(-30, 30);
   if (durdur.length) S.olaylar.push({ tip: 'isgdenetim', puan, ceza, eksik: eksik.map(x => x.ad), durdur, sonuc });   // yalnızca üretimi durduran denetim pencere açar; geçilen/cezalı denetim bildirimde yazar
-  bildir('İş müfettişi denetimi: İSG puanı %' + puan + (ceza ? ', idari para cezası ' + tl(ceza) : ', ceza yok') + (durdur.length ? ', üretim durduruldu: ' + durdur.join(', ') : '') + '.', sonuc === 'gecti' ? 'iyi' : 'kotu', { sev: 1, popup: false });
+  bildir('İş müfettişi ' + (kontrol ? 'kontrolü' : 'denetimi') + ': İSG puanı %' + puan + (ceza ? ', idari para cezası ' + tl(ceza) : ', ceza yok') + (durdur.length ? ', üretim durduruldu (eksik giderilene kadar): ' + durdur.join(', ') : '') + '.', sonuc === 'gecti' ? 'iyi' : 'kotu', { sev: 1, popup: false, git: { sekme: 'ofis' } });
   if (sonuc === 'gecti') for (const p of S.personel) p.moral = Math.min(100, moralDeger(p) + 3);
+}
+// Durdurma yalnız ihlalin olduğu bölümde sürer; eksik giderilince kalkar
+function isgDurdurmaKontrol() {
+  const I = S.isg; if (!I || !I.durdur) return;
+  if (I.durdur.dokum && !(isgOran('hava') < 0.5 || isgOran('elbise') < 0.5)) { delete I.durdur.dokum; bildir('Dökümhane eksikleri giderildi: müfettiş üretim durdurmayı kaldırdı.', 'iyi', { sev: 1, popup: false, git: { sekme: 'ofis' } }); }
+  if (I.durdur.hassas && !(isgOran('makine') < 0.5)) { delete I.durdur.hassas; bildir('Makine koruma eksikleri giderildi: hassas işleme bölümü yeniden çalışıyor.', 'iyi', { sev: 1, popup: false, git: { sekme: 'ofis' } }); }
 }
 
 // ---- Arayüz ----
@@ -246,6 +265,8 @@ function isgOfisKarti() {
   const dn = I.son;
   return '<div class="kart"><div class="kart-ust"><h3>İş sağlığı ve güvenliği</h3><span class="et ' + (puan >= 75 ? 'iyi' : puan >= 40 ? 'sari' : 'kotu') + '">İSG %' + puan + '</span></div>' +
     '<div class="cubuk ' + (puan < 40 ? 'dusuk' : '') + '"><i style="width:' + puan + '%"></i></div>' +
+    '<div class="satir"><span>İSG risk puanı</span><b class="' + (isgRisk() <= 30 ? 'iyi' : isgRisk() <= 55 ? 'sari' : 'kotu') + '">%' + isgRisk() + ' · ' + isgRiskEt(isgRisk()) + '</b></div>' +
+    '<div class="alt">Risk = eksik İSG kalemleri' + (S.dokum ? ' + dökümhane tabanı (kalıcı yüksek, yatırımla yönetilir)' : '') + (isgEkipVar() ? '' : ' + uzman/hizmet yok') + '. Düşük risk müfettişin daha seyrek gelmesini sağlar; eksikler için önce ' + ISG_ILK_SURE_GUN + ' gün düzeltme süresi verilir. Ceza çalışan sayısına göre ölçeklenir (şu an en çok ' + tl(isgCezaTavan()) + ').</div>' +
     '<div class="alt">Kaza ihtimali x' + isgKazaCarpan().toFixed(2).replace('.', ',') + (isgEkipVar() ? '' : ' (İSG uzmanı/hizmeti yok: +%10)') + '. Puan denetim hazırlığını, moralı ve kalite belgesinin iş güvenliği şartını etkiler. Sonraki müfettiş denetimi: ' + Math.max(0, I.sonraki - S.gun) + ' gün.' + (isgDokumDurdu() ? ' <b class="kotu">Dökümhane üretimi durduruldu.</b>' : '') + '</div>' +
     ekipSatir('osgb') + ekipSatir('uzman') + ekipSatir('hekim') +
     '<div class="butonlar"><button class="btn" style="flex:1" data-act="isgegitim">Eğitim ver · ' + tl(isgEgitimMaliyet()) + '</button><button class="btn" style="flex:1" data-act="isgoryant">Oryantasyon · ' + tl(isgOryantMaliyet()) + '</button></div>' +
@@ -271,11 +292,11 @@ function isgMagazaKartlari() {
     Object.keys(ISG_MADDELER).map(kart).join('');
 }
 function isgDenetimModal(o) {
-  if (o.sonuc === 'sure') return '<div class="defter-ip"><b>İş müfettişi ilk denetimi</b>İSG puanı %' + o.puan + '. Yeni işletmesin: bu sefer ceza yok. Eksikleri ' + ISG_ILK_SURE_GUN + ' gün içinde (gün ' + o.bitis + ') düzeltmezsen müfettiş yeniden gelir ve ceza keser.</div>' +
+  if (o.sonuc === 'sure') return '<div class="defter-ip"><b>İş müfettişi denetimi: düzeltme süresi</b>İSG puanı %' + o.puan + '. Bu sefer ceza yok. Eksikleri ' + ISG_ILK_SURE_GUN + ' gün içinde (gün ' + o.bitis + ') düzeltmezsen müfettiş yeniden gelir ve ceza keser.</div>' +
     '<div class="alt">Eksikler: ' + o.eksik.join(', ') + '.</div><div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
   return '<div class="defter-ip"><b>İş müfettişi denetimi</b>İSG puanı %' + o.puan + (o.sonuc === 'gecti' ? ': denetim başarıyla geçildi, personel memnun.' : '.') + '</div>' +
     (o.ceza ? '<div class="satir"><span>İdari para cezası</span><b class="kotu">' + tl(o.ceza) + '</b></div>' : '') +
-    (o.durdur.length ? '<div class="satir"><span>Geçici üretim durdurma</span><b class="kotu">' + o.durdur.join(', ') + ' · ' + ISG_DURDURMA_GUN + ' gün</b></div>' : '') +
+    (o.durdur.length ? '<div class="satir"><span>Üretim durdurma</span><b class="kotu">' + o.durdur.join(', ') + ' · eksik giderilince kalkar</b></div>' : '') +
     (o.eksik.length ? '<div class="alt">Eksikler: ' + o.eksik.join(', ') + '.</div>' : '') +
     '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
 }

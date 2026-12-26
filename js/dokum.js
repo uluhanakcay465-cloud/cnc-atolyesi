@@ -17,7 +17,29 @@ const dokumCalisan = rol => dokumEkip(rol).filter(e => !(e.rapor && S.gun < e.ra
 const dokumMaas = () => S.dokum ? S.dokum.ekip.reduce((t, e) => t + e.maas, 0) : 0;
 const dokumKurulu = id => (S.dokum.ekipman[id] || 0) > 0;
 const dokumHatSayisi = () => (S.dokum && dokumKurulu('ocak2')) ? 2 : 1;
-const dokumSiraMax = () => dokumHatSayisi() > 1 ? DOKUM_SIRA_BUYUK : 3;
+const dokumSiraMax = () => dokumHatSayisi() > 1 ? DOKUM_SIRA_BUYUK : 4;
+// Atölye kampüsü (Sanayi Sitesi'ne geçmeyen dökümhane yolu için makine yeri, aktif iş limiti, kira)
+const dokumKampus = () => (S && S.dokum && S.dokum.kampus) || 0;
+const dokumKampusDef = () => DOKUM_KAMPUS[dokumKampus()] || DOKUM_KAMPUS[0];
+function dokumKampusGenislet() {
+  const D = S.dokum, sonraki = DOKUM_KAMPUS[dokumKampus() + 1];
+  if (!D || S.sanayi) return;
+  if (!sonraki) { toast('Dökümhane kampüsü zaten tam kapasitede.', 'bilgi'); return; }
+  if (S.para < sonraki.ucret) { toast('Yetersiz bakiye. ' + tl(sonraki.ucret) + ' lazım.', 'uyari'); return; }
+  if (typeof maasAlimEngeli === 'function' && maasAlimEngeli(sonraki.ucret, () => dokumKampusGenislet())) return;
+  paraEkle(-sonraki.ucret);
+  D.kampus = dokumKampus() + 1;
+  while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
+  bildir(sonraki.ad + ': artık ' + sonraki.yer + ' makine yeri var, daha büyük siparişler gelir. Kira ' + tl(kira()) + '/ay oldu.', 'iyi');
+  kaydet();
+}
+function dokumKampusKart() {
+  if (S.sanayi) return '';
+  const k = dokumKampus(), d = DOKUM_KAMPUS[k], s = DOKUM_KAMPUS[k + 1];
+  return '<div class="kart"><div class="kart-ust"><h3>Atölye alanı</h3><span class="et iyi">' + maxYer() + ' makine yeri</span></div>' +
+    '<div class="alt">' + d.ad + '. Aynı anda en çok ' + aktifLimit() + ' iş tutulur.' + (s ? ' Sonraki: ' + s.ad + ' (' + s.yer + ' yer, daha çok teklif, büyük siparişler, kira x' + String(s.kira).replace('.', ',') + ').' : '') + '</div>' +
+    (s ? '<div class="butonlar"><button class="btn ' + (S.para >= s.ucret ? 'birincil' : '') + '" data-act="dokumkampus">' + s.buton + ' · ' + tl(s.ucret) + '</button></div>' : '') + '</div>';
+}
 const dokumRolMax = rol => DOKUM_ROLLER[rol].max + (rol === 'dokumcu' && dokumKurulu('ocak2') ? DOKUM_HAT2_DOKUMCU : 0);
 const dokumEkipmanDef = id => DOKUM_EKIPMAN[id] || DOKUM_BUYUK_EKIPMAN[id];
 const dokumOcakKw = () => DOKUM_EKIPMAN.ocak.kw * (S.dokum.ekipman.ocak >= 2 ? DOKUM_OCAK_VERIM2 : 1);
@@ -131,7 +153,7 @@ function dokumIstenCikar(id) {
 // ---------------------------------------------------------------------
 function dokumTeklifUret() {
   const key = sec(Object.keys(DOKUM_MALZEME)), mal = DOKUM_MALZEME[key];
-  const birim = Math.round(rastgele(mal.fiyat[0], mal.fiyat[1]) * sehir().fiyatCarpan);
+  const birim = Math.round(rastgele(mal.fiyat[0], mal.fiyat[1]) * sehir().fiyatCarpan * DOKUM_FIYAT_CARPAN);
   const musteri = sec(DOKUM_MUSTERILER);
   const buyuk = dokumHatSayisi() > 1;
   let adet = Math.round(rastgeleTam(mal.adet[0], mal.adet[1]) * (buyuk ? DOKUM_BUYUK_ADET : 1)), sure = rastgeleTam(mal.gun[0], mal.gun[1]);
@@ -434,6 +456,7 @@ function dokumBolumu() {
     '<div class="satir"><span>Toplam: elektrik / malzeme / hatalı</span><b>' + tlKisa(D.stat.elektrik) + ' / ' + tlKisa(D.stat.malzeme) + ' / ' + D.stat.hurda + '</b></div>' +
     '<div class="satir"><span>İş güvenliği</span><b>' + g.ad + '</b></div>' +
     (gs ? '<div class="butonlar"><button class="btn" data-act="dokumguvenlik">' + gs.ad + ' · ' + tl(gs.ucret) + '</button></div>' : '') + '</div>' +
+    dokumKampusKart() +
     '<div class="alt-baslik">Döküm sırası</div>' + isler +
     '<div class="alt">Yeni döküm siparişleri: Siparişler ekranı, filtre "Döküm" / "Paket".</div>' +
     '<div class="alt-baslik">Kendi ham parçaların</div><div class="kart"><div class="alt">Kendi dökümünle işlediğinde malzeme bedeli %' + Math.round(DOKUM_HAM_MAT_PAYI * 100) + '\'e düşer ve boşluk riski şehir ortalamasına bağlı olmaz.</div>' + ham + '</div></div>';

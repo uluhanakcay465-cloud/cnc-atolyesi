@@ -10,15 +10,15 @@
 const makineDef = m => MAKINELER[m.tip];
 // Seçili şehir ve şehre bağlı değerler (eski kayıtlarda şehir yoksa Konya)
 const sehir = () => SEHIRLER[(S && S.sehir) || VARSAYILAN_SEHIR];
-const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN : 1) / 50) * 50 + ofisKira();
+const kira = () => Math.round(AYAR.kira * sehir().kiraCarpan * (S && S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) * (S && S.dokum ? DOKUM_KIRA_CARPAN * dokumKampusDef().kira : 1) / 50) * 50 + ofisKira();
 // Kira: dökümhane payı ayrı gösterilir (toplam kira() ile aynı)
 function kiraParcalari() {
   const ofis = ofisKira(), toplam = kira() - ofis;
   const cnc = S.dokum ? Math.round(AYAR.kira * sehir().kiraCarpan * (S.sanayi ? SANAYI_KIRA_CARPAN * sanayiKiraEk() : 1) / 50) * 50 : toplam;
   return { cnc, dokum: toplam - cnc, ofis };
 }
-const aktifLimit = () => (S && S.sanayi) ? (osbAktif() ? osbAktifLimit() : SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0]) : AYAR.maxAktifSiparis;
-const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? (osbAktif() ? osbYer() : SANAYI_KADEMELER[S.sanayi.kademe || 0].yer) : AYAR.maxYer;
+const aktifLimit = () => (S && S.sanayi) ? (osbAktif() ? osbAktifLimit() : SANAYI_AKTIF_LIMIT[S.sanayi.kademe || 0]) : (S && S.dokum) ? Math.max(AYAR.maxAktifSiparis, dokumKampusDef().aktif) : AYAR.maxAktifSiparis;
+const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? (osbAktif() ? osbYer() : SANAYI_KADEMELER[S.sanayi.kademe || 0].yer) : (S && S.dokum) ? Math.max(AYAR.maxYer, dokumKampusDef().yer) : AYAR.maxYer;
 // İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
 // Uyum hiyerarşisi js/atama.js'deki IS_UYUM tablosundadır (5 eksen > 3+2 > 3 eksen; köprülü ayrı)
 const makineUygunIs = (m, o) => !m.atRezerve && IS_UYUM[isTur(o)].includes(makineTur(m)) && (!o.sav || savunmaMakineHazir(m));
@@ -596,7 +596,7 @@ function teklifUret(kilitsiz) {
   const temsil = !ag && !ih && temsilciVar() && sansli(DIS_HIZMET.temsilci.pay);
   const adetEk = (ag || ih) ? 0 : (temsilciVar() ? (temsil ? satisAdetEk() : 0) : satisAdetEk());   // Satış: sipariş büyüklüğü
   const tasarimli = !ag && !ih && !p.sertifika && tasarimliSec();   // Proje tasarım: fikir getiren müşteri
-  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? (osbAdetCarpan() || SANAYI_ADET_CARPAN[S.sanayi.kademe || 0]) : 1) * (1 + adetEk) * (1 + 0.25 * tasinmaDestek()));
+  const adet = Math.round(rastgeleTam(p.adet[0], p.adet[1]) * (S.sanayi ? (osbAdetCarpan() || SANAYI_ADET_CARPAN[S.sanayi.kademe || 0]) : S.dokum ? dokumKampusDef().adet : 1) * (1 + adetEk) * (1 + 0.25 * tasinmaDestek()));
   const odeme = ih ? { gun: ih.def.vade, carpan: 1 } : odemeSec();
   const acil = !ih && sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
@@ -618,7 +618,7 @@ const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3)
 // Büyük tesiste (20+ makine) teklif havuzu gün içinde de doldurulur: sorumlu sabah havuzu tüketince öğleden sonra yeni iş gelsin (60 makine tek günlük teklifle doymaz)
 function teklifTakviye() {
   if (S.makineler.length <= 20 || S.iflas) return;
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : S.dokum ? dokumKampusDef().teklifEk : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
   const hedef = AYAR.minTeklif + ek;
   // Havuzu dolduran kilitli (belge ister) ya da türü dolu teklifler sayılmaz: yeni işler için yer açılır
   const kullanilir = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o) && !o.turNot).length;
@@ -628,7 +628,7 @@ function teklifTakviye() {
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun && !(dukkanMu() && o.sertifika));
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : S.dokum ? dokumKampusDef().teklifEk : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
   const hedef = Math.round(rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek) * osbTeklifOran() * zTalepCarpan() * harcTeklifCarpan());
   // Hedef yalnız kilitsiz teklifle sayılır: belge ister diye kilitli kalan işler (Ankara'da savunma) havuzu doldurup iş miktarını yarıya indirmesin
   const kilitsiz = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o)).length, kilitli = () => S.siparisler.teklif.length - kilitsiz(), ust = Math.round((AYAR.maxTeklif + ek) * osbTeklifOran()), KILITLI_MAX = 3;

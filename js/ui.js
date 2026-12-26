@@ -1610,6 +1610,7 @@ const EYLEMLER = {
   atolyesekme: d => { const e0 = kaydirAnahtar(); UI.atolyeSekme = d.s; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   dokumekip: d => dokumEkipmanAl(d.id),
   dokumguvenlik: () => dokumGuvenlikAl(),
+  dokumkampus: () => dokumKampusGenislet(),
   dokumise: d => dokumIseAl(d.rol, +d.id),
   dokumcikar: d => cikarAc([{ tur: 'dokum', id: +d.id }]),
   dokumteklif: d => dokumTeklifKabul(+d.id),

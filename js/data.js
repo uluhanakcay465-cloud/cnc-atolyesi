@@ -939,16 +939,16 @@ const DOKUM_EKIPMAN = {              // hepsi olmadan döküm başlamaz; seviye 
 };
 // Dökümhane büyütme (isteğe bağlı, döküm için şart değil): ikinci ocak = ikinci hat, otomatik kalıp = hız + az fire
 const DOKUM_BUYUK_EKIPMAN = {
-  ocak2:    { ad: 'İkinci indüksiyon ocağı', ucret: 110000, kw: 44, once: 'ocak', max: 1, aciklama: 'İkinci döküm hattı: iki iş aynı anda dökülür, daha büyük siparişler gelir. Ek dökümcü (2 kişi daha) ister.' },
-  otokalip: { ad: 'Otomatik kalıplama hattı', ucret: 160000, kw: 28, once: 'kum',  max: 1, aciklama: 'Kalıplar makineyle hazırlanır: hat %40 hızlanır, hatalı döküm azalır.' }
+  ocak2:    { ad: 'İkinci indüksiyon ocağı', ucret: 110000, kw: 38, once: 'ocak', max: 1, aciklama: 'İkinci döküm hattı: iki iş aynı anda dökülür, daha büyük siparişler gelir. Ek dökümcü (2 kişi daha) ister.' },
+  otokalip: { ad: 'Otomatik kalıplama hattı', ucret: 160000, kw: 20, once: 'kum',  max: 1, aciklama: 'Kalıplar makineyle hazırlanır: hat %40 hızlanır, hatalı döküm azalır.' }
 };
 const DOKUM_OTOKALIP_HIZ = 1.25, DOKUM_OTOKALIP_HATA = 0.05;
 const DOKUM_HAT2_DOKUMCU = 2;          // ikinci ocakla dökümcü kadrosu bu kadar artar
 const DOKUM_KAZA_HAT2 = 1.4;           // iki hat çalışırken kaza riski çarpanı
 const DOKUM_BUYUK_ADET = 1.3;          // ikinci ocakla gelen siparişlerin adet çarpanı (daha büyük döküm siparişleri)
 const DOKUM_BUYUK_PRIM = 1.0;         // büyük siparişte birim fiyat çarpanı
-const DOKUM_TEKLIF_SAYISI_BUYUK = [3, 5];
-const DOKUM_SIRA_BUYUK = 5;            // döküm sırası kapasitesi (ikinci ocakla)
+const DOKUM_TEKLIF_SAYISI_BUYUK = [4, 6];
+const DOKUM_SIRA_BUYUK = 6;            // döküm sırası kapasitesi (ikinci ocakla)
 const DOKUM_YUKSELT_ORAN = 0.9;      // seviye 2 ücreti = ucret x bu
 const DOKUM_YUKSELT_HATA = 0.02;     // her seviye-2 ekipman hatayı bu kadar azaltır
 const DOKUM_OCAK_VERIM2 = 0.85;      // seviye-2 ocağın elektrik çarpanı
@@ -973,13 +973,20 @@ const DOKUM_MALZEME = {
   aluminyum: { ad: 'Alüminyum',   ham: 'aluminyum', hiz: 0.95, mat: 20, fiyat: [150, 190], adet: [40, 110], gun: [7, 14] },
   pirinc:    { ad: 'Pirinç',      ham: 'pirinc',    hiz: 0.8, mat: 38, fiyat: [250, 320], adet: [25, 80], gun: [8, 15] }
 };
-const DOKUM_PAKET_PRIM = 1.15;       // döküm + işleme paketi: iki ayrı işin toplamının bu katı
+const DOKUM_PAKET_PRIM = 1.35;       // döküm + işleme paketi: iki ayrı işin toplamının bu katı
+const DOKUM_FIYAT_CARPAN = 1.3;      // döküm parça birim fiyatı (elektrik ve ham madde payı yüksek, marj CNC'ye yaklaşsın)
+// Dökümhane yolunda atölye büyümesi (Sanayi Sitesi'ne geçmeden): yer, aktif iş limiti, teklif ve adet çarpanı, kira
+const DOKUM_KAMPUS = [
+  { ad: 'Dükkân + dökümhane', yer: 6,  ucret: 0,      kira: 1,    aktif: 6,  teklifEk: 0, adet: 1 },
+  { ad: 'Yan hangar',          yer: 12, ucret: 140000, kira: 1.35, aktif: 12, teklifEk: 3, adet: 1.25, buton: 'Yan hangarı kirala' },
+  { ad: 'Dökümhane kampüsü',   yer: 20, ucret: 380000, kira: 1.8,  aktif: 20, teklifEk: 7, adet: 1.5,  buton: 'Kampüse genişle' }
+];
 const DOKUM_TEKLIF_OMRU = 4;
-const DOKUM_TEKLIF_SAYISI = [2, 4];
+const DOKUM_TEKLIF_SAYISI = [3, 5];
 const DOKUM_KIS_ADET = 30;           // kendi ham parça işi: parti büyüklüğü
 const DOKUM_HAM_MAT_PAYI = 0.2;      // kendi dökümünle işlerken CNC siparişinin malzeme bedelinin kalan payı
 const DOKUM_ELEKTRIK = 4.3;          // TL/kWh
-const DOKUM_ELEKTRIK_KADEME = [{ kwh: 4000, carpan: 1.0 }, { kwh: 8000, carpan: 1.4 }, { kwh: Infinity, carpan: 1.9 }];   // aylık tüketime göre
+const DOKUM_ELEKTRIK_KADEME = [{ kwh: 12000, carpan: 1.0 }, { kwh: 24000, carpan: 1.25 }, { kwh: Infinity, carpan: 1.5 }];   // aylık tüketime göre
 const DOKUM_YARDIMCI_KW = 3;         // ocak dışı sabit tüketim (aydınlatma, fan)
 const DOKUM_GUVENLIK = [
   { ad: 'Yok', ucret: 0, risk: 1 },

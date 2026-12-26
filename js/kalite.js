@@ -121,6 +121,7 @@ function kaliteDenetimYap() {
   const K = S.kalite, d = kaliteDenetimGunu();
   if (!d) return;
   muzeZiyaret();
+  if (!d.belge || !BELGELER[d.belge]) return;                // şube kapsam/savunma denetim kayıtlarında belge yok: ayrı akışta yapılır
   const id = d.belge, B = BELGELER[id], gozetim = K.gozetim === d;
   const h = kaliteHazirlik(id);
   const skor = h.puan + kaliteDenetimEk() + rastgeleTam(-8, 8) - (K.bugunKaza ? 10 : 0);
@@ -217,6 +218,7 @@ function kaliteGunluk() {
   if (!K.gozetim && !K.basvuru) {
     for (const id in K.belge) {
       const b = K.belge[id];
+      if (!BELGELER[id]) continue;                              // 'savunma@sube' gibi tesis belgeleri ayrı akışta
       if (b.durum === 'alindi' && S.gun - b.sonGozetim >= KALITE_GOZETIM_GUN) {
         const haberli = sansli(0.5);
         K.gozetim = { belge: id, tarih: S.gun + (haberli ? 7 : 1), haberli };
