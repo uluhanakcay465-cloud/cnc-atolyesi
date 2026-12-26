@@ -646,3 +646,12 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - `stajKontenjanDetay()`: protokolsüz max(1, makine/5); protokollü max(3, makine/3); Hamza kadrodaysa +2. Satır: `stajKontenjanYazi()` ("8 makine / 3 = 2, protokol en az 3, Hamza +2 → 5"), Personel > Stajyerler (stajOzet + okul kartı), işe al engel metni, stajAl toast.
 - Zaten var olan mekanikler: stajyer maaşı seviye-1 maaşının %30'u (üni %40); stajyer saatte %2 x özellik acemilik riski (yanlış malzeme/hurda/uç kırma, stajyer sayısıyla artar); "usta yanında" görevinde ustanın makinesi -%10; 6 ay sonra mezun olunca operatör (seviye tecrübeye göre, Hamza +1) alınabilir.
 - Bot testi (bot7.js, STAJ=3, 12 bot x 600 gün): eski kural ort 1,3 stajyer / yeni 4,2; operatöre dönüşen bot başına 0,8 -> 2,8. Kontenjanı körlemesine dolduran bot (gider uyarısına bakmadan) yeni kuralda 1-2/12 batıyor ve makine sayısı 13 -> 9; gider uyarısına uyan bot 0/12, makine 13,2 -> 12,2.
+
+## Stajyer faydası (v125)
+- Acemilik riski saatte %1 (`STAJ_ACEMILIK`), Hamza varsa ayrıca x0,5 (`HAMZA_HATA`).
+- Yardımcı işler: işbaşındaki (okulda/usta/CAM olmayan) her stajyer makine verimine +%3 x özellik etkisi, toplam en fazla +%15 (`stajyerYardimOrani`, `stajyerHizCarpani`). "Malzeme" görevinin eski %5'i kalktı.
+- "Usta yanında" yavaşlaması yalnızca stajın ilk 60 günü (`STAJ_USTA_GUN`).
+- Okul protokolü: stajyer maaşının %50'si karşılanır (`stajDestegi`, `stajyerMaas` net). Gider kartında brüt + "Staj desteği" satırı, Ofis > Kasa'da aylık destek satırı.
+- Mezun operatör maaşı piyasa seviye maaşının %85'i (`stajMezunMaas`), sadakat 92, ilan beklemez (mezun penceresinden doğrudan işe alınır).
+- Fabrika müdürü gider "riskli" iken stajyer almaz (`fmStajYonet`).
+- Bot ölçümü (24 tohum, 600 gün, bot8.js): stajyersiz NV 3,32 milyon; eski kural 2,93 (-%12); yeni 3,46 (+%4, gelir90g +%10). Tohum başı sapma %33 olduğundan fark istatistiksel olarak anlamlı değil. Asıl yük Hamza Yiğit maaşı (₺6-8 bin/ay): botun Hamza'yı erken kabul ettiği her durumda stajyer net zararda; Hamza'sız stajyerli bot +%13 (NV 3,75 milyon). Bot Hamza'yı yalnızca 90 gün geliri >= 1,2 milyon ve gider riskli değilken kabul eder.

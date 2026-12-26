@@ -148,7 +148,11 @@ const STAJ_MALZEME_HIZ = 1.05;      // malzeme/çapak görevi: operatör üretim
 const STAJ_USTA_YAVASLAMA = 0.9;    // usta yanında: ustanın üretimi -%10
 const STAJ_XP_NORMAL = 0.5;         // çalışılan saat başına tecrübe (operatör saatte 1 kazanır; usta yanında: STAJ_XP_USTA)
 const STAJ_XP_USTA = 1.5;
-const STAJ_ACEMILIK = 0.02;         // saatlik acemilik ihtimali (özellik çarpanıyla)
+const STAJ_ACEMILIK = 0.01;         // saatlik acemilik ihtimali (özellik çarpanıyla); Hamza varsa ayrıca yarısı
+const STAJ_USTA_GUN = 60;           // "usta yanında" yavaşlaması yalnızca ilk 2 ay
+const STAJ_YARDIM = 0.03, STAJ_YARDIM_MAX = 0.15;   // yardımcı işler: stajyer başına makine verimi +%3, en fazla +%15
+const STAJ_DESTEK = 0.5;            // okul protokolü: devlet stajyer maaşının %50'sini karşılar
+const STAJ_MEZUN_INDIRIM = 0.85;    // mezun operatör piyasadan %15 ucuz
 const STAJ_UNI_CAM = 0.85;          // üniversite stajyeri: CAM programlama süresi -%15
 const STAJ_UNI_OLASILIK = 0.15;     // yaz aylarında günlük başvuru ihtimali
 // Seviye ve tecrübe: operatör çalıştığı her saat 1 tecrübe kazanır. Tempo yüksekse seviye 2 ~2 ay, 3 ~6 ay, 5 ~2 yıl.
@@ -237,8 +241,8 @@ const STAJYER_OZELLIKLERI = {
 };
 const STAJ_GOREVLERI = {
   temizlik: { ad: 'Temizlik ve talaş', aciklama: 'Kovayı boşaltır, yerdeki talaşı otomatik temizler.' },
-  malzeme:  { ad: 'Malzeme ve çapak',  aciklama: 'Malzeme taşır, çapak alır: operatör üretimi %5 hızlanır.' },
-  usta:     { ad: 'Usta yanında',      aciklama: 'Bir operatörü izler: hızlı tecrübe kazanır, ustanın üretimi %10 yavaşlar.' },
+  malzeme:  { ad: 'Malzeme ve çapak',  aciklama: 'Malzeme taşır, çapak alır, parça yıkar/paketler, uç hazırlar (yardımcı işler).' },
+  usta:     { ad: 'Usta yanında',      aciklama: 'Bir operatörü izler: hızlı tecrübe kazanır, ilk 2 ay ustanın üretimi %10 yavaşlar.' },
   cam:      { ad: 'CAM yardımcısı',    aciklama: 'Programlamada yardım eder: CAM yazma süresi %15 kısalır.' }
 };
 const STAJ_BOLUM = { lise: 'Meslek lisesi · Makine ve metal', universite: 'Makine mühendisliği (yaz stajı)' };

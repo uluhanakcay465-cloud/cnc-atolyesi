@@ -503,7 +503,7 @@ function stajOzet() {
     const kalan = st.mezun ? 'karar bekliyor' : st.tur === 'lise' ? Math.ceil(stajKalanGun(st) / 30) + ' ay' : stajKalanGun(st) + ' gün';
     return '<div class="satir"><span>' + st.ad + ' <small>· ' + stajOz(st).ad + '</small></span><b style="text-align:right">' + g + ' · ' + kalan + '</b></div>';
   }).join('');
-  return '<div class="kart"><div class="satir"><span>Kontenjan</span><b>' + stajSay() + ' / ' + stajKontenjan() + '</b></div><div class="alt">' + stajKontenjanYazi() + '</div>' +
+  return '<div class="kart"><div class="satir"><span>Kontenjan</span><b>' + stajSay() + ' / ' + stajKontenjan() + '</b></div><div class="alt">' + stajKontenjanYazi() + '</div><div class="alt">Yardımcı işler: işbaşındaki stajyer başına makine verimi +%3 (en fazla +%15), şu an +%' + Math.round(stajyerYardimOrani() * 100) + (stajDestegi() ? '. Okul desteği maaşın %50\'sini karşılıyor (' + tl(stajDestegi()) + '/ay).' : '.') + '</div>' +
     (hamzaKadroda() ? '<div class="alt">Görev dağılımını Hamza Usta yapıyor' + (stajMudurYonetir() ? '; alımı fabrika müdürü' : '') + '.</div>' : stajMudurYonetir() ? '<div class="alt">Alım ve görev dağılımını fabrika müdürü yapıyor.</div>' : '') + sat + '</div>';
 }
 function stajUniSezonYazi() {
@@ -732,7 +732,7 @@ function giderKarti() {
   const s = (a, b) => '<div class="satir"><span>' + a + '</span><b>' + tl(b) + '</b></div>';
   const bas = (ad, sinif, t) => '<div class="gider-bas ' + sinif + '"><b>' + ad + '</b><span>' + tl(t) + '</span></div>';
   return '<div class="kart"><h3>Aylık giderler</h3>' +
-    bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (hamzaMaas() ? s('Stajyer sorumlusu (Hamza Yiğit)', hamzaMaas()) : '') + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (camcilar().length ? s('CAM programcıları (' + camcilar().length + ')', camciMaasToplam()) : '') + (S.stajyerler.length ? s('Stajyer maaşları', stajyerMaas()) : '') + s('Biriken mesai ücreti', mesai) +
+    bas('Talaşlı İmalat', 'bolum-cnc', cnc) + s('Operatör, kalıpçı, 5 eksen maaşları', S.personel.reduce((t, p) => t + maasEf(p), 0)) + (hamzaMaas() ? s('Stajyer sorumlusu (Hamza Yiğit)', hamzaMaas()) : '') + (S.sorumlu ? s('Vardiya sorumlusu' + (geceSorumluAktif() ? ' (gece zammı dahil)' : ''), sorumluMaasEf()) : '') + (camcilar().length ? s('CAM programcıları (' + camcilar().length + ')', camciMaasToplam()) : '') + (S.stajyerler.length ? s('Stajyer maaşları' + (stajDestegi() ? ' (brüt)' : ''), stajyerMaasBrut()) + (stajDestegi() ? '<div class="satir"><span>Staj desteği (okul protokolü %50)</span><b style="color:var(--iyi)">−' + tl(stajDestegi()) + '</b></div>' : '') : '') + s('Biriken mesai ücreti', mesai) +
     (D ? bas('Dökümhane', 'bolum-dokum', dokum) + s('Dökümhane ekibi maaşları', dokumMaas()) + s('Dökümhane kira payı', k.dokum) + s('Bu ay elektrik (tahmini)', Math.round(D.kwhAy * DOKUM_ELEKTRIK)) : '') +
     (ofisKurulu() ? bas('Ofis', 'bolum-ofis', ofisMaas() + k.ofis) + s('Ofis uzmanları maaşları', ofisMaas()) + s('Ofis kirası', k.ofis) : '') +
     bas('Tazminat', 'bolum-ofis', tzAy()) + s('Son 30 günde ödenen kıdem, ihbar ve izin', tzAy()) + (tzBekleyenTutar() ? s('İhbarda çalışanlara ayrılırken ödenecek', tzBekleyenTutar()) : '') +
@@ -763,7 +763,8 @@ function ofisSayfa() {
 
   const toplamCek = S.cekler.reduce((t, c) => t + c.tutar, 0);
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + ekMaas();
-  const kasaIc =     '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
+  const destekSatir = stajDestegi() ? '<div class="kart"><div class="satir"><span>Staj desteği (okul protokolü, aylık)</span><b style="color:var(--iyi)">+' + tl(stajDestegi()) + '</b></div><div class="alt">Stajyer maaşlarının %50\'si karşılanıyor; maaş gününde yalnızca kalan ödenir.</div></div>' : '';
+  const kasaIc = destekSatir + '<div class="sayilar"><div class="bilgi"><small>Kasa</small><b>' + tl(S.para) + '</b></div><div class="bilgi"><small>Teslim</small><b>' + S.istat.teslim + '</b></div><div class="bilgi"><small>Hurda</small><b>' + S.istat.hurda + '</b></div></div>' +
     (borclar ? '<div class="kart"><h3>Borçlar</h3>' + borclar + (S.maasOdenemedi ? '<div class="alt" style="color:var(--uyari)">Uyarı: geçen maaş günü ödeme karşılanamadı. Bir kez daha olursa atölye kapanır.</div>' : '') + '</div>' : '') +
     '<div class="kart"><div class="kart-ust"><h3>Bekleyen çekler</h3><b class="fiyat" style="font-size:15px">' + tl(toplamCek) + '</b></div>' + cekler + '</div>' +
     '<div class="kart ' + (S.hurdaci.aktif ? 'vurgulu' : '') + '"><div class="kart-ust"><h3>Hurdacı anlaşması</h3><span class="et ' + (S.hurdaci.aktif ? 'iyi' : '') + '">' + (S.hurdaci.aktif ? 'Aktif' : 'Yok') + '</span></div>' +
@@ -1030,9 +1031,9 @@ function modalIcerik() {
     baslik = 'Staj bitti';
     if (!st) ic = '<div class="bos-mesaj">Stajyer artık yok.</div>';
     else {
-      const sv = stajMezunSeviye(st), mm = Math.round(SEVIYE_MAAS[sv] * sehir().maasCarpan / 100) * 100;
+      const sv = stajMezunSeviye(st), mm = stajMezunMaas(st);
       ic = '<div class="defter-ip"><b>Mezun oldu</b>' + st.ad + ' 6 aylık stajını tamamladı. Mezun oldu, işe almak ister misin?</div>' +
-        '<div class="satir"><span>Tecrübesi</span><b>Seviye ' + sv + '</b></div><div class="satir"><span>Maaşı</span><b>' + tl(mm) + '/ay</b></div>' +
+        '<div class="satir"><span>Tecrübesi</span><b>Seviye ' + sv + '</b></div><div class="satir"><span>Maaşı</span><b>' + tl(mm) + '/ay <small>(piyasadan %15 düşük)</small></b></div>' +
         '<div class="satir"><span>Sadakati</span><b>Yüksek</b></div>' + (fabrikaMuduru() ? '<div class="alt"><b>' + fabrikaMuduru().ad + '</b> önce yedek operatör olarak almayı öneriyor.</div>' : '') + '<div class="alt">İşe alırsan tecrübesiyle operatör olarak devam eder; atölyeye bağlı, başka firmaya geçme ihtimali düşük.</div>' +
         '<div class="butonlar"><button class="btn birincil" data-act="mezunal">İşe al</button><button class="btn" data-act="modalkapat">Hayır</button></div>';
     }

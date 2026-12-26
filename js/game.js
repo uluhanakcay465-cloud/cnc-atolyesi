@@ -1507,7 +1507,9 @@ const yazMi = () => YAZ_AYLARI.includes(ayIndex());
 const sadakatDeger = p => p.sadakat === undefined ? 60 : p.sadakat;
 const sadakatAd = p => { const v = sadakatDeger(p); return v >= 75 ? 'Yüksek' : v >= 45 ? 'Orta' : 'Düşük'; };
 
-const stajyerMaas = () => (S.stajyerler || []).reduce((t, s) => t + s.maas, 0);
+const stajyerMaasBrut = () => (S.stajyerler || []).reduce((t, s) => t + s.maas, 0);
+const stajDestegi = () => (S.okul && S.okul.protokol && !(typeof subedeMi === 'function' && subedeMi())) ? Math.round(stajyerMaasBrut() * STAJ_DESTEK) : 0;   // okul protokolü: devlet desteği
+const stajyerMaas = () => stajyerMaasBrut() - stajDestegi();
 const stajOkulda = st => st.tur === 'lise' && ((S.gun - 1) % STAJ_HAFTA) >= (STAJ_HAFTA - STAJ_OKUL_GUN);   // haftada 2 gün okul
 const stajIsbasi = st => !st.mezun && !stajOkulda(st) && S.saat >= AYAR.mesaiBas && S.saat < AYAR.mesaiBit;
 const stajSeviye = st => { let s = 1; while (s < 4 && st.xp >= SEVIYE_XP[s + 1]) s++; return s; };
@@ -1518,14 +1520,18 @@ const stajKalanGun = st => Math.max(0, st.bitis - S.gun);
 const camCarpani = () => S.stajyerler.some(st => st.tur === 'universite' && stajIsbasi(st)) ? STAJ_UNI_CAM : 1;
 
 // Makinenin operatörüne bağlı stajyer etkileri: malzeme görevi hızlandırır, usta yanında ustayı yavaşlatır
+function stajyerYardimOrani() {   // işbaşındaki stajyerlerin yardımcı işleri: stajyer başına +%3, en fazla +%15
+  let y = 0;
+  for (const st of S.stajyerler) if (stajIsbasi(st) && st.gorev !== 'usta' && st.gorev !== 'cam') y += STAJ_YARDIM * stajOz(st).etki;
+  return Math.min(STAJ_YARDIM_MAX, y);
+}
 function stajyerHizCarpani(m) {
   let c = 1;
   for (const st of S.stajyerler) {
     if (!stajIsbasi(st)) continue;
-    if (st.gorev === 'malzeme') c *= 1 + (STAJ_MALZEME_HIZ - 1) * stajOz(st).etki;
-    else if (st.gorev === 'usta' && st.ustaId && st.ustaId === m.operatorId) c *= STAJ_USTA_YAVASLAMA;
+    if (st.gorev === 'usta' && st.ustaId && st.ustaId === m.operatorId && S.gun - st.baslangic < STAJ_USTA_GUN) c *= STAJ_USTA_YAVASLAMA;   // yalnızca ilk 2 ay
   }
-  return c;
+  return c * (1 + stajyerYardimOrani());
 }
 
 // Meslek lisesi iş birliği protokolü: okul itibarı arttıkça hevesli/meraklı aday çıkma şansı yükselir
@@ -1687,7 +1693,7 @@ function stajGunluk() {
 // ---- Fabrika müdürü (personel yetkisi açıksa): stajyer alımı, görev dağılımı, mezun kararı ----
 // Hamza Usta kadrodaysa mezunlar bir seviye yüksek başlar
 const stajMezunSeviye = st => Math.min(MAX_SEVIYE, stajSeviye(st) + (hamzaKadroda() ? 1 : 0));
-function stajMezunMaas(st) { return Math.round(SEVIYE_MAAS[stajMezunSeviye(st)] * sehir().maasCarpan / 100) * 100; }
+function stajMezunMaas(st) { return Math.round(SEVIYE_MAAS[stajMezunSeviye(st)] * sehir().maasCarpan * STAJ_MEZUN_INDIRIM / 100) * 100; }
 function fmMezun(st) {
   const fmu = fabrikaMuduru(); if (!fmu) return false;
   const kim = kararVerici('gunduz'); if (!kim) return false;
@@ -1713,6 +1719,7 @@ function fmStajYonet() {
   let alinan = 0;
   while (mudur && stajSay() < stajKontenjan()) {
     yetkiButceKalan();
+    if (typeof giderRiskli === 'function' && S.stajAdaylari.length && giderRiskli(giderDurumu(S.stajAdaylari[0].maas))) break;   // gider riskliyse müdür stajyer almaz
     const a = S.stajAdaylari.filter(x => x.maas <= yetkiButceKalan() && (stajSay() < gerekTemiz || !['dalgin', 'tembel'].includes(x.ozellik))).sort((p, q) => puan(q) - puan(p))[0];
     if (!a) break;
     S.pYetki.harcanan += a.maas; stajAl(a.id); alinan++;
@@ -1750,7 +1757,7 @@ function mezunKarar(id, ise) {
   S.stajyerler = S.stajyerler.filter(x => x.id !== id);
   if (!ise) { bildir(st.ad + ' mezun oldu, başka işe girdi. Hakkını helal etti.', 'bilgi'); kaydet(); return; }
   const seviye = stajMezunSeviye(st);
-  const maas = Math.round(SEVIYE_MAAS[seviye] * sehir().maasCarpan / 100) * 100;
+  const maas = stajMezunMaas(st);
   const p = personelOlustur(st.ad, 'Operatör', maas, seviye, stajOz(st).personel, SADAKAT_MEZUN);
   p.xp = Math.max(Math.floor(st.xp), SEVIYE_XP[seviye]);          // staj tecrübesi korunur
   S.personel.push(p);

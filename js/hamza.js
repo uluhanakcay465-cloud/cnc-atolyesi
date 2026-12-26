@@ -15,7 +15,7 @@ const HAMZA_UNVAN = 'Stajyer sorumlusu';
 const HAMZA_SEVIYE = 4;
 const HAMZA_MAAS_ORAN = 0.85;        // seviye 4 maaşı x şehir çarpanı x bu (usta öğretici, makul)
 const HAMZA_XP = 1.3;                // stajyerler +%30 daha hızlı tecrübe kazanır
-const HAMZA_HATA = 0.6;              // acemi hataları -%40
+const HAMZA_HATA = 0.5;              // acemi hataları -%50
 const HAMZA_ITIBAR = 1.5;            // okul itibarı 1,5 kat hızlı artar
 const HAMZA_IYI_ARTI = 0.15;         // hevesli/meraklı aday çıkma şansına eklenen
 const HAMZA_YENIDEN_GUN = 30;        // "Şimdi değil" denirse bir kez daha sorulana kadar geçen gün; ikinci reddden sonra bir daha kendiliğinden sorulmaz (Stajyerler bölümünden elle çağrılır)
@@ -124,7 +124,7 @@ function hamzaKart() {
     '<div class="alt">Hamza Usta seninle çalışmak istiyor.</div><div class="butonlar"><button class="btn birincil" data-act="hamzaac">Hamza Usta\'yı dinle</button></div></div>';
   return '<div class="kart hamza-kart"><div class="hamza-ust">' + ART.hamza(56) + '<div><h3>' + baslik + '</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span><span class="et">Seviye ' + H.seviye + '</span></div></div></div>' +
     '<div class="alt">' + HAMZA_TANITIM + '</div>' +
-    '<div class="satir"><span>Stajyer tecrübesi</span><b>+%30</b></div><div class="satir"><span>Acemi hataları</span><b>-%40</b></div>' +
+    '<div class="satir"><span>Stajyer tecrübesi</span><b>+%30</b></div><div class="satir"><span>Acemi hataları</span><b>-%50</b></div>' +
     '<div class="satir"><span>Mezunlar</span><b>1 seviye yüksek başlar</b></div><div class="satir"><span>Okul itibarı</span><b>daha hızlı artar</b></div>' +
     '<div class="satir"><span>Maaş</span><b>' + tl(H.maas) + '/ay</b></div><div class="satir"><span>Moral</span><b>%' + Math.round(H.moral) + '</b></div>' +
     '<div class="alt">Stajyer görevlerini kendisi dağıtır. Kadrodan çıkarılamaz, ayrılmaz; tüm tesislerin stajyerlerine etkisi vardır.</div></div>';
@@ -135,7 +135,7 @@ function hamzaModalIc() {
   if (H.durum === 'teklif') return '<div class="hamza-ust">' + ART.hamza(72) + '<div><h3>Hamza Usta seninle çalışmak istiyor</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span></div></div></div>' +
     '<div class="defter-ip"><b>' + HAMZA_UNVAN + ' · ' + HAMZA_AD + '</b>' + HAMZA_TANITIM + '</div>' +
     '<div class="satir"><span>Seviye</span><b>' + HAMZA_SEVIYE + '</b></div><div class="satir"><span>Maaş</span><b>' + tl(hamzaMaasTeklif()) + '/ay</b></div>' +
-    '<div class="alt">Stajyerlerin tecrübesi +%30, acemi hataları -%40; mezunlar bir seviye yüksek başlar, okul itibarı daha hızlı artar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' +
+    '<div class="alt">Stajyerlerin tecrübesi +%30, acemi hataları -%50; mezunlar bir seviye yüksek başlar, okul itibarı daha hızlı artar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="hamzakabul">Kadroya al</button><button class="btn" data-act="modalkapat">Şimdi değil</button></div>';
   if (H.zamBekleyen) {
     const yeni = Math.round(H.maas * (1 + HAMZA_ZAM_ORAN) / 100) * 100;
@@ -152,7 +152,7 @@ function iaHamza(add) {
   const D = hamzaDurum();
   if (D === 'kadro') return;
   if (D === 'teklif') add({ rol: 'hamza', grup: 'yon', id: 'hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, seviye: HAMZA_SEVIYE, maas: hamzaMaasTeklif(), hemen: true,
-    oz: { ad: 'Efsane usta', aciklama: HAMZA_TANITIM + ' Stajyer tecrübesi +%30, acemi hatası -%40, mezunlar +1 seviye.' }, etiket2: 'Özel karakter', hire: () => hamzaKabul(), var: () => hamzaDurum() === 'teklif' });
+    oz: { ad: 'Efsane usta', aciklama: HAMZA_TANITIM + ' Stajyer tecrübesi +%30, acemi hatası -%50, mezunlar +1 seviye.' }, etiket2: 'Özel karakter', hire: () => hamzaKabul(), var: () => hamzaDurum() === 'teklif' });
   else add({ rol: 'hamza', grup: 'yon', id: 'kilit-hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, maas: 0, etiket2: 'Efsane usta', kilit: 'Stajyer sorumlusu Hamza Yiğit: ilk stajyer alınınca ya da okul protokolü kurulunca kendisi gelir', hire: () => {}, var: () => true });
 }
 const HAMZA_EYLEM = {
