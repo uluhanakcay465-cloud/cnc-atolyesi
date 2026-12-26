@@ -100,24 +100,40 @@ function harcGunluk() {
     }
   }
 }
-// ---- Erken oyun koruması: ilk 180 gün, maaş gününde kasa yetmezse Hacı Usta'dan bir kez faizsiz borç ----
-const HACI_ERKEN = { GUN: 180, VADE: 90 };
-const haciErkenUygun = () => !subedeMi() && !S.iflas && S.gun <= HACI_ERKEN.GUN && !(S.haci && (S.haci.erken || S.haci.erkenRed));
-function haciErkenEksik() {
-  const odemeGunu = S.gun + maasaKalan();
-  const gelecek = S.cekler.filter(c => c.vade <= odemeGunu).reduce((t, c) => t + c.tutar, 0);
-  return Math.max(0, Math.ceil((odenecekToplam() - S.para - gelecek) / 1000) * 1000);
-}
-function haciErkenTeklif() {            // maaşa 5 gün kala, kasa yetmiyorsa
-  if (!haciErkenUygun() || S.olaylar.some(o => o.tip === 'haciteklif')) return;
-  const e = haciErkenEksik(); if (e <= 0) return;
-  S.olaylar.push({ tip: 'haciteklif', eksik: e });
+// ---- Erken oyun koruması: Hacı Usta (ilk 180 gün, en çok 2 kez) ve taksit erteleme (ilk 365 gün, 1 kez) ----
+const HACI_ERKEN = { GUN: 180, VADE: 90, MAX: 2 };
+const TAKSIT_ERTELE = { GUN: 365, AY: 2, FAIZ: 0.05 };
+const haciErkenSay = () => (S.haci && (S.haci.erkenSay !== undefined ? S.haci.erkenSay : (S.haci.erken ? 1 : 0))) || 0;
+const haciErkenUygun = () => !subedeMi() && !S.iflas && S.gun <= HACI_ERKEN.GUN && !(S.haci && S.haci.erkenRed) && haciErkenSay() < HACI_ERKEN.MAX && !S.borclar.some(b => b.tur === 'haci' && b.erken);
+const odenecekGelecekCek = () => { const g = S.gun + maasaKalan(); return S.cekler.filter(c => c.vade <= g).reduce((t, c) => t + c.tutar, 0); };
+function haciErkenEksik() {                // yalnız maaş + kira (+ mesai) ihtiyacı; kredi taksidi hariç
+  return Math.max(0, Math.ceil((odenecekToplam() - taksitToplami() - S.para - odenecekGelecekCek()) / 1000) * 1000);
 }
 function haciErkenVer(eksik, otomatik) {
-  S.haci = S.haci || {}; S.haci.erken = S.gun;
+  S.haci = S.haci || {}; S.haci.erkenSay = haciErkenSay() + 1; S.haci.erken = S.gun;
   S.para += eksik;
-  S.borclar.push({ id: yeniId(), tur: 'haci', ad: 'Hacı Usta (faizsiz)', tutar: eksik, vade: S.gun + HACI_ERKEN.VADE });
-  bildir(otomatik ? 'Maaş günü kasa yetmeyince Hacı Usta kapıdaydı: ' + tl(eksik) + ' faizsiz borç bıraktı. ' + HACI_ERKEN.VADE + ' gün sonra geri ödeyeceksin. "Baban zor günümde yanımdaydı oğlum."' : 'Hacı Usta ' + tl(eksik) + ' faizsiz borç verdi; ' + HACI_ERKEN.VADE + ' gün sonra geri ödeyeceksin. "Baban zor günümde yanımdaydı oğlum."', 'iyi', { sev: 1, onemli: true });
+  S.borclar.push({ id: yeniId(), tur: 'haci', erken: true, ad: 'Hacı Usta (faizsiz)', tutar: eksik, vade: S.gun + HACI_ERKEN.VADE });
+  const ikinci = S.haci.erkenSay >= 2 ? ' Bu ikinci kez; üçüncüsü olmaz.' : '';
+  bildir((otomatik ? 'Maaş günü kasa yetmeyince Hacı Usta kapıdaydı: ' + tl(eksik) + ' faizsiz borç bıraktı.' : 'Hacı Usta ' + tl(eksik) + ' faizsiz borç verdi.') + ' ' + HACI_ERKEN.VADE + ' gün sonra geri ödeyeceksin. "Baban zor günümde yanımdaydı oğlum."' + ikinci, 'iyi', { sev: 1, onemli: true });
+}
+const taksitErtelemeUygun = () => !subedeMi() && !S.iflas && S.gun <= TAKSIT_ERTELE.GUN && !(S.ertele && (S.ertele.gun || S.ertele.red)) && S.borclar.some(b => b.tur === 'kredi' && b.kalanTaksit > 0 && !(b.ertele > 0));
+function taksitErtele() {
+  S.ertele = { gun: S.gun };
+  let ek = 0;
+  for (const b of S.borclar.filter(x => x.tur === 'kredi' && x.kalanTaksit > 0 && !(x.ertele > 0))) {
+    const e = Math.round(b.taksit * TAKSIT_ERTELE.AY * TAKSIT_ERTELE.FAIZ);
+    b.taksit = Math.round((b.taksit * b.kalanTaksit + e) / b.kalanTaksit / 10) * 10; b.ertele = TAKSIT_ERTELE.AY; ek += e;
+  }
+  bildir('Banka kredi taksitlerini ' + TAKSIT_ERTELE.AY + ' ay erteledi. Küçük bir faiz farkı (toplam ' + tl(ek) + ') kalan taksitlere eklendi. Bu imkân bir kez.', 'iyi', { sev: 1, onemli: true });
+}
+function taksitErtelemeKabul() {
+  S.olaylar = S.olaylar.filter(x => x.tip !== 'taksiterteleme');
+  if (taksitErtelemeUygun()) taksitErtele();
+}
+function erkenKorumaGunluk() {             // maaşa 1 gün kala: gerçekten ödenemeyecekse teklifler
+  if (subedeMi() || S.iflas) return;
+  if (haciErkenUygun() && !S.olaylar.some(o => o.tip === 'haciteklif')) { const e = haciErkenEksik(); if (e > 0) S.olaylar.push({ tip: 'haciteklif', eksik: e, say: haciErkenSay() + 1 }); }
+  if (taksitErtelemeUygun() && !S.olaylar.some(o => o.tip === 'taksiterteleme') && S.para + odenecekGelecekCek() < odenecekToplam()) S.olaylar.push({ tip: 'taksiterteleme', taksit: taksitToplami() });
 }
 function haciErkenKabul() {
   const o = S.olaylar.find(x => x.tip === 'haciteklif');
@@ -125,9 +141,9 @@ function haciErkenKabul() {
   S.olaylar = S.olaylar.filter(x => x.tip !== 'haciteklif');
   if (haciErkenUygun() && e > 0) haciErkenVer(e, false);
 }
-function haciErkenOdeme(gerekli) {        // maaş günü, ödemeden hemen önce
-  if (!haciErkenUygun() || S.para >= gerekli) return;
-  haciErkenVer(Math.ceil((gerekli - S.para) / 1000) * 1000, true);
+function haciErkenOdeme(gerekli) {        // maaş günü, ödemeden hemen önce: teklif reddedilmediyse otomatik
+  if (haciErkenUygun() && S.para < gerekli) haciErkenVer(Math.ceil((gerekli - S.para) / 1000) * 1000, true);
+  if (taksitErtelemeUygun() && S.para < gerekli + taksitToplami()) taksitErtele();
 }
 function harcKarti() {
   const D = harcS();
@@ -143,5 +159,6 @@ function harcKarti() {
 }
 const HARC_EYLEM = {
   harcal: d => { harcAl(d.h); },
-  haciteklifkabul: () => { haciErkenKabul(); UI.modal = null; }
+  haciteklifkabul: () => { haciErkenKabul(); UI.modal = null; },
+  taksitertelekabul: () => { taksitErtelemeKabul(); UI.modal = null; }
 };

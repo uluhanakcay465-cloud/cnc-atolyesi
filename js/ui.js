@@ -834,6 +834,7 @@ function krediKarti() {
     satir('Kredi limiti', tl(lim)) + satir('Kullanılan kredi', tl(kul)) + satir('Müsait limit', tl(mus), mus ? 'iyi' : '') + satir('Aylık toplam taksit', tl(taksit)) +
     satir('Aylık net kâr (son 3 ay, taksit öncesi)', tl(aylikNetKar()), aylikNetKar() > 0 ? '' : 'kotu') +
     (function () { const r = krediRisk(tutar, tur, ay); return satir('Taksit / aylık kâr' + (tutar ? ' (bu kredi dahil)' : ''), (r.oran === Infinity ? '—' : '%' + Math.round(r.oran * 100)) + ' · ' + r.ad, r.renk); })() +
+    (tutar && S.gun <= 180 ? '<div class="alt kotu">Yeni başlayan atölye için riskli: aylık taksit ' + tl(krediTaksitHesap(tur, tutar, ay)) + ', son ay kârın ' + tl(aylikNetKar()) + '.</div>' : '') +
     '<div class="alt">Güvenlik kuralı: toplam aylık taksit aylık net kârın %' + Math.round(KREDI_TAKSIT_KAR_ORAN * 100) + "'sini geçemez (<b class=\"iyi\">%30 altı yeşil</b>, <b class=\"sari\">%30-50 sarı</b>, üstü kırmızı: çekilemez).</div>" +
     (S.yatirimBakiye > 0 ? satir('Yatırım bakiyesi (sadece makine/tesis)', tl(S.yatirimBakiye), 'sari') : '') +
     '<div class="alt">Limit = (makineler + ekipman + kasa + bekleyen çekler − borçlar) × %40; itibar ve kalite belgeleri limiti artırır, faizi düşürür. Net varlık: ' + tl(krediNetVarlik()) + '.</div>' +
@@ -1163,10 +1164,15 @@ function modalIcerik() {
     baslik = 'Hacı Usta uğradı';
     ic = '<div class="defter-ip"><b>Babanın eski dostu</b>"Oğlum, kasanın durumunu duydum. Baban bana hep yardım etti, hakkını ödemek bana düşer." Hacı Usta <b style="display:inline;text-transform:none">' + tl(HACI_TUTAR) + '</b> faizsiz borç bıraktı. Gün ' + (o.vade || S.gun + HACI_GUN) + "'de geri ödeyeceksin. Bu yardım bir daha gelmez.</div>" +
       '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Sağ ol Hacı Usta</button></div>';
+  } else if (md.tip === 'taksiterteleme') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Banka taksit ertelemesi';
+    ic = '<div class="defter-ip"><b>Banka teklifi</b>Maaş gününde kasa hem maaşı hem kredi taksitini (' + tl(o.taksit || taksitToplami()) + ') karşılamıyor. Banka taksitleri <b style="display:inline;text-transform:none">' + TAKSIT_ERTELE.AY + ' ay</b> erteleyebilir; ertelenen taksitlere %' + Math.round(TAKSIT_ERTELE.FAIZ * 100) + ' faiz farkı eklenir. Bu imkân yalnız bir kez ve ilk yılda geçerli.</div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="taksitertelekabul">Taksitleri ertele</button><button class="btn" style="flex:1" data-act="modalkapat">Gerek yok</button></div>';
   } else if (md.tip === 'haciteklif') {
     const o = S.olaylar[0] || {};
     baslik = 'Hacı Usta kapıda';
-    ic = '<div class="defter-ip"><b>Babanın eski dostu</b>"Oğlum, maaş günün yaklaşıyor, kasa zor durumda diye duydum. Baban bana hep yardım etti. Eksiğini ben karşılarım." Hacı Usta <b style="display:inline;text-transform:none">' + tl(o.eksik || 0) + '</b> faizsiz borç öneriyor; ' + HACI_ERKEN.VADE + ' gün vadeli. Bu teklif bir kez gelir.</div>' +
+    ic = '<div class="defter-ip"><b>Babanın eski dostu</b>' + ((o.say || 1) >= 2 ? '(İkinci ve son kez.) ' : '') + '"Oğlum, maaş günün yaklaşıyor, kasa zor durumda diye duydum. Baban bana hep yardım etti. Eksiğini ben karşılarım." Hacı Usta <b style="display:inline;text-transform:none">' + tl(o.eksik || 0) + '</b> faizsiz borç öneriyor; ' + HACI_ERKEN.VADE + ' gün vadeli. İlk 180 günde en çok iki kez gelir.</div>' +
       '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="haciteklifkabul">Kabul et</button><button class="btn" style="flex:1" data-act="modalkapat">Gerek yok</button></div>';
   } else if (md.tip === 'eksi') {
     baslik = 'Kasa eksiye düştü';
@@ -1342,7 +1348,7 @@ function acilisCiz() {
 }
 
 // Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
-const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct', 'haciteklif'];
+const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct', 'haciteklif', 'taksiterteleme'];
 function olayAyikla() {
   if (!S.olaylar.length) return;
   const eski = S.olaylar.length;
@@ -1424,6 +1430,7 @@ function modalKapat() {
     if (o && o.tip === 'mezun') mezunKarar(o.id, false);      // pencereyi kapatmak = işe almamak
     if (o && o.tip === 'zam') zamKarar(o.id, 'red');           // pencereyi kapatmak = zammı reddetmek
     if (o && o.tip === 'personelonay') subeIcinde(o.sube || SUBE_CUR, () => { S.kadro.bekle[o.k.tur] = S.gun + 21; });   // kapatmak = reddetmek
+    if (o && o.tip === 'taksiterteleme') { S.ertele = S.ertele || {}; S.ertele.red = true; }
     if (o && o.tip === 'haciteklif') { S.haci = S.haci || {}; S.haci.erkenRed = true; }   // kapatmak = gerek yok
     if (o && o.tip === 'kalipuyari') { /* kapatmak = böyle devam */ }
     if (o && o.tip === 'gecesoru') { const K = geceKayit(); K.soru = (K.soru || 0) + 1; K.son = S.gun; }   // kapatmak = şimdi değil

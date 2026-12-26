@@ -1145,11 +1145,12 @@ function yeniGun() {
 
   // Erken uyarı: maaşa 5 gün kala kasa yetmiyorsa babanın defteri uyarır
   if (maasaKalan() === MAAS_UYARI_GUN && maasYetmiyor()) {
-    haciErkenTeklif();
+    // (Hacı Usta ve taksit ertelemesi teklifleri maaşa 1 gün kala: erkenKorumaGunluk)
     delete S.defter.gorulen.maasuyari;
     bildir("Babanın defteri: Maaşa para yetmeyecek, peşin iş al ya da çek kırdır.", 'kotu', { onemli: true });
   }
 
+  if (maasaKalan() === 1) erkenKorumaGunluk();
   makineTeslimGunluk();
   maasEmniyetGunluk();
 
@@ -1331,7 +1332,7 @@ function patronMesaiDegistir() {
 // ---------------------------------------------------------------------
 // Para sıkışıklığı: çek kırdırma, kredi, Hacı Usta, iflas
 // ---------------------------------------------------------------------
-const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + b.taksit, 0);
+const taksitToplami = () => S.borclar.filter(b => b.tur === 'kredi').reduce((t, b) => t + (b.ertele > 0 ? 0 : b.taksit), 0);
 const odenecekToplam = () => S.personel.reduce((t, p) => t + maasEf(p) + biriken(p), 0) + ekMaas() + kira() + taksitToplami() + (typeof servisBorcuVadeli === 'function' ? servisBorcuVadeli() : 0);   // + maaş gününe kadar vadesi gelen servis borcu
 
 // Maaş gününe kadar vadesi gelecek çekler dahil, kasa maaşı karşılamıyor mu?
@@ -1446,6 +1447,7 @@ function yatirimOde(f) {
 function krediOde() {
   let odenen = 0;
   for (const b of S.borclar.filter(x => x.tur === 'kredi')) {
+    if (b.ertele > 0) { b.ertele--; continue; }                // erken oyun: taksit ertelemesi
     const taksitVar = b.kalanTaksit > 0, borc = (taksitVar ? b.taksit : 0) + (b.geciken || 0);
     if (borc <= 0) continue;
     if (S.para >= borc) {
