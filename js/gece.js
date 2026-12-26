@@ -96,6 +96,7 @@ function geceAdayCek(gorev) {
       let a = null;
       if (gorev === 'Operatör') { for (let k = 0; k < 20 && (!a || a.gorev !== 'Operatör'); k++) a = adayUret(); if (a.gorev !== 'Operatör') a.gorev = 'Operatör'; }
       else if (gorev === UZMAN_GOREV) { const sv = Math.max(2, sec([1, 2, 2, 3])); a = { id: yeniId(), ad: sec(ISIMLER), gorev: UZMAN_GOREV, maas: Math.round(SEVIYE_MAAS[sv] * UZMAN_MAAS_CARPAN * sehir().maasCarpan / 100) * 100, seviye: sv, ozellik: sec(['usta', 'dakik', 'usta']) }; }
+      else if (gorev === TORNA_GOREV) { const sv = sec([1, 2, 2, 3]); a = { id: yeniId(), ad: sec(ISIMLER), gorev: TORNA_GOREV, maas: Math.round(SEVIYE_MAAS[sv] * TORNA_MAAS_CARPAN * sehir().maasCarpan / 100) * 100, seviye: sv, ozellik: sec(['usta', 'dakik', 'dakik']) }; }
       else if (gorev === ROBOT_GOREV) { const sv = sec([2, 2, 3]); a = { id: yeniId(), ad: sec(ISIMLER), gorev: ROBOT_GOREV, maas: Math.round(SEVIYE_MAAS[sv] * ROBOT_TEKN_MAAS * sehir().maasCarpan / 100) * 100, seviye: sv, ozellik: sec(['usta', 'dakik']) }; }
       if (a) { S.adaylar.push(a); havuz.push(a); }
     }
@@ -120,17 +121,25 @@ function geceKurPlan() {
     const sira = (a, b) => (meshul(a) - meshul(b)) || (a.seviye - b.seviye) || (String(a.id) < String(b.id) ? -1 : 1);
     const uzGece = S.personel.filter(p => p.gorev === UZMAN_GOREV && vardiyaOf(p) === 'gece').length, uzGunduz = gunduzOp.filter(p => p.gorev === UZMAN_GOREV).length;
     const uzmanN = Math.min(needN, Math.max(0, U - uzGece));
+    // torna: gece torna tezgâhına gece torna operatörü gerekir (torna operatörü frezede çalışamaz)
+    const Tn = S.makineler.filter(m => S.gun >= m.kurulumGunu && makineDef(m).torna && !robotModu(m)).length;
+    const trGece = S.personel.filter(p => p.gorev === TORNA_GOREV && vardiyaOf(p) === 'gece').length, trGunduzList = gunduzOp.filter(p => p.gorev === TORNA_GOREV);
+    const tornaN = Math.min(Math.max(0, needN - uzmanN), Math.max(0, Tn - trGece));
+    const trFazla = Math.max(0, Math.min(fazla, trGunduzList.length - Tn));
+    const shiftT = Math.min(trFazla, tornaN, trGunduzList.length);
     const uzFazla = Math.max(0, Math.min(fazla, S.personel.filter(p => p.gorev === UZMAN_GOREV && vardiyaOf(p) === 'gunduz').length - U));
     const shiftU = Math.min(uzFazla, uzmanN, uzGunduz);
-    const sadeOp = gunduzOp.filter(p => p.gorev !== UZMAN_GOREV).sort(sira);
-    const shiftO = Math.min(Math.max(0, fazla - shiftU), needN - uzmanN, sadeOp.length);
+    const sadeOp = gunduzOp.filter(p => p.gorev !== UZMAN_GOREV && p.gorev !== TORNA_GOREV).sort(sira);
+    const shiftO = Math.min(Math.max(0, fazla - shiftU - shiftT), needN - uzmanN - tornaN, sadeOp.length);
     const kaydirU = gunduzOp.filter(p => p.gorev === UZMAN_GOREV).sort(sira).slice(0, shiftU), kaydirO = sadeOp.slice(0, shiftO);
-    R.kaydir = kaydirU.concat(kaydirO).map(p => p.id);
-    const hireU = uzmanN - shiftU, hireO = needN - uzmanN - shiftO;
-    R.hire.uzman = hireU; R.hire.op = hireO; R.hire.opGunduz = needG;
+    const kaydirT = trGunduzList.slice().sort(sira).slice(0, shiftT);
+    R.kaydir = kaydirU.concat(kaydirT, kaydirO).map(p => p.id);
+    const hireT = tornaN - shiftT, hireO = needN - uzmanN - tornaN - shiftO, hireU = uzmanN - shiftU;
+    const hireTG = Math.min(needG, Math.max(0, Tn - (trGunduzList.length - shiftT)));   // gündüz torna operatörü eksiği
+    R.hire.uzman = hireU; R.hire.op = hireO; R.hire.opGunduz = needG - hireTG; R.hire.torna = hireT; R.hire.tornaGunduz = hireTG;
     const opGerekli = kg.gece + needG;
-    R.satirlar.push({ ad: 'Operatör (gece kadrosu, yedek ve ayar dahil)', gerekli: opGerekli, mevcut: km.gece + R.kaydir.length, yeni: hireU + hireO + needG, not: [hireU ? hireU + ' tanesi 5 eksen operatörü' : '', needG ? needG + ' tanesi gündüz eksiği' : ''].filter(Boolean).join(', ') });
-    R.ekMaas += R.kaydir.length * ort * (GECE_MAAS_CARPAN - 1) + (hireU * Math.round(ort * UZMAN_MAAS_CARPAN) + hireO * ort) * GECE_MAAS_CARPAN + needG * ort;
+    R.satirlar.push({ ad: 'Operatör (gece kadrosu, yedek ve ayar dahil)', gerekli: opGerekli, mevcut: km.gece + R.kaydir.length, yeni: hireU + hireO + hireT + needG, not: [hireU ? hireU + ' tanesi 5 eksen operatörü' : '', (hireT + hireTG) ? (hireT + hireTG) + ' tanesi torna operatörü' : '', needG ? needG + ' tanesi gündüz eksiği' : ''].filter(Boolean).join(', ') });
+    R.ekMaas += R.kaydir.length * ort * (GECE_MAAS_CARPAN - 1) + (hireU * Math.round(ort * UZMAN_MAAS_CARPAN) + hireT * Math.round(ort * TORNA_MAAS_CARPAN) + hireO * ort) * GECE_MAAS_CARPAN + needG * ort;
     // -- CAM programcısı --
     const cg = camGerek(), cm = camMevcut();
     if (cg.gece || cg.gunduz) {
@@ -201,7 +210,7 @@ function geceKur() {
   for (const id of P.camKaydir) { const c = camcilar().find(x => x.id === id); if (c) { c.vardiya = 'gece'; kaydirildi++; } }
   // 3. yalnız eksik kalan kadar yeni kişi
   const al = (gorev, n, vard) => { for (let i = 0; i < n; i++) { const a = geceAdayCek(gorev); if (!a) { eksik++; continue; } personelOtoIseAl(a, vard, null); aldi++; } };
-  al(UZMAN_GOREV, P.hire.uzman, 'gece'); al('Operatör', P.hire.op, 'gece'); al('Operatör', P.hire.opGunduz, 'gunduz');
+  al(TORNA_GOREV, P.hire.torna || 0, 'gece'); al(TORNA_GOREV, P.hire.tornaGunduz || 0, 'gunduz'); al(UZMAN_GOREV, P.hire.uzman, 'gece'); al('Operatör', P.hire.op, 'gece'); al('Operatör', P.hire.opGunduz, 'gunduz');
   if (P.hire.robot) al(ROBOT_GOREV, P.hire.robot, 'gece');
   for (let i = 0; i < (P.hire.cam || 0); i++) {
     if (camFazla()) break;

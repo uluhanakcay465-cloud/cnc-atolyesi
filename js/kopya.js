@@ -123,7 +123,7 @@ function kopyaAnaliz(hedef, liste, robotN) {
     A.yer = { bos: S.yerler.filter(y => !y.makineId && !y.gelen).length, gerek: N };
     // 2) kadro (kadro kuralı: makine + her 10 makineye 1 yedek, her açık vardiya; CAM her 10 makineye 1)
     const robotTop = S.makineler.filter(m => m.robot).length + robotN, opM = Math.max(0, toplamM - robotTop), vs = S.mesai.gece ? 2 : 1, op = (opM + yedekGerek(opM)) * vs, cam = Math.ceil(toplamM / CAM_MAKINE_ORAN) * vs;
-    A.kadro = { op, yedek: yedekGerek(opM) * vs, tek: robotN ? Math.ceil(robotTop / ROBOT_TEKNISYEN_ORAN) : 0, tekMevcut: S.personel.filter(p => p.gorev === ROBOT_GOREV).length, cam, opMevcut: S.personel.length, camMevcut: camcilar().length, uzman: defs.filter(d => d.uzman).length };
+    A.kadro = { op, yedek: yedekGerek(opM) * vs, tek: robotN ? Math.ceil(robotTop / ROBOT_TEKNISYEN_ORAN) : 0, tekMevcut: S.personel.filter(p => p.gorev === ROBOT_GOREV).length, cam, opMevcut: S.personel.length, camMevcut: camcilar().length, uzman: defs.filter(d => d.uzman).length, torna: defs.filter(d => d.torna).length };
     A.kadro.opEksik = Math.max(0, op - A.kadro.opMevcut); A.kadro.camEksik = Math.max(0, cam - A.kadro.camMevcut);
     const fm = typeof fabrikaMuduru === 'function' ? fabrikaMuduru() : null;
     A.mudur = fm ? { ad: fm.ad, yetki: !!S.pYetki.acik } : null;
@@ -226,7 +226,7 @@ function kopyaGunluk() {
 // Makine gelince: kadroda hazır bekleyen boşta operatörü hemen ata
 function kopyaOperatorAta(m) {
   const uz = makineDef(m).uzman;
-  const p = S.personel.filter(q => (q.vardiya !== 'gece') && !atanmisMi(q, false) && (uz ? q.gorev === UZMAN_GOREV : q.gorev === 'Operatör')).sort((a, b) => b.seviye - a.seviye)[0];
+  const p = S.personel.filter(q => (q.vardiya !== 'gece') && !atanmisMi(q, false) && (makineDef(m).torna ? q.gorev === TORNA_GOREV : uz ? q.gorev === UZMAN_GOREV : q.gorev === 'Operatör')).sort((a, b) => b.seviye - a.seviye)[0];
   if (p) operatorAta(m.id, p.id, false);
 }
 
@@ -318,6 +318,7 @@ function kopyaModalIc() {
   h += sat('CAM programcısı', KD.cam + ' gerekli, ' + KD.camMevcut + ' var' + (KD.camEksik ? ' → ' + KD.camEksik + ' alım' : ''), KD.camEksik ? 'sari' : 'iyi');
   if (A.robotN) h += sat('Robot teknisyeni', KD.tek + ' gerekli, ' + KD.tekMevcut + ' var' + (KD.tek > KD.tekMevcut ? ' → ' + (KD.tek - KD.tekMevcut) + ' alım' : ''), KD.tek > KD.tekMevcut ? 'sari' : 'iyi');
   if (KD.uzman) h += sat('5 eksen operatörü', KD.uzman + ' kişi (uzman)', 'sari');
+  if (KD.torna) h += sat('Torna operatörü', KD.torna + ' kişi (yalnız torna tezgâhında çalışır)', 'sari');
   h += '<div class="alt">' + (A.mudur ? (A.mudur.yetki ? 'Müdür ' + A.mudur.ad + ' yetkisi açık: makineler gelirken operatörleri kendisi almaya başlar (bütçe aşılırsa sana sorar).' : 'Müdür ' + A.mudur.ad + ' var ama personel yetkisi kapalı: işe alımları sen yaparsın (müdür öneri yapar).') : 'Bu tesiste müdür yok: işe alımları sen yaparsın.') + '</div>';
   for (const e of A.engel) h += '<div class="alt" style="color:var(--kotu,#e5614f)"><b>' + e + '</b></div>';
   h += '<div class="alt">Makineler ' + KOPYA_PARTI + ' adetlik partiler halinde, ' + KOPYA_ARALIK + ' günde bir sipariş edilir (teslimat ' + AYAR.teslimatGun + ', devreye alma ' + AYAR.devreyeAlmaGun + ' gün).</div>';

@@ -576,7 +576,8 @@ function personelIhtiyaci() {
   const toplamEksik = (kg.gunduz + kg.gece) - (km.gunduz + km.gece);
   for (const v of (toplamEksik > 0 && !vardiyaDengeOneri() ? ['gunduz', 'gece'].sort((a, b) => (kg[b] - km[b]) - (kg[a] - km[a])) : [])) {
     if (kg[v] > 0 && km[v] < kg[v]) {
-      const kim = kararVerici(v), a = kim && adaySec(adaylar('Operatör'), kim.karakter);
+      const tEks = S.makineler.filter(m => makineDef(m).torna && !robotModu(m)).length - S.personel.filter(p => p.gorev === TORNA_GOREV && (p.vardiya === 'gece' ? 'gece' : 'gunduz') === v).length;   // o vardiyada torna operatörü eksiği
+      const kim = kararVerici(v), a = kim && adaySec(adaylar(tEks > 0 ? TORNA_GOREV : 'Operatör'), kim.karakter);
       if (a) return { tur: 'kadro', aday: a, vardiya: v, maliyet: a.maas, kim, metin: (v === 'gece' ? 'gece' : 'gündüz') + ' vardiyası için operatör ' + a.ad + ' (' + tl(a.maas) + '/ay)' };
     }
   }
