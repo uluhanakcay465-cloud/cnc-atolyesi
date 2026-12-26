@@ -152,7 +152,11 @@ function projeReddet() {
 }
 
 // Kalıp projesi kalıphane ister: en az KALIPHANE_MIN_KALIPCI kalıpçı yoksa kabul edilemez (aksi halde proje aylarca gecikip itibarı bitirir)
-function projeEngel() {
+// Köprülü tezgâh isteyen iş/proje: köprülü makine yoksa kabul edilemez (eski teklif, makine satılmış olabilir)
+const kopruEngel = o => (o && o.kopru && !kopruVar()) ? 'Köprülü tezgâh gerekir. Mağaza > Köprülü tezgâh (sanayi sitesi, tavan vinci şart).' : '';
+function projeEngel(t) {
+  const ke = kopruEngel(t || S.projeTeklif);
+  if (ke) return ke;
   const n = kalipciler().length;
   return n < KALIPHANE_MIN_KALIPCI ? 'Bu proje en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı gerektirir (şu an ' + n + '). Önce Personel > İşe alım bölümünden kalıpçı al.' : '';
 }

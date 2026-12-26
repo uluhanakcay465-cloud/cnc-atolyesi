@@ -230,6 +230,7 @@ function atolyeListe() {
     if (bas >= S.yerler.length) return;
     const yerler = S.yerler.slice(bas, son), g = { ad, satir: [], calisan: 0, toplam: 0 };
     for (const y of yerler) {
+      if (yerIkinci(y)) continue;
       if (y.makineId) { const m = makineBul(y.makineId); if (hassas(m)) continue; g.toplam++; if (makineDurum(m).k === 'calisiyor') g.calisan++; g.satir.push(makineSatiri(m)); }
       else if (y.gelen) { if (MAKINELER[y.gelen.tip].bolum === 'hassas') continue; const k = y.gelen.gun - S.gun; g.satir.push('<div class="lr gelen"><i class="ld bekle"></i><div class="lr-ad"><b>' + MAKINELER[y.gelen.tip].ad + '</b><small>' + (k > 0 ? 'Teslimata ' + k + ' gün' : 'Bugün gelecek') + '</small></div></div>'); }
       else g.satir.push('<div class="lr bos" data-act="bosyer"><i class="ld"></i><div class="lr-ad"><b>Boş yer</b><small>Mağaza\'dan makine al</small></div></div>');
@@ -238,6 +239,7 @@ function atolyeListe() {
   });
   const hs = { ad: TESIS_BOLUMLERI.hassas.ad, satir: [], calisan: 0, toplam: 0 };
   for (const y of S.yerler) {
+    if (yerIkinci(y)) continue;
     if (y.makineId) { const m = makineBul(y.makineId); if (!hassas(m)) continue; hs.toplam++; if (makineDurum(m).k === 'calisiyor') hs.calisan++; hs.satir.push(makineSatiri(m)); }
     else if (y.gelen && MAKINELER[y.gelen.tip].bolum === 'hassas') hs.satir.push('<div class="lr gelen"><i class="ld bekle"></i><div class="lr-ad"><b>' + MAKINELER[y.gelen.tip].ad + '</b><small>Teslimata ' + Math.max(0, y.gelen.gun - S.gun) + ' gün</small></div></div>');
   }
@@ -289,7 +291,7 @@ function atolyeIc() {
     '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
     '<div class="obje cam span2" data-act="defter">' + (yeniIp ? '<span class="nokta">!</span>' : '') + ART.camMasasi(camMesgul) + '<b>CAM masası</b>' +
       (camMesgul ? '<span>' + Math.ceil(g.saat) + ' sa</span>' : '<span>Babanın defteri</span>') + '</div>' +
-    operatorEksikSatiri() + gorunumSecici + robotAtolyeSatiri() + (osbAktif() ? osbAtolyeGovde(liste) : liste ? atolyeListe() : S.yerler.map(yerKarti).join('')) +
+    operatorEksikSatiri() + gorunumSecici + robotAtolyeSatiri() + (osbAktif() ? osbAtolyeGovde(liste) : liste ? atolyeListe() : S.yerler.filter(y => !yerIkinci(y)).map(yerKarti).join('')) +
     '<div class="obje kova span3 ' + (kl >= 90 ? 'dolu' : '') + '" data-act="talasmodal">' + (S.yer >= 1 ? '<span class="nokta">!</span>' : '') + ART.kova(kl, kl >= 100 || S.yer >= 1) + '<b>Talaş kovası %' + kl + '</b><div class="kova-dolu"><i style="width:' + kl + '%"></i></div><span>Zemin: ' + kirlilikAd() + ' · dokun</span></div>' +
     '<div class="obje span3 kisi-obje">' + ART.kisi('patron', !camMesgul && !patronTemizlikte() ? false : true, 40) + '<b>Patron</b><span>' + (camMesgul ? 'CAM masasında' : patronTemizlikte() ? 'Temizlik yapıyor' : 'Atölyede') + '</span></div>' +
     (S.sorumlu ? '<div class="obje span3 kisi-obje">' + ART.kisi('sorumlu', !S.sorumlu.gorev, 40) + '<b>Sorumlu ' + S.sorumlu.ad + '</b><span>' + (S.sorumlu.gorev ? gorevAdi(S.sorumlu) + ' (' + progYaz(S.sorumlu.gorev.saat) + ')' : 'Atölyeyi yönetiyor') + '</span></div>' : '') +
@@ -342,7 +344,7 @@ function projeTeklifKarti() {
   const t = S.projeTeklif;
   if (!t) return '';
   return '<div class="kart proje-kart"><div class="kart-ust"><div><h3>Büyük proje teklifi</h3><div class="alt">' + t.musteri + ' · ' + t.adet + ' adet ' + t.parca + '</div></div><div class="fiyat">' + tl(t.fiyat) + '</div></div>' +
-    '<div class="etiketler"><span class="et sari">' + t.sure + ' gün</span><span class="et uyari">' + Math.max(0, t.bitis - S.gun) + ' gün içinde karar ver</span></div>' +
+    '<div class="etiketler"><span class="et sari">' + t.sure + ' gün</span>' + (t.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + '<span class="et uyari">' + Math.max(0, t.bitis - S.gun) + ' gün içinde karar ver</span></div>' +
     '<div class="butonlar"><button class="btn birincil" data-act="projeincele">Teklifi incele</button></div></div>';
 }
 
@@ -373,11 +375,12 @@ const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span
 function cncTeklifKarti(o, bosUygun) {
   return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + (bosUygun ? ' bos-uygun' : '') + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
-    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>' : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') +
-    '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : 'Kabul et') + '</button>' +
+    (kopruEngel(o) ? '<div class="alt kotu">' + kopruEngel(o) + '</div>' : '') +
+    '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) || kopruEngel(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : kopruEngel(o) ? 'Köprülü tezgâh yok' : 'Kabul et') + '</button>' +
     '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>';
 }
 
@@ -405,7 +408,7 @@ function cncAktifKarti(o) {
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
     (o.paket ? paketAsama(2) : '') +
     '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
-    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
+    '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
     '<span class="et">' + odemeYaz(o.vade) + '</span>' + (m && !o.projeId && isUstMaliyetOran(m, o) ? '<span class="et sari" title="Üst makinede yapılıyor: saatlik maliyet daha yüksek">' + (makineTur(m) === 'eks5' ? '5 eksende' : makineTur(m) === 'eks32' ? '3+2 tezgâhta' : 'köprülüde') + ' yapılıyor · +%' + Math.round(isUstMaliyetOran(m, o) * 100) + ' maliyet</span>' : '') + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
     '<div class="alt">' + durum + '</div>' + seriAktifBlok(o) + '</div>';
 }
@@ -644,11 +647,11 @@ function magazaSayfa() {
     if (d.sadece === 'sanayi' && !S.sanayi) continue;
     const ie = d.satin.ikinciEl;
     makineKartlari += '<div class="kart"><div class="kart-ust"><div><h3>' + d.ad + '</h3><div class="alt">' + d.eksen + ' eksen · ' + d.aciklama + '</div></div></div>' +
-      '<div class="etiketler"><span class="et">Hız x' + d.hiz + '</span><span class="et">±' + d.hassasiyet + ' mm</span><span class="et">Bakım: ' + d.bakimAralik + ' günde bir</span>' + (S.sanayi ? '<span class="et sari">' + d.kw + ' kW</span>' : '') + (d.kopru ? '<span class="et uyari">Tavan vinci şart</span>' : '') + (d.bolum ? '<span class="et uyari">Hassas işleme bölümü şart</span>' : '') + (d.uzman ? '<span class="et uyari">5 eksen operatörü şart</span>' : '') + '</div>' +
+      '<div class="etiketler"><span class="et">Hız x' + d.hiz + '</span><span class="et">±' + d.hassasiyet + ' mm</span><span class="et">Bakım: ' + d.bakimAralik + ' günde bir</span>' + (S.sanayi ? '<span class="et sari">' + d.kw + ' kW</span>' : '') + (d.kopru ? '<span class="et uyari">Tavan vinci şart</span><span class="et uyari">' + yerGerek(d) + ' makine yeri kaplar</span>' : '') + (d.bolum ? '<span class="et uyari">Hassas işleme bölümü şart</span>' : '') + (d.uzman ? '<span class="et uyari">5 eksen operatörü şart</span>' : '') + '</div>' +
       geriOdemeSatiri(tip) +
-      '<div class="butonlar"><button class="btn birincil" data-act="satinal" data-tip="' + tip + '" data-ie="0">Sıfır<br>' + tl(d.satin.yeni.fiyat) + '</button>' +
-      (ie ? '<button class="btn" data-act="satinal" data-tip="' + tip + '" data-ie="1">İkinci el (' + ie.yil + ')<br>' + tl(ie.fiyat) + '</button>' : '') + '</div>' +
-      '<div class="alt">' + (ie ? 'İkinci el ucuz ama <b style="color:var(--uyari)">arıza ve hata ihtimali yüksek</b>, hassasiyeti düşük; dikkatsiz operatörle birleşince fire çok artar. ' : '') + (bosYer ? '' : 'Önce boş makine yeri lazım. ') + 'Teslimat ' + AYAR.teslimatGun + ' gün, devreye alma ' + AYAR.devreyeAlmaGun + ' gün.' + (altyapiEngeli(d) ? ' <b style="color:var(--uyari)">' + altyapiEngeli(d) + '</b>' : '') + '</div>' + dagilimMagazaNot(tip, d) + '</div>';
+      '<div class="butonlar"><button class="btn birincil' + (bosYerSayisi() < yerGerek(d) ? ' pasif' : '') + '" data-act="satinal" data-tip="' + tip + '" data-ie="0">Sıfır<br>' + tl(d.satin.yeni.fiyat) + '</button>' +
+      (ie ? '<button class="btn' + (bosYerSayisi() < yerGerek(d) ? ' pasif' : '') + '" data-act="satinal" data-tip="' + tip + '" data-ie="1">İkinci el (' + ie.yil + ')<br>' + tl(ie.fiyat) + '</button>' : '') + '</div>' +
+      '<div class="alt">' + (ie ? 'İkinci el ucuz ama <b style="color:var(--uyari)">arıza ve hata ihtimali yüksek</b>, hassasiyeti düşük; dikkatsiz operatörle birleşince fire çok artar. ' : '') + (bosYerSayisi() >= yerGerek(d) ? '' : (yerGerek(d) > 1 ? '<b style="color:var(--uyari)">' + d.ad + ' ' + yerGerek(d) + ' makine yeri kaplar; boş yer: ' + bosYerSayisi() + '.</b> ' : 'Önce boş makine yeri lazım. ')) + 'Teslimat ' + AYAR.teslimatGun + ' gün, devreye alma ' + AYAR.devreyeAlmaGun + ' gün.' + (altyapiEngeli(d) ? ' <b style="color:var(--uyari)">' + altyapiEngeli(d) + '</b>' : '') + '</div>' + dagilimMagazaNot(tip, d) + '</div>';
   }
   const uclar = Object.entries(UCLAR).map(([tur, u]) =>
     '<div class="kart"><div class="kart-ust"><div><h3>' + u.ad + '</h3><div class="alt">' + u.aciklama + '</div></div><div class="fiyat" style="font-size:15px">' + tl(u.fiyat) + '</div></div>' +
@@ -1076,7 +1079,7 @@ function modalIcerik() {
         '<div class="alt">Avans (%' + Math.round(PROJE_AVANS * 100) + '): ' + tl(an.avans) + ' · ara ödemeler: ' + an.ara.map(a => '%' + Math.round(a.esik * 100) + ' teslimde ' + tl(a.tutar)).join(', ') + ' · sonunda ' + tl(an.son) + '</div>' +
         '<div class="alt">Gecikmede günlük ceza ' + tl(an.cezaGun) + '.</div>' +
         (projeEngel() ? '<div class="alt kotu">' + projeEngel() + '</div>' : '') +
-        '<button class="secenek' + (projeEngel() ? ' pasif' : '') + '" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>' + (projeEngel() ? 'Kalıpçı yetersiz: kabul edilemez' : 'Avans ' + tl(an.avans) + ' hemen kasaya girer') + '</small></div></button>' +
+        '<button class="secenek' + (projeEngel() ? ' pasif' : '') + '" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>' + (projeEngel() ? (kopruEngel(t) ? 'Köprülü tezgâh yok: kabul edilemez' : 'Kalıpçı yetersiz: kabul edilemez') : 'Avans ' + tl(an.avans) + ' hemen kasaya girer') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazpara"><div><b>Pazarlık: daha fazla para</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Fiyatı %8-15 artırmayı dene (red riski var)') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazsure"><div><b>Pazarlık: daha fazla süre</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Süreyi %15-25 uzatmayı dene') + '</small></div></button>' +
         '<button class="secenek ' + (t.kismen ? 'pasif' : '') + '" data-act="projekarar" data-s="kismen"><div><b>Kısmen al (adedin yarısı)</b><small>' + (t.kismen ? 'Denendi' : 'Yarı adet, yarı fiyat, daha kısa süre') + '</small></div></button>' +

@@ -644,6 +644,7 @@ function teklifleriYenile(ilk) {
 function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
+  if (kopruEngel(t)) { toast(kopruEngel(t), 'uyari'); return; }
   if (sertifikaKilitli(t)) { toast('Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }
   if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket && !seriHazirBekler(x)).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   if (!musteriDenetimi(t)) { kaydet(); return; }
@@ -1011,17 +1012,24 @@ function iseAl(adayId) {
 // ---------------------------------------------------------------------
 // Mağaza
 // ---------------------------------------------------------------------
+// Köprülü tezgâh 2 makine yeri kaplar (yeni alımda). 2. yer: gelen.ikinci (yolda) ya da aynı makineId (kurulu); eski kayıtlarda tek yerde kalabilir.
+const KOPRU_YER = 2;
+const yerGerek = d => (d && d.kopru) ? KOPRU_YER : 1;
+const bosYerSayisi = () => S.yerler.filter(y => !y.makineId && !y.gelen).length;
+const yerIkinci = y => !!((y.makineId && S.yerler.find(q => q.makineId === y.makineId) !== y) || (y.gelen && y.gelen.ikinci));
 function makineSatinAl(tip, ikinciEl) {
   const d = MAKINELER[tip];
   if (d.sadece === 'sanayi' && !S.sanayi) { toast('Bu tezgâh sadece Sanayi Sitesi\'nde kurulur.', 'uyari'); return; }
   const fiyat = ikinciEl ? d.satin.ikinciEl.fiyat : d.satin.yeni.fiyat;
   if (!yatirimYeter(fiyat)) { toast('Yetersiz bakiye. ' + tl(fiyat) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(fiyat, () => makineSatinAl(tip, ikinciEl))) return;
-  const yer = S.yerler.find(y => !y.makineId && !y.gelen);
-  if (!yer) { toast('Boş makine yeri yok. Önce yeni yer aç.', 'uyari'); return; }
+  const gerek = yerGerek(d), bosYerler = S.yerler.filter(y => !y.makineId && !y.gelen);
+  const yer = bosYerler[0], yer2 = gerek > 1 ? bosYerler[1] : null;
+  if (bosYerler.length < gerek) { toast(gerek > 1 ? d.ad + ' ' + gerek + ' makine yeri kaplar. Önce yer aç.' : 'Boş makine yeri yok. Önce yeni yer aç.', 'uyari'); return; }
   const engel = altyapiEngeli(d);
   if (engel) { toast(engel, 'uyari'); if (engel.indexOf('Kapasite yetmiyor') === 0) UI.modal = { tip: 'trafo' }; return; }
   yatirimOde(fiyat);
   yer.gelen = { tip, ikinciEl: !!ikinciEl, gun: S.gun + AYAR.teslimatGun };
+  if (yer2) { yer.gelen.yer2 = yer2.id; yer2.gelen = { ikinci: true, tip, ikinciEl: !!ikinciEl, gun: yer.gelen.gun }; }
   bildir(d.ad + (ikinciEl ? ' (ikinci el)' : '') + ' sipariş edildi. ' + AYAR.teslimatGun + ' gün sonra gelecek.', 'iyi');
   kaydet();
 }
@@ -1239,12 +1247,14 @@ function zeminGunluk() {
 function makineTeslimGunluk() {
   // Teslimatlar ve devreye alma
   for (const y of S.yerler) {
-    if (y.gelen && S.gun >= y.gelen.gun) {
+    if (y.gelen && !y.gelen.ikinci && S.gun >= y.gelen.gun) {
+      const y2 = y.gelen.yer2 ? S.yerler.find(q => q.id === y.gelen.yer2) : null;
       const kopyaMi = !!y.gelen.kopya, robotIste = !!y.gelen.robot;
       const m = y.gelen.tasi || makineOlustur(y.gelen.tip, y.id, y.gelen.ikinciEl);
       if (y.gelen.tasi) { m.yerId = y.id; m.operatorId = null; m.geceOperatorId = null; m.siparisId = null; }
       m.kurulumGunu = S.gun + (y.gelen.tasi ? 1 : AYAR.devreyeAlmaGun);
       S.makineler.push(m); y.makineId = m.id; y.gelen = null;
+      if (y2) { y2.makineId = m.id; y2.gelen = null; }
       bildir(m.ad + ' teslim edildi ve kuruldu. 1 gün devreye alma sürecek.', 'iyi', kopyaMi ? { sev: 0, popup: false } : undefined);
       if (robotIste) robotKur(m.id, true); else if (kopyaMi) kopyaOperatorAta(m);
     }

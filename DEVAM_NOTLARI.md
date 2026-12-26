@@ -667,3 +667,10 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 ## Hamza teklif önerisi (v127)
 - Teklif ekranı: son 90 gün geliri (`hamzaGelir90`) < ₺1,2 milyon ise sarı uyarı + "Şimdilik hayır"/"Yine de al"; eşik üstünde yeşil "Doğru zaman" + "Kadroya al". Eşik/bekleme: `HAMZA_GELIR_ESIK`, `HAMZA_HAYIR_GUN` (60).
 - Yeniden sorma: teklif açılıp kabul edilmezse `hayirGun`; 60 gün sonra ya da gelir eşiği ilk kez geçilince (`esikSoru`) tekrar gelir. Eski `soru` üst sınırı (2) kalktı.
+
+## Köprülü tezgâh düzenlemesi (v128)
+- Teklif/aktif/proje kartlarında "Köprülü gerekir" etiketi; köprülü makine yoksa kabul düğmesi pasif ("Köprülü tezgâh yok") + kırmızı neden satırı. `kopruEngel(o)` (proje.js) hem `siparisKabul` hem `projeEngel` içinde: eski teklif kabul edilemez.
+- Yeni proje türleri: "Büyük döküm kalıbı" (cycle 40-56), "Büyük alüminyum kalıp" (34-48), `kopru:true`; küçük/orta Döküm ve Alüminyum kalıp normal 3 eksen kaldı. Dev pres + Karoser + yeni ikisi `fiyatCarpan: KOPRU_PROJE_CARPAN` (1.25, data.js). Köprülü yoksa teklif edilmez (mevcut `ozel` süzgeci).
+- Köprülü tezgâh 2 makine yeri kaplar (`KOPRU_YER`, `yerGerek`, `bosYerSayisi`, `yerIkinci` game.js): ikinci yer yolda iken `gelen.ikinci`, kurulunca aynı `makineId`; çizimde ikinci yer gizlenir; satışta iki yer de boşalır. Eski kayıtta tek yerde duran köprülü aynen kalır. Mağaza kartında "2 makine yeri kaplar", yer yetmezse düğme pasif + yazı.
+- atama.js:47 yorumu düzeltildi (köprülü normal 3 eksen işi yapabilir, boyut kontrolü yok).
+- Bot ölçümü (24 tohum x 600 gün): bot köprülüyü gün ~500'de alıyor, 600 günde 24 botta en çok 5 köprülü proje; x1.0/1.25/1.5 sonuçları aynı çıktı. Köprülü alan bot -%1 ile -%2,7 (gürültü içinde, öne geçmedi). Çarpan bot ile ayarlanamadı; çarpan 1.25 olarak kaldı.

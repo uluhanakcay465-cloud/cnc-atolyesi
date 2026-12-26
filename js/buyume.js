@@ -159,7 +159,7 @@ function dokumKw() {
 function kwKullanim() {
   let t = 0;
   for (const m of S.makineler) t += (makineDef(m).kw || 0) + (m.robot ? ROBOT_KW : 0);
-  for (const y of S.yerler) if (y.gelen) t += MAKINELER[y.gelen.tip].kw || 0;
+  for (const y of S.yerler) if (y.gelen && !y.gelen.ikinci) t += MAKINELER[y.gelen.tip].kw || 0;
   if (S.sanayi) for (const id in TESIS_BOLUMLERI) if (bolumVar(id)) t += TESIS_BOLUMLERI[id].kw || 0;   // iklimlendirme vb.
   if (S.sanayi && S.sanayi.kompresor) t += KOMPRESOR_KW * osbKompKwCarpan();
   t += osbAltKw();
@@ -167,7 +167,7 @@ function kwKullanim() {
   t += Math.round(dokumKw());
   return t;
 }
-const makineSayisiToplam = () => S.makineler.length + S.yerler.filter(y => y.gelen).length;
+const makineSayisiToplam = () => S.makineler.length + S.yerler.filter(y => y.gelen && !y.gelen.ikinci).length;
 
 // Yeni makine kurulumunu engelleyen altyapı eksiği (yoksa null). Sadece Sanayi Sitesi'nde geçerli.
 function altyapiEngeli(d) {

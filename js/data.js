@@ -677,6 +677,7 @@ const PROJE_PAZARLIK_SURE = [0.15, 0.25];
 const PROJE_KISMEN_KABUL = 0.85;     // müşteri yarısına razı olma ihtimali
 const PROJE_FASON_MALIYET = 0.6;     // fasoncuya verilen partinin fiyatının oranı
 const PROJE_FASON_HATA = 0.12;       // fasoncu bir parçayı bozma ihtimali
+const KOPRU_PROJE_CARPAN = 1.25;   // köprülü tezgâh isteyen dev projelerin ek fiyat çarpanı
 const PROJE_TURLERI = [
   { parca: 'Enjeksiyon kalıbı', malzeme: 'celik',     cycle: [26, 36], matSaat: 75, prog: 4,
     musteriler: ['Marmara Plastik Sanayi', 'Anadolu Beyaz Eşya', 'Trakya Ambalaj'] },
@@ -686,10 +687,14 @@ const PROJE_TURLERI = [
     musteriler: ['Marmara Döküm Holding', 'Ege Otomotiv Yan Sanayi'] },
   { parca: 'Alüminyum kalıp',   malzeme: 'aluminyum', cycle: [18, 26], matSaat: 45, prog: 3,
     musteriler: ['Marmara Plastik Sanayi', 'Trakya Ambalaj', 'Kocaeli Aydınlatma'] },
-  // Dev kalıplar: sadece köprülü tezgâhta işlenir
-  { parca: 'Dev pres kalıbı',   malzeme: 'celik',     cycle: [52, 70], matSaat: 80, prog: 6, kopru: true,
+  // Dev kalıplar: sadece köprülü tezgâhta işlenir (köprülü tezgâh yoksa teklif edilmez)
+  { parca: 'Büyük döküm kalıbı', malzeme: 'dokum',    cycle: [40, 56], matSaat: 70, prog: 5, kopru: true, fiyatCarpan: KOPRU_PROJE_CARPAN,
+    musteriler: ['Marmara Döküm Holding', 'Ege Otomotiv Yan Sanayi'] },
+  { parca: 'Büyük alüminyum kalıp', malzeme: 'aluminyum', cycle: [34, 48], matSaat: 55, prog: 5, kopru: true, fiyatCarpan: KOPRU_PROJE_CARPAN,
+    musteriler: ['Marmara Plastik Sanayi', 'Kocaeli Aydınlatma', 'Trakya Ambalaj'] },
+  { parca: 'Dev pres kalıbı',   malzeme: 'celik',     cycle: [52, 70], matSaat: 80, prog: 6, kopru: true, fiyatCarpan: KOPRU_PROJE_CARPAN,
     musteriler: ['Bursa Otomotiv Presleri', 'Anadolu Beyaz Eşya', 'Gebze Sac İşleme'] },
-  { parca: 'Karoser kalıp bloğu', malzeme: 'celik',   cycle: [60, 80], matSaat: 85, prog: 6, kopru: true,
+  { parca: 'Karoser kalıp bloğu', malzeme: 'celik',   cycle: [60, 80], matSaat: 85, prog: 6, kopru: true, fiyatCarpan: KOPRU_PROJE_CARPAN,
     musteriler: ['Bursa Otomotiv Presleri', 'Ege Otomotiv Yan Sanayi'] },
   // 3+2 ve 5 eksen projeleri: eksen makinesi kuruluysa çıkar (fiyatCarpan: saat fiyatına ek çarpan)
   { parca: 'Hassas kalıp takımı (3+2)', malzeme: 'celik', cycle: [30, 42], matSaat: 80, prog: 5, eksen: 1, fiyatCarpan: 1.35,

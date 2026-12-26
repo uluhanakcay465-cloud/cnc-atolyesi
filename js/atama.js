@@ -44,7 +44,8 @@ const ATAMA_KURAL = {
 // 2b) İŞ <-> MAKİNE UYUM HİYERARŞİSİ (tek kaynak: iş atama, sorumlu/müdür iş alma kapasitesi, sipariş doluluğu, elle atama hep bunu kullanır)
 //    İş türü -> onu yapabilen makine türleri, TERCİH SIRASIYLA (ilki en uygun; sonrakiler ancak öncekiler doluysa).
 //    5 eksen makine: 5 eksen + 3+2 + 3 eksen işi; 3+2 makine: 3+2 + 3 eksen işi (5 eksen yapamaz); 3 eksen makine: yalnız 3 eksen işi;
-//    köprülü: büyük parça/kalıp blokları + (boyutu uygunsa) normal 3 eksen işi. Dev kalıp yalnız köprülüde.
+//    köprülü: büyük parça/kalıp blokları (yalnız o işleri köprülü yapar) + istenirse normal 3 eksen işi de yapabilir; boyut kontrolü YOK,
+//    normal işte en son tercih (+0.5 fazlalık), +%5 maliyet ve normal tezgâhtan yavaş. Dev kalıp yalnız köprülüde.
 const IS_UYUM = { eks3: ['eks3', 'eks32', 'eks5', 'kopru'], eks32: ['eks32', 'eks5'], eks5: ['eks5'], kopru: ['kopru'] };
 //    Maliyet: makine türünün saatlik gideri (elektrik, amortisman, uzman maaşı) parça fiyatının oranı olarak; işin gerektirdiğinden pahalı makinede fark ek maliyettir.
 const IS_MAKINE_MALIYET = { eks3: 0, kopru: 0.05, eks32: 0.04, eks5: 0.08 };

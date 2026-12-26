@@ -244,6 +244,7 @@ function osbListeGrup(id) {
 function osbMiniHarita() {
   let h = '<div class="alt span6" style="padding:0 4px">Karoya dokun: makine ayrıntısı. Bölüm sekmesinde tam harita görünür.</div>', n = 0;
   for (const y of S.yerler) {
+    if (yerIkinci(y)) continue;
     n++;
     if (y.makineId) {
       const m = makineBul(y.makineId), du = makineDurum(m), o = m.siparisId ? aktifSiparis(m.siparisId) : null;
