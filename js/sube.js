@@ -341,18 +341,19 @@ function subeSavunmaEngeli(sid) {
   if (K.belge[key]) return K.belge[key].durum === 'askida' ? 'Askıda' : 'Belge var';
   if (K.subeDen.some(d => d.sube === sid && d.tur === 'savunma')) return 'Denetim bekleniyor';
   if (K.bekle[key] && S.gun < K.bekle[key]) return (K.bekle[key] - S.gun) + ' gün sonra tekrar';
-  if (!belgeGecerli('iso9001') || !belgeGecerli('as9100')) return 'ISO 9001 ve AS9100 gerekli';
-  if (!K.kitap.savunma || S.gun < K.kitap.savunma.bitis) return 'Savunma el kitabı hazır değil (Kalite ve belgeler)';
-  if (S.para < BELGELER.savunma.basvuru) return 'Ücret ' + tl(BELGELER.savunma.basvuru);
+  if (!belgeGecerli('iso9001')) return 'ISO 9001 gerekli';
+  if (!savLisansAktif()) return 'Önce firma lisansı (Ofis > Kalite)';
+  { const bb = subeBul(sid); if (bb && !subeVeri(bb).sanayi) return 'Sanayi tesisi kademesi gerekir'; }
+  if (S.para < BELGELER.savunma.basvuru + SAV.tesisUcret) return 'Ücret ' + tl(BELGELER.savunma.basvuru + SAV.tesisUcret);
   return null;
 }
 function subeSavunmaBaslat(sid) {
   const e = subeSavunmaEngeli(sid);
   if (e) { toast(e, 'uyari'); return; }
-  paraEkle(-BELGELER.savunma.basvuru);
-  const tarih = S.gun + rastgeleTam(SUBE.savunmaGun[0], SUBE.savunmaGun[1]);
+  paraEkle(-(BELGELER.savunma.basvuru + SAV.tesisUcret));
+  const tarih = S.gun + SAV.tesisHazir + rastgeleTam(SUBE.savunmaGun[0], SUBE.savunmaGun[1]);
   S.kalite.subeDen.push({ tur: 'savunma', sube: sid, tarih });
-  bildir(subeAd(sid) + ' savunma tesis denetimi ' + tarih + '. günde: kendi belgesini alması gerekir.', 'iyi');
+  bildir(subeAd(sid) + ' Tesis Güvenlik Belgesi hazırlığı başladı (' + SAV.tesisHazir + ' gün); denetim ' + tarih + '. günde.', 'iyi');
   kaydet();
 }
 function subeDenetimleriYap() {
@@ -444,7 +445,7 @@ function subeTesisKarti(b) {
     h += '<div class="satir"><span>ISO/IATF/AS9100 kapsamı</span><b class="' + (K.kapsam[b.id] ? 'iyi' : 'kotu') + '">' + (K.kapsam[b.id] ? 'Geçerli' : 'Yok') + '</b></div>' +
       (K.kapsam[b.id] ? '' : '<button class="btn kucuk ' + (kapsamE ? 'pasif' : 'birincil') + '" data-act="subekapsam" data-s="' + b.id + '">' + (kapsamE || ('Kapsam genişletme denetimi ' + tl(KAPSAM_UCRET))) + '</button>') +
       '<div class="satir"><span>Savunma tesis belgesi</span><b class="' + (K.belge['savunma@' + b.id] && K.belge['savunma@' + b.id].durum === 'alindi' ? 'iyi' : '') + '">' + (K.belge['savunma@' + b.id] ? (K.belge['savunma@' + b.id].durum === 'alindi' ? 'Var' : 'Askıda') : 'Yok') + '</b></div>' +
-      (K.belge['savunma@' + b.id] ? '' : '<button class="btn kucuk ' + (savE ? 'pasif' : '') + '" data-act="subesavunma" data-s="' + b.id + '">' + (savE || ('Savunma denetimi ' + tl(BELGELER.savunma.basvuru))) + '</button>');
+      (K.belge['savunma@' + b.id] ? '' : '<button class="btn kucuk ' + (savE ? 'pasif' : '') + '" data-act="subesavunma" data-s="' + b.id + '">' + (savE || ('Güvenlik belgesi ' + tl(BELGELER.savunma.basvuru + SAV.tesisUcret) + ' · ' + SAV.tesisHazir + ' gün')) + '</button>');
   }
   h += '<div class="butonlar">' + '<button class="btn" data-act="kopyaac" data-s="' + b.id + '">Başka şubenin makinelerini al</button>' + (b.id === SUBE_CUR ? '<span class="et sari">Görüntüleniyor</span>' : '<button class="btn" data-act="subegor" data-id="' + b.id + '">Görüntüle</button>') +
     (A.patron !== b.id && !A.yol ? '<button class="btn" data-act="subepatron" data-id="' + b.id + '">Patron git (' + tl(SUBE.yolUcret) + ', 1 gün)</button>' : '') +

@@ -581,8 +581,8 @@ function parcaSec(kilitsiz) {
 function parcaAdaylari(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
-    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (!p.sav || savunmaAcik()) && (!p.dikey || dikeyVar(p.dikey)) && (p.torna ? !!(S.sanayi && tornaMakineVar(p.torna)) : p.kopru ? S.makineler.some(m => !m.atRezerve && makineDef(m).kopru) : p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
-    .map(p => ({ p, agirlik: p.sav ? savunmaAgirlik() : p.torna ? TORNA_AGIRLIK : p.kopru ? (sh.parcaAgirlik.kalip || 1) : (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) }));
+    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (!p.sav || savLisansAktif()) && (!p.dikey || dikeyVar(p.dikey)) && ((p.sav && !p.torna && !p.kopru && !p.eksenGerek) ? true : p.torna ? !!(S.sanayi && tornaMakineVar(p.torna)) : p.kopru ? S.makineler.some(m => !m.atRezerve && makineDef(m).kopru) : p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
+    .map(p => ({ p, agirlik: p.sav ? savunmaAgirlik(p) : p.torna ? TORNA_AGIRLIK : p.kopru ? (sh.parcaAgirlik.kalip || 1) : (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) }));
   return parcaKarisimUygula(adaylar);
 }
 
@@ -603,7 +603,7 @@ function teklifUret(kilitsiz) {
   const fiyat = Math.round(adet * p.fiyat * osbBuyukFiyat(adet * p.fiyat) * (p.sav ? savFiyatCarpan() : 1) * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * kucukIsletmeCarpan() * sh.fiyatCarpan * ((sh.kategoriFiyat && sh.kategoriFiyat[p.kategori]) || 1) * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) * sertifikaFiyat(p.kategori) * (ih ? ih.def.fiyat : 1) * (tasarimli ? TASARIMLI_IS.fiyat : 1) / 10) * 10;
   const gunSayisi = (acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2) + (tasarimli ? TASARIMLI_IS.sure : 0);
   return {
-    id: yeniId(), musteri: ih ? sec(ih.def.musteriler) : musteriSec(ag ? p.musteriler : ((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler)), parca: (tasarimli ? 'Tasarımlı ' : '') + p.ad, malzeme: p.malzeme,
+    id: yeniId(), musteri: ih ? sec(ih.def.musteriler) : p.sav ? savMusteri() : musteriSec(ag ? p.musteriler : ((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler)), parca: (tasarimli ? 'Tasarımlı ' : '') + p.ad, malzeme: p.malzeme,
     kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0, kopru: !!p.kopru, torna: p.torna || 0, sav: !!p.sav,
     adet, fiyat, vade: odeme.gun, sure: gunSayisi, acil,
     cycle: p.cycle, mat: p.mat, prog: p.prog + (tasarimli ? TASARIMLI_IS.prog : 0),
@@ -652,7 +652,7 @@ function siparisKabul(id, sessiz) {
   if (!t) return;
   if (kopruEngel(t)) { toast(kopruEngel(t), 'uyari'); return; }
   if (tornaEngel(t)) { toast(tornaEngel(t), 'uyari'); return; }
-  if (sertifikaKilitli(t)) { toast('Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }
+  if (sertifikaKilitli(t)) { toast(t.sav && savLisansAktif() && !savTesisBelge() ? 'Bu tesiste güvenlik belgesi yok (Ofis > Kalite > Savunma).' : 'Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }
   if (!t.ana && S.siparisler.aktif.filter(x => !x.projeId && !x.paket && !x.ana && !seriHazirBekler(x)).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   if (!musteriDenetimi(t)) { kaydet(); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);

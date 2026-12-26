@@ -82,11 +82,39 @@ function harcAdayEkle(sev, lise) {
   const a = adayUret(); a.seviye = sev; a.maas = Math.round(SEVIYE_MAAS[a.seviye] * sehir().maasCarpan / 100) * 100;
   S.adaylar.unshift(a);
 }
+// Bölge fabrikasının Tesis Güvenlik Belgesi: hazırlık 60 gün, ücretli, denetimli; belgeliyse fason geliri artar
+function harcFabGuvEngel(i) {
+  const f = S.harc && S.harc.fab[i];
+  if (!f) return 'Yok';
+  if (f.guv && f.guv.durum === 'alindi') return 'Belge var';
+  if (f.guv && f.guv.durum === 'hazirlik') return 'Hazırlık sürüyor';
+  if (f.guvBekle && S.gun < f.guvBekle) return (f.guvBekle - S.gun) + ' gün sonra tekrar';
+  if (!savLisansAktif()) return 'Önce firma lisansı';
+  const u = BELGELER.savunma.basvuru + SAV.tesisUcret;
+  if (S.para < u) return 'Ücret ' + tl(u);
+  return '';
+}
+function harcFabGuvBasvur(i) {
+  const e = harcFabGuvEngel(i); if (e) { toast(e, 'uyari'); return; }
+  const f = S.harc.fab[i];
+  paraEkle(-(BELGELER.savunma.basvuru + SAV.tesisUcret));
+  f.guv = { durum: 'hazirlik', bitis: S.gun + SAV.tesisHazir + rastgeleTam(SUBE.savunmaGun[0], SUBE.savunmaGun[1]) };
+  bildir(f.sehir + ' fabrikası Tesis Güvenlik Belgesi hazırlığı başladı (' + SAV.tesisHazir + ' gün); denetim ' + f.guv.bitis + '. günde.', 'iyi', { sev: 0 });
+  kaydet();
+}
+function harcFabGuvGunluk() {
+  for (const f of S.harc.fab) {
+    if (!f.guv || f.guv.durum !== 'hazirlik' || S.gun < f.guv.bitis) continue;
+    if (sansli(0.85)) { f.guv = { durum: 'alindi', alis: S.gun }; bildir(f.sehir + ' fabrikası Tesis Güvenlik Belgesini aldı. Fason işler savunma sözleşmeleriyle büyüyor.', 'iyi', { sev: 1 }); }
+    else { f.guv = null; f.guvBekle = S.gun + 60; bildir(f.sehir + ' fabrikası güvenlik denetiminden geçemedi. 60 gün sonra ücretle tekrar başvurabilirsin.', 'kotu', { sev: 1 }); }
+  }
+}
 function harcGunluk() {
   const D = S.harc;
   if (!D || subedeMi()) return;
+  harcFabGuvGunluk();
   if (S.gun % 30 === 0 && D.fab.length) {
-    const g = D.fab.length * HARC.fab.gelirMakine * S.makineler.length;
+    const g = Math.round(D.fab.reduce((t, f) => t + HARC.fab.gelirMakine * S.makineler.length * ((f.guv && f.guv.durum === 'alindi' && savLisansAktif()) ? SAV.fabFason : 1), 0));
     if (g > 0) { paraEkle(g); ofisGelir('cnc', g); D.fason = (D.fason || 0) + g; D.fasonAy = g; }
   }
   D.son = D.son || {};

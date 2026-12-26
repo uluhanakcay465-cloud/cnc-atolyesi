@@ -55,7 +55,7 @@ function belgeSiteGecerli(id) {
   return id === 'savunma' || SUBE_CUR === 'ana' || !!S.kalite.kapsam[SUBE_CUR];
 }
 const kaliteAskida = kat => Object.keys(BELGELER).some(id => S.kalite && S.kalite.belge[belgeSiteAnahtar(id)] && S.kalite.belge[belgeSiteAnahtar(id)].durum === 'askida' && BELGELER[id].kategoriler.indexOf(kat) >= 0);
-function sertifikaAcik(kat) { if (kat === 'savunma' && typeof savunmaAcik === 'function' && SUBE_CUR === 'ana' && !savunmaAcik()) return false; return Object.keys(BELGELER).some(id => belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0); }
+function sertifikaAcik(kat) { if (kat === 'savunma' && typeof savunmaAcik === 'function' && !savunmaAcik()) return false; return Object.keys(BELGELER).some(id => belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0); }
 function sertifikaFiyat(kat) { let f = 1; for (const id in BELGELER) if (belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0) f *= BELGELER[id].fiyat; return f; }
 const kaliteKadroVar = k => !!(S.kalite && S.kalite.kadro[k]);
 const kaliteMaas = () => S && S.kalite ? Object.keys(S.kalite.kadro).reduce((t, k) => t + (S.kalite.kadro[k] ? S.kalite.kadro[k].maas : 0), 0) : 0;
