@@ -203,7 +203,7 @@ function sorumluCozerMi(tur) {
 // Arıza çıkınca türünü ve servis ücretini belirle (küçük: sorumlu çözebilir, büyük: servis ister)
 function arizaUret(m) {
   const d = makineDef(m), buyuk = sansli(ARIZA_BUYUK_OLASILIK);
-  m.arizaTur = 'ariza'; m.ilerleme = 0; m.farkSaat = 0; m.servisBitis = 0; m.onayGun = 0; vardSay('ariza');
+  ses('ariza'); m.arizaTur = 'ariza'; m.ilerleme = 0; m.farkSaat = 0; m.servisBitis = 0; m.onayGun = 0; vardSay('ariza');
   if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.ariza++;
   m.arizaDetay = buyuk
     ? { ad: sec(ARIZALAR.buyuk), buyuk: true, ucret: Math.round(d.onarimUcret * rastgele(ARIZA_BUYUK_UCRET[0], ARIZA_BUYUK_UCRET[1]) / 50) * 50 }
@@ -498,7 +498,7 @@ function parcaBitti(m, o, p) {
   if (m.ucOmru <= 0) {                                  // uç kırıldı: parça gider, makine durur
     m.ucOmru = 0;
     if (m.robotGozetimsiz && !m.sensor) { gizliUcKirigi(m, o); return; }   // gece gözetimsiz, sensör yok: kimse fark etmez
-    m.arizaTur = 'uc'; vardSay('uc'); vardSay('hurda');
+    m.arizaTur = 'uc'; vardSay('uc'); vardSay('hurda'); ses('uc');
     if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.uc++;
     o.hurda++; S.istat.hurda++; kaliteCezasi(o); talasEkle(KOVA_HURDA_PARCA);
     bildir(m.ad + (m.robotGozetimsiz ? ': takım kırılma sensörü gece uç kırığını yakaladı ve makineyi durdurdu. Sabah ucu değiştir.' : ': uç kırıldı! Makine durdu, ucu değiştir.'), 'kotu', { git: { sekme: 'atolye', makine: m.id }, sorumluCozer: 'uc' });
@@ -656,7 +656,7 @@ function siparisKabul(id, sessiz) {
   S.istat.kabul++;
   if (!sessiz) {
     bildir(t.musteri + ' siparişi kabul edildi. Teslim: ' + t.sure + ' gün.', 'iyi', false);
-    toast('Sipariş kabul edildi. Şimdi program yükle.', 'iyi');
+    toast('Sipariş kabul edildi. Şimdi program yükle.', 'iyi'); ses('kabul');
   }
   kaydet();
 }
@@ -715,7 +715,7 @@ function teslimEt(o, m) {
     if (S.reklamTeslim.length > 6) S.reklamTeslim.shift();
     if (teslimB) teslimB.rk = rid;
   }
-  S.istat.teslim++;
+  S.istat.teslim++; ses('kasa');
   S.siparisler.aktif = S.siparisler.aktif.filter(x => x.id !== o.id);
   if (m) { m.siparisId = null; m.ilerleme = 0; }
 }
@@ -1030,6 +1030,7 @@ function makineSatinAl(tip, ikinciEl) {
   yatirimOde(fiyat);
   yer.gelen = { tip, ikinciEl: !!ikinciEl, gun: S.gun + AYAR.teslimatGun };
   if (yer2) { yer.gelen.yer2 = yer2.id; yer2.gelen = { ikinci: true, tip, ikinciEl: !!ikinciEl, gun: yer.gelen.gun }; }
+  ses('makine');
   bildir(d.ad + (ikinciEl ? ' (ikinci el)' : '') + ' sipariş edildi. ' + AYAR.teslimatGun + ' gün sonra gelecek.', 'iyi');
   kaydet();
 }
@@ -1112,6 +1113,7 @@ function yeniGun() {
     const taksit = krediOde();
     ofisAyKapat();
     if (tesvik) { S.sanayi.tesvikSay = (S.sanayi.tesvikSay || 0) + 1; bildir('Yeni yer teşviki: kiradan ' + tl(tesvik) + ' indirim yapıldı.', 'iyi', { sev: 0, popup: false }); }
+    ses('maas');
     bildir('Maaş günü: maaşlar ' + tl(maas) + (mesai ? ', mesai ' + tl(mesai) : '') + ', kira ' + tl(kira() - tesvik) + (taksit ? ', kredi taksiti ' + tl(taksit) : '') + ' ödendi.', 'bilgi');
     zamTopluGun();
     S.maasOdenemedi = yetmedi ? S.maasOdenemedi + 1 : 0;

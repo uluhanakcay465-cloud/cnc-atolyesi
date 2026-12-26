@@ -71,7 +71,7 @@ function basarimKontrol(sessiz) {
     if (!ok) continue;
     S.basarim.ac[b.id] = S.gun; n++;
     if (sessiz) continue;
-    basarimOdulVer(b.odul);
+    basarimOdulVer(b.odul); ses('basarim');
     bildir('Başarım açıldı: ' + b.ad + ' (+' + basarimOdulMetin(b.odul) + ')', 'iyi', { sev: 0, popup: false });
     basarimBandi(b.ad, basarimOdulMetin(b.odul));
   }

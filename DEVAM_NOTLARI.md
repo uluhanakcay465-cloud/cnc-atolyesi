@@ -680,3 +680,8 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Yalnız gündüz: `vardiyaOf` Hamza için hep gündüz; `makineSaat` Hamza gece/hafta sonu/fazla mesaide çalışmaz (yerine adam konur ya da makine durur).
 - "Emekli usta" etiketi + hikâye satırı teklif ekranı, kart ve işe alım listesinde. Gelir eşiği 600 bin (HAMZA_GELIR_ESIK). Bot: HZMIN=600000, HIMM=1 hemen kabul.
 - Bot 24x600: stajyersiz 3,32M; stajyerli Hamza'sız 3,69M (+%10,9, medyan +%3,8); Hamza'lı (eşikli) 3,62M (+%8,9, medyan +%9,6); Hamza hemen 3,51M (+%5,5, medyan +%3,9).
+
+## Ses efektleri (v130)
+- js/ses.js: Web Audio ile üretilen 9 efekt (tik, kasa, kabul, uc, ariza, kritik, maas, basarim, makine) + isteğe bağlı atölye uğultusu. Ayarlar ayrı localStorage anahtarında (`cnc_ses_v1`: efekt açık, seviye Düşük, uğultu kapalı). Ayarlar penceresinde açma/kapama, seviye (3), uğultu ve "Sesleri dene" listesi.
+- Kurallar: aynı tür en fazla 1 sn'de 1 (tık 90 ms); 2x/4x hızda yalnız kritik (+ oyuncunun kendi tıkı); arka planda çalmaz (visibilitychange suspend); iOS için ilk dokunuşta resume.
+- Kanca noktaları: ui.js pointerup (tik), kritikEkle, game.js (teslim, uç, arıza, maaş günü, kabul, makine alımı), proje.js, basarim.js.

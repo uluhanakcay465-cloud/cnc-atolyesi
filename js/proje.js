@@ -170,7 +170,7 @@ function projeBaslat(t) {
     ceza: 0, fason: [], hurda: 0, gecUyari: false
   };
   S.projeTeklif = null;
-  paraEkle(avans);
+  paraEkle(avans); ses('kabul');
   bildir(t.musteri + ' projesi başladı: ' + t.adet + ' adet ' + t.parca + ', ' + t.sure + ' gün. Avans ' + tl(avans) + ' kasaya girdi.', 'iyi');
   S.proje.tasarimBitis = S.gun + tasarimSure(); S.proje.revKontrol = false;   // tasarım aşaması
   projePartiUret();
@@ -212,7 +212,7 @@ function projeParti(o, m) {
   const P = S.proje;
   if (!P || P.id !== o.projeId) return;
   P.biten += o.adet; P.hurda += o.hurda || 0;
-  S.istat.teslim++;
+  S.istat.teslim++; ses('kasa');
   PROJE_ARA_ODEME.forEach((a, i) => {
     if (!P.araOdendi[i] && P.biten / P.adet >= a.esik) {
       const tutar = Math.round(P.fiyat * a.oran);

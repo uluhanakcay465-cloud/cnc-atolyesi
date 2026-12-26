@@ -144,6 +144,7 @@ const okunmamisKritik = () => S.bildirimler.some(b => !b.okundu && b.sev === 2);
 function kritikEkle(b, git, sev) {
   if (UI.kritik.some(k => k.metin === b.metin)) return;
   UI.kritik.push({ id: b.id, metin: b.metin, sev, git, sube: b.sube });
+  ses('kritik');
   if (UI.kritik.length > 6) UI.kritik.shift();       // kutuda zaten duruyor
 }
 function okunduYap(id) { const b = S.bildirimler.find(x => x.id === id); if (b) b.okundu = true; }
@@ -853,6 +854,7 @@ function ayarlarKart() {
     '<div class="kart-ust" style="margin-top:10px"><b>Otomatik nakit koruma</b><span class="et ' + (nakitKorumaAcik() ? 'iyi' : '') + '">' + (nakitKorumaAcik() ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Maaş gününe ' + MAAS_OTO_GUN + ' gün kala kasa yetmezse en kısa vadeli çekleri (kesintiyle) kendiliğinden kırdırır; müdür varsa o yapar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="nakitkoruma">' + (nakitKorumaAcik() ? 'Kapat' : 'Aç') + '</button></div>' +
+    sesAyarKarti() +
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -1437,7 +1439,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...SES_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,
@@ -1742,6 +1744,7 @@ function dokunmaKur() {
     const eylem = hedef.dataset.act;
     if (eylem === 'modalic') return;
     UI.sonEylem = eylem;
+    if (eylem.indexOf('ses') !== 0) ses('tik');
     if (EYLEMLER[eylem]) { if (eylem === 'olaygit' || eylem === 'subegor') EYLEMLER[eylem](hedef.dataset); else olayIcinde(() => EYLEMLER[eylem](hedef.dataset)); }   // başka tesisin kararı o tesiste uygulanır
     kaydet();
     arayuzCiz(true);
