@@ -79,9 +79,12 @@ function prOzet(tum) {
   const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + dokumMaas() + ofisMaas() + fmMaas() + hamzaMaas();
   const mo = S.personel.length ? Math.round(S.personel.reduce((t, p) => t + moralDeger(p), 0) / S.personel.length) : null;
   const ek = prEksikSay(), fz = prFazlaSay();
-  return '<div class="kart pr-ozet"><div class="pr-oz-m"><b>' + kisiSay + ' kişi</b> · ' + tl(maas) + '/ay' + (mo === null ? '' : ' · Moral %' + mo) + ' · ' +
-    (ek ? '<span class="kotu">' + ek + ' eksik</span>' : fz ? '<span class="sari">' + fz + ' fazla</span>' : '<span class="iyi">Kadro tam</span>') + '</div>' +
-    '<button class="btn birincil kucuk" data-act="isealim">İşe al</button></div>';
+  return ozetBant([
+    [kisiSay, 'kişi', ''],
+    [ek ? ek : fz ? fz : 'Tam', ek ? 'eksik' : fz ? 'fazla' : 'kadro', ek ? 'kotu' : fz ? 'sari' : 'iyi'],
+    [mo === null ? '—' : '%' + mo, 'moral', mo !== null && mo < 50 ? 'kotu' : mo !== null && mo < 70 ? 'sari' : 'iyi'],
+    [tlKisa(maas), 'aylık maaş', 'kucuk']
+  ]) + '<div class="butonlar"><button class="btn birincil" data-act="isealim">İşe al</button></div>';
 }
 function prEksikSay() { try { return iaEksikler().reduce((t, e) => t + e.n, 0); } catch (e) { return 0; } }
 function prFazlaSay() { try { const f = fazlaPersonelOnerisi(); return f ? f.fazla : 0; } catch (e) { return 0; } }

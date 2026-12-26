@@ -224,6 +224,7 @@ function atPrototipBitir() {
   const A = atS(), P = A.proje;
   A.ozet = { harcanan: P.harcanan, gun: S.gun - P.gun0, rev: P.rev, ce: P.ce, kontrol: P.secim.kontrol, govde: P.secim.govde };
   A.tamam = true; A.proje = null; A.torenBekle = true; A.defterSon = true;
+  if (typeof kutla === 'function') kutla('İlk tezgâhın hazır', 'Anadolu Tezgâh');
   A.model[AT_MODEL] = { gun: S.gun };
   S.itibar = sinirla(S.itibar + 5, 0, 100);
   A.protoBekle = true; atPrototipYerles();

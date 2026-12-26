@@ -79,6 +79,7 @@ function basarimKontrol(sessiz) {
     basarimOdulVer(b.odul); ses('basarim');
     bildir('Başarım açıldı: ' + b.ad + ' (+' + basarimOdulMetin(b.odul) + ')', 'iyi', { sev: 0, popup: false });
     basarimBandi(b.ad, basarimOdulMetin(b.odul));
+    if (typeof kutla === 'function') kutla();
   }
   return n;
 }

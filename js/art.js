@@ -202,7 +202,7 @@ const ART = (() => {
     let fx = '';
     if (calis) {
       const talas = [[-16, -9], [14, -11], [-12, 10], [17, 8], [2, -14], [-5, 13]];
-      fx = talas.map(([dx, dy], i) => '<circle class="tp" cx="63" cy="61" r="' + (i % 2 ? 1.3 : 1) + '" fill="' + (i % 3 ? '#e9e3d6' : '#ffd98a') + '" style="--dx:' + dx + 'px;--dy:' + dy + 'px;animation-duration:' + (0.7 + i * 0.09).toFixed(2) + 's;' + faz(0.7 + i * 0.09) + '"/>').join('') +
+      if (false) fx = talas.map(([dx, dy], i) => '<circle class="tp" cx="63" cy="61" r="' + (i % 2 ? 1.3 : 1) + '" fill="' + (i % 3 ? '#e9e3d6' : '#ffd98a') + '" style="--dx:' + dx + 'px;--dy:' + dy + 'px;animation-duration:' + (0.7 + i * 0.09).toFixed(2) + 's;' + faz(0.7 + i * 0.09) + '"/>').join('') +
         [[57, 55], [69, 56], [63, 52]].map(([x, y], i) => '<circle class="dm" cx="' + x + '" cy="' + y + '" r="1.3" fill="#7fd0ff" style="animation-duration:' + (0.55 + i * 0.12).toFixed(2) + 's;' + faz(0.55 + i * 0.12) + '"/>').join('');
     }
     const kule = (renk, yanik, ad) => '<rect x="142.500" y="' + ad + '" width="10" height="7" rx="2.500" fill="' + renk + '" opacity="' + (yanik ? 1 : .22) + '"' + (yanik && renk === '#ff4d3d' ? ' class="kule-yan" style="' + faz(.8) + '"' : '') + '/>';
@@ -226,7 +226,7 @@ const ART = (() => {
       [3.5, 43, 82, 121, 156.5].map(x => '<rect x="' + (x - 1.4) + '" y="15" width="2.8" height="7" fill="#F5C400" stroke="#14110f" stroke-width=".5"/>').join('') +
       '<rect x="8" y="66" width="17" height="8" rx="1" fill="#6b645a" stroke="#14110f" stroke-width=".6"/><g fill="#cfc8bc"><circle cx="12" cy="70" r="1.800"/><circle cx="17" cy="70" r="1.800"/><circle cx="22" cy="70" r="1.800"/></g>' +
       '<circle cx="22" cy="92" r="5" fill="#4a4f55" stroke="#14110f"/><g stroke-linecap="round" stroke="#F26B1D"><path d="M22 92L32 80" stroke-width="4"/>' +
-      '<g>' + (calis ? '<animateTransform attributeName="transform" type="rotate" values="-10 32 80;12 32 80;-10 32 80" dur="2.400s" repeatCount="indefinite"/>' : '') + '<path d="M32 80L46 86" stroke-width="3.400"/><rect x="44" y="83.500" width="6" height="5" rx="1" fill="#2a2a2a" stroke="#14110f" stroke-width=".6"/></g></g><circle cx="32" cy="80" r="2.800" fill="#FF9A4D" stroke="#14110f" stroke-width=".6"/></g>';
+      '<g>' + (calis && (typeof animAcik !== 'function' || animAcik()) ? '<animateTransform attributeName="transform" type="rotate" values="-10 32 80;12 32 80;-10 32 80" dur="2.400s" repeatCount="indefinite"/>' : '') + '<path d="M32 80L46 86" stroke-width="3.400"/><rect x="44" y="83.500" width="6" height="5" rx="1" fill="#2a2a2a" stroke="#14110f" stroke-width=".6"/></g></g><circle cx="32" cy="80" r="2.800" fill="#FF9A4D" stroke="#14110f" stroke-width=".6"/></g>';
     const karanlikSvg = o.karanlik ? '<rect x="0" y="0" width="160" height="104" fill="#03050a" opacity=".8"/>' : '';
     return '<svg class="mk-svg" viewBox="0 0 160 104" aria-hidden="true">' +
       '<defs><pattern id="hz' + id + '" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#191715"/><rect width="12" height="6" fill="#F5B83D"/></pattern>' +

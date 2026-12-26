@@ -41,6 +41,13 @@ Her şey Türkçe (arayüz, yorum, değişken adları). Emoji yok, satır içi S
 - Kadro: kalite sorumlusu (Ofis gerekmez), mühendis (4+ makine), kontrol teknisyeni (8+ makine). Personel > Ofis > Kalite. Ofis sayfasında "Kalite ve belgeler".
 - AR-GE'den sertifika araştırmaları kaldırıldı (eski kayıttaki iso9001/otosert/havasert belgeye çevrilir, yarım kalan araştırma iade edilir). Yeni: `kaliteyon`, `izlenebilir`.
 
+## Hafif animasyonlar ve arayüz düzeni (js/anim.js, style.css sonu)
+- Yalnız transform/opacity. Ayar: `S.ayarlar.anim` (varsayılan açık, Ayarlar'da "Animasyonlar"). `animAcik()`: ayar açık + telefonda "hareketi azalt" kapalı + hız 2x'in altında; kapalıyken `<body class="anim-yok">` tüm animasyon/geçişleri durdurur (arayuzCiz her çağrıda `animGuncelle()`). Oyunda 4x yok, hız 1x/2x/3x: 2x ve 3x'te kapanır.
+- Andon: `andonSinif(m)` yeşil çalışıyor / sarı bekliyor (program, operatör, uç, servis) / kırmızı arıza (2,2 sn'de yavaş yanıp söner) / gri boş. Makine kartında sol üstte nokta; liste görünümünde `.ld.a-*`. İş mili `.spin` 2,6 sn'de bir döner; talaş ve su damlası parçacıkları kaldırıldı (art.js `if (false) fx`); robot kolu SMIL animasyonu da kapanır.
+- `animPara()`: kasanın altında 1 sn'lik "+₺X/−₺X" (en az 1.000 TL birikince, en sık 1,4 sn'de bir). `kutla(baslik, alt)`: tek seferlik altın ışık + kart (OSB, Anadolu ilk tezgâh); başarımda yalnız ışık. Kritik bildirim kutusu yukarıdan kayarak gelir. Gece (saat >= 22) atölye `.gece-ort` ile hafif kararır.
+- Tasarım: style.css başında ortak değişkenler (--yz-*, --kart-*, --r-*, --on-vurgu, --sicak...); .kart/.obje/.mk/.bilgi/.bildirim/.satir/.sayfa bunları kullanır. JS içindeki satır içi stiller (yaklaşık 100 yer) henüz değişkene taşınmadı.
+- Özet bantları: `ozetBant` (Atölye: çalışıyor/bekliyor/arıza/boş/bugün; Siparişler: aktif/teslimi ≤2 gün/teklif/boş makine; Personel: kişi/kadro/moral/maaş). Makine türü doluluğundaki uzun açıklama "Nasıl çalışır?" açılır başlığına alındı; atölye nesneleri (kapı, raf, CAM masası) küçüldü.
+
 ## CAM darboğazı (js/camx.js)
 - Teşhis (10 bot × 2000 gün, r51): tekrar sipariş (aynı parça+müşteri) %90, CAM programcısı doluluğu %18, ort program 1,75 saat, kabul→atama bekleme 3 eksen 0,81 / 3+2 1,91 / 5 eksen 0,91 gün. Yani bot koşularında kuyruk CAM değil tezgâh yüzünden; yine de aşağıdaki araçlar eklendi.
 - Program arşivi: `S.progArsiv[parca|müşteri]`, en çok 400 kayıt. Aynı parça+müşteri tekrar gelirse program 1 saatte yüklenir ve hatasızdır; teklif kartında "Program hazır" etiketi. Programcı/sorumlu/patron her programı bitirince arşive yazılır.

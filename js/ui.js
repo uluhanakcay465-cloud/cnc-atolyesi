@@ -206,7 +206,7 @@ function makineKarti(m) {
   const kl = kirlilik();
   const birikinti = kl > 0.03 ? '<div class="talas-yer" data-act="talasmodal" style="--s:' + Math.round(46 + kl * 56) + 'px" aria-label="Yerde talaş">' + ART.yerTalas(kl) + '</div>' : '';
   return '<div class="mk ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '">' +
-    operatorRozeti(m) + et + ART.makine({ id: m.id, gorsel: makineDef(m).gorsel, k: du.k, etiket: makineDef(m).eksen === '3+2' ? '3+2' : '5X', robot: !!m.robot, karanlik: isiksizAktif(m) }) +
+    operatorRozeti(m) + '<i class="andon ' + andonSinif(m, du) + '" title="' + ANDON_AD[andonSinif(m, du)] + '"></i>' + et + ART.makine({ id: m.id, gorsel: makineDef(m).gorsel, k: du.k, etiket: makineDef(m).eksen === '3+2' ? '3+2' : '5X', robot: !!m.robot, karanlik: isiksizAktif(m) }) +
     '<div class="mk-ad">' + m.ad + '</div>' +
     '<div class="mk-durum ' + du.sinif + '"' + (du.ad === 'Boş, iş al' ? ' data-act="isal" data-id="' + m.id + '"' : '') + '>' + du.ad + '</div>' +
     '<div class="mk-yuzde"><span>%' + yuzde + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div>' +
@@ -218,7 +218,7 @@ function makineKarti(m) {
 function makineSatiri(m) {
   const du = makineDurum(m), o = m.siparisId ? aktifSiparis(m.siparisId) : null, p = aktifOperator(m);
   const yuzde = o ? Math.min(100, Math.round(o.iyi / o.adet * 100)) : 0;
-  const nokta = du.sinif === 'iyi' ? 'iyi' : du.sinif === 'kotu' ? 'kotu' : du.sinif === 'uyari' ? 'uyari' : 'bekle';
+  const nokta = 'a-' + andonSinif(m, du);
   return '<div class="lr ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '"><i class="ld ' + nokta + '"></i>' +
     '<div class="lr-ad"><b>' + m.ad + '</b><small>' + du.ad + ' · ' + (robotModu(m) ? 'robot hücresi' : p ? p.ad : o ? 'operatör yok' : '—') + (o ? ' · ' + o.parca : '') + '</small></div>' +
     '<div class="lr-yuzde"><span>' + (o ? '%' + yuzde : '—') + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div></div>';
@@ -270,9 +270,9 @@ function bolumSekmeleri(sek) {
 
 function atolyeCiz() {
   const ip = tamirKararKarti() + ((S.sanayi ? ipucuKart('sanayi') : '') || ipucuKart('robot') || ipucuKart('torna'));
-  if (!S.dokum) return ip + atolyeIc();
+  if (!S.dokum) return atolyeBant() + ip + atolyeIc();
   const sek = UI.atolyeSekme === 'dokum' ? 'dokum' : 'atolye';
-  return bolumSekmeleri(sek) + (sek === 'dokum' ? ipucuKart('dokum') + dokumBolumu() : ip + atolyeIc());
+  return bolumSekmeleri(sek) + (sek === 'dokum' ? ipucuKart('dokum') + dokumBolumu() : atolyeBant() + ip + atolyeIc());
 }
 
 function atolyeIc() {
@@ -286,7 +286,7 @@ function atolyeIc() {
   const liste = !!(S.sanayi && UI.atolyeGorunum === 'liste');
   const gorunumSecici = S.sanayi ? '<div class="span6"><div class="segment"><button data-act="gorunum" data-g="harita" class="' + (liste ? '' : 'secili') + '">Harita</button><button data-act="gorunum" data-g="liste" class="' + (liste ? 'secili' : '') + '">Liste (bölümler)</button></div></div>' : '';
   const altyapiSatiri = S.sanayi ? '<div class="obje span6 altyapi-satir"><b>' + (tasiniyor() ? 'Taşınma sürüyor: ' + (S.sanayi.tasinmaBitis - S.gun) + ' gün daha' : (osbAktif() ? 'OSB fabrikası' : 'Sanayi Sitesi')) + '</b><span>Elektrik ' + kwKullanim() + '/' + kwKapasite() + ' kW (%' + kwYuzde() + ')' + (S.sanayi.kesinti ? ' · KESİNTİ' : '') + ' · Kompresör: ' + (S.sanayi.kompresor ? 'var' : 'yok') + ' · Tavan vinci: ' + (S.sanayi.vinc ? 'var' : 'yok') + '</span></div>' : '';
-  return '<div class="zemin' + (S.sanayi ? ' sanayi' : '') + '">' +
+  return '<div class="zemin' + (S.sanayi ? ' sanayi' : '') + (geceSaatiMi() ? ' gece' : '') + '"><i class="gece-ort"></i>' +
     '<div class="duvar span6">' + (S.sanayi ? ART.sanayiDuvar(ayAdi(), S.gun, S.saat % 24) : ART.duvar(ayAdi(), S.gun, S.saat % 24)) + '</div>' + altyapiSatiri +
     '<div class="obje span2">' + ART.kapi() + '<b>Kapı</b></div>' +
     '<div class="obje span2">' + ART.raf() + '<b>Malzeme rafı</b></div>' +
@@ -439,7 +439,7 @@ function siparisSayfa() {
   }
   const filtre = dk ? '<div class="segment sfiltre">' + [['tumu', 'Tümü'], ['isleme', 'İşleme'], ['dokum', 'Döküm'], ['paket', 'Paket']].map(([k, a]) => '<button data-act="sfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>' +
     (f === 'paket' || f === 'tumu' ? '<div class="alt">Paket: önce dökümhane döker (1. Döküm), sonra parçalar CNC\'de işlenir (2. İşleme).</div>' : '') : '';
-  return '<div class="sayfa"><h2>Siparişler</h2>' + reklamTeslimKartlari() + filtre + turDolulukKarti() +
+  return '<div class="sayfa"><h2>Siparişler</h2>' + islerBant() + reklamTeslimKartlari() + filtre + turDolulukKarti() +
     '<div class="segment"><button data-act="ssekme" data-s="teklif" class="' + (UI.siparisSekme === 'teklif' ? 'secili' : '') + '">Teklifler (' + nTeklif + ')</button>' +
     '<button data-act="ssekme" data-s="aktif" class="' + (UI.siparisSekme === 'aktif' ? 'secili' : '') + '">Aktif işler (' + nAktif + ')</button></div>' + ic + '</div>';
 }
@@ -859,7 +859,7 @@ function ayarlarKart() {
     '<div class="kart-ust" style="margin-top:10px"><b>Otomatik nakit koruma</b><span class="et ' + (nakitKorumaAcik() ? 'iyi' : '') + '">' + (nakitKorumaAcik() ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Maaş gününe ' + MAAS_OTO_GUN + ' gün kala kasa yetmezse en kısa vadeli çekleri (kesintiyle) kendiliğinden kırdırır; müdür varsa o yapar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="nakitkoruma">' + (nakitKorumaAcik() ? 'Kapat' : 'Aç') + '</button></div>' +
-    sesAyarKarti() +
+    sesAyarKarti() + animAyarBlogu() +
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -1382,6 +1382,7 @@ function arayuzCiz(zorla) {
   if (!UI.modal && S.at && S.at.torenBekle && !S.iflas && !S.olaylar.length) { S.at.torenBekle = false; UI.modal = { tip: 'attoren' }; }
   if (!UI.modal && S.olaylar.length && !S.iflas) { UI.modal = { tip: S.olaylar[0].tip, olay: true }; }
   htmlYaz($('ust'), ustCiz());
+  animGuncelle(); animPara();
   const ekran = $('ekran');
   const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa, takvim: takvimSayfa }[UI.sekme];
   htmlYaz(ekran, sayfa());
@@ -1456,7 +1457,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

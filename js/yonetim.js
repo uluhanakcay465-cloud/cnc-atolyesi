@@ -459,7 +459,7 @@ function turDolulukKarti() {
     return '<span class="et ' + sn + '">' + TUR_AD[t] + ' (' + turMakineleri(t).length + '): ' + (q[t] < 0.5 ? 'boş' : (Math.round(q[t] * 10) / 10 + '').replace('.', ',') + ' gün') + '</span>';
   }).join('');
   return '<div class="kart"><div class="kart-ust"><h3>Makine türü doluluğu</h3></div><div class="etiketler">' + et + '</div>' +
-    '<div class="alt">Bir türün kuyruğu ' + TUR_KUYRUK_GUN + ' günü geçince sorumlu o türe yeni iş almaz; teklifte not düşer, karar sana kalır. 3 eksen işi dolunca boş 3+2 / 5 eksen kapasiteye taşar; 5 eksen işi 3 eksen makineye gitmez.</div></div>';
+    '<details class="nasil"><summary>Nasıl çalışır?</summary><div class="alt">Bir türün kuyruğu ' + TUR_KUYRUK_GUN + ' günü geçince sorumlu o türe yeni iş almaz; teklifte not düşer, karar sana kalır. 3 eksen işi dolunca boş 3+2 / 5 eksen kapasiteye taşar; 5 eksen işi 3 eksen makineye gitmez.</div></details></div>';
 }
 
 // =====================================================================

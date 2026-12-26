@@ -138,6 +138,7 @@ function osbTamamla() {
   O.asama = 'aktif'; O.hol = 0; O.tasimaBitis = S.gun;
   while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });
   bildir('OSB fabrikasına taşınma tamamlandı! Artık ' + osbYer() + ' makine yerin var; fabrika bölümlere ayrıldı.', 'iyi', { sev: 2, onemli: true });
+  if (typeof kutla === 'function') kutla('OSB fabrikası açıldı', 'Yeni dönem başlıyor');
 }
 function osbHolAl() {
   const O = osbS();
