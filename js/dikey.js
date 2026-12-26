@@ -73,7 +73,7 @@ function dikeyGunluk() {
 }
 // Hedefler: geç oyunun görünür yol haritası
 function hedefListe() {
-  const mk = S.makineler.length + (S.subeler ? S.subeler.liste.reduce((t, b) => t + (b.id === 'ana' ? 0 : b.ctx.makineler.length), 0) : 0);
+  const mk = S.makineler.length + (S.subeler ? S.subeler.liste.reduce((t, b) => t + (b.id === SUBE_CUR ? 0 : b.ctx.makineler.length), 0) : 0);
   const at = S.at || {}, kos = typeof atKosul === 'function' ? atKosul() : [];
   const dk = Object.keys(DIKEY).filter(dikeyVar).length;
   return [

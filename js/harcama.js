@@ -26,7 +26,7 @@ const harcS = () => (S.harc || (S.harc = { fab: [], son: {} }));
 const harcVar = id => !!(S && S.harc && (id === 'fab' ? S.harc.fab.length : S.harc[id]));
 const harcFabSay = () => (S && S.harc && S.harc.fab) ? S.harc.fab.length : 0;
 const harcSay = () => HARC_SIRA.filter(harcVar).length;
-const harcMakine = () => S.makineler.length + (S.subeler ? S.subeler.liste.reduce((t, b) => t + (b.id === 'ana' ? 0 : b.ctx.makineler.length), 0) : 0);
+const harcMakine = () => S.makineler.length + (S.subeler ? S.subeler.liste.reduce((t, b) => t + (b.id === SUBE_CUR ? 0 : b.ctx.makineler.length), 0) : 0);
 const harcUcret = id => id === 'fab' ? (HARC.fab.ucret[harcFabSay()] || 0) : HARC[id].ucret;
 const harcGider = () => {
   if (!S || !S.harc || subedeMi()) return 0;

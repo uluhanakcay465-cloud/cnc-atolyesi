@@ -81,7 +81,7 @@ function atolyeBant() {
     [s.kirmizi, 'arıza', s.kirmizi ? 'kotu' : ''],
     [s.gri, 'boş', ''],
     [(net >= 0 ? '+' : '') + tlKisa(net), 'bugün', (net >= 0 ? 'iyi' : 'kotu') + ' kucuk']
-  ]);
+  ]) + (dukkanMu() && !S.mesai.gece ? '' : '<div class="butonlar">' + vardiyaKisayol() + '</div>');
 }
 function islerBant() {
   const ac = S.siparisler.aktif.filter(o => !seriHazirBekler(o));

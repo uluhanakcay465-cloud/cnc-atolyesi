@@ -726,3 +726,9 @@ body { background: #191715; }
 .tesis-tablo th { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 2px; }
 .tesis-tablo td { padding: 4px 2px; border-top: 1px solid var(--kart-kenar); }
 .tesis-tablo td.iyi { color: var(--iyi); } .tesis-tablo td.kotu { color: var(--kotu); }
+
+/* Hata günlüğü */
+.hata-liste { margin: 8px 0; max-height: 200px; overflow-y: auto; }
+.hata-satir { padding: 6px 0; border-top: 1px solid var(--kart-kenar); font-size: var(--yz-kucuk); overflow-wrap: anywhere; }
+.hata-satir small { display: block; color: var(--yazi2); font-size: var(--yz-mini); }
+.hata-satir span { color: var(--kotu); }

@@ -293,6 +293,10 @@ function geceKurIc(soruModu) {
 }
 
 // Ofis > Vardiyalar: gece vardiyası ve vardiya ayarları tek kartta
+// Ofis dışından vardiya / gece vardiyası ayarına kısayol (Atölye ve Personel ekranları)
+function vardiyaKisayol() {
+  return '<button class="btn kucuk" style="flex:1" data-act="vardiyaac">Vardiya ayarları · gece ' + (S.mesai.gece ? 'açık' : 'kapalı') + '</button>';
+}
 function vardiyaAyarKarti() {
   const V = S.vard, acik = !!S.mesai.gece;
   const yapan = atamaYapan('gunduz') || atamaYapan('gece');

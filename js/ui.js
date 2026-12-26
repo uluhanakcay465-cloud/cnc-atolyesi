@@ -824,6 +824,15 @@ function merkezOfisKarti() {
     satir('Dış ticaret', durum('disticaret')[0], durum('disticaret')[1]);
   return h + '<div class="butonlar"><button class="btn birincil" data-act="subegor" data-id="ana">Merkeze geç</button></div>';
 }
+const EKRAN_ADLARI = { atolye: 'Atölye', siparis: 'Siparişler', personel: 'Personel', magaza: 'Mağaza', ofis: 'Ofis', takvim: 'Takvim' };
+function ekranHataHtml(e) {
+  const ad = EKRAN_ADLARI[UI.sekme] || 'Ekran', msg = String((e && e.message) || e).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const sube = typeof subeVar === 'function' && subeVar() && SUBE_CUR !== 'ana';
+  return '<div class="sayfa"><div class="kart"><div class="kart-ust"><h3>' + ad + ' açılamadı</h3><span class="et kotu">Hata</span></div>' +
+    '<div class="alt kotu">' + ad + ' açılamadı: ' + msg + '</div><div class="alt">Hata, Ayarlar > Hata günlüğü\'ne kaydedildi. Kopyalayıp geliştiriciye iletebilirsin.</div>' +
+    '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="hatakopya">Hata günlüğünü kopyala</button></div>' +
+    '<div class="butonlar">' + (sube ? '<button class="btn" style="flex:1" data-act="subegor" data-id="ana">Merkeze geç</button>' : '') + '<button class="btn" style="flex:1" data-act="ayarac">Ayarlar</button><button class="btn" style="flex:1" data-act="sekme" data-s="atolye">Atölye</button></div></div></div>';
+}
 function ofisSayfa() {
   const cekler = S.cekler.slice().sort((a, b) => a.vade - b.vade).map(c => {
     const oran = cekKesintiOrani(c);
@@ -943,7 +952,7 @@ function ayarlarKart() {
     (YAYIN_MODU ? '' : '<div class="kart-ust" style="margin-top:10px"><b>Kaydırma hata ayıklama</b><span class="et ' + (S.ayarlar.kayDebug ? 'sari' : '') + '">' + (S.ayarlar.kayDebug ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken ekranın köşesinde sekme, kaydırma konumu ve son ekran güncellemesinin sebebi görünür; 100 px üstü ani atlama kırmızı yanar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="kaydebug">' + (S.ayarlar.kayDebug ? 'Kapat' : 'Aç') + '</button></div>') +
-    kayitAktarBlogu() + yayinAyarBlogu() +
+    kayitAktarBlogu() + yayinAyarBlogu() + hataKarti() +
     '<div class="butonlar"><button class="btn tehlike" data-act="yenioyun">Yeni oyun</button></div>' +
     '<div class="surum"><span>Sürüm ' + OYUN_SURUM.no + ' · ' + OYUN_SURUM.tarih + '</span><button class="btn" data-act="surumdenetle">Güncellemeyi denetle</button></div></div>';
 }
@@ -1011,6 +1020,9 @@ function modalIcerik() {
   } else if (md.tip === 'yardim') {
     baslik = 'Yardım';
     ic = yardimIc();
+  } else if (md.tip === 'vardiyaayar') {
+    baslik = 'Vardiya ayarları';
+    ic = vardiyaAyarKarti() + '<button class="btn" data-act="modalkapat">Kapat</button>';
   } else if (md.tip === 'ayarlar') {
     baslik = 'Ayarlar';
     ic = ayarlarKart() + '<button class="btn" data-act="modalkapat">Kapat</button>';
@@ -1465,7 +1477,11 @@ function arayuzCiz(zorla) {
   animGuncelle(); animPara();
   const ekran = $('ekran');
   const sayfa = { atolye: atolyeCiz, siparis: siparisSayfa, personel: personelSayfa, magaza: magazaSayfa, ofis: ofisSayfa, takvim: takvimSayfa }[UI.sekme];
-  htmlYaz(ekran, sayfa());
+  try { htmlYaz(ekran, sayfa()); }
+  catch (e) {                                              // bir ekran bozulursa boş ekran yerine hata ve günlük
+    hataYaz(e && e.message, e && e.stack, UI.sekme + (typeof SUBE_CUR !== 'undefined' && SUBE_CUR !== 'ana' ? ' (şube ' + SUBE_CUR + ')' : ''));
+    try { htmlYaz(ekran, ekranHataHtml(e)); } catch (e2) { ekran.innerHTML = ekranHataHtml(e); }
+  }
   takvimSonrasi();
   const dokumda = UI.sekme === 'atolye' && !!S.dokum && UI.atolyeSekme === 'dokum';
   const m = !dokumda && UI.secili && UI.sekme === 'atolye' ? makineBul(UI.secili) : null;
@@ -1686,6 +1702,9 @@ const EYLEMLER = {
   bolumkur: d => oyuncuAlim(() => bolumKur(d.b)),
   atolyesekme: d => { const e0 = kaydirAnahtar(); UI.atolyeSekme = d.s; UI.secili = null; UI.dokumSecili = null; kaydirGec(e0); },
   dokumekip: d => dokumEkipmanAl(d.id),
+  hatakopya: () => hataKopyala(),
+  hatatemizle: () => { hataTemizle(); },
+  vardiyaac: () => { UI.modal = { tip: 'vardiyaayar' }; },
   dokumguvenlik: () => dokumGuvenlikAl(),
   dokumkampus: () => dokumKampusGenislet(),
   dokumise: d => dokumIseAl(d.rol, +d.id),

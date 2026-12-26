@@ -84,7 +84,7 @@ function prOzet(tum) {
     [ek ? ek : fz ? fz : 'Tam', ek ? 'eksik' : fz ? 'fazla' : 'kadro', ek ? 'kotu' : fz ? 'sari' : 'iyi'],
     [mo === null ? '—' : '%' + mo, 'moral', mo !== null && mo < 50 ? 'kotu' : mo !== null && mo < 70 ? 'sari' : 'iyi'],
     [tlKisa(maas), 'aylık maaş', 'kucuk']
-  ]) + '<div class="butonlar"><button class="btn birincil" data-act="isealim">İşe al</button></div>';
+  ]) + '<div class="butonlar"><button class="btn birincil" data-act="isealim">İşe al</button>' + vardiyaKisayol() + '</div>';
 }
 function prEksikSay() { try { return iaEksikler().reduce((t, e) => t + e.n, 0); } catch (e) { return 0; } }
 function prFazlaSay() { try { const f = fazlaPersonelOnerisi(); return f ? f.fazla : 0; } catch (e) { return 0; } }
@@ -105,7 +105,7 @@ function prAyarIc() {
   return yetkiKarti() +
     '<div class="satir"><span>Otomatik atama</span><b>' + (atamaOtoAcik() ? 'açık' : 'kapalı') + '</b></div>' +
     '<div class="satir"><span>Gece vardiyası rotasyonu</span><b>' + GECE_ROTASYON_GUN + ' günde bir</b></div>' +
-    '<div class="alt">Vardiya ve mesai ayarları: Ofis > Vardiyalar.</div>';
+    '<div class="alt">Vardiya ve mesai ayarları (gece vardiyası dahil): aşağıdaki düğme ya da Ofis > Vardiyalar.</div><div class="butonlar">' + vardiyaKisayol() + '</div>';
 }
 function prKadroIc() {
   let h = ihtiyacKarti(true);
