@@ -13,7 +13,7 @@
 const HAMZA_AD = 'Hamza Yiğit';
 const HAMZA_UNVAN = 'Stajyer sorumlusu';
 const HAMZA_SEVIYE = 4;
-const HAMZA_MAAS_ORAN = 0.85;        // seviye 4 maaşı x şehir çarpanı x bu (usta öğretici, makul)
+const HAMZA_MAAS_ORAN = 0.425;       // seviye 4 maaşı x şehir çarpanı x bu (usta öğretici, makul)
 const HAMZA_XP = 1.3;                // stajyerler +%30 daha hızlı tecrübe kazanır
 const HAMZA_YARDIM = 1.35;           // stajyerlerin yardımcı iş verimi x1,35 (tavan +%15 -> +%20)
 const HAMZA_HATA = 0.5;              // acemi hataları -%50
@@ -24,6 +24,7 @@ const HAMZA_SORU_MAX = 2;            // kendiliğinden açılan teklif penceresi
 const HAMZA_ZAM_ARALIK = 120;        // zam isteme aralığı (gün)
 const HAMZA_ZAM_ORAN = 0.1;
 const HAMZA_MESAJ_ARALIK = 5;
+const HAMZA_HIKAYE = 'Babanın eski arkadaşı, emekli. Para için değil, gençlere zanaat öğretmek için geliyor.';
 const HAMZA_TANITIM = 'Otuz yıl tezgâh başında yaşlandı, bin çırak yetiştirdi. "Çırağı ezerek değil, eline ölçü aleti vererek yetiştirirsin" der.';
 
 const hamzaDurum = () => (S && S.hamza && S.hamza.durum) || 'yok';
@@ -63,7 +64,7 @@ function hamzaKontrol() {
   S.hamza = { durum: 'teklif', gosterGun: -99 };
 }
 // Teklif önerisi: son 90 günlük gelir bu eşiğin altındaysa "atölye henüz küçük" uyarısı; "Şimdilik hayır"dan 60 gün sonra ya da gelir eşiği geçilince yeniden sorulur
-const HAMZA_GELIR_ESIK = 1200000, HAMZA_HAYIR_GUN = 60;
+const HAMZA_GELIR_ESIK = 600000, HAMZA_HAYIR_GUN = 60;
 const hamzaGelir90 = () => Math.round((S.gelir30 || []).reduce((t, x) => t + x, 0));
 const hamzaDogruZaman = () => hamzaGelir90() >= HAMZA_GELIR_ESIK;
 function hamzaModalGerek() {
@@ -125,8 +126,9 @@ function hamzaGunluk() {
   if (H.durum !== 'kadro' || H.gunSon === S.gun) return;       // günde bir kez (tesis döngüsünden bağımsız)
   H.gunSon = S.gun;
   hamzaOperatorKur();     // eski kayıtlarda Hamza varsa operatör kaydı yoksa kurulur; makineye atama otomatik/elle yapılır
-  if (!H.zamBekleyen && S.gun - H.zamSon >= HAMZA_ZAM_ARALIK) { H.zamBekleyen = true; H.gosterGun = -99; }
-  H.moral = Math.min(90, H.moral + 0.2);                        // moral yavaşça toparlanır
+  // Emekli usta: zam istemez, ayrılmaz (sadakat sabit yüksek); eski kayıtta maaş yeni değere iner
+  H.zamBekleyen = false; H.moral = 100;
+  if (!H.emekli) { H.emekli = true; H.maas = Math.min(H.maas, hamzaMaasTeklif()); }
   if (S.gun - H.mesajSon >= HAMZA_MESAJ_ARALIK && Math.random() < 0.5) {
     H.mesajSon = S.gun;
     const L = hamzaTumStajyerler().filter(s => !s.mezun);
@@ -146,23 +148,23 @@ function hamzaKart() {
   const baslik = HAMZA_UNVAN + ' · ' + HAMZA_AD;
   if (D === 'teklif') return '<div class="kart hamza-kart"><div class="hamza-ust">' + ART.hamza(56) + '<div><h3>' + baslik + '</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span></div></div></div>' +
     '<div class="alt">Hamza Usta seninle çalışmak istiyor.</div><div class="butonlar"><button class="btn birincil" data-act="hamzaac">Hamza Usta\'yı dinle</button></div></div>';
-  return '<div class="kart hamza-kart"><div class="hamza-ust">' + ART.hamza(56) + '<div><h3>' + baslik + '</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span><span class="et">Seviye ' + H.seviye + '</span></div></div></div>' +
-    '<div class="alt">' + HAMZA_TANITIM + '</div>' +
+  return '<div class="kart hamza-kart"><div class="hamza-ust">' + ART.hamza(56) + '<div><h3>' + baslik + '</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span><span class="et iyi">Emekli usta</span><span class="et">Seviye ' + H.seviye + '</span></div></div></div>' +
+    '<div class="alt">' + HAMZA_HIKAYE + '</div><div class="alt">' + HAMZA_TANITIM + '</div>' +
     '<div class="satir"><span>Stajyer tecrübesi</span><b>+%30</b></div><div class="satir"><span>Acemi hataları</span><b>-%50</b></div>' +
     '<div class="satir"><span>Mezunlar</span><b>1 seviye yüksek başlar</b></div><div class="satir"><span>Okul itibarı</span><b>daha hızlı artar</b></div>' +
     '<div class="satir"><span>Maaş</span><b>' + tl(H.maas) + '/ay</b></div><div class="satir"><span>Moral</span><b>%' + Math.round(H.moral) + '</b></div>' +
     '<div class="satir"><span>Makinesi</span><b>' + (hamzaMakine() ? hamzaMakine().ad + ' · gündüz' : 'atanmadı') + '</b></div>' +
-    '<div class="alt">Gündüz vardiyasında usta operatör olarak üretim yapar (stajyer sayısı ' + HAMZA_YAVAS_ESIK + '\'ü geçerse makinede %20 yavaşlar). Stajyer görevlerini kendisi dağıtır. Kadrodan çıkarılamaz, ayrılmaz; tüm tesislerin stajyerlerine etkisi vardır.</div></div>';
+    '<div class="alt">Gündüz vardiyasında usta operatör olarak üretim yapar (stajyer sayısı ' + HAMZA_YAVAS_ESIK + '\'ü geçerse makinede %20 yavaşlar). Stajyer görevlerini kendisi dağıtır. Yalnız gündüz çalışır (gece ve hafta sonu yok), zam istemez. Kadrodan çıkarılamaz, ayrılmaz; tüm tesislerin stajyerlerine etkisi vardır.</div></div>';
 }
 function hamzaModalIc() {
   const H = S.hamza;
   if (!H) return '<div class="bos-mesaj">Hamza Usta yok.</div>';
   if (H.durum === 'teklif') return '<div class="hamza-ust">' + ART.hamza(72) + '<div><h3>Hamza Usta seninle çalışmak istiyor</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span></div></div></div>' +
-    '<div class="defter-ip"><b>' + HAMZA_UNVAN + ' · ' + HAMZA_AD + '</b>' + HAMZA_TANITIM + '</div>' +
+    '<div class="defter-ip"><b>' + HAMZA_UNVAN + ' · ' + HAMZA_AD + '</b><span class="et iyi">Emekli usta</span> ' + HAMZA_HIKAYE + ' ' + HAMZA_TANITIM + '</div>' +
     '<div class="satir"><span>Seviye</span><b>' + HAMZA_SEVIYE + '</b></div><div class="satir"><span>Maaş</span><b>' + tl(hamzaMaasTeklif()) + '/ay</b></div>' +
     '<div class="alt">Gündüz vardiyasında usta operatör olarak bir makinede üretim yapar (kadroda operatör yerine geçer). Stajyerlerin tecrübesi +%30, acemi hataları -%50, yardımcı iş verimi x1,35; kontenjan +' + STAJ_HAMZA_EK + '. Mezunlar bir seviye yüksek başlar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' + giderOzet(hamzaMaasTeklif()) +
     (hamzaDogruZaman() ? '<div class="alt"><span class="et iyi">Doğru zaman</span> Son 90 günlük gelir ' + tl(hamzaGelir90()) + ' (eşik ' + tl(HAMZA_GELIR_ESIK) + ').</div>' :
-      '<div class="hamza-uyari">Atölye henüz küçük, Hamza\'nın maaşı ağır gelebilir. Gelir ₺1,2 milyonu geçince tekrar teklif gelecek.<small>Son 90 günlük gelir ' + tl(hamzaGelir90()) + ' / ' + tl(HAMZA_GELIR_ESIK) + '</small></div>') +
+      '<div class="hamza-uyari">Atölye henüz küçük, Hamza\'nın maaşı ağır gelebilir. Gelir ' + tl(HAMZA_GELIR_ESIK) + ' üstüne çıkınca tekrar teklif gelecek.<small>Son 90 günlük gelir ' + tl(hamzaGelir90()) + ' / ' + tl(HAMZA_GELIR_ESIK) + '</small></div>') +
     '<div class="butonlar"><button class="btn" data-act="hamzahayir">Şimdilik hayır</button><button class="btn ' + (hamzaDogruZaman() ? 'birincil' : '') + '" data-act="hamzakabul">' + (hamzaDogruZaman() ? 'Kadroya al' : 'Yine de al') + '</button></div>';
   if (H.zamBekleyen) {
     const yeni = Math.round(H.maas * (1 + HAMZA_ZAM_ORAN) / 100) * 100;
@@ -179,7 +181,7 @@ function iaHamza(add) {
   const D = hamzaDurum();
   if (D === 'kadro') return;
   if (D === 'teklif') add({ rol: 'hamza', grup: 'yon', id: 'hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, seviye: HAMZA_SEVIYE, maas: hamzaMaasTeklif(), hemen: true,
-    oz: { ad: 'Efsane usta', aciklama: HAMZA_TANITIM + ' Stajyer tecrübesi +%30, acemi hatası -%50, mezunlar +1 seviye.' }, etiket2: 'Özel karakter', hire: () => hamzaKabul(), var: () => hamzaDurum() === 'teklif' });
+    oz: { ad: 'Efsane usta', aciklama: HAMZA_TANITIM + ' Stajyer tecrübesi +%30, acemi hatası -%50, mezunlar +1 seviye.' }, etiket2: 'Emekli usta', hire: () => hamzaKabul(), var: () => hamzaDurum() === 'teklif' });
   else add({ rol: 'hamza', grup: 'yon', id: 'kilit-hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, maas: 0, etiket2: 'Efsane usta', kilit: 'Stajyer sorumlusu Hamza Yiğit: okul protokolü varken ve en az ' + HAMZA_TETIK_STAJ + ' stajyer çalışırken kendisi gelir', hire: () => {}, var: () => true });
 }
 const HAMZA_EYLEM = {

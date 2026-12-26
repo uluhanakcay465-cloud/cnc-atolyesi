@@ -424,7 +424,7 @@ const YERINE_HIZ = { yedek: 0.95, baska: 0.92, mesai: 0.95, kalip: 0.95, sorumlu
 const YERINE_HATA = { yedek: 0.015, baska: 0.02, mesai: 0.02, kalip: 0.015, sorumlu: 0.04 };
 
 const hsNow = () => S.gun * 100 + S.saat;
-const vardiyaOf = q => q.vardiya === 'gece' ? 'gece' : 'gunduz';
+const vardiyaOf = q => (q.vardiya === 'gece' && !q.hamza) ? 'gece' : 'gunduz';
 const atanmisMi = (q, gece) => S.makineler.some(x => (gece ? x.geceOperatorId : x.operatorId) === q.id);
 function yedekler(v) {
   const gece = v === 'gece';

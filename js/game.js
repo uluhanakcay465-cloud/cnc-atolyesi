@@ -431,7 +431,7 @@ function makineSaat(m, gece) {
   const asil = rb ? null : personelBul(gece ? m.geceOperatorId : m.operatorId);
   let p = asil, yer = null;
   if (rb) { p = ROBOT_OP; if (!robotHazirla(m, rb, gece)) return; }   // robot hücresi: operatör gerekmez
-  else if (!operatorHazir(asil) || (makineDef(m).uzman && asil.gorev !== UZMAN_GOREV) || (S.temizlik && S.temizlik.kim === asil.id) || operatorMesgul(asil)) {
+  else if (!operatorHazir(asil) || (makineDef(m).uzman && asil.gorev !== UZMAN_GOREV) || (S.temizlik && S.temizlik.kim === asil.id) || operatorMesgul(asil) || (asil.hamza && (gece || haftaSonuMu() || fazlaMesaiMi()))) {
     yer = yerineAdam(m, gece, asil, o);                   // raporlu/izinli/kursta/geç kalan yerine sorumlu başkasını koyar
     if (!yer) { yerinesizBildir(m, gece, asil); return; }  // kimse yoksa makine durur
     p = yer.p;

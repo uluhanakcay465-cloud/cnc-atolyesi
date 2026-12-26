@@ -674,3 +674,9 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Köprülü tezgâh 2 makine yeri kaplar (`KOPRU_YER`, `yerGerek`, `bosYerSayisi`, `yerIkinci` game.js): ikinci yer yolda iken `gelen.ikinci`, kurulunca aynı `makineId`; çizimde ikinci yer gizlenir; satışta iki yer de boşalır. Eski kayıtta tek yerde duran köprülü aynen kalır. Mağaza kartında "2 makine yeri kaplar", yer yetmezse düğme pasif + yazı.
 - atama.js:47 yorumu düzeltildi (köprülü normal 3 eksen işi yapabilir, boyut kontrolü yok).
 - Bot ölçümü (24 tohum x 600 gün): bot köprülüyü gün ~500'de alıyor, 600 günde 24 botta en çok 5 köprülü proje; x1.0/1.25/1.5 sonuçları aynı çıktı. Köprülü alan bot -%1 ile -%2,7 (gürültü içinde, öne geçmedi). Çarpan bot ile ayarlanamadı; çarpan 1.25 olarak kaldı.
+
+## Hamza emekli usta (v129)
+- Maaş x0,425 (HAMZA_MAAS_ORAN; Bursa'da ₺4.300). Eski kayıtta `H.emekli` bayrağı ile maaş bir kez min(eski, yeni)ye iner. Zam istemez (zamBekleyen hep false), moral sabit 100.
+- Yalnız gündüz: `vardiyaOf` Hamza için hep gündüz; `makineSaat` Hamza gece/hafta sonu/fazla mesaide çalışmaz (yerine adam konur ya da makine durur).
+- "Emekli usta" etiketi + hikâye satırı teklif ekranı, kart ve işe alım listesinde. Gelir eşiği 600 bin (HAMZA_GELIR_ESIK). Bot: HZMIN=600000, HIMM=1 hemen kabul.
+- Bot 24x600: stajyersiz 3,32M; stajyerli Hamza'sız 3,69M (+%10,9, medyan +%3,8); Hamza'lı (eşikli) 3,62M (+%8,9, medyan +%9,6); Hamza hemen 3,51M (+%5,5, medyan +%3,9).
