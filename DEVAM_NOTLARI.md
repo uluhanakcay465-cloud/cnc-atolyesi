@@ -714,3 +714,24 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - `makineSaat` başında `savunmaDurakKontrol`: makinedeki savunma işinin operatörü yok/soruşturmada ise önce uygun biriyle takas (`savunmaOperatorTakas`), olmazsa vardiyada uygun kimse yoksa iş duraklar (`o.savDur`, adetler `o.iyi/hurda` ve parça ilerlemesi korunur, makine serbest kalır ve normal iş alır).
 - Devam: `sorumluIsAta1` duraklatılmış işi öne alır, `programAta` programı yeniden yazmadan `savunmaDevamEt` ile sürdürür. Günlük `savunmaDurakGunluk`: hazır tezgâh yoksa normal işi (acil/proje/seri değilse) sıraya alıp tezgâhı savunma işine verir.
 - Bildirim: duraklatınca uyarı "Savunma işi duraklatıldı: uygun operatör yok. Teslim tarihine N gün var."; teslime 5 gün kala (hâlâ duraklıysa) kritik. Takvimde sarı, 5 gün ve altı kırmızı; kartta "DURAKLATILDI" etiketi.
+
+## Genel kontrol: 10 bot x 1000 gün (v134, kod değişmedi)
+Aynı 10 yapılandırma/tohum (run10j.sh: y-konya, y-bursa, y-izmir, h-bursa, h-istanbul, h-ankara, t-konya, t-istanbul, dokum, robot-seri). `r11` = v121 sonucu (bot5), `r12` = aynı bot5 şimdiki kodda, `r13` = bot8 (stajyer + Hamza + torna + savunma lisansı) şimdiki kodda.
+
+| Ölçüt | v121 (r11, bot5) | bot5 şimdi (r12) | bot8 şimdi (r13) |
+|---|---|---|---|
+| Batma | 0/10 | 1/10 (h-bursa, gün 541) | 0/10 |
+| 600. gün makine (ort) | 12,9 | 13,8 | 14,9 |
+| Son net varlık (NV, ort) | 7,83M | 8,44M | 10,80M |
+| Son değer (sıralama değeri, ort) | 29,9M | 31,7M | 39,1M |
+| Ortalama doluluk (çalışan saat payı) | %74,3 | %74,0 | %71,3 |
+| Tamir günü (ort / makine-gün) | 29,7 / 16,3 | 28,0 / 15,0 | 29,4 / 15,6 |
+| Stajyer | ölçülmedi (bot5 almıyor) | - | ort 6,3 stajyer, 15 mezun |
+| Torna alan bot | 0 | 0 | 9/10 (ort 1,8 torna tezgâhı) |
+| Savunma lisansı | - | - | 2 aktif (y-konya 116, h-bursa 276 savunma teslimi), 0 askıda, 8 almadı |
+| Bot hatası / konsol (M.hatalar, kritik) | 0 | 0 | 0 |
+
+- Batma: bot5 h-bursa (tohum 104) gün 541'de ödenemeyen 2 maaş günüyle battı (para ≈0, 12 makine). Git geçmişinde bisect: batma `5fb9890` (v126, Hamza/stajyer yardımı) ile başlıyor; v125 ve öncesi yaşıyor; bugünkü commitler (v131-v134) sonucu değiştirmiyor (4137a34..41fd108 hepsi aynı gün 541). Hamza teklifini kapatınca da batıyor, yani Hamza kabulü değil, v126'daki stajyer yardımı/hız değişimi bu tohumun yörüngesini kaydırıyor; bot5 kasayı sıfıra kadar harcayan eski bir bot, tek tohumluk yörünge duyarlılığı. Oyun hatası olarak değerlendirilmedi, v121 sonrası ilk 1000 günde 1/10.
+- Doluluk bot8'de biraz düşük (%71,3): torna/köprülü/savunma ek tezgâhları ve iş türü ayrımı; NV +%38 olduğundan sorun sayılmadı.
+- Savunma: 10 botun 8'i 1000 günde lisansı alamadı (ISO/savunma belgesi denetimi gecikiyor ya da 365 gün hatasız şartı); alan 2 botun savunma cirosu 9,0M ve 21,9M. y-konya'da bir askı yaşanıp (gec 7) lisans yeniden aktif oldu; `askiNeden` metni aktif durumda da eski nedeni gösteriyor (yalnız kart içinde, aktifken kullanılmıyor).
+- Yükleme/uyumluluk: 16 eski kayıt (snap_*: anadolu, hirsli, osb, temkinli, yeni; gün 100-700) `yukle()` ile açıldı, 45 gün ilerletildi (saatIlerlet), hata yok, `S.sav` tembel oluştu. Tüm js dosyaları `node --check` temiz. CDP'de 390/360 px ekranlarda konsol hatası ve taşma görülmedi. Telefonda denenmedi.
