@@ -420,6 +420,7 @@ function uretimHizi(m, p, o, gece, yer) {
 }
 function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
+  if (m.siparisId) savunmaDurakKontrol(m, gece);
   if (tasiniyor()) return;                               // Sanayi Sitesi'ne taşınma: üretim durur
   if (S.sanayi) { elektrikSaat(); if (elektrikYok()) return; }
   if (isgDurdu(m)) return;                               // iş müfettişi geçici durdurma (hassas işleme bölümü)   // elektrik kesintisi (jeneratör yoksa üretim durur)

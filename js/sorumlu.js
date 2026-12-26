@@ -335,12 +335,13 @@ function sorumluIsAta(sr) {
 function sorumluIsAta1(sr) {
   seriOnHazirlik();                                        // fikstürsüz seri işlere fikstür yaptır
   const musait = S.makineler.filter(makineMusait);
-  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => a.sonGun - b.sonGun);
+  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => (b.savDur ? 1 : 0) - (a.savDur ? 1 : 0) || a.sonGun - b.sonGun);   // duraklatılmış savunma işi önce
   if (!musait.length || !isler.length) return;
   const es = isMakineEsle(musait, isler);                  // 5 eksen işi önce 5 eksen makineye; tam uyum yoksa 3 eksen işi üst makineye
   if (!es) return;
   const o = es.o;
   musait.splice(0, musait.length, ...es.adaylar);
+  if (o.savDur) { programAta(musait[0], o, null); return; }   // duraklatılmış savunma işi: program yeniden yazılmaz, kaldığı yerden sürer
   // Programı kim yazacak?
   let yazici = camciSec();
   if (!yazici && camcilar().some(c => camVardiya(c) === suCamVardiya()) && !(K().programSorumlu && musait.length)) return;
@@ -373,6 +374,7 @@ function progKutupCarpan(o) {
 }
 // Ortak: programı (sorumlu ya da CAM programcısı) yazmaya başlat
 function programAta(m, o, y) {
+  if (o.savDur) { savunmaDevamEt(m, o); return; }
   m.siparisId = o.id; o.makineId = m.id; o.programli = false; o.onayBekler = false;
   const cc = y.kim === 'camci' ? (y.c || camciSec()) : null;
   if (y.kim === 'camci' && !cc) { m.siparisId = null; o.makineId = null; return; }

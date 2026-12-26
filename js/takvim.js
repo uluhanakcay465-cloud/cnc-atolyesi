@@ -132,6 +132,7 @@ function takvimOlaylar() {
   const ekle = e => { if (e.gun <= son) L.push(Object.assign({ durum: 'n' }, e, { gun: Math.max(S.gun, e.gun) })); };
   for (const o of S.siparisler.aktif) {
     const t = takvimTahmin(o);
+    if (o.savDur) { t.durum = o.sonGun - S.gun <= SAV_KRITIK_GUN ? 'kotu' : 'sari'; t.not = 'Duraklatıldı: uygun operatör yok'; }
     ekle({ gun: o.sonGun, tur: 'teslim', id: o.id, durum: t.durum, ad: o.musteri + ' · ' + o.parca, alt: o.iyi + '/' + o.adet + ' adet · ' + t.not, tutar: o.fiyat });
   }
   if (S.dokum) for (const x of S.dokum.isler) ekle({ gun: x.sonGun, tur: 'dokum', id: x.id, durum: x.sonGun < S.gun ? 'kotu' : 'n', ad: (x.tur === 'ic' ? 'Kendi ham parçan' : x.musteri) + ' · döküm', alt: x.yapilan + '/' + x.adet + ' adet' + (x.sonGun < S.gun ? ' · ' + (S.gun - x.sonGun) + ' gün gecikti' : '') });

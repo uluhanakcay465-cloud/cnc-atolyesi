@@ -709,3 +709,8 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Personel satırı/detayında "Güvenlik soruşturması: N gün kaldı" ya da "Savunma işine uygun" (lisans yokken gizli); Personel süzgeci "Savunmaya uygun N" (`pfsav`).
 - `makineUygunIs`: savunma işi yalnız gündüz (gece açıksa gece) operatörünün soruşturması bitmiş makineye konur; yoksa iş sırada bekler, makine normal iş alır (`isUyumMesaj` nedeni yazar). `vardiyaAta`: savunma işli makineler önce doldurulur (`cek`), yalnız soruşturması bitmiş kişi konur, bitmemişler normal işe; soruşturmadaki kişi savunma makinesinde `sabit` sayılmaz. Uygun kimse yoksa makine operatörsüz kalır.
 - Teklif kartında "Uygun personel: N" (iş türüne uygun rol + soruşturması bitmiş).
+
+## Savunma işi duraklatma (v134)
+- `makineSaat` başında `savunmaDurakKontrol`: makinedeki savunma işinin operatörü yok/soruşturmada ise önce uygun biriyle takas (`savunmaOperatorTakas`), olmazsa vardiyada uygun kimse yoksa iş duraklar (`o.savDur`, adetler `o.iyi/hurda` ve parça ilerlemesi korunur, makine serbest kalır ve normal iş alır).
+- Devam: `sorumluIsAta1` duraklatılmış işi öne alır, `programAta` programı yeniden yazmadan `savunmaDevamEt` ile sürdürür. Günlük `savunmaDurakGunluk`: hazır tezgâh yoksa normal işi (acil/proje/seri değilse) sıraya alıp tezgâhı savunma işine verir.
+- Bildirim: duraklatınca uyarı "Savunma işi duraklatıldı: uygun operatör yok. Teslim tarihine N gün var."; teslime 5 gün kala (hâlâ duraklıysa) kritik. Takvimde sarı, 5 gün ve altı kırmızı; kartta "DURAKLATILDI" etiketi.

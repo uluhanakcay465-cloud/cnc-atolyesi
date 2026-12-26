@@ -68,6 +68,7 @@ function savunmaGunluk() {
   if (!S || S.iflas || !S.kalite) return;
   if (typeof SUBE_CUR !== 'undefined' && SUBE_CUR !== 'ana') return;
   const v = sav();
+  savunmaDurakGunluk();
   if (v.durum === 'aktif') {
     if (!savunmaTemelOk()) { savunmaAskiya(!belgeGecerli('iso9001') || !belgeGecerli('savunma') ? 'belge geçersiz' : !kaliteKadroVar('sorumlu') ? 'kalite sorumlusu yok' : 'tesis şartı bozuldu'); return; }
     if (S.gun >= v.yilSon) {
@@ -180,4 +181,64 @@ function savunmaPersonelNot(p) {
   if (!savunmaGorunur() || !savunmaOpGorevMi(p)) return '';
   const k = savunmaSorusKalan(p);
   return (p.hamza || !k) ? 'Savunma işine uygun' : 'Güvenlik soruşturması: ' + k + ' gün kaldı';
+}
+
+// ---- Devam eden savunma işi: uygun operatör kalmazsa duraklat, gelince önceliğiyle kaldığı yerden sürdür ----
+const SAV_KRITIK_GUN = 5;
+const savunmaKalanGun = o => o.sonGun - S.gun;
+const savunmaVardiyaUygun = (o, v) => S.personel.filter(p => savunmaPersonelUygun(p) && vardiyaOf(p) === v && operatorHazir(p) && (ATAMA_KURAL.rol[p.gorev] || {})[isTur(o)]);
+function savunmaDurakBildir(o, ilk) {
+  const n = savunmaKalanGun(o);
+  if (n <= SAV_KRITIK_GUN && !o.savKritik) {
+    o.savKritik = true;
+    bildir('KRİTİK: ' + o.parca + ' savunma işi duraklatıldı, uygun operatör yok. Teslim tarihine ' + Math.max(0, n) + ' gün var.', 'kotu', { git: { sekme: 'siparis' } });
+  } else if (ilk) bildir('Savunma işi duraklatıldı: uygun operatör yok. Teslim tarihine ' + Math.max(0, n) + ' gün var.', 'uyari', { git: { sekme: 'siparis' } });
+}
+// Uygun biri varsa (başka tezgâhta ya da yedekte) onu bu makineye koy
+function savunmaOperatorTakas(m, gece, o) {
+  const slot = gece ? 'geceOperatorId' : 'operatorId', v = gece ? 'gece' : 'gunduz';
+  const aday = savunmaVardiyaUygun(o, v).filter(q => !(S.temizlik && S.temizlik.kim === q.id)).sort((a, b) => b.seviye - a.seviye);
+  for (const q of aday) {
+    const m2 = S.makineler.find(x => x !== m && x[slot] === q.id);
+    const eski = personelBul(m[slot]);
+    if (m2) {
+      if (makineSavIsi(m2) || !atamaIzin(q, m) || (eski && !atamaIzin(eski, m2)) || (eski && !opTornaUyum(eski, m2))) continue;
+      m2[slot] = eski ? eski.id : null;
+    } else if (!atamaIzin(q, m)) continue;
+    m[slot] = q.id; return true;
+  }
+  return false;
+}
+function savunmaDurakKontrol(m, gece) {
+  const o = makineSavIsi(m);
+  if (!o || !o.programli) return;
+  const p = personelBul(gece ? m.geceOperatorId : m.operatorId);
+  if (p && !savunmaOpEngel(p, o)) return;
+  if (!p && gece) return;
+  if (savunmaOperatorTakas(m, gece, o)) return;
+  if (savunmaVardiyaUygun(o, gece ? 'gece' : 'gunduz').length) return;          // biri var: yerine adam/sonraki atama halleder
+  o.savDur = { gun: S.gun, ilerleme: m.ilerleme || 0 };                           // yarım kalan adet (o.iyi/o.hurda) ve parça ilerlemesi korunur
+  o.makineId = null; m.siparisId = null; m.ilerleme = 0;
+  savunmaDurakBildir(o, true);
+}
+function savunmaDevamEt(m, o) {
+  const d = o.savDur || { ilerleme: 0 };
+  m.siparisId = o.id; o.makineId = m.id; o.programli = true; o.onayBekler = false; m.ilerleme = d.ilerleme || 0;
+  const gun = S.gun - (d.gun || S.gun);
+  delete o.savDur; o.savKritik = false;
+  bildir('Savunma işi kaldığı yerden devam ediyor: ' + o.parca + ' (' + o.iyi + '/' + o.adet + ' adet, ' + gun + ' gün durdu). ' + m.ad, 'iyi');
+}
+// Duraklatılmış işler için günlük: tarih yaklaşıyorsa kritik uyarı; hazır tezgâh meşgulse normal işi sıraya al
+function savunmaDurakGunluk() {
+  for (const o of S.siparisler.aktif.filter(x => x.savDur && !x.makineId)) {
+    savunmaDurakBildir(o, false);
+    if (!S.makineler.some(m => !m.atRezerve && !m.siparisId && makineUygunIs(m, o) && !m.arizaTur)) {
+      const m = S.makineler.filter(x => !x.atRezerve && !x.arizaTur && x.siparisId && makineUygunIs(x, o)).map(x => ({ x, o2: aktifSiparis(x.siparisId) }))
+        .filter(z => z.o2 && !z.o2.sav && !z.o2.projeId && !z.o2.seri && !z.o2.bitti && z.o2.programli && !z.o2.acil).sort((a, b) => b.o2.sonGun - a.o2.sonGun)[0];
+      if (m) {                                                                     // normal iş sıraya döner (adetleri korunur), tezgâh savunma işine geçer
+        m.o2.makineId = null; m.o2.programli = false; m.x.siparisId = null; m.x.ilerleme = 0;
+        bildir(m.o2.parca + ' sıraya alındı: ' + m.x.ad + ' duraklatılmış savunma işine verildi.', 'bilgi');
+      }
+    }
+  }
 }
