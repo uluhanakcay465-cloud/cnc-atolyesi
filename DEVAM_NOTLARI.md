@@ -663,3 +663,7 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Hamza'lıyken stajyerlerin yardımcı iş verimi x1,35 (tavan +%20); usta yanındaki stajyer yarım yardım eder (`STAJ_USTA_YARDIM`).
 - Bot: Hamza teklifini 90 gün geliri >= 1,2 milyon ve gider riskli değilken kabul eder (bot8.js varsayılanı).
 - 48 tohum x 600 gün: stajyersiz NV 3,42 milyon; stajyerli Hamza'sız 3,62 (+%5,8, medyan -%0,2); Hamza'lı (geç kabul) 3,72 (+%8,9, medyan +%3,8); Hamza'yı hemen kabul eden bot 3,29 (-%3,7). Tohum başı sapma çok yüksek (%33+), farklar gürültüye yakın.
+
+## Hamza teklif önerisi (v127)
+- Teklif ekranı: son 90 gün geliri (`hamzaGelir90`) < ₺1,2 milyon ise sarı uyarı + "Şimdilik hayır"/"Yine de al"; eşik üstünde yeşil "Doğru zaman" + "Kadroya al". Eşik/bekleme: `HAMZA_GELIR_ESIK`, `HAMZA_HAYIR_GUN` (60).
+- Yeniden sorma: teklif açılıp kabul edilmezse `hayirGun`; 60 gün sonra ya da gelir eşiği ilk kez geçilince (`esikSoru`) tekrar gelir. Eski `soru` üst sınırı (2) kalktı.

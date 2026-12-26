@@ -62,17 +62,25 @@ function hamzaKontrol() {
   if (!S || S.hamza || !hamzaTetikVar()) return;
   S.hamza = { durum: 'teklif', gosterGun: -99 };
 }
+// Teklif önerisi: son 90 günlük gelir bu eşiğin altındaysa "atölye henüz küçük" uyarısı; "Şimdilik hayır"dan 60 gün sonra ya da gelir eşiği geçilince yeniden sorulur
+const HAMZA_GELIR_ESIK = 1200000, HAMZA_HAYIR_GUN = 60;
+const hamzaGelir90 = () => Math.round((S.gelir30 || []).reduce((t, x) => t + x, 0));
+const hamzaDogruZaman = () => hamzaGelir90() >= HAMZA_GELIR_ESIK;
 function hamzaModalGerek() {
   const H = S && S.hamza; if (!H) return false;
   if (H.durum === 'teklif') {
-    const soru = H.soru || 0;
-    if (soru >= HAMZA_SORU_MAX) return false;                                 // iki kez sorduk, bir daha sormayız
-    return soru === 0 || S.gun - (H.gosterGun === undefined ? -99 : H.gosterGun) >= HAMZA_YENIDEN_GUN;
+    const son = H.hayirGun !== undefined ? H.hayirGun : (H.gosterGun > -99 && H.gosterGun !== undefined ? H.gosterGun : undefined);   // eski kayıtlar: son gösterim
+    if (son === undefined) return true;                                       // ilk teklif
+    return S.gun - son >= HAMZA_HAYIR_GUN || (hamzaDogruZaman() && !H.esikSoru);
   }
   if (S.gun - (H.gosterGun === undefined ? -99 : H.gosterGun) < 3) return false;
   return H.durum === 'kadro' && !!H.zamBekleyen;
 }
-function hamzaModalAc(elle) { if (!elle && S.hamza.durum === 'teklif') S.hamza.soru = (S.hamza.soru || 0) + 1; S.hamza.gosterGun = S.gun; UI.modal = { tip: 'hamza' }; }
+function hamzaModalAc(elle) {
+  const H = S.hamza;
+  if (!elle && H.durum === 'teklif') { H.soru = (H.soru || 0) + 1; H.hayirGun = S.gun; if (hamzaDogruZaman()) H.esikSoru = true; }   // açılıp kabul edilmezse "şimdilik hayır" sayılır
+  H.gosterGun = S.gun; UI.modal = { tip: 'hamza' };
+}
 
 function hamzaKabul() {
   if (hamzaDurum() !== 'teklif') return;
@@ -153,7 +161,9 @@ function hamzaModalIc() {
     '<div class="defter-ip"><b>' + HAMZA_UNVAN + ' · ' + HAMZA_AD + '</b>' + HAMZA_TANITIM + '</div>' +
     '<div class="satir"><span>Seviye</span><b>' + HAMZA_SEVIYE + '</b></div><div class="satir"><span>Maaş</span><b>' + tl(hamzaMaasTeklif()) + '/ay</b></div>' +
     '<div class="alt">Gündüz vardiyasında usta operatör olarak bir makinede üretim yapar (kadroda operatör yerine geçer). Stajyerlerin tecrübesi +%30, acemi hataları -%50, yardımcı iş verimi x1,35; kontenjan +' + STAJ_HAMZA_EK + '. Mezunlar bir seviye yüksek başlar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' + giderOzet(hamzaMaasTeklif()) +
-    '<div class="butonlar"><button class="btn birincil" data-act="hamzakabul">Kadroya al</button><button class="btn" data-act="modalkapat">Şimdi değil</button></div>';
+    (hamzaDogruZaman() ? '<div class="alt"><span class="et iyi">Doğru zaman</span> Son 90 günlük gelir ' + tl(hamzaGelir90()) + ' (eşik ' + tl(HAMZA_GELIR_ESIK) + ').</div>' :
+      '<div class="hamza-uyari">Atölye henüz küçük, Hamza\'nın maaşı ağır gelebilir. Gelir ₺1,2 milyonu geçince tekrar teklif gelecek.<small>Son 90 günlük gelir ' + tl(hamzaGelir90()) + ' / ' + tl(HAMZA_GELIR_ESIK) + '</small></div>') +
+    '<div class="butonlar"><button class="btn" data-act="hamzahayir">Şimdilik hayır</button><button class="btn ' + (hamzaDogruZaman() ? 'birincil' : '') + '" data-act="hamzakabul">' + (hamzaDogruZaman() ? 'Kadroya al' : 'Yine de al') + '</button></div>';
   if (H.zamBekleyen) {
     const yeni = Math.round(H.maas * (1 + HAMZA_ZAM_ORAN) / 100) * 100;
     return '<div class="hamza-ust">' + ART.hamza(72) + '<div><h3>Hamza Usta zam istiyor</h3></div></div>' +
@@ -175,5 +185,6 @@ function iaHamza(add) {
 const HAMZA_EYLEM = {
   hamzaac: () => { if (hamzaDurum() === 'teklif') hamzaModalAc(true); },
   hamzakabul: () => { hamzaKabul(); UI.modal = null; },
+  hamzahayir: () => { if (S.hamza && S.hamza.durum === 'teklif') { S.hamza.hayirGun = S.gun; if (hamzaDogruZaman()) S.hamza.esikSoru = true; kaydet(); } UI.modal = null; },
   hamzazam: d => { hamzaZamKarar(d.s === 'ver'); UI.modal = null; }
 };
