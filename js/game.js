@@ -1721,6 +1721,7 @@ function stajGunluk() {
   fmStajYonet();
   hamzaGunluk();
   savunmaGunluk();
+  progKutupTemizle();
 }
 
 // ---- Fabrika müdürü (personel yetkisi açıksa): stajyer alımı, görev dağılımı, mezun kararı ----

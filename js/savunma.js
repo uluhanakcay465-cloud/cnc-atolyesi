@@ -84,7 +84,7 @@ function savunmaGunluk() {
   } else if (v.durum === 'askida' && S.gun >= v.askiBitis && savunmaTemelOk() && S.gun - v.sonHata >= 1) {
     if (S.gun >= v.yilSon && S.para < SAV.yillik) return;
     if (S.gun >= v.yilSon) { paraEkle(-SAV.yillik); v.yilSon = S.gun + SAV.yilGun; }
-    v.durum = 'aktif'; v.sonDenetim = S.gun;
+    v.durum = 'aktif'; v.sonDenetim = S.gun; v.askiNeden = '';
     bildir('Savunma lisansı yeniden aktif.', 'iyi');
   }
 }

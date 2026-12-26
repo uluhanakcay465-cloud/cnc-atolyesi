@@ -365,7 +365,8 @@ function sorumluIsAta1(sr) {
   programAta(m, o, yazici === sr ? { kim: 'sorumlu', sr } : { kim: 'camci', c: yazici });
 }
 
-// Program kütüphanesi: son 90 günde yazılmış aynı parçanın programı yarı sürede hazırlanır
+// Program kütüphanesi: son 90 günde yazılmış aynı parçanın programı yarı sürede hazırlanır (eski kayıtlar günlük temizlenir)
+function progKutupTemizle() { const k = S.progKutup; if (!k) return; for (const a in k) if (S.gun - k[a] > PROG_KUTUP_GUN) delete k[a]; }
 function progKutupCarpan(o) {
   S.progKutup = S.progKutup || {};
   const son = S.progKutup[o.parca];
