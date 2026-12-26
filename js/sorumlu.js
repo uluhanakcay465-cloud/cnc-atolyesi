@@ -335,13 +335,13 @@ function sorumluIsAta(sr) {
 function sorumluIsAta1(sr) {
   seriOnHazirlik();                                        // fikstürsüz seri işlere fikstür yaptır
   const musait = S.makineler.filter(makineMusait);
-  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => (b.savDur ? 1 : 0) - (a.savDur ? 1 : 0) || a.sonGun - b.sonGun);   // duraklatılmış savunma işi önce
+  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => ((b.savDur || b.kesDur) ? 1 : 0) - ((a.savDur || a.kesDur) ? 1 : 0) || a.sonGun - b.sonGun);   // duraklatılmış savunma işi önce
   if (!musait.length || !isler.length) return;
   const es = isMakineEsle(musait, isler);                  // 5 eksen işi önce 5 eksen makineye; tam uyum yoksa 3 eksen işi üst makineye
   if (!es) return;
   const o = es.o;
   musait.splice(0, musait.length, ...es.adaylar);
-  if (o.savDur) { programAta(musait[0], o, null); return; }   // duraklatılmış savunma işi: program yeniden yazılmaz, kaldığı yerden sürer
+  if (o.savDur || o.kesDur) { programAta(musait[0], o, null); return; }   // duraklatılmış savunma işi: program yeniden yazılmaz, kaldığı yerden sürer
   // Programı kim yazacak?
   let yazici = camciSec();
   if (!yazici && camcilar().some(c => camVardiya(c) === suCamVardiya()) && !(K().programSorumlu && musait.length)) return;
@@ -375,6 +375,11 @@ function progKutupCarpan(o) {
 }
 // Ortak: programı (sorumlu ya da CAM programcısı) yazmaya başlat
 function programAta(m, o, y) {
+  if (o.kesDur) { e5Devam(m, o); return; }                 // 5 eksen önceliği için duraklatılmış iş: program yeniden yazılmaz
+  if (!o.atamaGun) {                                    // kuyrukta bekleme istatistiği (kabulden ilk makineye atamaya, tür bazında)
+    o.atamaGun = S.gun;
+    if (o.kabulGun !== undefined) { const T = isTur(o), I = S.istat; I.bekToplam = I.bekToplam || {}; I.bekSay = I.bekSay || {}; I.bekToplam[T] = (I.bekToplam[T] || 0) + (S.gun - o.kabulGun); I.bekSay[T] = (I.bekSay[T] || 0) + 1; }
+  }
   if (o.savDur) { savunmaDevamEt(m, o); return; }
   m.siparisId = o.id; o.makineId = m.id; o.programli = false; o.onayBekler = false;
   const cc = y.kim === 'camci' ? (y.c || camciSec()) : null;

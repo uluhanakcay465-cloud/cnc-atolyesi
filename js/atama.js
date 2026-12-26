@@ -62,7 +62,8 @@ function isMakineEsle(musait, isler) {
     const ad = musait.filter(m => makineUygunIs(m, o));
     if (!ad.length) continue;
     const tam = ad.some(m => isFazla(m, o) === 0);
-    if (!en || (tam && !en.tam)) en = { o, tam, ad };
+    // tam uyum önce; ikisi de tam değilse 3 eksen tezgâhta yapılamayan (3+2) iş, teslimi en çok 3 gün geç olsa da öne alınır
+    if (!en || (tam && !en.tam) || (!tam && !en.tam && isTur(o) === 'eks32' && isTur(en.o) === 'eks3' && o.sonGun <= en.o.sonGun + 3)) en = { o, tam, ad };
     if (en.tam) break;
   }
   if (!en) return null;
@@ -756,8 +757,54 @@ function atamaOzet() {
 // ---------------------------------------------------------------------
 // K. SAATLİK GİRİŞ: saatIlerlet her oyun saati sonunda çağırır
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// 5 eksen önceliği: sırada 5 eksen işi varsa 5 eksen tezgâh önce ona verilir (isMakineEsle). Teslimi E5K.yakinGun içindeki 5 eksen işi için
+// tüm 5 eksen tezgâhlar doluysa, orada çalışan sıradan (3 eksen / 3+2) işlerden biri duraklatılır; yarım parçası saklanır, iş sıraya döner
+// ve boşalan başka bir tezgâhta kaldığı yerden devam eder. Savunma, proje, seri ve robot hücresi işleri kesilmez.
+// ---------------------------------------------------------------------
+const E5K = { yakinGun: 2, enAz: 3 };
+const e5Kesilebilir = (m, x) => !!x && !x.bitti && x.programli && ['eks3', 'eks32'].includes(isTur(x)) && !x.sav && !x.projeId && !x.seri && !x.ana && !x.paket && !x.savDur && !robotModu(m) && x.sonGun - S.gun >= E5K.enAz;
+function e5Oncelik() {
+  if (!S.makineler.some(m => makineTur(m) === 'eks5')) return;
+  const bek = S.siparisler.aktif.filter(o => !o.bitti && !o.makineId && isTur(o) === 'eks5' && seriUretimGerek(o) && o.sonGun - S.gun <= E5K.yakinGun).sort((a, b) => a.sonGun - b.sonGun);
+  if (!bek.length) return;
+  const m5 = S.makineler.filter(m => makineTur(m) === 'eks5' && !m.atRezerve && S.gun >= m.kurulumGunu && !m.arizaTur);
+  if (m5.some(m => !m.siparisId && makineMusait(m))) return;                     // boş 5 eksen var: kesmeye gerek yok
+  let kesilen = 0;
+  for (let i = 0; i < bek.length; i++) {
+    const aday = m5.filter(m => m.siparisId && e5Kesilebilir(m, aktifSiparis(m.siparisId))).sort((a, b) => aktifSiparis(b.siparisId).sonGun - aktifSiparis(a.siparisId).sonGun)[0];
+    if (!aday) break;
+    const x = aktifSiparis(aday.siparisId);
+    x.kesDur = { gun: S.gun, ilerleme: aday.ilerleme || 0, nereden: aday.id };
+    x.makineId = null; aday.siparisId = null; aday.ilerleme = 0;
+    S.istat.e5Kes = (S.istat.e5Kes || 0) + 1; kesilen++;
+    bildir(x.parca + ' işi duraklatıldı: ' + aday.ad + ' teslimi yakın 5 eksen işine (' + bek[i].parca + ') verilecek. ' + x.parca + ' sırada, boşalan tezgâhta kaldığı yerden devam eder.', 'bilgi', { sev: 0, popup: false });
+  }
+  if (kesilen) m5.forEach(m => { m.durSaat = m.durSaat || 0; });
+}
+function e5Devam(m, o) {
+  const d = o.kesDur || { ilerleme: 0 };
+  m.siparisId = o.id; o.makineId = m.id; o.programli = true; o.onayBekler = false; m.ilerleme = d.ilerleme || 0;
+  delete o.kesDur;
+}
+// Boş (operatörü hazır) 5 eksen tezgâh varken sırada bekleyen iş varsa sorumlu beklemeden atar (olasılık bekleme yok): 5 eksen işi önce, yoksa en yakın teslimli 3 eksen / 3+2 işi (isMakineEsle)
+function e5Kaydir() {
+  const sr = geceSaatiMi() ? (S.sorumlu2 || S.sorumlu) : S.sorumlu;
+  if (!sr || sr.gorev || !S.makineler.some(m => makineTur(m) === 'eks5')) return;
+  for (let i = 0; i < 3; i++) {
+    const bos5 = S.makineler.filter(m => makineTur(m) === 'eks5' && makineMusait(m));
+    if (!bos5.length) return;
+    const bekliyor = S.siparisler.aktif.some(o => !o.bitti && !o.makineId && !o.projeId && seriUretimGerek(o) && !seriFiksturEngeli(o) && bos5.some(m => makineUygunIs(m, o)));
+    if (!bekliyor) return;
+    const n = S.siparisler.aktif.filter(o => o.makineId).length;
+    sorumluIsAta1(sr);
+    if (S.siparisler.aktif.filter(o => o.makineId).length <= n || sr.gorev) return;
+  }
+}
 function atamaSaat() {
   if (!S.makineler.length) return;
+  e5Oncelik();
+  e5Kaydir();                                                              // teslimi yakın 5 eksen işi için sıradan iş duraklatılır
   if (S.makineler.some(m => m.robot)) { ayarYenile(); robotIsDagit(); robotNobetSaat(); }   // önce robot ayarı, seri işin boşalan robota verilmesi, nöbetçi müdahalesi
   uzmanGeriDon();                                                           // 5 eksen operatörü kendi tezgâhına döner
   atamaKontrol();                                                           // tutarlılık: boş makine/boşta kişi, çift atama, kapsam

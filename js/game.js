@@ -657,7 +657,7 @@ function siparisKabul(id, sessiz) {
   if (!musteriDenetimi(t)) { kaydet(); return; }
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
-    sonGun: S.gun + (t.seri ? t.sure : teslimSuresiAyarla(t.sure)), programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
+    kabulGun: S.gun, sonGun: S.gun + (t.seri ? t.sure : teslimSuresiAyarla(t.sure)), programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
   }));
   if (t.seri) seriKabul(S.siparisler.aktif[S.siparisler.aktif.length - 1], t);
   S.istat.kabul++;
@@ -769,6 +769,7 @@ function programBaslat(makineId, siparisId) {
   if (m.arizaTur || S.gun < m.kurulumGunu) { toast('Makine şu an hazır değil.', 'uyari'); return; }
   { const se = seriFiksturEngeli(o); if (se) { toast(se + '. Siparişler > Aktif işler\'ten fikstür yaptır.', 'uyari'); return; } }
   if (!seriUretimGerek(o)) { toast('Parti stokta hazır, teslim gününü bekliyor.', 'bilgi'); return; }
+  if (o.kesDur) { programAta(m, o, null); toast('İş kaldığı yerden devam ediyor.', 'bilgi'); kaydet(); return; }
   if (camci) { programAta(m, o, { kim: 'camci', c: camci }); toast('CAM programcısı programı yazıyor.', 'bilgi'); kaydet(); return; }
   const maliyet = programEnerji(o);
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
