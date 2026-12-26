@@ -483,7 +483,7 @@ function yerineAdam(m, gece, asil, o) {
   const sr = gece ? geceSorumlu() : gunduzSorumlu();
   if (!sr) return null;
   const hs = hsNow(), uzman = !!makineDef(m).uzman, kalipIs = !!(o && o.kategori === 'kalip');
-  const uygun = q => q && q !== asil && operatorHazir(q) && q.calHs !== hs && q.alHs !== hs && !(S.temizlik && S.temizlik.kim === q.id) && (!uzman || q.gorev === UZMAN_GOREV) && opTornaUyum(q, m);
+  const uygun = q => q && q !== asil && operatorHazir(q) && q.calHs !== hs && q.alHs !== hs && !(S.temizlik && S.temizlik.kim === q.id) && (!uzman || q.gorev === UZMAN_GOREV) && opTornaUyum(q, m) && !savunmaOpEngel(q, o);
   const ayni = S.personel.filter(q => vardiyaOf(q) === v);
   const kalipciMi = q => q.gorev === 'Kalıpçı';
   const slotOp = x => personelBul(gece ? x.geceOperatorId : x.operatorId);

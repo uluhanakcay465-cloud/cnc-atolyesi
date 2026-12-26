@@ -163,6 +163,7 @@ function hataOrani(m, p) {
   h += m.yerEk || 0;                                       // yerine geçen operatör biraz daha çok hata yapar
   if (p === ROBOT_OP && !m.rbKapsam) h += ROBOT_KAPSAMSIZ_HATA;   // teknisyen kapsamı dışındaki robot hücresi
   const sip = m.siparisId ? aktifSiparis(m.siparisId) : null;
+  if (sip && sip.sav) h += SAV.hataEk;                                 // savunma: dar tolerans
   if (sip && !m.hamBu) h += sehir().malzemeHata[sip.malzeme] || 0;     // örn. Konya'da döküm boşluğu
   if ((fazlaMesaiMi() || hsFazlaMi()) && p !== ROBOT_OP) h += MESAI_EK_HATA;                 // akşam mesaisinde yorgunluk
   if (geceSaatiMi() && p !== ROBOT_OP) h += GECE_EK_HATA;                   // gece vardiyası
@@ -434,7 +435,7 @@ function makineSaat(m, gece) {
   const asil = rb ? null : personelBul(gece ? m.geceOperatorId : m.operatorId);
   let p = asil, yer = null;
   if (rb) { p = ROBOT_OP; if (!robotHazirla(m, rb, gece)) return; }   // robot hücresi: operatör gerekmez
-  else if (!operatorHazir(asil) || (makineDef(m).uzman && asil.gorev !== UZMAN_GOREV) || !opTornaUyum(asil, m) || (S.temizlik && S.temizlik.kim === asil.id) || operatorMesgul(asil) || (asil.hamza && (gece || haftaSonuMu() || fazlaMesaiMi()))) {
+  else if (!operatorHazir(asil) || (makineDef(m).uzman && asil.gorev !== UZMAN_GOREV) || !opTornaUyum(asil, m) || savunmaOpEngel(asil, o) || (S.temizlik && S.temizlik.kim === asil.id) || operatorMesgul(asil) || (asil.hamza && (gece || haftaSonuMu() || fazlaMesaiMi()))) {
     yer = yerineAdam(m, gece, asil, o);                   // raporlu/izinli/kursta/geç kalan yerine sorumlu başkasını koyar
     if (!yer) { yerinesizBildir(m, gece, asil); return; }  // kimse yoksa makine durur
     p = yer.p;
@@ -579,8 +580,8 @@ function parcaSec(kilitsiz) {
 function parcaAdaylari(kilitsiz) {
   const sh = sehir();
   const adaylar = PARCALAR
-    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (p.torna ? !!(S.sanayi && tornaMakineVar(p.torna)) : p.kopru ? S.makineler.some(m => !m.atRezerve && makineDef(m).kopru) : p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
-    .map(p => ({ p, agirlik: p.torna ? TORNA_AGIRLIK : p.kopru ? (sh.parcaAgirlik.kalip || 1) : (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) }));
+    .filter(p => p.minItibar <= S.itibar + 10 + siraItibarEk() && !(kilitsiz && p.sertifika) && !kaliteAskida(p.kategori) && (!p.sav || savunmaAcik()) && (p.torna ? !!(S.sanayi && tornaMakineVar(p.torna)) : p.kopru ? S.makineler.some(m => !m.atRezerve && makineDef(m).kopru) : p.eksenGerek ? !!(S.sanayi && eksenMakineVar(p.eksenGerek)) : (sh.parcaAgirlik[p.kategori] || 0) > 0))
+    .map(p => ({ p, agirlik: p.sav ? savunmaAgirlik() : p.torna ? TORNA_AGIRLIK : p.kopru ? (sh.parcaAgirlik.kalip || 1) : (p.eksenGerek ? (HASSAS_SEHIR_AGIRLIK[S.sehir || VARSAYILAN_SEHIR] || 2) : sh.parcaAgirlik[p.kategori]) }));
   return parcaKarisimUygula(adaylar);
 }
 
@@ -602,7 +603,7 @@ function teklifUret(kilitsiz) {
   const gunSayisi = (acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2) + (tasarimli ? TASARIMLI_IS.sure : 0);
   return {
     id: yeniId(), musteri: ih ? sec(ih.def.musteriler) : musteriSec(ag ? p.musteriler : ((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler)), parca: (tasarimli ? 'Tasarımlı ' : '') + p.ad, malzeme: p.malzeme,
-    kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0, kopru: !!p.kopru, torna: p.torna || 0,
+    kategori: p.kategori, sertifika: !!p.sertifika, eksenGerek: p.eksenGerek || 0, kopru: !!p.kopru, torna: p.torna || 0, sav: !!p.sav,
     adet, fiyat, vade: odeme.gun, sure: gunSayisi, acil,
     cycle: p.cycle, mat: p.mat, prog: p.prog + (tasarimli ? TASARIMLI_IS.prog : 0),
     geldi: S.gun, pazarlik: false,
@@ -616,7 +617,7 @@ const tesisTeklifEk = () => Math.max(0, Math.floor((S.makineler.length - 8) / 3)
 // Büyük tesiste (20+ makine) teklif havuzu gün içinde de doldurulur: sorumlu sabah havuzu tüketince öğleden sonra yeni iş gelsin (60 makine tek günlük teklifle doymaz)
 function teklifTakviye() {
   if (S.makineler.length <= 20 || S.iflas) return;
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
   const hedef = AYAR.minTeklif + ek;
   // Havuzu dolduran kilitli (belge ister) ya da türü dolu teklifler sayılmaz: yeni işler için yer açılır
   const kullanilir = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o) && !o.turNot).length;
@@ -626,7 +627,7 @@ function teklifTakviye() {
 function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun && !(dukkanMu() && o.sertifika));
-  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk();
+  const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
   const hedef = rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek);
   // Hedef yalnız kilitsiz teklifle sayılır: belge ister diye kilitli kalan işler (Ankara'da savunma) havuzu doldurup iş miktarını yarıya indirmesin
   const kilitsiz = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o)).length, kilitli = () => S.siparisler.teklif.length - kilitsiz(), ust = AYAR.maxTeklif + ek, KILITLI_MAX = 3;
@@ -694,11 +695,12 @@ function teslimEt(o, m) {
   if (o.ihr) { const f0 = o.fiyat; o.fiyat = Math.round(f0 * S.kur / o.kur0 / 10) * 10; o.kurFarki = o.fiyat - f0; }   // ihracat: euro teslim günkü kurla TL'ye çevrilir
   const gec = S.gun - o.sonGun;
   if (typeof basarimSeri === 'function') basarimSeri(gec > 0);
+  savunmaTeslim(o, gec);
   musteriTeslim(o.musteri, gec > 0);
   let tutar = o.fiyat;
   if (gec > 0) {
-    tutar = Math.round(o.fiyat * (o.ihr ? Math.max(IHRACAT_CEZA_MIN, 1 - IHRACAT_CEZA_GUNLUK * gec) : Math.max(0.5, 1 - 0.1 * gec)) / 10) * 10;
-    S.itibar = sinirla(S.itibar - (o.ihr ? IHRACAT_ITIBAR : 4), 0, 100);
+    tutar = Math.round(o.fiyat * (o.ihr ? Math.max(IHRACAT_CEZA_MIN, 1 - IHRACAT_CEZA_GUNLUK * gec) : o.sav ? Math.max(SAV.gecCezaMin, 1 - SAV.gecCeza * gec) : Math.max(0.5, 1 - 0.1 * gec)) / 10) * 10;
+    S.itibar = sinirla(S.itibar - (o.ihr ? IHRACAT_ITIBAR : o.sav ? SAV.gecItibar : 4), 0, 100);
     S.istat.gecikme++;
     bildir(o.musteri + ' işi ' + gec + ' gün geç teslim edildi. Ödeme ' + tl(tutar) + ', itibar düştü.', 'uyari');
   } else {
@@ -743,6 +745,7 @@ function gecikmeKontrol() {
       if (m) { m.siparisId = null; m.ilerleme = 0; }
       if (S.patron.gorev && S.patron.gorev.siparisId === o.id) S.patron.gorev = null;
       S.itibar = sinirla(S.itibar - 6, 0, 100);
+      if (o.sav) savunmaAskiya('savunma siparişi gecikmeden iptal edildi');
       bildir(o.musteri + ' siparişi iptal etti. Çok geciktin, itibar sarsıldı.', 'kotu');
     }
   }
@@ -1558,6 +1561,7 @@ function stajyerHizCarpani(m) {
     if (!stajIsbasi(st)) continue;
     if (st.gorev === 'usta' && st.ustaId && st.ustaId === m.operatorId && S.gun - st.baslangic < STAJ_USTA_GUN) c *= STAJ_USTA_YAVASLAMA;   // yalnızca ilk 2 ay
   }
+  { const o = m.siparisId ? aktifSiparis(m.siparisId) : null; if (o && o.sav) return 1; }   // savunma işinde stajyer çalışamaz
   return c * (1 + stajyerYardimOrani());
 }
 
@@ -1715,6 +1719,7 @@ function stajGunluk() {
   stajAdaylariYenile(false);
   fmStajYonet();
   hamzaGunluk();
+  savunmaGunluk();
 }
 
 // ---- Fabrika müdürü (personel yetkisi açıksa): stajyer alımı, görev dağılımı, mezun kararı ----

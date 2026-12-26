@@ -55,7 +55,7 @@ function belgeSiteGecerli(id) {
   return id === 'savunma' || SUBE_CUR === 'ana' || !!S.kalite.kapsam[SUBE_CUR];
 }
 const kaliteAskida = kat => Object.keys(BELGELER).some(id => S.kalite && S.kalite.belge[belgeSiteAnahtar(id)] && S.kalite.belge[belgeSiteAnahtar(id)].durum === 'askida' && BELGELER[id].kategoriler.indexOf(kat) >= 0);
-function sertifikaAcik(kat) { return Object.keys(BELGELER).some(id => belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0); }
+function sertifikaAcik(kat) { if (kat === 'savunma' && typeof savunmaAcik === 'function' && SUBE_CUR === 'ana' && !savunmaAcik()) return false; return Object.keys(BELGELER).some(id => belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0); }
 function sertifikaFiyat(kat) { let f = 1; for (const id in BELGELER) if (belgeSiteGecerli(id) && BELGELER[id].kategoriler.indexOf(kat) >= 0) f *= BELGELER[id].fiyat; return f; }
 const kaliteKadroVar = k => !!(S.kalite && S.kalite.kadro[k]);
 const kaliteMaas = () => S && S.kalite ? Object.keys(S.kalite.kadro).reduce((t, k) => t + (S.kalite.kadro[k] ? S.kalite.kadro[k].maas : 0), 0) : 0;
@@ -367,7 +367,7 @@ function kaliteSayfaKarti() {
   const kadro = Object.keys(KALITE_KADRO).filter(k => K.kadro[k]).map(k => KALITE_KADRO[k].ad).join(', ') || 'Kalite kadrosu yok (Personel > Ofis > Kalite)';
   const sonraki = K.basvuru ? '<div class="alt">Denetim günü: ' + K.basvuru.tarih + ' (' + BELGELER[K.basvuru.belge].ad + ')</div>' : (K.gozetim && K.gozetim.haberli ? '<div class="alt">Gözetim denetimi: ' + K.gozetim.tarih + '. gün</div>' : '');
   return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>Kalite ve belgeler</h3></div><div class="alt">' + kadro + '</div>' + sonraki + (subeVar() ? '<div class="alt">Hazırlık puanı görüntülenen tesisin (' + subeAd(SUBE_CUR) + ') zemini, kazaları, hurdası ve personeline göre hesaplanır.</div>' : '') + '</div>' +
-    Object.keys(BELGELER).map(belgeKarti).join('');
+    Object.keys(BELGELER).map(belgeKarti).join('') + (typeof savunmaKarti === 'function' ? savunmaKarti() : '');
 }
 function kaliteKadroKarti() {
   if (dukkanMu()) return '';

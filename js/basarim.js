@@ -14,6 +14,7 @@ const bsCiroYaz = (n, hedef) => tl(Math.min(n, hedef)) + ' / ' + tl(hedef);
 
 // odul: {para} ya da {uc:{ucuz, pahali}}; ilerleme(): kapalıyken "şu an" bilgisi
 const BASARIMLAR = [
+  { id: 'savunmatedarik', ad: 'Savunma sanayi tedarikçisi oldun', ne: 'Savunma Sanayi Tedarikçisi lisansını al.', sart: () => typeof savunmaAcik === 'function' && S.sav && S.sav.durum !== 'yok' && !S.sav.eski, odul: { para: 25000 } },
   { id: 'ilkis', ad: 'İlk iş', ne: 'Bir sipariş kabul et.', sart: () => S.istat.kabul >= 1, odul: { para: 1000 } },
   { id: 'ilkteslim', ad: 'İlk teslimat', ne: 'Bir siparişi müşteriye teslim et.', sart: () => S.istat.teslim >= 1, odul: { uc: { ucuz: 5 } } },
   { id: 'ilkoperator', ad: 'İlk operatör', ne: 'Babandan kalan ustanın yanına bir operatör işe al.', sart: () => S.personel.length > ILK_PERSONEL.length, odul: { para: 2000 } },

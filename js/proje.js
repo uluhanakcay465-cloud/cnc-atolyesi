@@ -153,7 +153,7 @@ function projeReddet() {
 
 // Kalıp projesi kalıphane ister: en az KALIPHANE_MIN_KALIPCI kalıpçı yoksa kabul edilemez (aksi halde proje aylarca gecikip itibarı bitirir)
 // Köprülü tezgâh isteyen iş/proje: köprülü makine yoksa kabul edilemez (eski teklif, makine satılmış olabilir)
-const tornaEngel = o => !(o && o.torna && !tornaMakineVar(o.torna)) ? '' : (o.torna >= 2 ? 'Döner takımlı (C eksenli) torna gerekir. Mağaza > Torna (sanayi sitesi).' : 'Torna gerekir. Mağaza > Torna (sanayi sitesi).');
+const tornaEngel = o => (typeof savunmaEngel === 'function' && savunmaEngel(o)) || !(o && o.torna && !tornaMakineVar(o.torna)) ? (typeof savunmaEngel === 'function' ? savunmaEngel(o) : '') : (o.torna >= 2 ? 'Döner takımlı (C eksenli) torna gerekir. Mağaza > Torna (sanayi sitesi).' : 'Torna gerekir. Mağaza > Torna (sanayi sitesi).');
 const kopruEngel = o => (o && o.kopru && !kopruVar()) ? 'Köprülü tezgâh gerekir. Mağaza > Köprülü tezgâh (sanayi sitesi, tavan vinci şart).' : '';
 function projeEngel(t) {
   const ke = kopruEngel(t || S.projeTeklif);

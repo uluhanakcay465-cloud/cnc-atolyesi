@@ -1007,8 +1007,8 @@ const BELGELER = {
   as9100: { ad: 'AS9100', kisa: 'AS', kategoriler: ['medikal', 'hassas'], fiyat: 1.18, basvuru: 30000, kitap: [18000, 18], hurda: 0.04, on: ['iso9001'],
     ozet: 'Havacılık ve medikal işlerini açar; bu işlerde fiyat %18 yüksek.',
     agirlik: { kitap: 20, olcum: 15, izle: 15, egitim: 15, guv: 10, duzen: 10, hurda: 15 } },
-  savunma: { ad: 'Savunma Tesis Güvenlik Belgesi', kisa: 'Savunma', kategoriler: ['savunma'], fiyat: 1.18, basvuru: 40000, kitap: [20000, 20], hurda: 0.04, on: ['iso9001', 'as9100'],
-    ozet: 'Savunma işlerini açar; fiyat %18 yüksek. ISO 9001 ve AS9100 şart.',
+  savunma: { ad: 'Savunma Tesis Güvenlik Belgesi', kisa: 'Savunma', kategoriler: ['savunma'], fiyat: 1.18, basvuru: 40000, kitap: [40000, 90], hurda: 0.04, on: ['iso9001'],
+    ozet: 'Savunma işlerinin ilk şartı; fiyat %18 yüksek. ISO 9001 şart, el kitabı 90 gün sürer. İşler için ayrıca Savunma Sanayi Tedarikçisi lisansı gerekir.',
     agirlik: { kitap: 12, olcum: 10, izle: 10, egitim: 10, guv: 8, duzen: 5, hurda: 10, arsiv: 15, kamera: 10, sorus: 10 } }
 };
 const KALITE_SARTLAR = {   // ad, nasıl düzeltilir (kısa), bulgu cümlesi
