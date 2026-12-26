@@ -68,7 +68,7 @@ const geceOperatorlar = () => S.makineler.map(m => personelBul(m.geceOperatorId)
 const geceAcikMi = () => !!(S.mesai && S.mesai.gece && (S.sorumlu || argeVar('isikkapali')) && (geceOperatorlar().length || robotGeceTekn()));
 const geceSorumluAktif = () => geceAcikMi() && !!geceSorumlu();
 const geceCalisan = p => !!p && p.vardiya === 'gece' && geceAcikMi();
-const maasEf = p => Math.round(p.maas * (geceCalisan(p) ? GECE_MAAS_CARPAN : 1) * (S.mesai && S.mesai.geceAmir === p.id && geceCalisan(p) ? 1 + GECE_AMIR_PRIM : 1));          // gece zammı dahil
+const maasEf = p => p.hamza ? 0 : Math.round(p.maas * (geceCalisan(p) ? GECE_MAAS_CARPAN : 1) * (S.mesai && S.mesai.geceAmir === p.id && geceCalisan(p) ? 1 + GECE_AMIR_PRIM : 1));          // gece zammı dahil
 const sorumluMaasEf = () => sorumlular().reduce((t, sr) => t + srMaas(sr), 0);
 const aktifOperator = m => personelBul(geceSaatiMi() && geceAcikMi() ? m.geceOperatorId : m.operatorId);
 
@@ -412,7 +412,7 @@ function cevrimdisiIlerle(sn) {
 // ---------------------------------------------------------------------
 // Makinenin bir saatlik üretim hızı (iş birimi/saat). Takvim tahmini (js/takvim.js) de aynı formülü kullanır.
 function uretimHizi(m, p, o, gece, yer) {
-  return makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
+  return makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * hamzaHizCarpani(p) * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
 }
 function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
@@ -469,7 +469,7 @@ function makineSaat(m, gece) {
   }
   m.yerEk = 0;
   // Operatör tecrübe kazanır (çalıştığı her saat 1)
-  p.xp += 1;
+  if (!p.hamza) p.xp += 1;
   if (!p.sorumluOp && p.seviye < MAX_SEVIYE && p.xp >= SEVIYE_XP[p.seviye + 1]) {
     p.seviye++;
     bildir(p.ad + ' seviye atladı! (Seviye ' + p.seviye + ')', 'iyi');
@@ -1145,6 +1145,7 @@ function yeniGun() {
 function moralGunluk() {
   // Moral: dünkü mesaiye göre güncelle
   for (const p of S.personel) {
+    if (p.hamza) { p.moral = 100; continue; }
     const once = moralDurum(p).ad;
     if (p.mesaiBugun) { p.ardisikMesai = (p.ardisikMesai || 0) + 1; p.mesaisizGun = 0; }
     else { p.ardisikMesai = 0; p.mesaisizGun = (p.mesaisizGun || 0) + 1; }
@@ -1165,6 +1166,7 @@ function moralGunluk() {
 
   // Bıkkın çalışan başka firmaya geçebilir (sadakat yüksekse çok düşük ihtimal)
   for (const p of S.personel.slice()) {
+    if (p.hamza) continue;
     if (moralDurum(p).ad === 'Bıkkın' && S.personel.length > 1 && sansli((1 - sadakatDeger(p) / 100) * SADAKAT_AYRILMA * ikIstifaCarpan())) {
       S.personel = S.personel.filter(x => x.id !== p.id);
       for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
@@ -1175,6 +1177,7 @@ function moralGunluk() {
 
   // Sadakatı düşük çalışana rakip atölye teklif eder; moralli çalışanın sadakati yavaşça toparlanır
   for (const p of S.personel.slice()) {
+    if (p.hamza) continue;
     const sd = sadakatDeger(p);
     if (sd < SADAKAT_RAKIP_ESIK && S.personel.length > 1 && sansli((SADAKAT_RAKIP_ESIK - sd) / SADAKAT_RAKIP_ESIK * SADAKAT_RAKIP_OLASILIK * ikIstifaCarpan())) {
       S.personel = S.personel.filter(x => x.id !== p.id);
@@ -1522,8 +1525,9 @@ const camCarpani = () => S.stajyerler.some(st => st.tur === 'universite' && staj
 // Makinenin operatörüne bağlı stajyer etkileri: malzeme görevi hızlandırır, usta yanında ustayı yavaşlatır
 function stajyerYardimOrani() {   // işbaşındaki stajyerlerin yardımcı işleri: stajyer başına +%3, en fazla +%15
   let y = 0;
-  for (const st of S.stajyerler) if (stajIsbasi(st) && st.gorev !== 'usta' && st.gorev !== 'cam') y += STAJ_YARDIM * stajOz(st).etki;
-  return Math.min(STAJ_YARDIM_MAX, y);
+  for (const st of S.stajyerler) if (stajIsbasi(st) && st.gorev !== 'cam') y += STAJ_YARDIM * stajOz(st).etki * (st.gorev === 'usta' ? STAJ_USTA_YARDIM : 1);   // usta yanındakiler yarım yardım eder
+  const h = hamzaKadroda() ? HAMZA_YARDIM : 1;   // Hamza yardımcı işleri verimli organize eder
+  return Math.min(STAJ_YARDIM_MAX * h, y * h);
 }
 function stajyerHizCarpani(m) {
   let c = 1;

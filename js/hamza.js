@@ -15,6 +15,7 @@ const HAMZA_UNVAN = 'Stajyer sorumlusu';
 const HAMZA_SEVIYE = 4;
 const HAMZA_MAAS_ORAN = 0.85;        // seviye 4 maaşı x şehir çarpanı x bu (usta öğretici, makul)
 const HAMZA_XP = 1.3;                // stajyerler +%30 daha hızlı tecrübe kazanır
+const HAMZA_YARDIM = 1.35;           // stajyerlerin yardımcı iş verimi x1,35 (tavan +%15 -> +%20)
 const HAMZA_HATA = 0.5;              // acemi hataları -%50
 const HAMZA_ITIBAR = 1.5;            // okul itibarı 1,5 kat hızlı artar
 const HAMZA_IYI_ARTI = 0.15;         // hevesli/meraklı aday çıkma şansına eklenen
@@ -41,7 +42,20 @@ function hamzaTumStajyerler() {
   else for (const st of S.stajyerler) out.push(st);
   return out;
 }
-const hamzaTetikVar = () => !!(S.okul && S.okul.protokol) || hamzaTumStajyerler().length > 0;
+// Teklif yalnızca okul protokolü varken ve en az 3 stajyer varken gelir
+const HAMZA_TETIK_STAJ = 3;
+const HAMZA_YAVAS_ESIK = 4, HAMZA_YAVAS = 0.8;   // stajyer sayısı 4'ü geçerse Hamza makinede %20 yavaş
+const hamzaTetikVar = () => !!(S.okul && S.okul.protokol) && hamzaTumStajyerler().filter(s => !s.mezun).length >= HAMZA_TETIK_STAJ;
+const hamzaOperator = () => S.personel.find(p => p.hamza);
+// Hamza aynı zamanda gündüz vardiyasında usta operatör: kayıtlı bir operatör olarak kadroya ve makine atamasına girer (maaşı ayrıca S.hamza.maas'tan ödenir)
+function hamzaOperatorKur() {
+  if (!S || hamzaDurum() !== 'kadro' || (typeof subedeMi === 'function' && subedeMi()) || hamzaOperator()) return;
+  const p = personelOlustur(HAMZA_AD, 'Operatör', 0, HAMZA_SEVIYE, 'dakik', 100);
+  p.hamza = true; p.moral = 100;
+  S.personel.push(p);
+}
+const hamzaMakine = () => { const p = hamzaOperator(); return p ? S.makineler.find(m => m.operatorId === p.id || m.geceOperatorId === p.id) || null : null; };
+const hamzaHizCarpani = p => (p && p.hamza && stajSay() > HAMZA_YAVAS_ESIK) ? HAMZA_YAVAS : 1;
 
 // Tetik: ilk stajyer / okul protokolü / eski kayıt. Günde bir kez de çağrılır.
 function hamzaKontrol() {
@@ -64,7 +78,8 @@ function hamzaKabul() {
   if (hamzaDurum() !== 'teklif') return;
   const H = S.hamza;
   Object.assign(H, { durum: 'kadro', ad: HAMZA_AD, seviye: HAMZA_SEVIYE, maas: hamzaMaasTeklif(), moral: 90, ise: S.gun, zamSon: S.gun, mesajSon: S.gun, zamBekleyen: false, gunSon: 0 });
-  bildir('Hamza Usta kadroya katıldı: Stajyer sorumlusu. Stajyerler daha hızlı öğrenecek, acemi hataları azalacak. Aylık ' + tl(H.maas) + '.', 'iyi');
+  hamzaOperatorKur();
+  bildir('Hamza Usta kadroya katıldı: Stajyer sorumlusu ve gündüz vardiyasında usta operatör. Stajyerler daha hızlı öğrenecek, acemi hataları azalacak. Aylık ' + tl(H.maas) + '.', 'iyi');
   kaydet();
 }
 function hamzaZamKarar(ver) {
@@ -101,6 +116,7 @@ function hamzaGunluk() {
   if (!H) { hamzaKontrol(); return; }
   if (H.durum !== 'kadro' || H.gunSon === S.gun) return;       // günde bir kez (tesis döngüsünden bağımsız)
   H.gunSon = S.gun;
+  hamzaOperatorKur();     // eski kayıtlarda Hamza varsa operatör kaydı yoksa kurulur; makineye atama otomatik/elle yapılır
   if (!H.zamBekleyen && S.gun - H.zamSon >= HAMZA_ZAM_ARALIK) { H.zamBekleyen = true; H.gosterGun = -99; }
   H.moral = Math.min(90, H.moral + 0.2);                        // moral yavaşça toparlanır
   if (S.gun - H.mesajSon >= HAMZA_MESAJ_ARALIK && Math.random() < 0.5) {
@@ -127,7 +143,8 @@ function hamzaKart() {
     '<div class="satir"><span>Stajyer tecrübesi</span><b>+%30</b></div><div class="satir"><span>Acemi hataları</span><b>-%50</b></div>' +
     '<div class="satir"><span>Mezunlar</span><b>1 seviye yüksek başlar</b></div><div class="satir"><span>Okul itibarı</span><b>daha hızlı artar</b></div>' +
     '<div class="satir"><span>Maaş</span><b>' + tl(H.maas) + '/ay</b></div><div class="satir"><span>Moral</span><b>%' + Math.round(H.moral) + '</b></div>' +
-    '<div class="alt">Stajyer görevlerini kendisi dağıtır. Kadrodan çıkarılamaz, ayrılmaz; tüm tesislerin stajyerlerine etkisi vardır.</div></div>';
+    '<div class="satir"><span>Makinesi</span><b>' + (hamzaMakine() ? hamzaMakine().ad + ' · gündüz' : 'atanmadı') + '</b></div>' +
+    '<div class="alt">Gündüz vardiyasında usta operatör olarak üretim yapar (stajyer sayısı ' + HAMZA_YAVAS_ESIK + '\'ü geçerse makinede %20 yavaşlar). Stajyer görevlerini kendisi dağıtır. Kadrodan çıkarılamaz, ayrılmaz; tüm tesislerin stajyerlerine etkisi vardır.</div></div>';
 }
 function hamzaModalIc() {
   const H = S.hamza;
@@ -135,7 +152,7 @@ function hamzaModalIc() {
   if (H.durum === 'teklif') return '<div class="hamza-ust">' + ART.hamza(72) + '<div><h3>Hamza Usta seninle çalışmak istiyor</h3><div class="etiketler"><span class="et hamza-rozet">Efsane usta</span></div></div></div>' +
     '<div class="defter-ip"><b>' + HAMZA_UNVAN + ' · ' + HAMZA_AD + '</b>' + HAMZA_TANITIM + '</div>' +
     '<div class="satir"><span>Seviye</span><b>' + HAMZA_SEVIYE + '</b></div><div class="satir"><span>Maaş</span><b>' + tl(hamzaMaasTeklif()) + '/ay</b></div>' +
-    '<div class="alt">Stajyerlerin tecrübesi +%30, acemi hataları -%50; mezunlar bir seviye yüksek başlar, okul itibarı daha hızlı artar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' +
+    '<div class="alt">Gündüz vardiyasında usta operatör olarak bir makinede üretim yapar (kadroda operatör yerine geçer). Stajyerlerin tecrübesi +%30, acemi hataları -%50, yardımcı iş verimi x1,35; kontenjan +' + STAJ_HAMZA_EK + '. Mezunlar bir seviye yüksek başlar. Görevleri kendisi dağıtır. Kadrodan çıkarılamaz.</div>' + giderOzet(hamzaMaasTeklif()) +
     '<div class="butonlar"><button class="btn birincil" data-act="hamzakabul">Kadroya al</button><button class="btn" data-act="modalkapat">Şimdi değil</button></div>';
   if (H.zamBekleyen) {
     const yeni = Math.round(H.maas * (1 + HAMZA_ZAM_ORAN) / 100) * 100;
@@ -153,7 +170,7 @@ function iaHamza(add) {
   if (D === 'kadro') return;
   if (D === 'teklif') add({ rol: 'hamza', grup: 'yon', id: 'hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, seviye: HAMZA_SEVIYE, maas: hamzaMaasTeklif(), hemen: true,
     oz: { ad: 'Efsane usta', aciklama: HAMZA_TANITIM + ' Stajyer tecrübesi +%30, acemi hatası -%50, mezunlar +1 seviye.' }, etiket2: 'Özel karakter', hire: () => hamzaKabul(), var: () => hamzaDurum() === 'teklif' });
-  else add({ rol: 'hamza', grup: 'yon', id: 'kilit-hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, maas: 0, etiket2: 'Efsane usta', kilit: 'Stajyer sorumlusu Hamza Yiğit: ilk stajyer alınınca ya da okul protokolü kurulunca kendisi gelir', hire: () => {}, var: () => true });
+  else add({ rol: 'hamza', grup: 'yon', id: 'kilit-hamza', ad: HAMZA_AD, rolAd: HAMZA_UNVAN, maas: 0, etiket2: 'Efsane usta', kilit: 'Stajyer sorumlusu Hamza Yiğit: okul protokolü varken ve en az ' + HAMZA_TETIK_STAJ + ' stajyer çalışırken kendisi gelir', hire: () => {}, var: () => true });
 }
 const HAMZA_EYLEM = {
   hamzaac: () => { if (hamzaDurum() === 'teklif') hamzaModalAc(true); },

@@ -151,6 +151,7 @@ const STAJ_XP_USTA = 1.5;
 const STAJ_ACEMILIK = 0.01;         // saatlik acemilik ihtimali (özellik çarpanıyla); Hamza varsa ayrıca yarısı
 const STAJ_USTA_GUN = 60;           // "usta yanında" yavaşlaması yalnızca ilk 2 ay
 const STAJ_YARDIM = 0.03, STAJ_YARDIM_MAX = 0.15;   // yardımcı işler: stajyer başına makine verimi +%3, en fazla +%15
+const STAJ_USTA_YARDIM = 0.5;      // usta yanındaki stajyer yardımcı işlerin yarısını yapar
 const STAJ_DESTEK = 0.5;            // okul protokolü: devlet stajyer maaşının %50'sini karşılar
 const STAJ_MEZUN_INDIRIM = 0.85;    // mezun operatör piyasadan %15 ucuz
 const STAJ_UNI_CAM = 0.85;          // üniversite stajyeri: CAM programlama süresi -%15

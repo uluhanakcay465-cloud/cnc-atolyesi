@@ -595,7 +595,7 @@ function fazlaPersonelOnerisi() {
   const K0 = S.kadro, f = toplamFazla();
   if (f <= 0 || !K0.fazlaBas || S.gun - K0.fazlaBas < 7 || vardiyaDengeOneri()) return null;
   const sirala = (a, b) => (a.seviye - b.seviye) || ((a.xp || 0) - (b.xp || 0)) || (String(a.id) < String(b.id) ? 1 : -1);
-  const bosta = S.personel.filter(p => p.gorev === 'Operatör' && !S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id));
+  const bosta = S.personel.filter(p => !p.hamza && p.gorev === 'Operatör' && !S.makineler.some(m => m.operatorId === p.id || m.geceOperatorId === p.id));
   let p = K0.fazlaKisi && bosta.find(x => x.id === K0.fazlaKisi);
   if (!p) { p = bosta.slice().sort(sirala)[0]; if (p) K0.fazlaKisi = p.id; }
   return p ? { v: vardiyaOf(p), fazla: f, p, gun: S.gun - K0.fazlaBas } : null;
@@ -687,6 +687,7 @@ function personelOnayKarar(onay) {
 function personelCikar(id) {
   const p = personelBul(id);
   if (!p || S.personel.length <= 1) return;
+  if (p.hamza) { toast('Hamza Usta kadrodan çıkarılamaz.', 'uyari'); return; }
   S.personel = S.personel.filter(x => x.id !== id);
   for (const m of S.makineler) { if (m.operatorId === id) m.operatorId = null; if (m.geceOperatorId === id) m.geceOperatorId = null; }
   for (const st of S.stajyerler) if (st.ustaId === id) st.ustaId = null;

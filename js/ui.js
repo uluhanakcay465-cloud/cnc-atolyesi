@@ -1461,7 +1461,7 @@ const EYLEMLER = {
   dokumsor: d => dokumSorumluYap(+d.id),
   dokumsorbirak: () => dokumSorumluBirak(),
   yetkiayar: d => yetkiAyar(d.a, +d.d || 0),
-  personelcikar: d => cikarAc([{ tur: 'personel', id: +d.id }]),
+  personelcikar: d => { const p = personelBul(+d.id); if (p && p.hamza) { toast('Hamza Usta kadrodan çıkarılamaz.', 'uyari'); return; } cikarAc([{ tur: 'personel', id: +d.id }]); },
   kalite: d => { kaliteEylem(d.i, d.b); },
   belgeac: d => { UI.belgeAcik = UI.belgeAcik === d.b ? null : d.b; },
   kalitekadro: d => { if (d.s === 'al') kaliteKadroAl(d.k); else cikarAc([{ tur: 'kalite', k: d.k }]); },

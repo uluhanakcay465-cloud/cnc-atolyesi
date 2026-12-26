@@ -655,3 +655,11 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Mezun operatör maaşı piyasa seviye maaşının %85'i (`stajMezunMaas`), sadakat 92, ilan beklemez (mezun penceresinden doğrudan işe alınır).
 - Fabrika müdürü gider "riskli" iken stajyer almaz (`fmStajYonet`).
 - Bot ölçümü (24 tohum, 600 gün, bot8.js): stajyersiz NV 3,32 milyon; eski kural 2,93 (-%12); yeni 3,46 (+%4, gelir90g +%10). Tohum başı sapma %33 olduğundan fark istatistiksel olarak anlamlı değil. Asıl yük Hamza Yiğit maaşı (₺6-8 bin/ay): botun Hamza'yı erken kabul ettiği her durumda stajyer net zararda; Hamza'sız stajyerli bot +%13 (NV 3,75 milyon). Bot Hamza'yı yalnızca 90 gün geliri >= 1,2 milyon ve gider riskli değilken kabul eder.
+
+## Hamza Yiğit usta operatör (v126)
+- Teklif yalnızca okul protokolü varken ve >= 3 stajyer (mezun olmayan) varken gelir (`hamzaTetikVar`). Mevcut `S.hamza` kayıtları aynen kalır.
+- Hamza kabul edilince (ve eski kayıtlarda günlük kontrolde) `S.personel` içine `hamza:true` işaretli, maaşı 0 (maaşı yine `S.hamza.maas`'tan ödenir) Seviye 4 'dakik' operatör kaydı kurulur (`hamzaOperatorKur`). Kadroya operatör olarak sayılır, makineye normal atama motoruyla/elle atanır. İşten çıkarılamaz (`personelCikar`, `personelcikar` eylemi), moral/rakip teklifi/tecrübe/fazla personel önerisi dışında.
+- Stajyer sayısı > 4 ise Hamza'nın makinesinde üretim x0,8 (`hamzaHizCarpani`).
+- Hamza'lıyken stajyerlerin yardımcı iş verimi x1,35 (tavan +%20); usta yanındaki stajyer yarım yardım eder (`STAJ_USTA_YARDIM`).
+- Bot: Hamza teklifini 90 gün geliri >= 1,2 milyon ve gider riskli değilken kabul eder (bot8.js varsayılanı).
+- 48 tohum x 600 gün: stajyersiz NV 3,42 milyon; stajyerli Hamza'sız 3,62 (+%5,8, medyan -%0,2); Hamza'lı (geç kabul) 3,72 (+%8,9, medyan +%3,8); Hamza'yı hemen kabul eden bot 3,29 (-%3,7). Tohum başı sapma çok yüksek (%33+), farklar gürültüye yakın.
