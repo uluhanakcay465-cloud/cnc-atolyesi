@@ -132,7 +132,7 @@ function harcGunluk() {
 const HACI_ERKEN = { GUN: 180, VADE: 90, MAX: 2 };
 const TAKSIT_ERTELE = { GUN: 365, AY: 2, FAIZ: 0.05 };
 const haciErkenSay = () => (S.haci && (S.haci.erkenSay !== undefined ? S.haci.erkenSay : (S.haci.erken ? 1 : 0))) || 0;
-const haciErkenUygun = () => !subedeMi() && !S.iflas && S.gun <= HACI_ERKEN.GUN && !(S.haci && S.haci.erkenRed) && haciErkenSay() < HACI_ERKEN.MAX && !S.borclar.some(b => b.tur === 'haci' && b.erken);
+const haciErkenUygun = () => !subedeMi() && !S.iflas && S.gun <= HACI_ERKEN.GUN && !(S.haci && S.haci.erkenRed) && haciErkenSay() < HACI_ERKEN.MAX;
 const odenecekGelecekCek = () => { const g = S.gun + maasaKalan(); return S.cekler.filter(c => c.vade <= g).reduce((t, c) => t + c.tutar, 0); };
 function haciErkenEksik() {                // yalnız maaş + kira (+ mesai) ihtiyacı; kredi taksidi hariç
   return Math.max(0, Math.ceil((odenecekToplam() - taksitToplami() - S.para - odenecekGelecekCek()) / 1000) * 1000);

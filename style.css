@@ -715,3 +715,4 @@ body { background: #191715; }
 /* Animasyonlar kapalıyken (ayar, hareketi azalt, 2x/3x hız) */
 .anim-yok *, .anim-yok *::before, .anim-yok *::after { animation: none !important; transition: none !important; }
 .anim-yok .para-fx, .anim-yok #kutla { display: none; }
+.mk-durum.prog { line-height: 1.25; min-height: 2.5em; }

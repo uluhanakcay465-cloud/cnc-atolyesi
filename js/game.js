@@ -775,7 +775,7 @@ function programBaslat(makineId, siparisId) {
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
   enerjiHarca(maliyet);
   m.siparisId = o.id; o.makineId = m.id; o.programli = false;
-  const pk = progKutupCarpan(o), ars = progArsivVar(o), ps = ars ? CAM_ARSIV_SAAT : o.prog * camCarpani() * pk * camYazCarpan(pk < 1);
+  const pk = progKutupCarpan(o), ars = progArsivVar(o), ps0 = o.prog * camCarpani() * pk * camYazCarpan(pk < 1), ps = ars ? Math.min(CAM_ARSIV_SAAT, ps0) : ps0;
   camYukEkle(ps);
   S.patron.gorev = { tip: 'program', saat: ps, toplam: ps, makineId: m.id, siparisId: o.id };
   toast('Program yazılıyor: yaklaşık ' + progYaz(ps) + (ars ? ' (arşivden yükleniyor)' : pk < 1 ? ' (program kütüphanesinde var)' : '') + '.', 'bilgi');
@@ -1113,6 +1113,12 @@ function yeniGun() {
 
   // Hacı Usta'nın borcu vadesi gelince geri ödenir
   for (const b of S.borclar.filter(x => x.tur === 'haci' && S.gun >= x.vade)) {
+    // Maaş gününe denk gelip maaşı ödetmesin: ödeme sonrası kasa maaş+kira'ya yetmeyecekse Hacı Usta 10 gün bekler (en çok 3 kez)
+    if (((S.gun - 1) % AYAR.odemeDongusu === 0 || maasaKalan() <= 5) && (b.ertelendi || 0) < 3 && S.para - b.tutar < odenecekToplam() - taksitToplami()) {
+      b.vade = S.gun + 10; b.ertelendi = (b.ertelendi || 0) + 1;
+      bildir("Hacı Usta borcunu bu ay istemedi: 'Önce maaşları öde, acelem yok.' (10 gün sonra tekrar)", 'bilgi');
+      continue;
+    }
     paraEkle(-b.tutar);
     bildir("Hacı Usta'nın borcu ödendi: " + tl(b.tutar) + '. Hakkını helal et dedi.', 'bilgi');
     S.borclar = S.borclar.filter(x => x.id !== b.id);

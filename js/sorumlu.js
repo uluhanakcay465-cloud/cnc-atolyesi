@@ -388,7 +388,8 @@ function programAta(m, o, y) {
   const camSeviye = cc ? cc.cam : y.kim === 'usta' ? 3 : y.kim === 'buro' ? 4 : y.sr.cam;
   const geceYavas = (y.kim === 'sorumlu' && geceSaatiMi() && camGerek().gece > 0) ? 1.4 : 1;           // gece programcısı yokken sorumlu yavaş yazar
   const pk = progKutupCarpan(o), ars = progArsivVar(o);                                    // arşivde varsa program 1 saatte yüklenir
-  let sure = ars ? CAM_ARSIV_SAAT : Math.max(1, Math.round(o.prog * camCarpani() * camSevSure(camSeviye, !!cc) * camYazCarpan(pk < 1) * geceYavas * pk * (y.kim === 'usta' ? CAM_USTA.yavas : 1)));
+  let sure = Math.max(1, Math.round(o.prog * camCarpani() * camSevSure(camSeviye, !!cc) * camYazCarpan(pk < 1) * geceYavas * pk * (y.kim === 'usta' ? CAM_USTA.yavas : 1)));
+  if (ars) sure = Math.min(sure, CAM_ARSIV_SAAT);
   if (y.kim === 'buro') sure = CAM_BURO.saat;
   else camYukEkle(sure);
   const hata = !ars && y.kim !== 'buro' && sansli(CAM_HATA[camSeviye] * (y.kim === 'camci' ? CAMCI_HATA_CARPAN : 1));

@@ -208,7 +208,7 @@ function makineKarti(m) {
   return '<div class="mk ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '">' +
     operatorRozeti(m) + '<i class="andon ' + andonSinif(m, du) + '" title="' + ANDON_AD[andonSinif(m, du)] + '"></i>' + et + ART.makine({ id: m.id, gorsel: makineDef(m).gorsel, k: du.k, etiket: makineDef(m).eksen === '3+2' ? '3+2' : '5X', robot: !!m.robot, karanlik: isiksizAktif(m) }) +
     '<div class="mk-ad">' + m.ad + '</div>' +
-    '<div class="mk-durum ' + du.sinif + '"' + (du.ad === 'Boş, iş al' ? ' data-act="isal" data-id="' + m.id + '"' : '') + '>' + du.ad + '</div>' +
+    '<div class="mk-durum ' + du.sinif + (du.k === 'program' ? ' prog' : '') + '"' + (du.ad === 'Boş, iş al' ? ' data-act="isal" data-id="' + m.id + '"' : '') + '>' + (du.k === 'program' ? (programBilgi(o) || du.ad) : du.ad) + '</div>' +
     '<div class="mk-yuzde"><span>%' + yuzde + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div>' +
     (patronBurada ? '<div class="patron-fig kucuk">' + ART.kisi('patron', true, 30) + '</div>' : '') + birikinti +
     '</div>';
@@ -404,7 +404,7 @@ function aktifKartlari(ac, anahtar) {
 function cncAktifKarti(o) {
   const kalan = o.sonGun - S.gun, yuzde = Math.round(o.iyi / o.adet * 100);
   const m = o.makineId ? makineBul(o.makineId) : null;
-  const durum = !o.makineId ? (o.kesDur ? 'Duraklatıldı: teslimi yakın 5 eksen işine yer açıldı; boşalan tezgâhta kaldığı yerden sürecek' : seriHazirBekler(o) ? 'Parti hazır (' + (o.iyi - o.seri.teslim) + ' adet), teslim gününü bekliyor' : o.onayBekler ? 'Sorumlu patronun onayını bekliyor: makineyi seç, "Program yükle"' : S.sorumlu ? 'Sorumlu boş makine arıyor' : 'Program bekliyor: makineyi seç, "Program yükle"') : (o.bitti ? 'Bitti, teslim bekliyor' : !o.programli ? 'Program yazılıyor…' : 'Üretimde: ' + m.ad);
+  const durum = !o.makineId ? (o.kesDur ? 'Duraklatıldı: teslimi yakın 5 eksen işine yer açıldı; boşalan tezgâhta kaldığı yerden sürecek' : seriHazirBekler(o) ? 'Parti hazır (' + (o.iyi - o.seri.teslim) + ' adet), teslim gününü bekliyor' : o.onayBekler ? 'Sorumlu patronun onayını bekliyor: makineyi seç, "Program yükle"' : S.sorumlu ? 'Sorumlu boş makine arıyor' + (programBilgi(o) ? ' · ' + programBilgi(o) : '') : 'Program bekliyor: makineyi seç, "Program yükle"') : (o.bitti ? 'Bitti, teslim bekliyor' : !o.programli ? (programBilgi(o) || 'Program yazılıyor…') : 'Üretimde: ' + m.ad);
   return '<div class="kart bolum-cnc' + (UI.takvimVurgu === o.id ? ' vurgulu' : '') + '" id="is-' + o.id + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.iyi + '/' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
     (o.paket ? paketAsama(2) : '') +

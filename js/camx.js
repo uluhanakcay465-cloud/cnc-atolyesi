@@ -113,6 +113,10 @@ function camBuroSaat() {
 }
 // Sorumlu için alternatif program yazıcı: usta operatör ya da dış büro. Bulursa programı başlatır.
 function camAltYazici(musait, o, isler) {
+  // Patron boşta ve programı kendisi yazabiliyorsa işi ona bırak: dış büro 1 gün, usta operatör daha yavaş; ikisi de patron meşgulken ya da iş 1 günden uzun beklediyse devreye girer
+  const yas0 = o.kabulGun === undefined ? 0 : S.gun - o.kabulGun;
+  const patronMusait = !S.patron.gorev && S.patron.enerji >= 3 && patronBurada() && !patronTemizlikte();
+  if (patronMusait && yas0 < 1) return false;
   musait = musait.slice().sort((a, b) => (isFazla(a, o) - isFazla(b, o)) || (makineDef(b).hiz * b.carp.hiz - makineDef(a).hiz * a.carp.hiz));
   for (const m of musait) {
     const p = camUstaOp(m, o);
@@ -162,6 +166,35 @@ function camGunluk() {
     S.camUyariGun = S.gun;
     bildir('CAM yükü yüksek: programcılar günlük kapasitenin %' + Math.round(o * 100) + '\'ini kullanıyor. Programcı al, kursa gönder ya da yazılımı yükselt.', 'uyari');
   }
+}
+
+// ---- Program durumu: makine ve iş kartlarında "kim yazıyor, kaç saat kaldı, kaçıncı sırada" ----
+function programYazan(o) {
+  const ayni = g => g && g.siparisId === o.id;
+  for (const c of camcilar()) if (ayni(c.gorev)) return { ad: 'CAM: ' + c.ad, saat: c.gorev.saat };
+  for (const sr of (typeof sorumlular === 'function' ? sorumlular() : [])) if (ayni(sr.gorev)) return { ad: 'Sorumlu: ' + sr.ad, saat: sr.gorev.saat };
+  if (ayni(S.patron.gorev)) return { ad: 'Patron', saat: S.patron.gorev.saat };
+  const m = o.makineId ? makineBul(o.makineId) : null;
+  if (m && ayni(m.ustaProg)) { const p = aktifOperator(m); return { ad: 'Usta: ' + (p ? p.ad : 'operatör'), saat: m.ustaProg.saat }; }
+  if (m && ayni(m.buroProg)) return { ad: 'Dış CAM bürosu', saat: Math.max(1, m.buroProg.bit - camMutlak()) };
+  return null;
+}
+function programSira(o) {
+  const bek = S.siparisler.aktif.filter(x => !x.makineId && !x.bitti && !x.projeId && !seriHazirBekler(x) && seriUretimGerek(x))
+    .sort((a, b) => ((b.savDur || b.kesDur) ? 1 : 0) - ((a.savDur || a.kesDur) ? 1 : 0) || a.sonGun - b.sonGun);
+  const i = bek.findIndex(x => x.id === o.id);
+  return i < 0 ? null : { n: i + 1, top: bek.length };
+}
+// Programı yazılıyorsa ya da sırada bekliyorsa kısa açıklama, değilse ''
+function programBilgi(o) {
+  if (!o || o.bitti || o.programli) return '';
+  if (o.makineId) {
+    const y = programYazan(o);
+    if (y) return 'Program yazılıyor: ' + progYaz(y.saat) + ' kaldı (' + y.ad + ')';
+    return o.onayBekler ? 'Program: patronun onayı bekleniyor' : 'Program yazılıyor';
+  }
+  const s = programSira(o);
+  return s && (S.sorumlu || camcilar().length) ? 'Program sırası: ' + s.n + '. sırada (' + s.top + ' iş bekliyor)' : '';
 }
 
 // ---- Arayüz ----
