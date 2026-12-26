@@ -176,19 +176,20 @@ function fiksturBaslat(o, otomatik) {
   return true;
 }
 function seriTeklifUret(sozlesme) {
-  const sh = sehir(), sp = sec(SERI_PARCALAR), odeme = odemeSec();
+  const ana = sozlesme === 'ana', sh = sehir(), sp = sec(ana ? ANA_PARCALAR : SERI_PARCALAR), odeme = odemeSec();
+  if (ana) sozlesme = true;
   const hafta = sansli(0.65);
   const aralik = sozlesme ? 7 : hafta ? 7 : 30;
-  let adet = Math.round(rastgeleTam(sp.adet[0], sp.adet[1]) * (1 + satisAdetEk()));
+  let adet = Math.round(rastgeleTam(sp.adet[0], sp.adet[1]) * (1 + satisAdetEk()) * (ana ? ANA.ADET_CARPAN : 1));
   const N = sozlesme ? 4 : aralik === 7 ? rastgeleTam(4, 10) : rastgeleTam(2, 5);
   const parti = Math.max(250, Math.round(adet / N / 250) * 250);
   adet = parti * N;
-  const fiyat = Math.round(adet * sp.fiyat * rastgele(0.95, 1.08) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * odeme.carpan / 10) * 10;
+  const fiyat = Math.round(adet * sp.fiyat * rastgele(0.95, 1.08) * GENEL_FIYAT_CARPANI * sh.fiyatCarpan * odeme.carpan * (ana ? ANA.FIYAT : 1) / 10) * 10;
   return {
     id: yeniId(), musteri: sec(sp.musteriler), parca: sp.ad, malzeme: sp.malzeme, kategori: sp.kategori, sertifika: false, eksenGerek: 0,
     adet, fiyat, vade: odeme.gun, sure: N * aralik + 3, acil: false, cycle: sp.cycle, mat: sp.mat, prog: sp.prog, geldi: S.gun, pazarlik: false,
     ihr: null, nakliye: 0, kur0: S.kur || KUR_BAZ, tasarimli: false, tasarimPay: 0, temsil: false, ag: null, satisPay: 0,
-    seri: { parti, aralik, n: N, teslim: 0, odenen: 0, k: 0, sonraki: 0, hurda0: 0, iade: 0, fiks: sp.fiks }, sozlesme: !!sozlesme
+    seri: { parti, aralik, n: N, teslim: 0, odenen: 0, k: 0, sonraki: 0, hurda0: 0, iade: 0, fiks: sp.fiks }, sozlesme: !!sozlesme, ana
   };
 }
 // teklifleriYenile'den: günlük seri teklif ihtimali (satış departmanı artırır)
@@ -199,6 +200,7 @@ function seriTeklifEkle() {
   if (!sansli(SERI_OLASILIK + SERI_SATIS_EK * sv)) return;
   L.push(seriTeklifUret(sansli(SERI_SOZLESME_ORAN)));
 }
+function seriTeklifEkle2() { seriTeklifEkle(); anaTeklifEkle(); }
 function seriBasla(o) {
   const s = o.seri;
   o.seri = Object.assign({}, s);
@@ -212,7 +214,7 @@ function seriKabul(y, t) {
   seriOnHazirlik();                                        // fikstür kabul anında başlar
   if (t.sozlesme) {
     S.sozlesmeler = S.sozlesmeler || [];
-    const c = { id: yeniId(), sube: (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : 'ana'), kalanAy: SERI_SOZLESME_AY - 1, sonAy: S.gun, aksama: 0, tmp: { musteri: y.musteri, parca: y.parca, malzeme: y.malzeme, kategori: y.kategori, adet: y.adet, fiyat: y.fiyat, vade: y.vade, cycle: y.cycle0, mat: y.mat, prog: y.prog, seri: Object.assign({}, t.seri, { teslim: 0, odenen: 0, k: 0 }) } };
+    const c = { id: yeniId(), sube: (typeof SUBE_CUR !== 'undefined' ? SUBE_CUR : 'ana'), kalanAy: SERI_SOZLESME_AY - 1, sonAy: S.gun, aksama: 0, tmp: { musteri: y.musteri, parca: y.parca, malzeme: y.malzeme, kategori: y.kategori, adet: y.adet, fiyat: y.fiyat, vade: y.vade, cycle: y.cycle0, mat: y.mat, prog: y.prog, ana: !!y.ana, seri: Object.assign({}, t.seri, { teslim: 0, odenen: 0, k: 0 }) } };
     y.sozId = c.id; S.sozlesmeler.push(c);
     bildir(y.musteri + ' ile ' + SERI_SOZLESME_AY + ' aylık seri sözleşme yapıldı: her ay ' + y.adet + ' adet ' + y.parca + ' (aylık ' + tl(y.fiyat) + ').', 'iyi');
   }
@@ -222,7 +224,8 @@ function seriAyUret(c) {
   if (aktif.some(x => x.sozId === c.id)) {                 // önceki ayın işi bitmedi: sözleşme aksadı
     c.aksama++; S.itibar = sinirla(S.itibar - 2, 0, 100);
     bildir(t.musteri + ' seri sözleşmesinde önceki ayın partileri hâlâ bitmedi (' + c.aksama + '/3). Müşteri memnun değil.', 'uyari');
-    if (c.aksama >= 3) { c.kalanAy = 0; S.itibar = sinirla(S.itibar - 6, 0, 100); bildir(t.musteri + ' seri sözleşmeyi feshetti.', 'kotu'); }
+    if (t.ana) S.itibar = sinirla(S.itibar - ANA.ITIBAR_AKSAMA, 0, 100);
+    if (c.aksama >= (t.ana ? ANA.AKSAMA_FESIH : 3)) { c.kalanAy = 0; S.itibar = sinirla(S.itibar - 6, 0, 100); bildir(t.musteri + ' seri sözleşmeyi feshetti.', 'kotu'); }
     return;
   }
   const y = Object.assign({}, t, { id: yeniId(), geldi: S.gun, sure: t.seri.n * t.seri.aralik + 3, acil: false, pazarlik: false, ihr: null, nakliye: 0, kur0: S.kur || KUR_BAZ, tasarimli: false, tasarimPay: 0, temsil: false, ag: null, satisPay: 0, sertifika: false, eksenGerek: 0,
@@ -261,7 +264,7 @@ function seriPartiTeslim(o, m) {
   const hp = Math.max(0, o.hurda - s.hurda0), oran = hp / Math.max(1, hp + n), kor = seriKoruma(), olc = kor >= 0.5;
   const risk = sinirla(SERI_IADE_OLCUMSUZ + (SERI_IADE_OLCUMLU - SERI_IADE_OLCUMSUZ) * kor + oran * (2.5 - 2.1 * kor), 0, 0.65);
   if (sansli(risk)) {
-    const ceza = Math.round(o.fiyat * n / o.adet * SERI_IADE_CEZA / 10) * 10;
+    const ceza = Math.round(o.fiyat * n / o.adet * SERI_IADE_CEZA * (o.ana ? ANA.IADE_CARPAN : 1) / 10) * 10;
     paraEkle(-ceza); s.iade++; s.hurda0 = o.hurda; o.iyi -= n; s.sonraki += 3; o.sonGun = s.sonraki; o.gecUyari = false;
     S.itibar = sinirla(S.itibar - 3, 0, 100);
     bildir(o.musteri + ' ' + n + ' adetlik ' + o.parca + ' partisini iade etti' + (olc ? ' (numune ölçümünde hata çıktı)' : ' (ölçüm yapılmadığı için hatalı parçalar kaçtı)') + '. Parti baştan işlenecek, ceza ' + tl(ceza) + (olc ? '' : '. Ölçüm odası ya da kalibre ölçüm aletleri riski düşürür.'), 'kotu');
@@ -413,7 +416,7 @@ teklifleriYenile = function (ilk) {
   S.siparisler.teklif = S.siparisler.teklif.filter(o => !o.seri);
   _teklifleriYenileSeri(ilk);
   S.siparisler.teklif.push(...seriler);
-  if (!ilk) seriTeklifEkle();
+  if (!ilk) seriTeklifEkle2();
 };
 
 // Teklif kabul edilirse reddedilir mi? Yan etkisiz önceden kontrol (genel müdür öneri kartı bunu gösterir). Şube bağlamında çağrılır.

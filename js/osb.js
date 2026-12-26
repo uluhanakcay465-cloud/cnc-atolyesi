@@ -14,7 +14,8 @@ const OSB = {
     { ad: 'Yeni hol 1',  yer: 40, ucret: 3500000, gun: 14 },
     { ad: 'Yeni hol 2',  yer: 60, ucret: 7500000, gun: 21 }
   ],
-  KIRA: [2.2, 2.8, 3.8],                 // kira/aidat çarpanı (hol başına)
+  KIRA: [1.9, 2.4, 3.3],                 // kira/aidat çarpanı (hol başına; OSB toplu kira avantajı)
+  TEKLIF_ORAN: 1.5, BUYUK_IS: 150000, BUYUK_FIYAT: 1.15,   // OSB: teklif sayısı +%50, büyük işlerde fiyat +%15
   AKTIF_LIMIT: [34, 46, 68], TEKLIF_EK: [4, 8, 12], ADET_CARPAN: 1.7,
   TASI_MAKINE: 6000, TASI_KISI: 1500, TASI_SABIT: 150000, DURUS: [10, 20]   // taşınan makine 10-20 çalışma saati (1-2 gün) durur
 };
@@ -36,6 +37,8 @@ const osbYer = () => OSB.HOL[osbHol()].yer;
 const osbAktifLimit = () => OSB.AKTIF_LIMIT[osbHol()];
 const osbTeklifEk = () => (osbAktif() ? OSB.TEKLIF_EK[osbHol()] : 0);
 const osbAdetCarpan = () => (osbAktif() ? OSB.ADET_CARPAN : null);
+const osbTeklifOran = () => (osbAktif() ? OSB.TEKLIF_ORAN : 1);
+const osbBuyukFiyat = fiyat => (osbAktif() && fiyat >= OSB.BUYUK_IS ? OSB.BUYUK_FIYAT : 1);
 const osbKiraEk = () => OSB.KIRA[osbHol()];
 // Makinenin bölümü (makine türüne göre; robotlu makine robot hücresi bölümünde)
 function osbBolum(m) {
@@ -278,8 +281,8 @@ Object.assign(OSB_EYLEM, {
 
 /* ---------------- OSB altyapısı (v89): trafo merkezi, merkezi soğutma+talaş, kompresör merkezi, forklift, yemekhane, servis ---------------- */
 const OSB_ALT = {
-  trafo1: { ad: 'Trafo merkezi', ucret: 4000000, gider: 0, kw: 1200, ac: 'Kendi trafo merkezi: +1.200 kW elektrik kapasitesi (ek trafo başvurusu gerekmez).' },
-  trafo2: { ad: 'Trafo merkezi · büyük kademe', ucret: 5500000, gider: 0, kw: 1200, on: 'trafo1', ac: 'İkinci trafo kademesi: 1.200 kW daha (toplam +2.400 kW).' },
+  trafo1: { ad: 'Trafo merkezi', ucret: 2800000, gider: 0, kw: 1200, ac: 'Kendi trafo merkezi: +1.200 kW elektrik kapasitesi (ek trafo başvurusu gerekmez).' },
+  trafo2: { ad: 'Trafo merkezi · büyük kademe', ucret: 3800000, gider: 0, kw: 1200, on: 'trafo1', ac: 'İkinci trafo kademesi: 1.200 kW daha (toplam +2.400 kW).' },
   sogutma: { ad: 'Merkezi soğutma ve talaş sistemi', ucret: 3500000, gider: 25000, kwKul: 40, ac: 'Talaş kovası dolmaz: talaş boru hattıyla toplanır ve otomatik satılır (kg fiyatının %80\'i). Soğutma sıvısı sabit, hurda -%3.' },
   kompmerkez: { ad: 'Kompresör merkezi', ucret: 1800000, gider: 8000, ac: 'Hava hattı merkezden: kompresör odası şartı karşılanır, kompresör elektriği yarıya iner.' },
   forklift: { ad: 'Forklift', ucret: 600000, gider: 20000, ac: 'Malzeme taşıma hızlanır, israf azalır: malzeme maliyeti -%2 (forklift sürücüsü maaşı dahil).' },

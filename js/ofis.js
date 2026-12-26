@@ -621,6 +621,7 @@ function ihracatSec() {
 // Sipariş üzerindeki ofis etiketleri (kartlar için)
 function ofisEtiketleri(o) {
   let h = '';
+  if (o.ana) h += '<span class="et sari">ANA SANAYİ · yıllık sözleşme · sıkı şart</span>';
   if (o.sav) h += '<span class="et kotu">SAVUNMA · sıkı kural</span>' + (o.savDur ? '<span class="et uyari">DURAKLATILDI</span>' : '');
   if (o.ihr) h += '<span class="et sari">İHRACAT · ' + DIS_ULKELER[o.ihr].ad + ' · nakliye ' + o.nakliye + ' gün</span>';
   if (o.tasarimli) h += '<span class="et iyi">TASARIM + ÜRETİM</span>';
