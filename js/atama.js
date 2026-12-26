@@ -571,7 +571,7 @@ const camcilar = () => (S && S.camcilar) || [];
 const camVardiya = c => (c.vardiya === 'gece' && S.mesai.gece) ? 'gece' : 'gunduz';
 const suCamVardiya = () => geceSaatiMi() ? 'gece' : 'gunduz';
 function camGerek() {
-  const n = S.makineler.length + kopyaGelen(), g = n ? Math.ceil(n / CAM_MAKINE_ORAN) : 0, ge = (S.mesai.gece && n) ? g : 0;
+  const n = S.makineler.length + kopyaGelen(), g = n ? camGerekHesap(n) : 0, ge = (S.mesai.gece && n) ? g : 0;
   return { gunduz: g, gece: ge, toplam: g + ge };
 }
 function camMevcut() {
@@ -584,7 +584,7 @@ const camciMaasToplam = () => camcilar().reduce((t, c) => t + camMaas(c), 0);
 // Şu anki vardiyada boştaki programcı (iki programcı aynı vardiyadaysa iş yükü paylaşılır)
 function camciSec() {
   const v = suCamVardiya();
-  return camcilar().find(c => !c.gorev && camVardiya(c) === v) || null;
+  return camcilar().find(c => !c.gorev && !c.kursBitis && camVardiya(c) === v) || null;
 }
 const camciBos = () => !!camciSec();
 function adaySecCam() { return S.camciAdaylari.slice().sort((a, b) => b.cam - a.cam || a.maas - b.maas)[0] || null; }

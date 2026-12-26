@@ -717,7 +717,7 @@ function ofisEkBolum(id) {
   if (id === 'muhasebe') return s('Karşılıksız çek riski azalması', yuzdeYaz(muhasebeOran('cekRisk'))) + s('Bu ay önlenen beklenen kayıp', tl(O.ay.cekRisk)) + '<div class="alt">Müşterinin ödeme geçmişine bakar: riskli müşterilerin çekli işlerinde Siparişler ekranında uyarı çıkar.</div>';
   if (id === 'arge') return argeAgaci();
   if (id === 'tasarim') return s('Kalıp projesi tasarım süresi', tasarimSure() + ' gün (normalde ' + PROJE_TASARIM_GUN + ')') + s('Tasarım revizyonu ihtimali', yuzdeYaz(tasarimRevOlasilik())) +
-    s('Tasarım + üretim işi sıklığı', yuzdeYaz(TASARIMLI_IS.olasilik[ofisSeviye('tasarim')] * ofisEtkiCarpan('tasarim')) + ' (tekliflerin)') + s('Bu ay tasarımlı işlerin ek kârı', tl(O.ay.tasarimEk * TASARIM_KAR_ORANI)) +
+    s('Program arşivi', progArsivSay() + ' program (Ofis > CAM ve programlama)') + s('Tasarım + üretim işi sıklığı', yuzdeYaz(TASARIMLI_IS.olasilik[ofisSeviye('tasarim')] * ofisEtkiCarpan('tasarim')) + ' (tekliflerin)') + s('Bu ay tasarımlı işlerin ek kârı', tl(O.ay.tasarimEk * TASARIM_KAR_ORANI)) +
     '<div class="alt">Fikir getiren müşteriler: fiyat %' + Math.round((TASARIMLI_IS.fiyat - 1) * 100) + ' yüksek, tasarım için +' + TASARIMLI_IS.prog + ' saat program ve +' + TASARIMLI_IS.sure + ' gün süre ister; revizyon çıkabilir.</div>';
   if (id === 'disticaret') {
     const g = S.kurGecmis.length ? S.kurGecmis : [S.kur];

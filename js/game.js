@@ -775,9 +775,10 @@ function programBaslat(makineId, siparisId) {
   if (S.patron.enerji < 3) { toast('Patron çok yorgun. Ofis\'ten eve gidip dinlen.', 'uyari'); return; }
   enerjiHarca(maliyet);
   m.siparisId = o.id; o.makineId = m.id; o.programli = false;
-  const pk = progKutupCarpan(o);
-  S.patron.gorev = { tip: 'program', saat: o.prog * camCarpani() * pk, toplam: o.prog * camCarpani() * pk, makineId: m.id, siparisId: o.id };
-  toast('Program yazılıyor: yaklaşık ' + progYaz(o.prog * camCarpani() * pk) + (pk < 1 ? ' (program kütüphanesinde var)' : '') + '.', 'bilgi');
+  const pk = progKutupCarpan(o), ars = progArsivVar(o), ps = ars ? CAM_ARSIV_SAAT : o.prog * camCarpani() * pk * camYazCarpan(pk < 1);
+  camYukEkle(ps);
+  S.patron.gorev = { tip: 'program', saat: ps, toplam: ps, makineId: m.id, siparisId: o.id };
+  toast('Program yazılıyor: yaklaşık ' + progYaz(ps) + (ars ? ' (arşivden yükleniyor)' : pk < 1 ? ' (program kütüphanesinde var)' : '') + '.', 'bilgi');
   kaydet();
 }
 
@@ -790,7 +791,7 @@ function programBitti(g) {
     bildir('Programda hata çıktı! Yorgunken yazdın, baştan yazman lazım.', 'kotu', 1);
     return;
   }
-  o.programli = true;
+  o.programli = true; progArsivEkle(o);
   malzemeGecikme(m, o); tasarimRevizyon(m, o);
   bildir(o.parca + ' programı hazır. ' + m.ad + ' işe başlıyor.', 'iyi');
 }
@@ -1731,6 +1732,7 @@ function stajGunluk() {
   harcGunluk();
   zorlukGunluk();
   progKutupTemizle();
+  camGunluk();
 }
 
 // ---- Fabrika müdürü (personel yetkisi açıksa): stajyer alımı, görev dağılımı, mezun kararı ----

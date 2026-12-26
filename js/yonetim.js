@@ -750,12 +750,12 @@ function camciKadroKarti() {
   const g = camGerek(), m = camMevcut();
   const satir = (ad, gerek, var_) => '<div class="satir"><span>' + ad + ': ' + gerek + ' gerekli, ' + var_ + ' var</span><b class="' + (var_ < gerek ? 'kotu' : 'iyi') + '">' + (var_ < gerek ? (gerek - var_) + ' eksik' : 'tamam') + '</b></div>';
   let h = '<div class="kart bolum-cnc"><div class="kart-ust"><h3>CAM kadrosu</h3></div>' + satir('Gündüz CAM', g.gunduz, m.gunduz) + (g.gece ? satir('Gece CAM', g.gece, m.gece) : '') +
-    '<div class="alt">Her açık vardiya için makine sayısı / 10 (yukarı yuvarla) programcı gerekir. Gece programcısı yoksa gece gelen işlerin programı gündüze kalır (ya da gece sorumlusu yavaş yazar).</div></div>';
+    (camYukOran() !== null && camYukOran() > 0.9 ? '<div class="alt kotu">CAM yükü yüksek: programcılar günlük kapasitenin %' + Math.round(camYukOran() * 100) + '\'ini kullanıyor. Programcı al, kursa gönder ya da CAM yazılımını yükselt (Ofis > CAM ve programlama).</div>' : '') + '<div class="alt">Gerekli sayı iş yüküne göre hesaplanır (en çok makine sayısı / 6, ilk haftalarda makine sayısı / 10). Gece programcısı yoksa gece gelen işlerin programı gündüze kalır (ya da gece sorumlusu yavaş yazar).</div></div>';
   h += camcilar().map(c => {
     const v = camVardiya(c);
     return '<div class="kart bolum-cnc"><div class="kart-ust"><div><h3>' + c.ad + '</h3><div class="alt">CAM programcısı · ' + (v === 'gece' ? 'Gece' : 'Gündüz') + ' vardiyası</div></div><div class="fiyat" style="font-size:15px">' + tl(camMaas(c)) + '/ay</div></div>' +
       '<div class="etiketler">' + bolumEt('cnc', 'Talaşlı İmalat') + '<span class="et ' + (v === 'gece' ? 'sari' : '') + '">' + (v === 'gece' ? 'Gece' : 'Gündüz') + '</span><span class="et">CAM ' + yildizYaz(c.cam) + '</span>' + (c.gorev ? '<span class="et sari">Program yazıyor (' + progYaz(c.gorev.saat) + ')</span>' : '<span class="et iyi">Boşta</span>') + '</div>' +
-      '<div class="butonlar"><button class="btn tehlike" data-act="camcicikar" data-id="' + c.id + '">İşten çıkar</button></div></div>';
+      '<div class="butonlar"><button class="btn ' + (camKursEngel(c) ? 'pasif' : '') + '" data-act="camkurs" data-id="' + c.id + '">' + (c.kursBitis ? 'Kursta (' + Math.max(0, c.kursBitis - S.gun) + ' gün)' : camKursEngel(c) ? 'CAM kursu: ' + camKursEngel(c) : 'CAM kursu · ' + tl(CAM_KURS.ucret) + ' · ' + CAM_KURS.gun + ' gün') + '</button><button class="btn tehlike" data-act="camcicikar" data-id="' + c.id + '">İşten çıkar</button></div></div>';
   }).join('');
   return h;
 }

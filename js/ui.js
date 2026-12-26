@@ -376,7 +376,7 @@ const bolumEt = (b, ad) => '<span class="et bolum-et ' + b + '">' + ad + '</span
 function cncTeklifKarti(o, bosUygun) {
   return '<div class="kart bolum-cnc ' + (sertifikaKilitli(o) ? 'kilitli' : '') + (bosUygun ? ' bos-uygun' : '') + '">' +
     '<div class="kart-ust"><div><h3>' + o.musteri + '</h3><div class="alt">' + o.parca + ' · ' + o.adet + ' adet</div></div><div class="fiyat">' + fiyatYaz(o) + '</div></div>' +
-    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? (o.sav && savLisansAktif() && !savTesisBelge() ? '<span class="et kotu">KİLİTLİ · Bu tesiste güvenlik belgesi yok</span>' : '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>') : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + (!o.torna && !o.kopru && (o.eksenGerek || 0) < 2 && turSecim(o) === 'eks5' ? '<span class="et sari" title="3 eksen kuyruğu dolu: iş boş 5 eksen tezgâhta, biraz daha yüksek maliyetle işlenir">5 eksende işlenecek</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + (o.torna ? '<span class="et sari">' + (o.torna >= 2 ? 'Döner takımlı torna gerekir' : 'Torna gerekir') + '</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
+    '<div class="etiketler">' + (bosUygun ? '<span class="et iyi">Boş makineye uygun</span>' : '') + (progArsivVar(o) ? '<span class="et iyi">Program hazır</span>' : '') + ofisEtiketleri(o) + seriEtiket(o) + seriFiksturEtiket(o) + (S.dokum ? bolumEt('cnc', 'İşleme') : '') + (sertifikaKilitli(o) ? (o.sav && savLisansAktif() && !savTesisBelge() ? '<span class="et kotu">KİLİTLİ · Bu tesiste güvenlik belgesi yok</span>' : '<span class="et uyari">KİLİTLİ · belge gerekli (itibar ' + (SERTIFIKA_ITIBAR / 20).toFixed(1) + '★)</span>') : '') + (o.acil ? '<span class="et uyari">ACİL · +%25 fiyat</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + ' iş</span>' : '') + (!o.torna && !o.kopru && (o.eksenGerek || 0) < 2 && turSecim(o) === 'eks5' ? '<span class="et sari" title="3 eksen kuyruğu dolu: iş boş 5 eksen tezgâhta, biraz daha yüksek maliyetle işlenir">5 eksende işlenecek</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + (o.torna ? '<span class="et sari">' + (o.torna >= 2 ? 'Döner takımlı torna gerekir' : 'Torna gerekir') + '</span>' : '') + '<span class="et">' + MATERYALLER[o.malzeme].ad + '</span>' +
     '<span class="et ' + (o.vade === 0 ? 'iyi' : 'sari') + '">' + odemeYaz(o.vade) + '</span>' +
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') + (o.sav ? savunmaUygunSatir(o) : '') +
@@ -802,6 +802,7 @@ function ofisSayfa() {
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
     ['isg', 'İş güvenliği', dukkanMu() ? '' : 'İSG %' + isgPuan(), dukkanMu() ? '' : isgOfisKarti()],
     ['dikey', 'Hedefler ve yatırımlar', dukkanMu() ? '' : (zorlukBekleyen() ? 'Karar bekliyor' : hedefListe().filter(x => x.ok).length + '/' + hedefListe().length), dukkanMu() ? '' : zorlukKarti() + hedefKarti() + dikeyKarti()],
+    ['cam', 'CAM ve programlama', 'Arşiv ' + progArsivSay() + ' · ' + CAM_YAZ[camYazSev()].ad.split(' ')[0], camKarti()],
     ['harc', 'Büyüme ve yardım', dukkanMu() ? '' : harcSay() + '/' + HARC_SIRA.length, dukkanMu() ? '' : harcKarti()],
     ['tezgah', 'Tezgâh üreticisi', S.at && S.at.tamam ? atBayiSay() + ' bayi · ' + atBolgeSay() + ' bölge' : '', S.at && S.at.tamam ? tezgahKarti() : ''],
     ['kalite', 'Kalite ve belgeler', '', dukkanMu() ? '' : kaliteSayfaKarti()],
@@ -1455,7 +1456,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

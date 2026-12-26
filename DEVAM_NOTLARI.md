@@ -41,6 +41,15 @@ Her şey Türkçe (arayüz, yorum, değişken adları). Emoji yok, satır içi S
 - Kadro: kalite sorumlusu (Ofis gerekmez), mühendis (4+ makine), kontrol teknisyeni (8+ makine). Personel > Ofis > Kalite. Ofis sayfasında "Kalite ve belgeler".
 - AR-GE'den sertifika araştırmaları kaldırıldı (eski kayıttaki iso9001/otosert/havasert belgeye çevrilir, yarım kalan araştırma iade edilir). Yeni: `kaliteyon`, `izlenebilir`.
 
+## CAM darboğazı (js/camx.js)
+- Teşhis (10 bot × 2000 gün, r51): tekrar sipariş (aynı parça+müşteri) %90, CAM programcısı doluluğu %18, ort program 1,75 saat, kabul→atama bekleme 3 eksen 0,81 / 3+2 1,91 / 5 eksen 0,91 gün. Yani bot koşularında kuyruk CAM değil tezgâh yüzünden; yine de aşağıdaki araçlar eklendi.
+- Program arşivi: `S.progArsiv[parca|müşteri]`, en çok 400 kayıt. Aynı parça+müşteri tekrar gelirse program 1 saatte yüklenir ve hatasızdır; teklif kartında "Program hazır" etiketi. Programcı/sorumlu/patron her programı bitirince arşive yazılır.
+- CAM yazılımı (`S.camYaz`, `S.camLisansBit`): Temel / FrezePro Gelişmiş (%25 hızlı, 90k/yıl, en az 6 makine) / OtoCAM Otomasyon (%50 hızlı, tekrar eden parçada %30 daha hızlı, 240k/yıl, en az 12 makine). Lisans yıllık yenilenir; para yoksa Temel'e düşer.
+- Usta operatör (seviye 4+) basit 3 eksen işini (program ≤1 saat) tezgâhta yazar, program süresi ×1,3 (`m.ustaProg`). Dış CAM bürosu: iş başına 1.200 + 900/saat, 24 saat (`m.buroProg`); yalnız programı yazacak kimse yoksa ya da kuyruk bir günü aşıyorsa kullanılır. İkisi de yalnızca `programSorumlu` kapalıyken sorumluIsAta1'de devreye girer; Ofis > CAM ve programlama'dan kapatılır.
+- CAM programcısı seviyesi: `CAMCI_SURE_SEV` (1★ 1,6 ... 5★ 0,6). CAM kursu: 14.000 TL, 8 gün, +1 seviye, +%10 maaş.
+- CAM kadrosu: `camGerekHesap`: 14 günden sonra günlük program saatinin EMA'sına göre (vardiya başına 6 saat), en çok makine/6; öncesinde makine/10. İş yükü %90 üstündeyse "CAM yükü yüksek" uyarısı (bildir + CAM kadrosu kartı).
+- Sonuç (r53, 10×2000): ort program süresi 1,75→1,12 saat, camcı sayısı 2,4→1,1, doluluk %18→%11, bekleme 0,81/1,91/0,91 → 0,79/1,40/0,88; kuyruk ort 10,4→10,2. Batma 2/10 (y-bursa seed 202 gün 91, dokum); 20×600 t-istanbul 0/20; dokum profili eski kodla da 2/6 batıyor (kaotik), y-bursa seed 202 eski kodda geçiyor, 11/12 farklı tohum her iki kodda geçiyor.
+
 ## CAM programcısı kadro kuralı
 - `S.camcilar` dizisi (eski `S.camci` yüklemede dizi olur). Her açık vardiyada gereken = ceil(makine/10) (`camGerek()`, `CAM_MAKINE_ORAN`). Programcının vardiyası var (`vardiya`), haftalık rotasyonda ekibiyle döner. Gece programcısı yoksa gece işleri gündüze kalır; gece sorumlusu programSorumlu kuralıyla yazarsa %40 yavaş. İki programcı aynı vardiyada boşta olanı seçerek yük paylaşır. İhtiyaç kartı ve `personelIhtiyaci` (tur 'cam') bu kuralı kullanır.
 
