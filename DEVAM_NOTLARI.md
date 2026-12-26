@@ -704,3 +704,8 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Gizlilik: stajyer yardımı savunma işinde yok (`stajyerHizCarpani`), 30 günden yeni personel savunma işinde çalışamaz (`savunmaOpEngel`: makineSaat + yerineAdam; Hamza muaf). Ankara'da lisanslıysa +2 teklif. Kartta "SAVUNMA · sıkı kural" etiketi, Ofis > Kalite sonunda lisans kartı, başarım "Savunma sanayi tedarikçisi oldun", ipucu + Yardım kartı.
 - Bot (SAV=1 lisans alır, SAV=2 yalnız hazırlık; runst5 S0/S1/S2, DAYS=900): 24 tohum. 600 gün: hazırlık-only 3,56M, lisanslı 3,54M (alanlarda ort +%0,5, medyan +%6,6; ISO'suz S0 4,14M — hazırlık maliyeti -%14). 900 gün: S0 10,13M, hazırlık-only 9,50M, lisanslı 10,57M (alanlarda +%26, medyan +%25,5). Yani lisans ~700. günden sonra kendini öder; botlar en erken ~gün 400-590'da alabiliyor.
 - Sınırlar: şubelerde lisans yok (ana tesiste). Personel kartında "Güvenlik soruşturması" yazısı yok (operatör engellenirse yerine adam ya da makine durur). Telefonda denenmedi.
+
+## Güvenlik soruşturması düzeltmesi (v133)
+- Personel satırı/detayında "Güvenlik soruşturması: N gün kaldı" ya da "Savunma işine uygun" (lisans yokken gizli); Personel süzgeci "Savunmaya uygun N" (`pfsav`).
+- `makineUygunIs`: savunma işi yalnız gündüz (gece açıksa gece) operatörünün soruşturması bitmiş makineye konur; yoksa iş sırada bekler, makine normal iş alır (`isUyumMesaj` nedeni yazar). `vardiyaAta`: savunma işli makineler önce doldurulur (`cek`), yalnız soruşturması bitmiş kişi konur, bitmemişler normal işe; soruşturmadaki kişi savunma makinesinde `sabit` sayılmaz. Uygun kimse yoksa makine operatörsüz kalır.
+- Teklif kartında "Uygun personel: N" (iş türüne uygun rol + soruşturması bitmiş).

@@ -154,3 +154,30 @@ const SAV_EYLEM = {
   savac: () => { UI.savAcik = !UI.savAcik; },
   savbasvur: () => { savunmaBasvur(); }
 };
+
+// ---- Güvenlik soruşturması: gösterge, atama ve uygunluk ----
+const savunmaGorunur = () => !!S && !!S.kalite && sav().durum !== 'yok';
+const savunmaOpGorevMi = p => !!p && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV || p.gorev === TORNA_GOREV);
+const savunmaPersonelUygun = p => savunmaOpGorevMi(p) && !savunmaOpEngel(p, { sav: true });
+const makineSavIsi = m => { const o = m && m.siparisId ? aktifSiparis(m.siparisId) : null; return (o && !o.bitti && o.sav) ? o : null; };
+// Savunma işi bu makineye ancak gündüz (ve açıksa gece) operatörünün soruşturması bitmişse konur
+function savunmaMakineHazir(m) {
+  const p = personelBul(m.operatorId);
+  if (!p || savunmaOpEngel(p, { sav: true })) return false;
+  if (S.mesai && S.mesai.gece && m.geceOperatorId) { const g = personelBul(m.geceOperatorId); if (g && savunmaOpEngel(g, { sav: true })) return false; }
+  return true;
+}
+// Teklif kartı: bu işi yapabilecek, soruşturması biten personel sayısı
+function savunmaUygunSayi(o) {
+  const tur = isTur(o);
+  return S.personel.filter(p => { const r = ATAMA_KURAL.rol[p.gorev]; return savunmaPersonelUygun(p) && r && r[tur]; }).length;
+}
+function savunmaUygunSatir(o) {
+  const n = savunmaUygunSayi(o);
+  return '<div class="alt ' + (n ? '' : 'kotu') + '">Uygun personel: ' + n + (n ? '' : ' (soruşturması biten operatör yok; iş sırada bekler)') + '</div>';
+}
+function savunmaPersonelNot(p) {
+  if (!savunmaGorunur() || !savunmaOpGorevMi(p)) return '';
+  const k = savunmaSorusKalan(p);
+  return (p.hamza || !k) ? 'Savunma işine uygun' : 'Güvenlik soruşturması: ' + k + ' gün kaldı';
+}

@@ -10,7 +10,7 @@
 const PR_LIMIT = 10;                       // liste ilk açıldığında en çok bu kadar satır
 const PR_BOLUMLER = [['tum', 'Tümü'], ['cnc', 'Talaşlı'], ['kalip', 'Kalıphane'], ['dokum', 'Dökümhane'], ['ofis', 'Ofis']];
 
-const pfDurum = () => UI.pf || (UI.pf = { bolum: 'tum', vard: 'tum', rol: 'tum', dikkat: false, ara: '', hepsi: false, soru: {} });
+const pfDurum = () => UI.pf || (UI.pf = { bolum: 'tum', vard: 'tum', rol: 'tum', dikkat: false, sav: false, ara: '', hepsi: false, soru: {} });
 
 // ---- Kayıtlar: tek tip satır verisi ----
 function prKayitlar() {
@@ -26,7 +26,7 @@ function prKayitlar() {
     else if (p.durum === 'kurs' || p.kursBitis) { sorun = 'Kursta'; ton = 'sari'; }
     else if (p.durum === 'gec') { sorun = 'Geç kalıyor'; ton = 'sari'; }
     else if (moralDeger(p) < MORAL_YORGUN) { sorun = 'Moral düşük'; ton = 'kotu'; }
-    L.push({ k: 'p:' + p.id, bolum: kalip ? 'kalip' : 'cnc', rol, vard: vardiyaOf(p), moral: moralDeger(p), sorun, ton, ad: p.ad, art: 'operator', rolK: rol, obj: p });
+    L.push({ k: 'p:' + p.id, bolum: kalip ? 'kalip' : 'cnc', rol, vard: vardiyaOf(p), moral: moralDeger(p), sorun, ton, savNot: savunmaPersonelNot(p), savUygun: savunmaGorunur() && savunmaPersonelUygun(p), ad: p.ad, art: 'operator', rolK: rol, obj: p });
   }
   for (const c of camcilar()) L.push({ k: 'c:' + c.id, bolum: 'cnc', rol: 'CAM', vard: camVardiya(c), moral: null, sorun: '', ton: '', ad: c.ad, art: 'camci', rolK: 'CAM', obj: c });
   if (S.dokum) for (const e of S.dokum.ekip) {
@@ -43,14 +43,14 @@ const prSirala = L => L.slice().sort((a, b) => (b.sorun ? 1 : 0) - (a.sorun ? 1 
 function prFiltreli(L) {
   const F = pfDurum(), q = (F.ara || '').trim().toLocaleLowerCase('tr');
   return L.filter(r => (F.bolum === 'tum' || r.bolum === F.bolum) && (F.vard === 'tum' || r.vard === F.vard) && (F.rol === 'tum' || r.rolK === F.rol) &&
-    (!F.dikkat || r.sorun) && (!q || r.ad.toLocaleLowerCase('tr').includes(q)));
+    (!F.dikkat || r.sorun) && (!F.sav || r.savUygun) && (!q || r.ad.toLocaleLowerCase('tr').includes(q)));
 }
 const prMoralSinif = m => m === null ? 'yok' : m >= MORAL_IYI ? 'iyi' : m >= MORAL_YORGUN ? 'orta' : 'kotu';
 
 function prSatir(r) {
   return '<button class="pr-satir' + (r.sorun ? ' sorunlu' : '') + '" data-act="pdetay" data-k="' + r.k + '">' +
     '<span class="pr-ik">' + ART.kisi(r.art, false, 26) + '</span>' +
-    '<span class="pr-ad"><b>' + r.ad + '</b><small>' + r.rol + (r.sorun ? ' · <em class="' + r.ton + '">' + r.sorun + '</em>' : '') + '</small></span>' +
+    '<span class="pr-ad"><b>' + r.ad + '</b><small>' + r.rol + (r.savNot ? ' · <em class="' + (r.savUygun ? 'iyi' : 'sari') + '">' + r.savNot + '</em>' : '') + (r.sorun ? ' · <em class="' + r.ton + '">' + r.sorun + '</em>' : '') + '</small></span>' +
     '<span class="pr-v">' + (r.vard === 'gece' ? 'Gece' : 'Gündüz') + '</span>' +
     '<span class="pr-m ' + prMoralSinif(r.moral) + '" title="Moral"></span></button>';
 }
@@ -68,7 +68,7 @@ function prFiltreler(tum) {
   const dikkat = tum.filter(r => r.sorun).length;
   return '<div class="ia-chips ia-iki">' + bolumler.map(([id, ad]) => chip('bolum', id, ad)).join('') + '</div>' +
     '<div class="ia-chips ia-iki">' + chip('vard', 'tum', 'Tümü') + chip('vard', 'gunduz', 'Gündüz') + chip('vard', 'gece', 'Gece') +
-    '<button class="ia-chip dikkat' + (F.dikkat ? ' secili' : '') + '" data-act="pfdikkat">Dikkat gerekenler' + (dikkat ? ' ' + dikkat : '') + '</button></div>' +
+    '<button class="ia-chip dikkat' + (F.dikkat ? ' secili' : '') + '" data-act="pfdikkat">Dikkat gerekenler' + (dikkat ? ' ' + dikkat : '') + '</button>' + (savunmaGorunur() ? '<button class="ia-chip' + (F.sav ? ' secili' : '') + '" data-act="pfsav">Savunmaya uygun ' + tum.filter(r => r.savUygun).length + '</button>' : '') + '</div>' +
     (roller.length > 2 ? '<div class="ia-chips ia-iki">' + roller.map(r => chip('rol', r, r === 'tum' ? 'Tümü' : r)).join('') + '</div>' : '') +
     '<input class="pr-ara" type="search" data-p-ara="1" placeholder="İsim ara" value="' + (F.ara || '').replace(/"/g, '&quot;') + '" autocomplete="off">';
 }
@@ -139,7 +139,7 @@ function prDetayIc(k) {
     const oz = OZELLIKLER[p.ozellik], m = S.makineler.find(x => x.operatorId === p.id || x.geceOperatorId === p.id), md = moralDurum(p), mv = moralDeger(p);
     const durum = p.ihbarGun ? 'İhbarda' : p.durum === 'rapor' ? 'Raporlu' : p.durum === 'hasta' ? 'Hasta' : (p.durum === 'kurs' || p.kursBitis) ? 'Kursta (' + Math.max(0, p.kursBitis - S.gun) + ' gün)' : p.durum === 'gec' ? 'Geç kalıyor' : 'İşbaşında';
     return '<div class="alt">' + (p.gorev === 'Operatör' && !m ? 'Yedek operatör' : p.gorev) + ' · ' + (m ? m.ad : 'yardımcı işler') + '</div>' +
-      satir('Durum', durum) + satir('Vardiya', p.vardiya === 'gece' ? 'Gece' : 'Gündüz') + satir('Seviye', p.seviye) + satir('Maaş', tl(maasEf(p)) + '/ay') +
+      satir('Durum', durum) + (savunmaPersonelNot(p) ? satir('Savunma', savunmaSorusKalan(p) && !p.hamza ? savunmaPersonelNot(p) : '<span class="et iyi">Savunma işine uygun</span>') : '') + satir('Vardiya', p.vardiya === 'gece' ? 'Gece' : 'Gündüz') + satir('Seviye', p.seviye) + satir('Maaş', tl(maasEf(p)) + '/ay') +
       satir('Özellik', oz.ad + ' ' + prSoru('oz' + p.id, oz.aciklama)) + satir('Sadakat', sadakatAd(p)) + (biriken(p) ? satir('Biriken mesai', tl(biriken(p))) : '') +
       bar('Tecrübe', tecrubeCubugu(p)) + bar('Moral · ' + md.ad, mv, mv < MORAL_YORGUN ? 'dusuk' : mv >= MORAL_IYI ? 'iyi' : '') +
       '<div class="butonlar"><button class="btn kucuk" style="flex:1" data-act="vardiya" data-id="' + p.id + '">' + (p.vardiya === 'gece' ? 'Gündüze al' : 'Geceye al') + '</button>' +
@@ -177,6 +177,7 @@ function prDetayBaslik(k) {
 
 const PERSONEL_EYLEM = {
   pfilt: d => { const F = pfDurum(); F[d.a] = d.v; F.hepsi = false; },
+  pfsav: () => { const F = pfDurum(); F.sav = !F.sav; F.hepsi = false; },
   pfdikkat: () => { const F = pfDurum(); F.dikkat = !F.dikkat; F.hepsi = false; },
   pfhepsi: () => { const F = pfDurum(); F.hepsi = !F.hepsi; },
   pdetay: d => { UI.modal = { tip: 'pdetay', k: d.k }; },

@@ -77,6 +77,7 @@ function isUyumMesaj(m, o) {
   if (d.torna && !o.torna) return 'Torna tezgâhı yalnız torna işi yapar.';
   if (o.kopru && !d.kopru) return 'Dev kalıp sadece köprülü tezgâhta işlenir.';
   if ((o.eksenGerek || 0) > (d.eksenSeviye || 0)) return (o.eksenGerek === 2 ? 'Bu iş 5 eksen tezgâh ister' : 'Bu iş 3+2 ya da 5 eksen tezgâh ister') + ' (bu makine ' + d.eksen + ' eksen).' + ((d.eksenSeviye || 0) === 0 ? ' 3 eksen makineye 3+2 ya da 5 eksen iş atanamaz.' : '');
+  if (o.sav && !savunmaMakineHazir(m)) return 'Savunma işi: operatörün güvenlik soruşturması bitmiş olmalı.';
   return 'Bu iş bu makineye atanamaz.';
 }
 const ATAMA_KONTROL_MAX_KAYIT = 40;
@@ -125,7 +126,9 @@ function vardiyaAta(v, tam) {
   const gece = v === 'gece';
   if (gece && !S.mesai.gece) return 0;
   const slot = gece ? 'geceOperatorId' : 'operatorId';
-  const gecerli = (m, p) => !!p && vardiyaOf(p) === v && atamaIzin(p, m);   // kural tablosu: ATAMA_KURAL.rol
+  const gecerli = (m, p) => !!p && vardiyaOf(p) === v && atamaIzin(p, m) && !savunmaOpEngel(p, makineSavIsi(m));
+  const cek = (l, m, bas) => { const so = makineSavIsi(m); if (so) { const i = l.findIndex(p => !savunmaOpEngel(p, so)); return i < 0 ? null : l.splice(i, 1)[0]; } return (bas ? l.shift() : l.pop()) || null; };   // savunma işli makineye yalnız soruşturması bitmiş kişi
+  const savOnce = (a, b) => (makineSavIsi(b) ? 1 : 0) - (makineSavIsi(a) ? 1 : 0);   // kural tablosu: ATAMA_KURAL.rol
   const sabit = new Set(), serbest = [], onceki = new Map();
   for (const m of S.makineler) {
     if (S.gun < m.kurulumGunu) continue;
@@ -142,7 +145,7 @@ function vardiyaAta(v, tam) {
     serbest.push(m);
   }
   const havuz = S.personel.filter(p => vardiyaOf(p) === v && (p.gorev === 'Operatör' || p.gorev === UZMAN_GOREV) && !p.ayar && !sabit.has(p.id) && !atamaUzunYok(p));
-  const hedefTum = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => atamaZor(b) - atamaZor(a));
+  const hedefTum = serbest.filter(m => !gece || makineIsli(m)).sort((a, b) => savOnce(a, b) || atamaZor(b) - atamaZor(a));
   const hedef = hedefTum.filter(m => !makineDef(m).torna), hedefT = hedefTum.filter(m => makineDef(m).torna);
   const tornaOp = S.personel.filter(p => p.gorev === TORNA_GOREV && vardiyaOf(p) === v && !sabit.has(p.id) && !atamaUzunYok(p)).sort((a, b) => b.seviye - a.seviye);   // torna tezgâhına yalnız torna operatörü
   const yeni = new Map();
@@ -150,18 +153,18 @@ function vardiyaAta(v, tam) {
   // (4) normal operatör yetmeyen/boş işli makineye artan 5 eksen operatörü geçici gider; (5) kalanlar boş 5 eksen/3+2 tezgâhta bekler.
   const uzmanOp = havuz.filter(p => p.gorev === UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
   for (const m of serbest) yeni.set(m.id, null);
-  for (const m of hedefT) yeni.set(m.id, atamaZor(m) >= 2 ? tornaOp.shift() || null : tornaOp.pop() || null);
-  for (const m of hedef.filter(x => makineDef(x).uzman && atamaOzelHazir(x))) yeni.set(m.id, uzmanOp.shift() || null);
-  for (const m of hedef.filter(x => atamaOzel(x) && !makineDef(x).uzman && atamaOzelHazir(x))) { const p = uzmanOp.shift(); if (p) yeni.set(m.id, p); }
+  for (const m of hedefT) yeni.set(m.id, cek(tornaOp, m, atamaZor(m) >= 2));
+  for (const m of hedef.filter(x => makineDef(x).uzman && atamaOzelHazir(x))) yeni.set(m.id, cek(uzmanOp, m, true));
+  for (const m of hedef.filter(x => atamaOzel(x) && !makineDef(x).uzman && atamaOzelHazir(x))) { const p = cek(uzmanOp, m, true); if (p) yeni.set(m.id, p); }
   const genel = havuz.filter(p => p.gorev !== UZMAN_GOREV).sort((a, b) => b.seviye - a.seviye);
-  for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id)).sort((x, y) => (makineIsli(y) ? 1 : 0) - (makineIsli(x) ? 1 : 0))) {      // önce işi olan makineler
-    const p = atamaZor(m) >= 2 ? genel.shift() : genel.pop();          // zor: en tecrübeli; basit: en yeni
+  for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id)).sort((x, y) => savOnce(x, y) || (makineIsli(y) ? 1 : 0) - (makineIsli(x) ? 1 : 0))) {      // önce işi olan makineler
+    const p = cek(genel, m, atamaZor(m) >= 2);          // zor: en tecrübeli; basit: en yeni; savunma işli: soruşturması bitmiş
     yeni.set(m.id, p || null);
   }
-  for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id) && makineIsli(x))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
+  for (const m of hedef.filter(x => !makineDef(x).uzman && !yeni.get(x.id) && makineIsli(x))) { const p = cek(uzmanOp, m, true); if (!p) continue; yeni.set(m.id, p); }
   // (5) kalan artan 5 eksen operatörü: önce boş 5 eksen / 3+2 tezgâh, sonra operatörsüz kalan sıradan (3 eksen, köprülü) tezgâhlar. Operatörsüz tezgâha iş verilemez (makineMusait), o yüzden boş tezgâh sonsuza dek operatörsüz kalmasın.
   const bosOnc = x => makineDef(x).uzman ? 2 : atamaOzel(x) ? 1 : 0;
-  for (const m of hedef.filter(x => !yeni.get(x.id)).sort((a, b) => bosOnc(b) - bosOnc(a))) { const p = uzmanOp.shift(); if (!p) break; yeni.set(m.id, p); }
+  for (const m of hedef.filter(x => !yeni.get(x.id)).sort((a, b) => bosOnc(b) - bosOnc(a))) { const p = cek(uzmanOp, m, true); if (!p) continue; yeni.set(m.id, p); }
   let degisen = 0;
   for (const m of serbest) {
     const y = yeni.get(m.id), yid = y ? y.id : null;

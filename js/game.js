@@ -21,7 +21,7 @@ const aktifLimit = () => (S && S.sanayi) ? (osbAktif() ? osbAktifLimit() : SANAY
 const maxYer = () => (S && S.subeYer) ? S.subeYer : (S && S.sanayi) ? (osbAktif() ? osbYer() : SANAYI_KADEMELER[S.sanayi.kademe || 0].yer) : AYAR.maxYer;
 // İşin eksen şartı ve köprü şartı bu makinede karşılanıyor mu?
 // Uyum hiyerarşisi js/atama.js'deki IS_UYUM tablosundadır (5 eksen > 3+2 > 3 eksen; köprülü ayrı)
-const makineUygunIs = (m, o) => !m.atRezerve && IS_UYUM[isTur(o)].includes(makineTur(m));
+const makineUygunIs = (m, o) => !m.atRezerve && IS_UYUM[isTur(o)].includes(makineTur(m)) && (!o.sav || savunmaMakineHazir(m));
 // Torna: torna tezgâhında yalnız Torna Operatörü, diğer tezgâhlarda Torna Operatörü çalışamaz
 const opTornaUyum = (p, m) => !!(m && makineDef(m).torna) === (p.gorev === TORNA_GOREV);
 const tornaMakineVar = sev => S.makineler.some(m => !m.atRezerve && S.gun >= m.kurulumGunu && (makineDef(m).torna || 0) >= (sev || 1));
