@@ -138,10 +138,10 @@ const savSehirOran = () => SAV_SEHIR_ORAN[sehirKimlik()] || 0.4;
 const SAV_TUR_VARSAYILAN = 0.35;
 const savTurFaktor = p => ((p && p.sehirTur && p.sehirTur[sehirKimlik()]) || SAV_TUR_VARSAYILAN);
 const SAV_YUKLENICI = {
-  ankara: ['Ostim Savunma Sistemleri', 'Yıldırımhan Silah Sistemleri', 'Kuzeyyıldız Savunma Sistemleri'],
+  ankara: ['Ostim Savunma Sistemleri', 'Yıldırımhan Savunma Sistemleri', 'Kuzeyyıldız Savunma Sistemleri'],
   eskisehir: ['Odunpazarı Havacılık Sistemleri', 'Porsuk Motor ve Güdüm', 'Kuzeyyıldız Savunma Sistemleri'],
   istanbul: ['Boğaziçi Hassas Sistemler', 'Haliç Elektro-Optik Savunma', 'Kuzeyyıldız Savunma Sistemleri'],
-  konya: ['Selçuklu Silah Sanayii', 'Karatay Mühimmat', 'Gökbora Mühimmat A.Ş.'],
+  konya: ['Selçuklu Savunma Sanayii', 'Karatay Mühimmat', 'Gökbora Mühimmat A.Ş.'],
   bursa: ['Uludağ Zırhlı Araç', 'Yeşilbursa Araç Sistemleri', 'Tunçkalkan Zırhlı Araçlar'],
   kocaeli: ['Körfez Zırhlı Araçları', 'Gebze Savunma Taşıtları', 'Tunçkalkan Zırhlı Araçlar'],
   izmir: ['Ege Savunma Elektroniği', 'Kordon Hassas Mühendislik', 'Kuzeyyıldız Savunma Sistemleri'],
