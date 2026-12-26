@@ -16,7 +16,7 @@ const AT_MODELLER = {
 const AT_SERVIS = 'Servis Teknisyeni', AT_SERVIS_MAAS = 1.3;
 const AT_GARANTI_GUN = 360, AT_SERVIS_UCRET = 5000, AT_NOKTA_UCRET = 150000, AT_NOKTA_KIRA = 10000;
 const AT_ASAMA_AD = ['Döküm', 'İşleme', 'Montaj'];
-const AT_FUAR_UCRET = 250000, AT_FUAR_GUN = 90, AT_FUAR_ARA = 180;
+const AT_FUAR_UCRET = 250000, AT_FUAR_GUN = 90, AT_FUAR_ARA = 360;   // fuar yılda bir
 const AT_MUZE = { parcalar: { kart: ['Orijinal kontrol kartı', 25000], yatak: ['Yatak seti', 18000], kapak: ['Döküm kapak (eski çizimden)', 12000] }, usta: 30000, gun: 30 };
 const AT_ROZETLER = {
   yuz: { ad: '100. tezgâh satıldı', itibar: 3, para: 100000 },
@@ -336,7 +336,7 @@ function at2Gunluk() {
     atUretimGunluk();
     const tazele = A.markaIt;
     const sik = (0.05 + A.markaIt / 900);
-    if (A.siparis.length < 4 && sansli(sik)) atSiparisUret(false);
+    if (A.siparis.length < 4 + Math.floor(atBayiSay() / 2) && sansli(sik * atBayiCarpan())) atSiparisUret(false);
     if (S.gun < A.fuar.bitis && A.siparis.filter(o => o.ab).length < 3 && sansli(0.10 + A.markaIt / 1000)) atSiparisUret(true);
     A.siparis = A.siparis.filter(o => o.bitis >= S.gun);
     atServisAday();
@@ -344,6 +344,7 @@ function at2Gunluk() {
     if (S.gun % 360 === 0) atUreticiYilGuncelle();
     atRozetKontrol();
     atYonetim();
+    tezgahGunluk();
   }
 }
 

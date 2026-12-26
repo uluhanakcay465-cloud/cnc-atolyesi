@@ -837,7 +837,7 @@ const ARGE_ARASTIRMALAR = {
   at1000:     { dal: 'kendi',     ad: 'AT-1000 (büyük 3 eksen)',  ucret: 350000, sure: 50, on: ['anadolu'], at: true, etki: 'Yeni model: Anadolu Tezgâh AT-1000 üretilebilir.' },
   at32:       { dal: 'kendi',     ad: 'AT-3+2',                   ucret: 450000, sure: 60, on: ['at1000'], at: true, etki: 'Yeni model: Anadolu Tezgâh AT-3+2 üretilebilir.' },
   at5x:       { dal: 'kendi',     ad: 'AT-5X (yerli 5 eksen)',    ucret: 800000, sure: 90, on: ['at32', 'titresim'], at: true, etki: 'Yeni model: Anadolu Tezgâh AT-5X üretilebilir.' },
-  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 120000, sure: 60, on: ['robot', 'kaliteyon'], etki: 'Anadolu Tezgâh hedefi: marka satışa çıkınca ihaleye girebilirsin, sonra kendi tezgâhını geliştirirsin.' }
+  anadolu:    { dal: 'kendi',     ad: 'Kendi tezgâhını tasarla',  ucret: 120000, sure: 120, on: ['robot', 'kaliteyon'], etki: 'Anadolu Tezgâh hedefi: marka satışa çıkınca ihaleye girebilirsin, sonra kendi tezgâhını geliştirirsin.' }
 };
 const ARGE_UZMAN_HIZ = [0, 0.8, 1.0, 1.2, 1.4, 1.6];   // uzmanın günlük araştırma gücü (seviyeye göre)
 const PROJE_TASARIM_GUN = 5, PROJE_REVIZYON_OLASILIK = 0.30, PROJE_REVIZYON_GUN = 3;   // kalıp projesi tasarım aşaması

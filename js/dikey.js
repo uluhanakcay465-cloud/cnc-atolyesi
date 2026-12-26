@@ -83,6 +83,8 @@ function hedefListe() {
     { ad: 'Savunma lisansı', ok: typeof savunmaAcik === 'function' && savunmaAcik(), not: 'Ofis > Kalite' },
     { ad: 'Dikey tesisler', ok: dk >= 4, not: dk + ' / 4 (ölçüm, ısıl işlem, kaplama, bileme)' },
     { ad: 'Meslek vakfı', ok: !!S.vakif, not: tl(VAKIF.ucret) },
+    { ad: 'Tezgâh bayi ağı', ok: atBayiSay() >= 5, not: atBayiSay() + ' / 5 bayi (Anadolu sonrası)' },
+    { ad: 'Tezgâh ihracat bölgeleri', ok: atBolgeSay() >= 3, not: atBolgeSay() + ' / 3 bölge' },
     { ad: 'Anadolu Tezgâh: ' + (at.tamam ? 'tamam' : at.proje ? 'tezgâh projesi sürüyor' : at.marka ? 'marka alındı' : kos.filter(k => k.ok).length + '/' + kos.length + ' koşul'), ok: !!at.tamam, not: kos.filter(k => !k.ok).map(k => k.ad).join(', ') || (at.marka ? 'Proje aşamaları' : 'Marka ihalesi') }
   ];
 }

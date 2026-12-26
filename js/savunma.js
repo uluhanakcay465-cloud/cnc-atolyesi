@@ -54,11 +54,11 @@ function savunmaTeslim(o, gec) {
     if (gec > 0) S.istat.savGec = (S.istat.savGec || 0) + 1;
     S.istat.savCiro = (S.istat.savCiro || 0) + o.fiyat;
     if (gec >= SAV.gecAski) { v.sonHata = S.gun; v.sayi = 0; savunmaAskiya('sözleşmeye göre teslim edilemedi (' + gec + ' gün geç)'); return; }
-    if (oran > SAV.hurdaAski) { v.sonHata = S.gun; v.sayi = 0; savunmaAskiya('hatalı parça oranı %' + Math.round(oran * 100)); return; }
+    if (oran > savHurdaEsik()) { v.sonHata = S.gun; v.sayi = 0; savunmaAskiya('hatalı parça oranı %' + Math.round(oran * 100)); return; }
   }
   if (o.sav) S.istat.savTeslim = (S.istat.savTeslim || 0) + 1;
   if (gec >= SAV.genelGec || oran > SAV.genelHurda) { v.sonHata = S.gun; v.sayi = 0; }
-  else v.sayi++;
+  else { v.sayi++; if (o.sav) { v.top = (v.top || 0) + 1; v.yilT = (v.yilT || 0) + 1; } }
 }
 
 // Gecikmeden iptal edilen iş: hatasız geçmiş sıfırlanır
@@ -72,9 +72,11 @@ function savunmaGunluk() {
   if (v.durum === 'aktif') {
     if (!savunmaTemelOk()) { savunmaAskiya(!belgeGecerli('iso9001') || !belgeGecerli('savunma') ? 'belge geçersiz' : !kaliteKadroVar('sorumlu') ? 'kalite sorumlusu yok' : 'tesis şartı bozuldu'); return; }
     if (S.gun >= v.yilSon) {
-      if (S.para >= SAV.yillik) { paraEkle(-SAV.yillik); v.yilSon = S.gun + SAV.yilGun; bildir('Savunma lisansı yıllık gözetim ücreti ödendi: ' + tl(SAV.yillik) + '.', 'bilgi'); }
+      const ucr = savYillikUcret();
+      if (S.para >= ucr) { paraEkle(-ucr); v.yilSon = S.gun + SAV.yilGun; v.yilT = 0; bildir('Savunma lisansı yıllık gözetim ücreti ödendi: ' + tl(ucr) + ' (seviye ' + savSeviye() + ').', 'bilgi'); }
       else { savunmaAskiya('yıllık gözetim ücreti ödenemedi'); return; }
     }
+    if (v.yilSon - S.gun === 60 && (v.yilT || 0) < 2 * savSeviye()) bildir('Savunma gözetimine 60 gün var: bu yıl ' + (v.yilT || 0) + ' savunma teslimi yapıldı, seviye ' + savSeviye() + ' için ' + 2 * savSeviye() + ' gerekir. Eksikse gözetim ücreti %50 artar.', 'uyari', { sev: 1 });
     if (S.gun - v.sonDenetim >= SAV.denetimAra) {          // rastgele güvenlik denetimi
       v.sonDenetim = S.gun;
       const p = typeof isgPuan === 'function' ? isgPuan() : 100;
