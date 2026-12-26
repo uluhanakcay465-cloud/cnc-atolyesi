@@ -27,7 +27,7 @@ const atBayiS = () => (at2S().bayi || (at2S().bayi = {}));
 const atBolgeS = () => (at2S().bolge || (at2S().bolge = {}));
 const atBayiSay = () => (S.at && S.at.bayi ? Object.keys(S.at.bayi).length : 0);
 const atBolgeSay = () => (S.at && S.at.bolge ? Object.keys(S.at.bolge).length : 0);
-const atBayiCarpan = () => 1 + 0.12 * atBayiSay();
+const atBayiCarpan = () => (1 + 0.12 * atBayiSay()) * harcSatisCarpan();
 const atBayiUcret = () => Math.round(TZ.BAYI_UCRET * (1 + TZ.BAYI_ARTIS * atBayiSay()) / 10000) * 10000;
 const tezgahGider = () => (S && S.at && S.at.tamam && !subedeMi()) ? atBayiSay() * TZ.BAYI_GIDER : 0;
 const atYeniModelSay = () => ['atkopru', 'at32', 'at5x', 'at1000'].filter(atModelAcik).length;

@@ -629,7 +629,7 @@ function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun && !(dukkanMu() && o.sertifika));
   const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
-  const hedef = Math.round(rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek) * osbTeklifOran() * zTalepCarpan());
+  const hedef = Math.round(rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek) * osbTeklifOran() * zTalepCarpan() * harcTeklifCarpan());
   // Hedef yalnız kilitsiz teklifle sayılır: belge ister diye kilitli kalan işler (Ankara'da savunma) havuzu doldurup iş miktarını yarıya indirmesin
   const kilitsiz = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o)).length, kilitli = () => S.siparisler.teklif.length - kilitsiz(), ust = Math.round((AYAR.maxTeklif + ek) * osbTeklifOran()), KILITLI_MAX = 3;
   let guv = 0;
@@ -1123,6 +1123,7 @@ function yeniGun() {
     const tesvik = sanayiTesvik();
     const gerekliBrut = maas + mesai + kira() - tesvik;
     const gerekli = gerekliBrut - muhasebeTasarruf(gerekliBrut);   // muhasebe: vergi/ceza kaybı azalır
+    haciErkenOdeme(gerekli);                             // ilk 180 gün: kasa yetmezse Hacı Usta
     const yetmedi = S.para < gerekli;                    // kasa karşılayamadı mı?
     paraEkle(-gerekli);
     S.personel.forEach(p => { p.mesaiUcret = 0; });
@@ -1144,6 +1145,7 @@ function yeniGun() {
 
   // Erken uyarı: maaşa 5 gün kala kasa yetmiyorsa babanın defteri uyarır
   if (maasaKalan() === MAAS_UYARI_GUN && maasYetmiyor()) {
+    haciErkenTeklif();
     delete S.defter.gorulen.maasuyari;
     bildir("Babanın defteri: Maaşa para yetmeyecek, peşin iş al ya da çek kırdır.", 'kotu', { onemli: true });
   }
@@ -1723,6 +1725,7 @@ function stajGunluk() {
   hamzaGunluk();
   savunmaGunluk();
   dikeyGunluk();
+  harcGunluk();
   zorlukGunluk();
   progKutupTemizle();
 }

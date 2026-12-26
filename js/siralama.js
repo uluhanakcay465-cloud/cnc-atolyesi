@@ -227,7 +227,7 @@ function siraYatirimDegeri() {
   return Math.round(t);
 }
 function siraOyuncu() {
-  const R = siraKur(), nv = krediNetVarlik() + siraYatirimDegeri() + dikeyYatirimDegeri(), kar = siraKarYillik(nv);
+  const R = siraKur(), nv = krediNetVarlik() + siraYatirimDegeri() + dikeyYatirimDegeri() + harcYatirimDegeri(), kar = siraKarYillik(nv);
   const deger = Math.max(0, Math.round(nv + SIRA_KAR_CARPAN * kar));
   const toplam = k => R.oy.reduce((t, x) => t + x[k], 0);
   const ay = Math.min(12, R.oy.length), kesir = Math.min(1, ((S.gun - 1) % 30 + 1) / 30), sure = Math.max(1, ay + kesir);

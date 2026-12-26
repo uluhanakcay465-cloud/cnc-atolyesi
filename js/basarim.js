@@ -33,6 +33,8 @@ const BASARIMLAR = [
   { id: 'dokum', ad: 'Dökümhane', ne: 'Dökümhaneyi kur.', sart: () => !!S.dokum, odul: { para: 25000 } },
   { id: 'fm', ad: 'Fabrika müdürü', ne: 'Bir fabrika müdürü işe al.', sart: () => !!S.fm, odul: { para: 15000 } },
   { id: 'dikey', ad: 'Dikey büyüme', ne: 'Ölçüm, ısıl işlem, kaplama ve bileme tesislerinin dördünü kur.', sart: () => typeof dikeyVar === 'function' && ['cmm', 'isil', 'kaplama', 'bileme'].every(dikeyVar), odul: { para: 200000 } },
+  { id: 'babaokul', ad: 'Babanın adı okulda', ne: 'Babanın adına teknik lise atölyesini aç.', sart: () => typeof harcVar === 'function' && harcVar('baba'), odul: { para: 150000 } },
+  { id: 'hayirsever', ad: 'Hayırsever sanayici', ne: 'Dört büyüme/yardım yatırımı yap (Ofis > Büyüme ve yardım).', sart: () => typeof harcSay === 'function' && harcSay() >= 4, odul: { para: 200000 } },
   { id: 'vakif', ad: 'Meslek vakfı', ne: 'Meslek eğitim vakfını kur.', sart: () => !!S.vakif, odul: { para: 100000 } },
   { id: 'osb', ad: 'OSB fabrikası', ne: 'OSB fabrikasına taşın.', sart: () => typeof osbAktif === 'function' && osbAktif(), odul: { para: 150000 } },
   { id: 'sube', ad: 'İlk şube', ne: 'İlk şubeni aç.', sart: () => subeVar(), odul: { para: 50000 } },

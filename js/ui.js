@@ -802,6 +802,7 @@ function ofisSayfa() {
     ['gm', 'Genel müdür', S.gm ? S.gm.ad + (S.gm.oneriler.length ? ' · ' + S.gm.oneriler.length + ' öneri' : '') : (subeVar() ? 'Yok' : ''), gmOfisKarti()],
     ['isg', 'İş güvenliği', dukkanMu() ? '' : 'İSG %' + isgPuan(), dukkanMu() ? '' : isgOfisKarti()],
     ['dikey', 'Hedefler ve yatırımlar', dukkanMu() ? '' : (zorlukBekleyen() ? 'Karar bekliyor' : hedefListe().filter(x => x.ok).length + '/' + hedefListe().length), dukkanMu() ? '' : zorlukKarti() + hedefKarti() + dikeyKarti()],
+    ['harc', 'Büyüme ve yardım', dukkanMu() ? '' : harcSay() + '/' + HARC_SIRA.length, dukkanMu() ? '' : harcKarti()],
     ['tezgah', 'Tezgâh üreticisi', S.at && S.at.tamam ? atBayiSay() + ' bayi · ' + atBolgeSay() + ' bölge' : '', S.at && S.at.tamam ? tezgahKarti() : ''],
     ['kalite', 'Kalite ve belgeler', '', dukkanMu() ? '' : kaliteSayfaKarti()],
     ['sube', 'Şubeler', subeVar() ? (S.subeler.liste.length + ' tesis') : '', subeSayfaKarti()],
@@ -1162,6 +1163,11 @@ function modalIcerik() {
     baslik = 'Hacı Usta uğradı';
     ic = '<div class="defter-ip"><b>Babanın eski dostu</b>"Oğlum, kasanın durumunu duydum. Baban bana hep yardım etti, hakkını ödemek bana düşer." Hacı Usta <b style="display:inline;text-transform:none">' + tl(HACI_TUTAR) + '</b> faizsiz borç bıraktı. Gün ' + (o.vade || S.gun + HACI_GUN) + "'de geri ödeyeceksin. Bu yardım bir daha gelmez.</div>" +
       '<div class="butonlar"><button class="btn birincil" data-act="modalkapat">Sağ ol Hacı Usta</button></div>';
+  } else if (md.tip === 'haciteklif') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Hacı Usta kapıda';
+    ic = '<div class="defter-ip"><b>Babanın eski dostu</b>"Oğlum, maaş günün yaklaşıyor, kasa zor durumda diye duydum. Baban bana hep yardım etti. Eksiğini ben karşılarım." Hacı Usta <b style="display:inline;text-transform:none">' + tl(o.eksik || 0) + '</b> faizsiz borç öneriyor; ' + HACI_ERKEN.VADE + ' gün vadeli. Bu teklif bir kez gelir.</div>' +
+      '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="haciteklifkabul">Kabul et</button><button class="btn" style="flex:1" data-act="modalkapat">Gerek yok</button></div>';
   } else if (md.tip === 'eksi') {
     baslik = 'Kasa eksiye düştü';
     ic = '<div class="alt">Kasada ' + tl(S.para) + ' var. Maaş gününde ödeyemezsen işler sarpa sarar.</div>' +
@@ -1336,7 +1342,7 @@ function acilisCiz() {
 }
 
 // Karar pencereleri: eski "reklam 2x" penceresi artık yok; Sessiz modda yalnızca önemli kararlar pencere olur
-const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct'];
+const SESSIZ_OLAY = ['cokariza', 'maasemniyet', 'eksi', 'haci', 'proje', 'servis', 'personelonay', 'hacizuyari', 'kredirestruct', 'haciteklif'];
 function olayAyikla() {
   if (!S.olaylar.length) return;
   const eski = S.olaylar.length;
@@ -1418,6 +1424,7 @@ function modalKapat() {
     if (o && o.tip === 'mezun') mezunKarar(o.id, false);      // pencereyi kapatmak = işe almamak
     if (o && o.tip === 'zam') zamKarar(o.id, 'red');           // pencereyi kapatmak = zammı reddetmek
     if (o && o.tip === 'personelonay') subeIcinde(o.sube || SUBE_CUR, () => { S.kadro.bekle[o.k.tur] = S.gun + 21; });   // kapatmak = reddetmek
+    if (o && o.tip === 'haciteklif') { S.haci = S.haci || {}; S.haci.erkenRed = true; }   // kapatmak = gerek yok
     if (o && o.tip === 'kalipuyari') { /* kapatmak = böyle devam */ }
     if (o && o.tip === 'gecesoru') { const K = geceKayit(); K.soru = (K.soru || 0) + 1; K.son = S.gun; }   // kapatmak = şimdi değil
   }
@@ -1441,7 +1448,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

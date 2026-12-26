@@ -614,7 +614,7 @@ const ihracatNakliye = ulke => Math.max(2, ulke.nakliye - (ofisSeviye('disticare
 const disUlkeAcik = id => ofisSeviye('disticaret') >= DIS_ULKELER[id].minSeviye && (!DIS_ULKELER[id].belge || (typeof belgeGecerli === 'function' && !!S.kalite && belgeGecerli(DIS_ULKELER[id].belge)));
 function ihracatSec() {
   const sv = ofisSeviye('disticaret');
-  if (!sv || !sansli(OFIS_ETKI.disticaret.ihracat[sv] * ofisEtkiCarpan('disticaret'))) return null;
+  if (!sv || !sansli(OFIS_ETKI.disticaret.ihracat[sv] * ofisEtkiCarpan('disticaret') * harcIhrCarpan())) return null;
   const id = sec(Object.keys(DIS_ULKELER).filter(disUlkeAcik));
   return { id, def: DIS_ULKELER[id] };
 }
