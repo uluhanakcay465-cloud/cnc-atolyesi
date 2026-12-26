@@ -641,3 +641,8 @@ Telefonda "zıplama" şikâyeti ölçüldü (390 ve 360 px, headless Edge):
 - Hata: kontenjan doluyken "İşe al"a basınca `toast('uyari')` yalnızca zil bildirimine düşüyordu, ekranda hiçbir şey olmuyordu. Düzeltme: stajyer adayına `engel` (kontenjan dolu): kartta "Kontenjan dolu" etiketi, panelde kırmızı neden, düğme "İşe al · şu an alınamaz" (pasif). Tüm rollerde `engel` varsa düğme pasif.
 - İşe al ekranında Stajyer rolünde "Kontenjan a/b · yeni adaylar N gün sonra"; Personel > Stajyerler > okul kartında kontenjan, sonraki aday yenilenmesi ve üniversite sezonu (şimdi yaz değilse "sonraki dönem N gün sonra").
 - Aday paneli: içerik uzarsa panel kayar, düğme altta yapışık (sticky) kalır.
+
+## Stajyer kontenjanı (v124)
+- `stajKontenjanDetay()`: protokolsüz max(1, makine/5); protokollü max(3, makine/3); Hamza kadrodaysa +2. Satır: `stajKontenjanYazi()` ("8 makine / 3 = 2, protokol en az 3, Hamza +2 → 5"), Personel > Stajyerler (stajOzet + okul kartı), işe al engel metni, stajAl toast.
+- Zaten var olan mekanikler: stajyer maaşı seviye-1 maaşının %30'u (üni %40); stajyer saatte %2 x özellik acemilik riski (yanlış malzeme/hurda/uç kırma, stajyer sayısıyla artar); "usta yanında" görevinde ustanın makinesi -%10; 6 ay sonra mezun olunca operatör (seviye tecrübeye göre, Hamza +1) alınabilir.
+- Bot testi (bot7.js, STAJ=3, 12 bot x 600 gün): eski kural ort 1,3 stajyer / yeni 4,2; operatöre dönüşen bot başına 0,8 -> 2,8. Kontenjanı körlemesine dolduran bot (gider uyarısına bakmadan) yeni kuralda 1-2/12 batıyor ve makine sayısı 13 -> 9; gider uyarısına uyan bot 0/12, makine 13,2 -> 12,2.

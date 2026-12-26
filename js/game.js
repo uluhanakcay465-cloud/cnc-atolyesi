@@ -1531,7 +1531,17 @@ function stajyerHizCarpani(m) {
 // Meslek lisesi iş birliği protokolü: okul itibarı arttıkça hevesli/meraklı aday çıkma şansı yükselir
 const okul = () => S.okul || (S.okul = { protokol: false, itibar: 0 });
 const okulGider = () => (!subedeMi() && okul().protokol) ? OKUL_AYLIK : 0;
-const stajKontenjan = () => Math.max(1, Math.floor(S.makineler.length / STAJ_MAKINE_ORAN));
+function stajKontenjanDetay() {
+  const n = S.makineler.length, p = !!okul().protokol, h = hamzaKadroda();
+  const oran = p ? STAJ_MAKINE_ORAN_PROTOKOL : STAJ_MAKINE_ORAN, bolum = Math.floor(n / oran);
+  const taban = p ? Math.max(bolum, STAJ_PROTOKOL_MIN) : Math.max(bolum, 1);
+  return { n, oran, bolum, taban, p, h, toplam: taban + (h ? STAJ_HAMZA_EK : 0) };
+}
+const stajKontenjan = () => stajKontenjanDetay().toplam;
+function stajKontenjanYazi() {
+  const d = stajKontenjanDetay();
+  return d.n + ' makine / ' + d.oran + ' = ' + d.bolum + (d.p ? ', protokol en az ' + STAJ_PROTOKOL_MIN : ', en az 1') + (d.h ? ', Hamza +' + STAJ_HAMZA_EK : '') + ' → ' + d.toplam;
+}
 const stajSay = () => S.stajyerler.filter(s => !s.mezun).length;
 const stajMudurYonetir = () => !!(fabrikaMuduru() && S.pYetki.acik);
 function stajOzellikSec() {
@@ -1575,7 +1585,7 @@ function stajAdaylariYenile(zorla) {
 function stajAl(id) {
   const a = S.stajAdaylari.find(x => x.id === id);
   if (!a) return;
-  if (stajSay() >= stajKontenjan()) { toast('Stajyer kontenjanı dolu (' + stajKontenjan() + '). Her ' + STAJ_MAKINE_ORAN + ' makineye 1 stajyer.', 'uyari'); return; }
+  if (stajSay() >= stajKontenjan()) { toast('Stajyer kontenjanı dolu (' + stajKontenjan() + '). ' + stajKontenjanYazi() + '.', 'uyari'); return; }
   S.stajAdaylari = S.stajAdaylari.filter(x => x.id !== id);
   S.stajyerler.push({
     id: a.id, ad: a.ad, tur: a.tur, bolum: a.bolum, ozellik: a.ozellik, maas: a.maas,

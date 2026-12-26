@@ -55,7 +55,7 @@ function iaTopla() {
     const o = STAJYER_OZELLIKLERI[a.ozellik] || { ad: '', aciklama: '' };
     add({ rol: 'staj', id: a.id, ad: a.ad, rolAd: 'Stajyer', seviye: 1, maas: a.maas, oz: o, yenile: () => STAJ_ADAY_YENILE_GUN - (S.gun - S.stajAdayGunu), ik: 0,
       ek: a.bolum + (a.tur === 'lise' ? ' · haftada 3 gün atölye, 2 gün okul · 6 ay' : ' · yaz stajı · 1-2 ay'), etiket2: a.tur === 'lise' ? 'Lise · 6 ay' : 'Üniversite',
-      engel: () => stajSay() >= stajKontenjan() ? 'Stajyer kontenjanı dolu (' + stajSay() + '/' + stajKontenjan() + '). Her ' + STAJ_MAKINE_ORAN + ' makineye 1 stajyer; makine eklenince ya da bir staj bitince yer açılır.' : '',
+      engel: () => stajSay() >= stajKontenjan() ? 'Stajyer kontenjanı dolu (' + stajSay() + '/' + stajKontenjan() + '). ' + stajKontenjanYazi() + '. Makine eklenince, protokolle ya da bir staj bitince yer açılır.' : '',
       hire: () => stajAl(a.id), var: () => S.stajAdaylari.some(x => x.id === a.id) });
   }
   if (S.dokum) for (const rol in DOKUM_ROLLER) {
