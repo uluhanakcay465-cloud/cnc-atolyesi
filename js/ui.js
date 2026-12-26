@@ -757,6 +757,73 @@ function geceKarti() {
       '<div class="alt">Nöbetçi sorumlu geceleri uç değiştirir ve küçük arızalara bakar; sorumlunun maaşı %25 artar. Gece vardiyası açıkken ikinci bir sorumlu da alabilirsin (Personel).</div></div>');
 }
 
+// ---- Tesis ofisi (şube / merkez): üst başlık, kâr-zarar, tesis tablosu, yerel ve merkez departmanlar ----
+function tesisBanner() {
+  if (!subeVar()) return '';
+  const ana = SUBE_CUR === 'ana', ad = ana ? 'Merkez ofisi' : subeAd(SUBE_CUR) + ' şubesi ofisi';
+  return '<div class="ofis-tesis ' + (ana ? 'merkez' : 'sube') + '"><div class="ofis-tesis-ust"><span class="et ' + (ana ? 'sari' : 'iyi') + '">' + (ana ? 'MERKEZ' : 'ŞUBE') + '</span><span class="alt">Kasa ortak: <b>' + tl(S.para) + '</b></span></div>' +
+    '<b class="ofis-tesis-ad">' + ad + '</b>' +
+    '<div class="alt">' + (ana ? 'Bu ekranda merkezin ve ortak departmanların var.' : 'Bu tesisin kendi teklifleri, işleri ve yerel departmanları. Muhasebe, genel müdür, AR-GE ve diğerleri merkezde.') + '</div>' +
+    (ana ? '' : '<div class="butonlar"><button class="btn kucuk" data-act="subegor" data-id="ana">Merkeze geç</button></div>') + '</div>';
+}
+function tesisKarKarti(id) {
+  const b = subeBul(id), k = tesisKarZarar(b), satir = (a, d, c) => '<div class="satir"><span>' + a + '</span><b class="' + (c || '') + '">' + d + '</b></div>';
+  return '<div class="kart"><div class="kart-ust"><h3>Aylık kâr-zarar</h3><span class="et">' + k.donem + '</span></div>' +
+    satir('Gelir (ciro)', tl(k.gelir), 'iyi') + satir('Maaş', '−' + tl(k.maas)) + satir('Kira', '−' + tl(k.kira)) + satir('Elektrik', '−' + tl(k.elek)) + satir('Diğer gider (malzeme, uç, bakım)', '−' + tl(k.diger)) +
+    satir('Net', tl(k.net), k.net >= 0 ? 'iyi' : 'kotu') +
+    '<div class="alt">Kasa firma genelinde ortak; maaş ve kira tesisin güncel aylık yükü, gelir ve diğer gider tesis muhasebesinden.</div></div>';
+}
+function tesislerTablosu() {
+  const L = S.subeler.liste, K = L.map(tesisKarZarar);
+  const satir = (ad, f, c) => '<tr><td style="text-align:left;color:var(--yazi2)">' + ad + '</td>' + L.map((b, i) => '<td class="' + (c ? c(K[i]) : '') + '">' + f(K[i], b) + '</td>').join('') + '</tr>';
+  const topNet = K.reduce((t, k) => t + k.net, 0);
+  return '<div class="kart"><div class="kart-ust"><h3>Tesisler karşılaştırması</h3><span class="et">' + K[0].donem + '</span></div>' +
+    '<table class="tesis-tablo"><thead><tr><th style="width:' + (L.length > 3 ? 28 : 34) + '%"></th>' + L.map(b => '<th>' + b.ad + '</th>').join('') + '</tr></thead><tbody>' +
+    satir('Gelir', k => tlKisa(k.gelir)) + satir('Maaş', k => tlKisa(k.maas)) + satir('Kira', k => tlKisa(k.kira)) + satir('Elektrik', k => tlKisa(k.elek)) +
+    satir('Net', k => tlKisa(k.net), k => k.net >= 0 ? 'iyi' : 'kotu') + '</tbody></table>' +
+    '<div class="satir"><span>Firma toplamı (net)</span><b class="' + (topNet >= 0 ? 'iyi' : 'kotu') + '">' + tl(topNet) + '</b></div>' +
+    '<div class="butonlar">' + L.filter(b => b.id !== SUBE_CUR).map(b => '<button class="btn kucuk" data-act="subegor" data-id="' + b.id + '">' + (b.id === 'ana' ? 'Merkeze geç' : b.ad + ' ofisine geç') + '</button>').join('') + '</div></div>';
+}
+function yerelOfisKarti() {
+  const mudur = sehirMudurVar(), K = S.kalite, b = subeBul(SUBE_CUR);
+  const satir = (a, d, c) => '<div class="satir"><span>' + a + '</span><b class="' + (c || '') + '">' + d + '</b></div>';
+  let h = '<div class="alt">' + (mudur ? 'Şube müdürü ' + S.sorumlu.ad + ' yerel departmanları yönetiyor.' : '<b class="kotu">Şube müdürü yok: yerel departmanlar merkezden yönetiliyor, verim %' + Math.round(OFIS_MUDURSUZ_VERIM * 100) + '.</b>') + '</div>';
+  if (!ofisKurulu()) return h + '<div class="alt kotu">Yerel departman için önce merkezde Ofis bölümü kurulmalı.</div><div class="butonlar"><button class="btn" data-act="subegor" data-id="ana">Merkeze geç</button></div>';
+  for (const id of OFIS_YEREL) {
+    const d = depKonteyner(id), def = OFIS_DEPARTMANLARI[id], u = ofisUzman(id), ucret = Math.round(def.ucret * OFIS_SUBE_UCRET_ORAN / 100) * 100;
+    h += '<div class="kart bolum-ofis ' + (u ? 'vurgulu' : '') + '"><div class="kart-ust"><div><h3>' + def.ad + '</h3><div class="alt">' + (id === 'satis' ? 'Bu şehrin teklifleri ve müşterileri' : id === 'satinalma' ? 'Uç ve malzeme fiyatı' : 'Aday, moral ve sadakat') + '</div></div><span class="et ' + (u ? 'iyi' : '') + '">' + (!d.acik ? 'Kapalı' : u ? 'Uzman var' : 'Uzman yok') + '</span></div>';
+    if (!d.acik) h += '<div class="butonlar"><button class="btn ' + (S.para >= ucret ? 'birincil' : 'pasif') + '" data-act="ofisdepac" data-id="' + id + '">Departmanı aç · ' + tl(ucret) + '</button></div>';
+    else if (!u) h += '<div class="alt">Adaylar: ' + d.adaylar.length + '</div><div class="butonlar"><button class="btn birincil" data-act="gitofispers">Uzman işe al (Personel)</button></div>';
+    else {
+      h += satir('Uzman', u.ad + ' · seviye ' + u.seviye + ' · ' + tl(u.maas) + '/ay');
+      if (id === 'satis') h += satir('Günlük ek teklif', '+' + satisTeklifEk()) + satir('Sipariş büyüklüğü', '+' + yuzdeYaz(satisAdetEk()));
+      else if (id === 'satinalma') h += satir('Fiyat indirimi', yuzdeYaz(ofisIndirim()));
+      else h += satir('Aday sayısı', '+' + ikAdayEk()) + satir('Moral artışı', '+' + ikEtki('moral').toFixed(2) + '/gün');
+      if (!mudur) h += '<div class="alt kotu">Müdür olmadığı için etki %' + Math.round(OFIS_MUDURSUZ_VERIM * 100) + ' verimle çalışıyor.</div>';
+    }
+    h += '</div>';
+  }
+  const kapsam = K.kapsam && K.kapsam[SUBE_CUR];
+  h += '<div class="kart bolum-ofis"><div class="kart-ust"><div><h3>Kalite</h3><div class="alt">Bu tesisin kapsamı ve hurda oranı</div></div><span class="et ' + (kapsam ? 'iyi' : '') + '">' + (kapsam ? 'Kapsam var' : 'Kapsam yok') + '</span></div>' +
+    satir('ISO/IATF/AS9100 kapsamı', kapsam ? 'Geçerli' : 'Yok', kapsam ? 'iyi' : 'kotu') + satir('Hurda oranı', b && b.hurdaOran !== undefined ? '%' + (b.hurdaOran * 100).toFixed(1) : '—') +
+    (kapsam ? '' : '<div class="butonlar"><button class="btn kucuk" data-act="subekapsam" data-s="' + SUBE_CUR + '">Kapsam genişletme denetimi · ' + tl(KAPSAM_UCRET) + '</button></div>') + '</div>';
+  h += '<div class="kart bolum-ofis ' + (mudur ? 'vurgulu' : '') + '"><div class="kart-ust"><div><h3>Şube müdürü</h3><div class="alt">Yerel departmanları ve vardiyayı yürütür</div></div><span class="et ' + (mudur ? 'iyi' : 'kotu') + '">' + (mudur ? 'Var' : 'Yok') + '</span></div>' +
+    (mudur ? satir('Müdür', S.sorumlu.ad + ' · ' + tl(S.sorumlu.maas) + '/ay') + '<div class="butonlar"><button class="btn" data-act="mudurcikar" data-s="' + SUBE_CUR + '">Müdürü çıkar</button></div>'
+      : '<div class="alt">Müdür adayları: ' + (S.mudurAdaylari || []).length + '</div><div class="butonlar"><button class="btn birincil" data-act="isealimsube" data-s="' + SUBE_CUR + '">İşe al ekranı</button></div>') + '</div>';
+  return h;
+}
+function merkezOfisKarti() {
+  const satir = (a, d, c) => '<div class="satir"><span>' + a + ' <span class="et">Merkez</span></span><b class="' + (c || '') + '">' + d + '</b></div>';
+  const durum = id => { if (!ofisKurulu()) return ['Ofis kurulu değil', '']; const d = S.ofis.dep[id], l = merkezUzmanlar(id); return !d.acik ? ['Kapalı', ''] : l.length ? [l[0].ad + ' · sev. ' + l[0].seviye + (l.length > 1 ? ' +' + (l.length - 1) : ''), 'iyi'] : ['Uzman yok', 'sari']; };
+  let h = '<div class="alt">Merkez departmanları firma genelinde ortaktır; şube ofisinde yalnızca görüntülenir. Değiştirmek için merkeze geç.</div>' +
+    satir('Muhasebe ve kasa', tl(S.para) + ' · ' + S.cekler.length + ' çek', 'iyi') +
+    satir('Muhasebe', durum('muhasebe')[0], durum('muhasebe')[1]) +
+    satir('Genel müdür', S.gm ? S.gm.ad : 'Yok', S.gm ? 'iyi' : '') +
+    satir('AR-GE', durum('arge')[0], durum('arge')[1]) +
+    satir('Proje tasarım', durum('tasarim')[0], durum('tasarim')[1]) +
+    satir('Dış ticaret', durum('disticaret')[0], durum('disticaret')[1]);
+  return h + '<div class="butonlar"><button class="btn birincil" data-act="subegor" data-id="ana">Merkeze geç</button></div>';
+}
 function ofisSayfa() {
   const cekler = S.cekler.slice().sort((a, b) => a.vade - b.vade).map(c => {
     const oran = cekKesintiOrani(c);
@@ -810,8 +877,18 @@ function ofisSayfa() {
     ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
     ['ayar', 'Ayarlar', 'Sürüm ' + OYUN_SURUM.no, ayarIc]
   ];
+  let liste = bolumler;
+  if (subeVar()) {
+    const ad = SUBE_CUR === 'ana' ? 'Merkez tesisi' : subeAd(SUBE_CUR) + ' şubesi';
+    const k0 = tesisKarZarar(subeBul(SUBE_CUR));
+    const ek = [['tesisbilgi', ad + ': kâr-zarar', 'Net ' + tlKisa(k0.net), tesisKarKarti(SUBE_CUR)], ['tesisler', 'Tesisler', S.subeler.liste.length + ' tesis', tesislerTablosu()]];
+    if (SUBE_CUR !== 'ana') {
+      const kal = ['vardiya', 'cam', 'sube', 'ayar'];
+      liste = [ek[0], ['yerel', 'Yerel departmanlar', sehirMudurVar() ? 'Müdür var' : 'Müdür yok', yerelOfisKarti()], ['merkez', 'Merkez departmanları', 'Salt okunur', merkezOfisKarti()], ek[1]].concat(bolumler.filter(b => kal.includes(b[0])));
+    } else liste = [ek[0], ek[1]].concat(bolumler);
+  }
   return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="btn kucuk" style="margin-left:auto;margin-right:8px" data-act="takvimac">Takvim</button><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
-    bolumler.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
+    tesisBanner() + liste.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
 }
 
 // Akordiyon başlığı: sabit yükseklik; içerik yalnızca açıkken çizilir (açık/kapalı durumu hatırlanır)

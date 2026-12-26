@@ -41,7 +41,8 @@ function iaTopla() {
       hire: () => kaliteKadroAl(k), var: () => !S.kalite.kadro[k] });
   }
   if (typeof ofisKurulu === 'function' && ofisKurulu()) for (const id of OFIS_DEP_SIRA) {
-    const d = S.ofis.dep[id], def = OFIS_DEPARTMANLARI[id];
+    if (!ofisBuTesiste(id)) continue;
+    const d = depKonteyner(id), def = OFIS_DEPARTMANLARI[id];
     if (!d.acik) continue;
     const lst = depUzmanlar(id);
     if (id === 'arge' ? lst.length >= ARGE_MAX_UZMAN : lst.length) continue;
@@ -128,7 +129,7 @@ function iaEksikler() {
     }
   }
   if (S.dokum) for (const rol in DOKUM_ROLLER) if (DOKUM_ROLLER[rol].zorunlu) ekle('dokum', 'gunduz', 1 - dokumEkip(rol).length, DOKUM_ROLLER[rol].ad + ': {n} eksik');
-  if (typeof ofisKurulu === 'function' && ofisKurulu()) for (const id of OFIS_DEP_SIRA) { const d = S.ofis.dep[id]; if (d.acik && !depUzmanlar(id).length) ekle('ofis', 'gunduz', 1, OFIS_DEPARTMANLARI[id].ad + ': uzman eksik'); }
+  if (typeof ofisKurulu === 'function' && ofisKurulu()) for (const id of OFIS_DEP_SIRA) { if (!ofisBuTesiste(id)) continue; const d = depKonteyner(id); if (d.acik && !depUzmanlar(id).length) ekle('ofis', 'gunduz', 1, OFIS_DEPARTMANLARI[id].ad + ': uzman eksik'); }
   return out;
 }
 // ---- Uygunluk: tecrübe / maliyet ----

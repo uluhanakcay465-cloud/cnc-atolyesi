@@ -716,3 +716,13 @@ body { background: #191715; }
 .anim-yok *, .anim-yok *::before, .anim-yok *::after { animation: none !important; transition: none !important; }
 .anim-yok .para-fx, .anim-yok #kutla { display: none; }
 .mk-durum.prog { line-height: 1.25; min-height: 2.5em; }
+
+/* Tesis ofisi (şube / merkez) */
+.ofis-tesis { background: var(--kart-bg); border: 1px solid var(--kart-kenar); border-left: 4px solid var(--vurgu); border-radius: var(--r-kart); padding: var(--pad-kart); margin: 6px 0 var(--aralik); }
+.ofis-tesis.sube { border-left-color: var(--iyi); }
+.ofis-tesis-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ofis-tesis-ad { display: block; font-family: var(--baslik); font-size: 22px; line-height: 1.2; margin: 6px 0 4px; overflow-wrap: anywhere; }
+.tesis-tablo { width: 100%; table-layout: fixed; font-size: 11px; text-align: right; border-collapse: collapse; margin-bottom: 8px; }
+.tesis-tablo th { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 2px; }
+.tesis-tablo td { padding: 4px 2px; border-top: 1px solid var(--kart-kenar); }
+.tesis-tablo td.iyi { color: var(--iyi); } .tesis-tablo td.kotu { color: var(--kotu); }

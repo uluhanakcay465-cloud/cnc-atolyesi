@@ -15,7 +15,7 @@ function tzKisi(h) {
     case 'sorumlu': return (h.id && S.sorumlu2 && S.sorumlu2.id === h.id) ? S.sorumlu2 : S.sorumlu;
     case 'cam': return (S.camcilar || []).find(x => x.id === h.id);
     case 'dokum': return S.dokum && S.dokum.ekip.find(x => x.id === h.id);
-    case 'ofis': { const d = ofisKurulu() && S.ofis.dep[h.id]; return d && (h.id === 'arge' ? d.ekip.find(x => x.id === h.uid) : d.uzman); }
+    case 'ofis': { const d = ofisKurulu() && depKonteyner(h.id); return d && (h.id === 'arge' ? d.ekip.find(x => x.id === h.uid) : d.uzman); }
     case 'fm': return S.fm;
     case 'gm': return S.gm;
     case 'kalipsor': return S.kalipSor;

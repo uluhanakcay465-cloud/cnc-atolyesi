@@ -34,7 +34,7 @@ function prKayitlar() {
     L.push({ k: 'd:' + e.id, bolum: 'dokum', rol: DOKUM_ROLLER[e.rol] ? DOKUM_ROLLER[e.rol].ad : 'Döküm', vard: 'gunduz', moral: null, sorun: rp ? 'Raporlu' : '', ton: rp ? 'kotu' : '', ad: e.ad, art: 'operator', rolK: 'Döküm', obj: e });
   }
   if (typeof ofisKurulu === 'function' && ofisKurulu()) for (const id of OFIS_DEP_SIRA) {
-    if (!S.ofis.dep[id].acik) continue;
+    if (!ofisBuTesiste(id) || !depKonteyner(id).acik) continue;
     for (const u of depUzmanlar(id)) L.push({ k: 'o:' + id + ':' + u.id, bolum: 'ofis', rol: OFIS_DEPARTMANLARI[id].rol, vard: 'gunduz', moral: null, sorun: '', ton: '', ad: u.ad, art: 'sorumlu', rolK: 'Ofis', obj: u, dep: id });
   }
   return L;

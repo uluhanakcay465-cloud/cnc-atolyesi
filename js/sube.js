@@ -18,7 +18,7 @@ function subeSifirla() { SUBE_CUR = 'ana'; return null; }
 const SUBE_ALANLAR = ['sehir', 'itibar', 'yerler', 'makineler', 'personel', 'adaylar', 'adayGunu', 'stajyerler', 'stajAdaylari', 'stajAdayGunu',
   'sorumlu', 'sorumlu2', 'sorumluAdaylari', 'sorumluAdayGunu', 'vard', 'kalipSor', 'kalipSorAdaylari', 'pYetki', 'kadro', 'camcilar', 'camciAdaylari',
   'kurallar', 'siparisler', 'stok', 'kova', 'yer', 'kovaSeviye', 'konteynerHazirGun', 'temizlik', 'mesai', 'hurdaci', 'sanayi', 'isg', 'dokum', 'proje',
-  'projeTeklif', 'projeSon', 'dokulenBirikim', 'subeYer', 'montajlar', 'mudurAdaylari'];
+  'projeTeklif', 'projeSon', 'dokulenBirikim', 'subeYer', 'montajlar', 'mudurAdaylari', 'yerOfis'];
 const SUBE_ESKI_VARSAYILAN = { projeSon: 0 };      // eski kayıtlarda ctx içinde olmayan alanlar
 
 const subeVar = () => !!(S && S.subeler && S.subeler.liste.length > 1);
@@ -84,7 +84,7 @@ function subeDoluluk(gece) {
   }
 }
 // Bir tesisin aylık sabit gideri: personel + sorumlu + CAM + stajyer + kira (+ ana tesiste dökümhane/kalıphane)
-const subeSiteGider = () => S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + dokumMaas() + yonetimMaas() + kira();
+const subeSiteGider = () => S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + dokumMaas() + yonetimMaas() + yerOfisMaas() + kira();
 function subeGiderEk() {
   if (!S || !S.subeler || SUBE_HESAP) return 0;
   SUBE_HESAP = true;
@@ -154,7 +154,7 @@ const digerSubeBekliyor = () => !!(S.subeler && S.subeler.liste.some(b => b.id !
 function subeGunluk() {
   if (geceAcikMi()) vardiyaDevir('gece');
   subeHurdaGuncelle(subeBul(SUBE_CUR));
-  moralGunluk(); stajGunluk(); sorumluGunluk(); yonetimGunluk(); personelOlaylari(); zeminGunluk(); makineTeslimGunluk();
+  moralGunluk(); stajGunluk(); sorumluGunluk(); yonetimGunluk(); yerelOfisGunluk(); personelOlaylari(); zeminGunluk(); makineTeslimGunluk();
   if (S.sanayi) { projeGunluk(); osbGunluk(); }
   gecikmeKontrol(); teklifleriYenile(false);
   if (S.gun - S.adayGunu >= AYAR.adayYenilemeGun) adaylariYenile();
@@ -227,7 +227,7 @@ function subeCtxOlustur(sid) {
     camcilar: [], camciAdaylari: [], kurallar: Object.assign({}, SORUMLU_KURAL_VARSAYILAN), siparisler: { teklif: [], aktif: [] }, stok: { ucuz: 3, pahali: 0 },
     kova: 0, yer: 0, kovaSeviye: 0, konteynerHazirGun: 0, temizlik: null, mesai: { acik: false, patron: false, gece: false, geceSorumlu: false },
     hurdaci: { aktif: false, sonGel: 1 }, sanayi: null, dokum: null, proje: null, projeTeklif: null, projeSon: S.gun, dokulenBirikim: 0, subeYer: SUBE.kademeler[0].yer,
-    montajlar: [], mudurAdaylari: [], patronGorev: null
+    montajlar: [], mudurAdaylari: [], yerOfis: null, patronGorev: null
   };
 }
 function subeleriBaslat() {
@@ -627,6 +627,20 @@ function subeAktarimKarti() {
 
 // ---- Şube karşılaştırma raporu ----
 function subeKar(b) { const m = b.muh.gecen.ciro || b.muh.gecen.gider || b.muh.gecen.maas ? b.muh.gecen : b.muh.ay; return m.ciro - m.gider - m.maas; }
+// Tesisin aylık kâr-zarar kartı (kasa ortak; her tesisin gelir/maaş/kira/elektrik/net ayrı görünür)
+// Gelir ve diğer gider: tesis muhasebesi (bu ay, ay yeni başladıysa geçen ay); maaş/kira/elektrik: tesisin güncel aylık yükü
+function tesisKarZarar(b) {
+  const ay = b.muh.ay, gec = b.muh.gecen, simdi = !!(ay.ciro || ay.gider);
+  const m = simdi ? ay : ((gec.ciro || gec.gider) ? gec : ay);
+  const y = subeIcinde(b.id, () => {
+    const ana = b.id === 'ana';
+    const maas = S.personel.reduce((t, p) => t + maasEf(p), 0) + sorumluMaasEf() + camciMaasToplam() + stajyerMaas() + dokumMaas() + yonetimMaas() + (ana ? ofisMaas() : yerOfisMaas());
+    const elek = (typeof elektrikGider === 'function' ? elektrikGider() : 0) + (S.dokum ? Math.round((S.dokum.kwhAy || 0) * DOKUM_ELEKTRIK) : 0);
+    return { maas, kira: ana ? kira() : kira() - ofisKira(), elek };
+  });
+  const diger = Math.max(0, Math.round(m.gider) - y.elek);
+  return { gelir: Math.round(m.ciro), maas: Math.round(y.maas), kira: Math.round(y.kira), elek: y.elek, diger, net: Math.round(m.ciro) - Math.round(y.maas) - Math.round(y.kira) - y.elek - diger, donem: m === ay ? 'bu ay (sürüyor)' : 'geçen ay' };
+}
 function enIyiSube() {
   const A = S.subeler;
   return A.liste.filter(b => subeVeri(b).sorumlu).sort((a, b) => subeKar(b) - subeKar(a))[0] || null;

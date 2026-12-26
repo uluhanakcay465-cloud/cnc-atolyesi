@@ -8,6 +8,21 @@ const ofisAcilabilir = () => !!(S.sanayi || S.dokum);
 const ofisKurulu = () => !!(S && S.ofis && S.ofis.kurulu);
 const ofisKira = () => ofisKurulu() ? OFIS_KIRA_EK + DEPO_SEVIYELERI[S.ofis.depo || 0].kira : 0;
 const OFIS_DEP_SIRA = ['satinalma', 'satis', 'muhasebe', 'arge', 'tasarim', 'disticaret', 'ik'];
+// Tesis ofisi: yerel departmanlar her tesiste ayrı (şubede S.yerOfis), merkez departmanları ortak (S.ofis)
+const OFIS_YEREL = ['satis', 'satinalma', 'ik'];
+const OFIS_MERKEZ = ['muhasebe', 'arge', 'tasarim', 'disticaret'];
+const OFIS_MUDURSUZ_VERIM = 0.6;                  // şube müdürü yokken yerel departmanlar merkezden yönetilir: verim düşer
+const OFIS_SUBE_UCRET_ORAN = 0.5;                 // şubede yerel departman açılış ücreti oranı
+const ofisYerelMi = id => OFIS_YEREL.includes(id);
+const subeOfisiMi = () => typeof SUBE_CUR !== 'undefined' && SUBE_CUR !== 'ana' && !!(S && S.subeler);
+const ofisBuTesiste = id => !subeOfisiMi() || ofisYerelMi(id);
+function yerOfis() {
+  if (!S.yerOfis) S.yerOfis = { dep: {}, kurGun: S.gun };
+  for (const id of OFIS_YEREL) if (!S.yerOfis.dep[id]) S.yerOfis.dep[id] = { acik: false, uzman: null, ekip: [], adaylar: [], adayGun: 0 };
+  return S.yerOfis;
+}
+const depKonteyner = id => (subeOfisiMi() && ofisYerelMi(id)) ? yerOfis().dep[id] : (S && S.ofis && S.ofis.dep && S.ofis.dep[id]);
+const sehirMudurVar = () => !!(S.sorumlu && S.sorumlu.mudur);
 
 function ayBos() {
   return { cnc: 0, dokum: 0, paket: 0, satisEk: 0, sTasarruf: 0, mTasarruf: 0, cekTasarruf: 0, otoAlim: 0, tasarimEk: 0, ihr: 0, ihrEk: 0, komisyon: 0, cekRisk: 0 };
@@ -41,7 +56,7 @@ function ofisGuncelle() {
 // Aktif uzman (departman açık ve içinde biri var) → uzman nesnesi, yoksa null
 // Departmandaki tüm uzmanlar (AR-GE'de ekip, diğerlerinde tek kişi)
 function depUzmanlar(id) {
-  const d = S && S.ofis && S.ofis.dep && S.ofis.dep[id];
+  const d = depKonteyner(id);
   if (!d || !d.acik) return [];
   return id === 'arge' ? d.ekip : (d.uzman ? [d.uzman] : []);
 }
@@ -51,9 +66,12 @@ function ofisUzman(id) {
   return l.length ? l.reduce((a, b) => b.seviye > a.seviye ? b : a) : null;
 }
 const ofisSeviye = id => { const u = ofisUzman(id); return u ? u.seviye : 0; };
-const ofisEtkiCarpan = id => { const u = ofisUzman(id); return u ? OFIS_KARAKTERLER[u.karakter].etki : 0; };
-const ofisMaas = () => !(S && S.ofis) ? 0 : OFIS_DEP_SIRA.reduce((t, id) => t + depUzmanlar(id).reduce((x, u) => x + u.maas, 0), 0);
-const ofisUzmanSayisi = () => OFIS_DEP_SIRA.reduce((t, id) => t + depUzmanlar(id).length, 0);
+const ofisEtkiCarpan = id => { const u = ofisUzman(id); return u ? OFIS_KARAKTERLER[u.karakter].etki * ((subeOfisiMi() && ofisYerelMi(id) && !sehirMudurVar()) ? OFIS_MUDURSUZ_VERIM : 1) : 0; };
+const merkezUzmanlar = id => { const d = S && S.ofis && S.ofis.dep && S.ofis.dep[id]; return (!d || !d.acik) ? [] : (id === 'arge' ? d.ekip : (d.uzman ? [d.uzman] : [])); };
+const ofisMaas = () => !(S && S.ofis) ? 0 : OFIS_DEP_SIRA.reduce((t, id) => t + merkezUzmanlar(id).reduce((x, u) => x + u.maas, 0), 0);
+const ofisUzmanSayisi = () => OFIS_DEP_SIRA.reduce((t, id) => t + merkezUzmanlar(id).length, 0);
+// Şube tesisinin yerel ofis maaşı (tesis giderine yazılır; merkezin ofisMaas()'ına girmez)
+const yerOfisMaas = () => (!subeOfisiMi() || !S.yerOfis) ? 0 : OFIS_YEREL.reduce((t, id) => { const d = S.yerOfis.dep[id]; return t + (d && d.acik && d.uzman ? d.uzman.maas : 0); }, 0);
 
 function ofisUzmanMaas(depId, seviye, karakter) {
   return Math.round(SEVIYE_MAAS[seviye] * OFIS_DEPARTMANLARI[depId].maasCarpan * OFIS_KARAKTERLER[karakter].maas * sehir().maasCarpan / 100) * 100;
@@ -74,10 +92,13 @@ function ofisKur() {
 
 function ofisDepAc(id) {
   const def = OFIS_DEPARTMANLARI[id];
-  if (!ofisKurulu() || !def || !def.hazir || S.ofis.dep[id].acik) return;
-  if (S.para < def.ucret) { toast(def.ad + ' departmanı ' + tl(def.ucret) + '.', 'uyari'); return; }
-  paraEkle(-def.ucret);
-  S.ofis.dep[id].acik = true;
+  if (!ofisKurulu() || !def || !def.hazir) return;
+  if (!ofisBuTesiste(id)) { toast(def.ad + ' merkez departmanı: Merkez ofisinden yönetilir.', 'uyari'); return; }
+  const d0 = depKonteyner(id), ucret = subeOfisiMi() ? Math.round(def.ucret * OFIS_SUBE_UCRET_ORAN / 100) * 100 : def.ucret;
+  if (!d0 || d0.acik) return;
+  if (S.para < ucret) { toast(def.ad + ' departmanı ' + tl(ucret) + '.', 'uyari'); return; }
+  paraEkle(-ucret);
+  d0.acik = true;
   ofisAdaylariYenile(id);
   bildir(def.ad + ' departmanı açıldı. Personel > Ofis ekranından uzman işe al.', 'iyi', { git: { sekme: 'personel' } });
   kaydet();
@@ -88,13 +109,13 @@ function ofisAdayUret(depId) {
   return { id: yeniId(), ad: sec(ISIMLER), seviye, karakter, maas: ofisUzmanMaas(depId, seviye, karakter) };
 }
 function ofisAdaylariYenile(id) {
-  const d = S.ofis.dep[id];
+  const d = depKonteyner(id);
   d.adaylar = [ofisAdayUret(id), ofisAdayUret(id), ofisAdayUret(id)];
   d.adayGun = S.gun;
 }
 
 function ofisIseAl(depId, adayId) {
-  const d = ofisKurulu() && S.ofis.dep[depId];
+  const d = ofisKurulu() && ofisBuTesiste(depId) && depKonteyner(depId);
   if (!d || !d.acik || (depId !== 'arge' && d.uzman) || (depId === 'arge' && d.ekip.length >= ARGE_MAX_UZMAN)) return;
   const a = d.adaylar.find(x => x.id === adayId);
   if (!a) return;
@@ -108,7 +129,7 @@ function ofisIseAl(depId, adayId) {
 }
 
 function ofisCikar(depId, uid) {
-  const d = ofisKurulu() && S.ofis.dep[depId];
+  const d = ofisKurulu() && ofisBuTesiste(depId) && depKonteyner(depId);
   const u = d && (depId === 'arge' ? d.ekip.find(x => x.id === uid) : d.uzman);
   if (!u) return;
   bildir(u.ad + ' ' + OFIS_DEPARTMANLARI[depId].ad + ' departmanından ayrıldı.', 'bilgi');
@@ -280,6 +301,20 @@ function ofisAyKapat() {
 // ---------------------------------------------------------------------
 // Günlük işler (yeniGun içinden)
 // ---------------------------------------------------------------------
+// Şube tesisinde yerel ofis: tecrübe, aday yenileme ve İK etkisi (tesis bağlamında, subeGunluk içinden)
+function yerelOfisGunluk() {
+  if (!subeOfisiMi() || !ofisKurulu() || !S.yerOfis) return;
+  for (const id of OFIS_YEREL) {
+    const d = yerOfis().dep[id];
+    if (!d.acik) continue;
+    const u = d.uzman;
+    if (u) {
+      u.xp += OFIS_XP_GUN;
+      if (u.seviye < MAX_SEVIYE && u.xp >= SEVIYE_XP[u.seviye + 1]) { u.seviye++; u.maas = ofisUzmanMaas(id, u.seviye, u.karakter); bildir(u.ad + ' (' + OFIS_DEPARTMANLARI[id].ad + ', ' + subeAd(SUBE_CUR) + ') seviye ' + u.seviye + ' oldu. Maaşı ' + tl(u.maas) + '.', 'iyi'); }
+    } else if (!d.adaylar.length || S.gun - d.adayGun >= OFIS_ADAY_YENILE_GUN) ofisAdaylariYenile(id);
+  }
+  ikGunluk();
+}
 function ofisGunluk() {
   kurGunluk();
   const O = S.ofis;
@@ -355,7 +390,8 @@ function ofisPersonelBolumuIc() {
   }
   let h = '';
   for (const id of OFIS_DEP_SIRA) {
-    const d = S.ofis.dep[id], def = OFIS_DEPARTMANLARI[id];
+    if (!ofisBuTesiste(id)) continue;
+    const d = depKonteyner(id), def = OFIS_DEPARTMANLARI[id];
     h += '<div class="alt-baslik">' + def.ad + '</div>';
     if (!d.acik) { h += '<div class="bos-mesaj">Departman kapalı. Ofis ekranından aç (' + tl(def.ucret) + ').</div>'; continue; }
     const lst = depUzmanlar(id);
