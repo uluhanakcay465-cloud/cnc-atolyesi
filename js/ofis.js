@@ -611,7 +611,7 @@ function kurGunluk() {
   if (S.kurGecmis.length > 30) S.kurGecmis.shift();
 }
 const ihracatNakliye = ulke => Math.max(2, ulke.nakliye - (ofisSeviye('disticaret') ? OFIS_ETKI.disticaret.nakliye[ofisSeviye('disticaret')] : 0));
-const disUlkeAcik = id => ofisSeviye('disticaret') >= DIS_ULKELER[id].minSeviye;
+const disUlkeAcik = id => ofisSeviye('disticaret') >= DIS_ULKELER[id].minSeviye && (!DIS_ULKELER[id].belge || (typeof belgeGecerli === 'function' && !!S.kalite && belgeGecerli(DIS_ULKELER[id].belge)));
 function ihracatSec() {
   const sv = ofisSeviye('disticaret');
   if (!sv || !sansli(OFIS_ETKI.disticaret.ihracat[sv] * ofisEtkiCarpan('disticaret'))) return null;
@@ -723,7 +723,7 @@ function ofisEkBolum(id) {
     const g = S.kurGecmis.length ? S.kurGecmis : [S.kur];
     return s('Kur (1 € =)', '₺' + S.kur.toFixed(2)) + s('Son 30 gün', '₺' + Math.min(...g).toFixed(2) + ' – ₺' + Math.max(...g).toFixed(2)) + s('İhracat sıklığı', yuzdeYaz(OFIS_ETKI.disticaret.ihracat[ofisSeviye('disticaret')] * ofisEtkiCarpan('disticaret')) + ' (tekliflerin)') + s('Bu ay ihracat cirosu', tl(O.ay.ihr)) +
       '<div class="alt-baslik">Ülkeler</div>' +
-      Object.entries(DIS_ULKELER).map(([k, u]) => '<div class="satir"><span>' + u.ad + ' · nakliye+gümrük ' + ihracatNakliye(u) + ' gün · ödeme ' + u.vade + ' gün</span><b class="' + (disUlkeAcik(k) ? 'iyi' : '') + '">' + (disUlkeAcik(k) ? 'Açık' : 'Sev. ' + u.minSeviye) + '</b></div>').join('') +
+      Object.entries(DIS_ULKELER).map(([k, u]) => '<div class="satir"><span>' + u.ad + ' · nakliye+gümrük ' + ihracatNakliye(u) + ' gün · ödeme ' + u.vade + ' gün</span><b class="' + (disUlkeAcik(k) ? 'iyi' : '') + '">' + (disUlkeAcik(k) ? 'Açık' : ofisSeviye('disticaret') >= u.minSeviye && u.belge ? 'ISO 9001 gerekir' : 'Sev. ' + u.minSeviye) + '</b></div>').join('') +
       '<div class="alt">Ödeme euro ile, teslim günkü kurla TL\'ye çevrilir; kur düşerse kazanç azalır. Teslimat gecikirse ceza yüksek: günde %' + IHRACAT_CEZA_GUNLUK * 100 + ' (en çok %' + Math.round((1 - IHRACAT_CEZA_MIN) * 100) + ') ve itibar -' + IHRACAT_ITIBAR + '.</div>';
   }
   if (id === 'ik') return s('Aday sayısı', '+' + ikAdayEk()) + s('Daha kıdemli aday şansı', yuzdeYaz(ikSeviyeEk())) + s('Moral artışı', '+' + ikEtki('moral').toFixed(2) + '/gün') + s('Sadakat artışı', '+' + ikEtki('sadakat').toFixed(2) + '/gün') + s('İstifa / rakip teklif ihtimali', '-' + yuzdeYaz(ikEtki('istifa'))) + s('Düşük zamla razı etme şansı', yuzdeYaz(OFIS_ETKI.ik.zam[ofisSeviye('ik')] * ofisEtkiCarpan('ik'))) +

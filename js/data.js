@@ -764,11 +764,11 @@ const SANAYI_MAX_YER = 8;
 const SANAYI_KADEMELER = [
   { ad: 'Ana salon',    yer: 8,  ucret: 0,      kira: 1 },
   { ad: 'Yan bölme',    yer: 12, ucret: 60000,  kira: 1.3,  buton: 'Yan bölmeyi kirala' },
-  { ad: 'Arka hol',     yer: 20, ucret: 220000, kira: 1.7,  buton: 'Arka holü aç' }
+  { ad: 'Arka hol',     yer: 24, ucret: 220000, kira: 1.8,  buton: 'Arka holü aç' }
 ];
 // Makine yerlerinin bölümlere dağılımı (liste görünümü): [başlangıç yer no, ad]
 // Kapasite büyüdükçe talep de büyür: aynı anda tutulabilecek iş sayısı ve günlük teklif sayısı (kademeye göre)
-const SANAYI_AKTIF_LIMIT = [6, 12, 20], SANAYI_TEKLIF_EK = [0, 3, 7];
+const SANAYI_AKTIF_LIMIT = [6, 12, 22], SANAYI_TEKLIF_EK = [0, 3, 8];
 const SANAYI_ADET_CARPAN = [1, 1.25, 1.5];   // büyük tesis daha büyük siparişler çeker
 const SANAYI_BOLUM_BASLIK = [[0, 'Ana salon'], [8, 'Yan bölme'], [12, 'Arka hol']];
 // Hassas işleme bölümü: iklimlendirmeli ayrı alan (3+2 ve 5 eksen için şart). Yan bölme kiralanmış olmalı.
@@ -850,9 +850,9 @@ const IHRACAT_KAR_ORANI = 0.15;
 const DIS_ULKELER = {
   almanya: { ad: 'Almanya', minSeviye: 1, nakliye: 5, vade: 20, fiyat: 1.28, musteriler: ['Müller Maschinenbau', 'Schwarz Technik GmbH'] },
   italya:  { ad: 'İtalya',  minSeviye: 2, nakliye: 6, vade: 20, fiyat: 1.25, musteriler: ['Rossi Meccanica', 'Bianchi Srl'] },
-  fransa:  { ad: 'Fransa',  minSeviye: 3, nakliye: 7, vade: 30, fiyat: 1.30, musteriler: ['Dupont Industrie', 'Atelier Moreau'] },
-  hollanda:{ ad: 'Hollanda',minSeviye: 4, nakliye: 6, vade: 20, fiyat: 1.33, musteriler: ['Van Dijk Techniek'] },
-  isvec:   { ad: 'İsveç',   minSeviye: 5, nakliye: 8, vade: 30, fiyat: 1.38, musteriler: ['Lindqvist Verkstad'] }
+  fransa:  { ad: 'Fransa',  minSeviye: 3, belge: 'iso9001', nakliye: 7, vade: 45, fiyat: 1.34, musteriler: ['Dupont Industrie', 'Atelier Moreau'] },
+  hollanda:{ ad: 'Hollanda',minSeviye: 4, belge: 'iso9001', nakliye: 6, vade: 45, fiyat: 1.38, musteriler: ['Van Dijk Techniek'] },
+  isvec:   { ad: 'İsveç',   minSeviye: 5, belge: 'iso9001', nakliye: 8, vade: 60, fiyat: 1.45, musteriler: ['Lindqvist Verkstad'] }
 };
 // Müşteri ödeme riski (karşılıksız çek): riskli müşteri ve normal müşteri; muhasebe azaltır
 const CEK_RISK = { riskli: 0.10, normal: 0.008, riskliPay: 0.14 };

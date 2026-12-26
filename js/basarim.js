@@ -32,6 +32,8 @@ const BASARIMLAR = [
   { id: 'sanayi', ad: 'Sanayiye geçiş', ne: 'Sanayi Sitesi\'ne taşın.', sart: () => !!S.sanayi, odul: { para: 25000 } },
   { id: 'dokum', ad: 'Dökümhane', ne: 'Dökümhaneyi kur.', sart: () => !!S.dokum, odul: { para: 25000 } },
   { id: 'fm', ad: 'Fabrika müdürü', ne: 'Bir fabrika müdürü işe al.', sart: () => !!S.fm, odul: { para: 15000 } },
+  { id: 'dikey', ad: 'Dikey büyüme', ne: 'Ölçüm, ısıl işlem, kaplama ve bileme tesislerinin dördünü kur.', sart: () => typeof dikeyVar === 'function' && ['cmm', 'isil', 'kaplama', 'bileme'].every(dikeyVar), odul: { para: 200000 } },
+  { id: 'vakif', ad: 'Meslek vakfı', ne: 'Meslek eğitim vakfını kur.', sart: () => !!S.vakif, odul: { para: 100000 } },
   { id: 'osb', ad: 'OSB fabrikası', ne: 'OSB fabrikasına taşın.', sart: () => typeof osbAktif === 'function' && osbAktif(), odul: { para: 150000 } },
   { id: 'sube', ad: 'İlk şube', ne: 'İlk şubeni aç.', sart: () => subeVar(), odul: { para: 50000 } },
   { id: 'muze', ad: 'Babanın tezgâhı müzede', ne: 'Babanın VM-600 tezgâhını müzeye koy.', sart: bsMuze, odul: { para: 30000 } },

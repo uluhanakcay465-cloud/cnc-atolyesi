@@ -748,3 +748,20 @@ Bot8 (STAJ=3 HZMIN=600000 KALIP=1 TORNA=1 SAV=1) 10 yapılandırma/şehir, tohum
 - A1: progKutup 90 gün temizliği (kayıt -%3…6), lisans geri gelince askı nedeni silinir. t-istanbul batışı: 12 tohumda 1 (nakit akışı zamanlaması, İstanbul dengesi bozuk değil) -> denge değişmedi.
 - A2 (js/ana.js): OSB'de 'Ana sanayi' yıllık seri sözleşmeler (x1,8 adet, x1,15 fiyat, 2 aksamada fesih), OSB teklif +%50, büyük işte +%15 fiyat, kira 1,9/2,4/3,3, trafo ucuzladı. r24 (10x2000): ana sözleşme 4/10 botta, ama OSB maliyeti 300 günde çıkmadı (6/7 OSB botundan yalnız t-konya toparladı); h-bursa 1561'de battı. HEDEF TUTMADI, ayar gerekir.
 - A3 (js/dikey.js, ilk sürüm): CMM/ısıl işlem/kaplama/bileme tesisleri (OSB'de dış hizmet kesintisi bitirir, yeni iş türleri), meslek vakfı (itibar + yıllık 2 kalifiye aday), Ofis > 'Hedefler ve yatırımlar' kartı. vm testi geçti; telefon/390px testi YOK; bot bu yatırımları henüz almıyor; ihracat Avrupa ve Anadolu botu yapılmadı.
+
+## OSB teşhisi ve tasarım düzeltmesi (r24 -> r31)
+**Teşhis (r24, OSB'ye geçen 7 bot, geçiş öncesi 300 gün vs sonrası):**
+- Maliyetin neredeyse tamamı tek seferlik: arsa+bina ₺10M (+ trafo ₺6,6M, taşınma ~₺0,3M). Kira aylık yalnız ~₺32 bin, taşınma durması (1-2 gün/makine) ihmal edilir, ana sanayi cezası yok.
+- Net varlık (NV) hesabında OSB binası hiç sayılmıyordu: `siraYatirimDegeri` diğer tüm yatırımları bedeliyle sayıyor, OSB'yi saymıyordu. Yani NV geçişte ₺7-9M "kaybolup" geri gelmiyordu; bu bir ölçüm hatasıydı.
+- Y-botları (hedefMakine 14) OSB'ye geçince geçişte 14, 450 gün sonra yine 14 makine: kapasite boş, getiri yok. Giderler 250 bin -> 580 bin/ay.
+- Geçişte makine: y 14, h-bursa 26 -> 35, h-ankara 18 -> 27, t-konya 26 -> 38.
+**Yapılanlar:** OSB şartı 22 makine + %75 doluluk (30 gün, `geceDoluluk`), ekranda "Henüz erken"; Sanayi arka hol 20 -> 24 yer (yoksa 22 makineye ulaşılamıyordu; eski kayıtlara yeni yerler otomatik eklenir); bina 7M -> 5M; kira kullanılan makineye göre (0,9 + 0,035 x makine, en az 22); trafo kademeli (600 kW x3: 1,4M/1,4M/1,6M); OSB ve dikey tesisler net varlıkta bedeliyle sayılır; kademeli taşınma zaten vardı (eski atölye inşaat süresince çalışır, bölüm bölüm taşınır). Bot: OSB'de yeni kapasiteyi doldurur, sanayi ek trafo başvurusu, AR-GE zinciri (yhi, robot, cmm, kaliteyon, anadolu), dikey tesis ve vakıf alımı, Anadolu için tasarım departmanı + montaj.
+**Not:** Bot kuralları sanayide "ek trafo" başvurusu yapmadığı için ~19 makinede takılıyordu (bot kaynaklı).
+
+### r32 sonucu (10 bot x 2000 gün, A2 düzeltmesi + A3 ilk sürüm)
+- Batma 1/10 (t-istanbul gün 151, OSB'den bağımsız erken oyun nakit zamanlaması; OSB kaynaklı batma 0).
+- OSB'ye geçen 2 bot (h-bursa 1391, t-konya 1041; y-botları artık 22 makine şartını geçemiyor): NV'de geçiş maliyeti 300 gün içinde çıktı (h-bursa 30,8 -> 36,4M, t-konya 18,9 -> 30,3M; bina artık NV'de sayıldığı için "geçiş anı" düşüşü yok). Bina sayılmadan (r28): 4 OSB botundan yalnız h-istanbul 300 günde, t-konya ~450 günde toparlıyordu.
+- Anadolu Tezgâh: 3 bot tamamladı (h-istanbul 801, h-bursa 881, h-ankara 1001). Bot takılma sebepleri: tasarım departmanı, montaj bölümü, ölçüm odası kalibrasyonu (oyun hatası değil).
+- Son makine/son başarım 1200 sonrası: yalnız h-bursa ve t-konya. Anadolu'yu bitiren h-istanbul/h-ankara OSB'ye geçmeden 800-1000'de duruyor.
+- Gelir/gider 1500-2000: 6,0-11,5x (hedef 2-4x tutmadı; Aşama 4 zorlukları bunu hedefliyor). Ana sanayi sözleşmesi OSB botlarında 2-3 adet.
+- Telefon testi yok; CDP 390/360px: Hedefler ve yatırımlar kartı taşma yok, tesis satın alma çalışıyor.

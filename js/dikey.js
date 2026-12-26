@@ -27,6 +27,7 @@ function disHizmetKes(tutar, o) {
   const D = dikeyS(); D.dis = (D.dis || 0) + kes;
   return tutar - kes;
 }
+const dikeyYatirimDegeri = () => (S && S.dikey ? Object.keys(DIKEY).reduce((t, id) => t + (S.dikey[id] ? DIKEY[id].ucret : 0), 0) : 0);
 function dikeyEngel(id) {
   if (!dikeyAcik()) return 'OSB gerekir.';
   if (dikeyVar(id)) return 'Kurulu';
@@ -76,7 +77,7 @@ function hedefListe() {
   const at = S.at || {}, kos = typeof atKosul === 'function' ? atKosul() : [];
   const dk = Object.keys(DIKEY).filter(dikeyVar).length;
   return [
-    { ad: 'OSB fabrikasına geç', ok: dikeyAcik(), not: 'Sanayi son kademe, 14 makine, ₺12M, ISO 9001' },
+    { ad: 'OSB fabrikasına geç', ok: dikeyAcik(), not: 'Arka hol, 22 makine (%75 dolu), ₺12M, ISO 9001' },
     { ad: '60 makine', ok: mk >= 60, not: mk + ' / 60' },
     { ad: 'Şube aç', ok: !!(S.subeler && S.subeler.liste.length > 1), not: 'Ofis > Şubeler' },
     { ad: 'Savunma lisansı', ok: typeof savunmaAcik === 'function' && savunmaAcik(), not: 'Ofis > Kalite' },

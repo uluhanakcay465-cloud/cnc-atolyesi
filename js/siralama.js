@@ -213,6 +213,7 @@ function siraYatirimDegeri() {
       if (sa.vinc) y += SANAYI_VINC_UCRET;
       if (sa.bolumler && sa.bolumler.hassas) y += SANAYI_HASSAS_UCRET;
     }
+    y += osbGayrimenkulDegeri(V);                                                                       // OSB arsa + bina + hol + altyapı
     const b = L && L[i];                                                                                // şube binası genişletmeleri
     if (b && b.kademe) for (let k = 1; k <= b.kademe; k++) y += SUBE.kademeler[k].ucret || 0;
     for (const m of (V.makineler || [])) if (m.robot) {                                               // robot hücresi, palet yükseltmeleri, sensör
@@ -226,7 +227,7 @@ function siraYatirimDegeri() {
   return Math.round(t);
 }
 function siraOyuncu() {
-  const R = siraKur(), nv = krediNetVarlik() + siraYatirimDegeri(), kar = siraKarYillik(nv);
+  const R = siraKur(), nv = krediNetVarlik() + siraYatirimDegeri() + dikeyYatirimDegeri(), kar = siraKarYillik(nv);
   const deger = Math.max(0, Math.round(nv + SIRA_KAR_CARPAN * kar));
   const toplam = k => R.oy.reduce((t, x) => t + x[k], 0);
   const ay = Math.min(12, R.oy.length), kesir = Math.min(1, ((S.gun - 1) % 30 + 1) / 30), sure = Math.max(1, ay + kesir);
