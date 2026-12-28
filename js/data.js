@@ -831,7 +831,7 @@ const ARGE_ARASTIRMALAR = {
   titresim:   { dal: 'isleme',    ad: 'Titreşim azaltma',         ucret: 55000,  sure: 35, on: ['kaplama'],   etki: 'Yüzey kalitesi artar: hata %15, kalite cezası %30 azalır.' },
   robot:      { dal: 'otomasyon', ad: 'Robot kol yükleme',        ucret: 80000,  sure: 45, on: ['yhi'],       etki: 'Parça yükleme otomatikleşir: %6 hız, hata %3 azalır.' },
   isikkapali: { dal: 'otomasyon', ad: 'Işıkları kapalı üretim',   ucret: 150000, sure: 70, on: ['robot'],     etki: 'Gece vardiyası vardiya sorumlusu olmadan da çalışır.' },
-  cmm:        { dal: 'kalite',    ad: 'Ölçüm odası (CMM)',        ucret: 60000,  sure: 35, on: [],            etki: 'Hurda oranı %12 azalır.' },
+  cmm:        { dal: 'kalite',    ad: 'Ölçüm yöntemleri (CMM)',        ucret: 60000,  sure: 35, on: [],            etki: 'Hurda oranı %12 azalır.' },
   kaliteyon:  { dal: 'kalite',    ad: 'Kalite yönetim yazılımı', ucret: 40000, sure: 30, on: ['cmm'],  etki: 'Belge hazırlığı kolaylaşır: kalite el kitabı %30 kısa sürer, hazırlık +5 puan.' },
   izlenebilir:{ dal: 'kalite',    ad: 'Barkodlu izlenebilirlik', ucret: 35000, sure: 25, on: [],       etki: 'Parça izlenebilirlik sistemi %60 ucuz kurulur.' },
   dokumsim:   { dal: 'dokum',     ad: 'Döküm simülasyon yazılımı',ucret: 70000,  sure: 40, on: [], dokum: true, etki: 'Döküm hatası %20 azalır.' },
@@ -1041,8 +1041,10 @@ const KALITE_DENETIM_HIZ = 0.9;     // denetçi atölyedeyken üretim hızı
 const KALITE_KADRO = {
   sorumlu:  { ad: 'Kalite sorumlusu', maas: 14000, on: 0, hazir: 3, denetim: 2, hurda: 0.97, kitap: 0.85, aciklama: 'Belge hazırlığını yürütür; el kitabı daha kısa sürer, hurda azalır. Ofis kurulmadan da alınır.' },
   muhendis: { ad: 'Kalite mühendisi', maas: 26000, on: 4, hazir: 5, denetim: 4, hurda: 0.96, kitap: 0.9, aciklama: 'Hazırlık puanını ve denetim başarısını artırır. En az 4 makine ve kalite sorumlusu gerekir.' },
-  teknisyen:{ ad: 'Kalite kontrol teknisyeni', maas: 12000, on: 8, hazir: 2, denetim: 2, hurda: 0.95, kitap: 1, aciklama: 'Ölçüm odasında çalışır; hatalı parçanın müşteriye gitmesini engeller (reklamasyon yarıya iner). En az 8 makine gerekir.' }
+  teknisyen:{ ad: 'Kalite teknikeri (ölçüm teknisyeni)', maas: 12000, on: 8, hazir: 2, denetim: 2, hurda: 0.95, kitap: 1, aciklama: 'Ölçüm odasında çalışır; hatalı parçanın müşteriye gitmesini engeller (reklamasyon yarıya iner). En az 8 makine gerekir.' }
 };
+KALITE_KADRO.mudur = { ad: 'Kalite müdürü', maas: 34000, on: 8, hazir: 6, denetim: 5, hurda: 0.94, kitap: 0.85, aciklama: 'Departmanın verimini (kontrol kapasitesi %15) ve denetim puanını artırır; ISO ve savunma denetimlerinde etkilidir. Kalite sorumlusu gerekir.' };
+KALITE_KADRO.raporcu = { ad: 'Kalite raporcusu', maas: 13000, on: 6, hazir: 2, denetim: 1, hurda: 1, kitap: 1, aciklama: 'İlk numune ve müşteri raporlarını hazırlar. Ana sanayi, savunma, ihracat ve medikal işler raporsuz teslim alınmaz ya da fiyat kırılır.' };
 const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = belgenin başvuru ücreti × oran
 
 

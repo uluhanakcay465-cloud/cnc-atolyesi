@@ -384,7 +384,7 @@ function cncTeklifKarti(o, bosUygun) {
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') + (o.sav ? savunmaUygunSatir(o) : '') +
     (kopruEngel(o) || tornaEngel(o) ? '<div class="alt kotu">' + (kopruEngel(o) || tornaEngel(o)) + '</div>' : '') +
-    '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) || kopruEngel(o) || tornaEngel(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : kopruEngel(o) ? 'Köprülü tezgâh yok' : tornaEngel(o) ? (o.torna >= 2 ? 'Döner takımlı torna yok' : 'Torna yok') : 'Kabul et') + '</button>' +
+    '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) || kopruEngel(o) || tornaEngel(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : kopruEngel(o) ? (o.kopru && !kopruVar() ? 'Köprülü tezgâh yok' : 'Kalite cihazı yok') : tornaEngel(o) ? (o.torna >= 2 ? 'Döner takımlı torna yok' : 'Torna yok') : 'Kabul et') + '</button>' +
     '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>';
 }
 
@@ -884,7 +884,7 @@ function ofisSayfa() {
     ['cam', 'CAM ve programlama', 'Arşiv ' + progArsivSay() + ' · ' + CAM_YAZ[camYazSev()].ad.split(' ')[0], camKarti()],
     ['harc', 'Büyüme ve yardım', dukkanMu() ? '' : harcSay() + '/' + HARC_SIRA.length, dukkanMu() ? '' : harcKarti()],
     ['tezgah', 'Tezgâh üreticisi', S.at && S.at.tamam ? atBayiSay() + ' bayi · ' + atBolgeSay() + ' bölge' : '', S.at && S.at.tamam ? tezgahKarti() : ''],
-    ['kalite', 'Kalite ve belgeler', '', dukkanMu() ? '' : kaliteSayfaKarti()],
+    ['kalite', 'Kalite ve belgeler', '', dukkanMu() ? '' : kdKarti() + kaliteSayfaKarti()],
     ['sube', 'Şubeler', subeVar() ? (S.subeler.liste.length + ' tesis') : '', subeSayfaKarti()],
     ['rapor', 'Raporlar', '', giderKarti() + daginiklikKarti()],
     ['ayar', 'Ayarlar', 'Sürüm ' + OYUN_SURUM.no, ayarIc]
@@ -1187,7 +1187,7 @@ function modalIcerik() {
         '<div class="alt">Avans (%' + Math.round(PROJE_AVANS * 100) + '): ' + tl(an.avans) + ' · ara ödemeler: ' + an.ara.map(a => '%' + Math.round(a.esik * 100) + ' teslimde ' + tl(a.tutar)).join(', ') + ' · sonunda ' + tl(an.son) + '</div>' +
         '<div class="alt">Gecikmede günlük ceza ' + tl(an.cezaGun) + '.</div>' +
         (projeEngel() ? '<div class="alt kotu">' + projeEngel() + '</div>' : '') +
-        '<button class="secenek' + (projeEngel() ? ' pasif' : '') + '" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>' + (projeEngel() ? (kopruEngel(t) ? 'Köprülü tezgâh yok: kabul edilemez' : 'Kalıpçı yetersiz: kabul edilemez') : 'Avans ' + tl(an.avans) + ' hemen kasaya girer') + '</small></div></button>' +
+        '<button class="secenek' + (projeEngel() ? ' pasif' : '') + '" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>' + (projeEngel() ? (kopruEngel(t) ? ((t && t.kopru && !kopruVar()) ? 'Köprülü tezgâh yok: kabul edilemez' : 'Kalite cihazı yok: kabul edilemez') : 'Kalıpçı yetersiz: kabul edilemez') : 'Avans ' + tl(an.avans) + ' hemen kasaya girer') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazpara"><div><b>Pazarlık: daha fazla para</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Fiyatı %8-15 artırmayı dene (red riski var)') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazsure"><div><b>Pazarlık: daha fazla süre</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Süreyi %15-25 uzatmayı dene') + '</small></div></button>' +
         '<button class="secenek ' + (t.kismen ? 'pasif' : '') + '" data-act="projekarar" data-s="kismen"><div><b>Kısmen al (adedin yarısı)</b><small>' + (t.kismen ? 'Denendi' : 'Yarı adet, yarı fiyat, daha kısa süre') + '</small></div></button>' +
@@ -1584,7 +1584,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...KD_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

@@ -130,7 +130,7 @@ function atAsamaEngel(no, secim) {
     case 'govde': if (secim === 'own') { if (!S.dokum) return 'Dökümhane kurulu değil'; const h = dokumHazir(); if (!h.ok) return 'Dökümhane hazır değil: ' + h.eksik[0]; } break;
     case 'isleme': if (!bolumVar('hassas')) return 'Hassas işleme bölümü gerekir'; if (!S.makineler.some(m => (makineDef(m).eksenSeviye || 0) >= 2)) return '5 eksen tezgâh gerekir'; if (!atRezerveAdayi()) return 'Boşta 5 eksen tezgâh yok (işi bitsin ya da başka tezgâh al)'; break;
     case 'montaj': if (!bolumVar('montaj')) return 'Montaj hattı kurulmalı'; if (!atMontajcilar().length) return 'Montajcı gerekir (Personel > adaylar)'; break;
-    case 'test': if (typeof kaliteSart === 'function' && kaliteSart('olcum', 'iso9001') < 0.6) return 'Ölçüm odası gerekir (Ofis > Kalite: ölçüm aletleri al ve kalibre ettir)'; break;
+    case 'test': { const e = kdAnadoluEngel(); if (e) return e; } break;
     case 'ce': if (!belgeGecerli('iso9001')) return 'Geçerli ISO 9001 gerekir'; break;
   }
   if (S.para < b.ucret) return 'Kasa yetmiyor (' + tl(b.ucret) + ')';
@@ -163,7 +163,7 @@ function atHiz(a, P) {
     }
     case 'kontrol': return { h: 1, s: '' };
     case 'montaj': { if (!bolumVar('montaj')) return { h: 0, s: 'Montaj hattı yok' }; const n = atMontajcilar().length; if (!n) return { h: 0, s: 'Montajcı yok' }; return { h: [0, 1, 1.6, 2][Math.min(n, 3)], s: '' }; }
-    case 'test': { if (typeof kaliteSart === 'function' && kaliteSart('olcum', 'iso9001') < 0.6) return { h: 0, s: 'Ölçüm odası geçersiz (kalibrasyon)' }; return { h: 1, s: '' }; }
+    case 'test': { { const e = kdAnadoluEngel(); if (e) return { h: 0, s: e }; } return { h: 1, s: '' }; }
     default: return { h: 1, s: '' };
   }
 }
@@ -363,7 +363,7 @@ function atYolHtml() {
   const yap = (ok, ad, sag, extra) => rows.push(Object.assign({ ok, ad, sag: sag || '' }, extra));
   const gerek = (anahtar, ok, ad, sag, mal) => { yap(ok, ad, sag, { alt: true }); if (!ok && mal && !say.has(anahtar)) { say.add(anahtar); eksikMal += mal; } };
   const iso = !!(S.kalite && S.kalite.belge && belgeGecerli('iso9001'));
-  const olcumOk = typeof kaliteSart === 'function' && kaliteSart('olcum', 'iso9001') >= 0.6;
+  const olcumOk = !kdAnadoluEngel();
   const r = typeof siraTrSira === 'function' ? siraTrSira() : null;
   const kademe = (S.sanayi && S.sanayi.kademe) || 0;
   bas('Şartlar (4)');
@@ -459,7 +459,7 @@ const ANADOLU_EYLEM = {
 function atTestKur() {
   S.para = 30000000; S.itibar = 90;
   S.kalite.belge.iso9001 = { durum: 'alindi', alis: S.gun, sonGozetim: S.gun }; S.kalite.kitap.iso9001 = { bitis: S.gun };
-  S.kalite.olcum = S.gun;
+  kdTestKur();
   S.ofis = ofisDurumBos();
   const kar = Object.keys(OFIS_KARAKTERLER)[0];
   for (const id of ['arge', 'tasarim']) {

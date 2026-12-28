@@ -7,7 +7,7 @@ const KALITE_ISIMLER = ['Selin', 'Burak', 'Derya', 'Kemal', 'Nilay', 'Orhan', 'P
 
 function kaliteVarsayilan() {
   return {
-    kadro: { sorumlu: null, muhendis: null, teknisyen: null },   // {ad, maas}
+    kadro: { sorumlu: null, muhendis: null, teknisyen: null, mudur: null, raporcu: null },   // {ad, maas}
     belge: {},            // id -> {durum:'alindi'|'uyari'|'duzeltme'|'askida', alis, sonGozetim, bitis, bulgu:[sartId]}
     kitap: {},            // belge id -> {bitis}
     danis: {},            // belge id -> gün
@@ -72,11 +72,7 @@ function kaliteSart(k, belgeId) {
   const K = S.kalite;
   switch (k) {
     case 'kitap': { const t = K.kitap[belgeId]; if (!t) return 0; if (S.gun >= t.bitis) return 1; return 0.3; }
-    case 'olcum': {
-      const gecerli = S.gun - K.olcum < KALITE_KALIBRASYON_GUN;
-      if (K.olcum < -9000) return argeVar('cmm') ? 0.2 : 0;
-      return gecerli ? Math.min(1, 0.7 + (argeVar('cmm') ? 0.15 : 0) + (kaliteKadroVar('teknisyen') ? 0.15 : 0)) : 0.2;
-    }
+    case 'olcum': return kdOlcumSart();   // ölçüm cihazları: js/kalitedep.js
     case 'izle': return K.izle ? 1 : 0;
     case 'egitim': return Math.min(1, egitimOrani() / 0.8);
     case 'guv': {
@@ -228,6 +224,7 @@ function kaliteGunluk() {
     }
   }
   if (K.sorusBitis && S.gun >= K.sorusBitis) K.sorusBitis = 0;
+  if (typeof kdGunluk === 'function') kdGunluk();
   if (typeof subeGozetimPlanla === 'function') subeGozetimPlanla();
 }
 
@@ -264,8 +261,7 @@ function kaliteEylem(i, b) {
     if (!K.kitap[b] || K.kitap[b].bitis > S.gun + KALITE_DANISMAN.kitapGun) K.kitap[b] = { bitis: S.gun + KALITE_DANISMAN.kitapGun };
     bildir('Danışmanlık firması ' + BELGELER[b].ad + ' için çalışmaya başladı: el kitabı ' + KALITE_DANISMAN.kitapGun + ' günde hazır.', 'iyi', false);
   } else if (i === 'olcum' || i === 'kalibre') {
-    if (!kaliteOde(i === 'olcum' ? KALITE_FIYAT.olcum : KALITE_FIYAT.kalibre)) return;
-    K.olcum = S.gun; toast('Ölçüm aletleri kalibre edildi.', 'iyi');
+    kdEskiOlcum(i === 'kalibre');
   } else if (i === 'izle') {
     if (K.izle || !kaliteOde(argeVar('izlenebilir') ? KALITE_FIYAT.izleArge : KALITE_FIYAT.izle)) return;
     K.izle = true; toast('Parça izlenebilirlik sistemi kuruldu.', 'iyi');
@@ -313,7 +309,7 @@ function kaliteKadroAl(k) {
 function kaliteKadroCikar(k) {
   const K = S.kalite;
   if (!K.kadro[k]) return;
-  if (k === 'sorumlu' && (K.kadro.muhendis || K.kadro.teknisyen)) { toast('Önce mühendis ve teknisyeni çıkar.', 'uyari'); return; }
+  if (k === 'sorumlu' && Object.keys(K.kadro).some(x => x !== 'sorumlu' && K.kadro[x])) { toast('Önce mühendis ve teknisyeni çıkar.', 'uyari'); return; }
   bildir(KALITE_KADRO[k].ad + ' ' + K.kadro[k].ad + ' işten ayrıldı.', 'bilgi', false);
   K.kadro[k] = null;
 }

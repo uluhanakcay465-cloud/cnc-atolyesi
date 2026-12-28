@@ -743,3 +743,5 @@ body { background: #191715; }
 .at-yol.at-alt { padding-left: 16px; font-size: 12.5px; }
 .at-yol.simdi { background: rgba(245,184,61,.13); border-left: 3px solid var(--vurgu); padding-left: 8px; border-radius: 4px; }
 .at-yol.at-alt.simdi { padding-left: 13px; }
+.kd-sat > span:first-child { flex: 1; min-width: 0; }
+.kd-sat .btn { flex: none; white-space: nowrap; }

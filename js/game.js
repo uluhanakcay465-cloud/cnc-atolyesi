@@ -179,7 +179,7 @@ function hataOrani(m, p) {
   h -= m.yukselt * 0.005;
   if (!S.sanayi && S.gun < HATA_YUMUSAK_GUN) h *= 0.7 + 0.3 * S.gun / HATA_YUMUSAK_GUN;   // ilk 90 gün: fire cezası biraz yumuşak
   if (argeVar('titresim')) h *= 0.85;
-  h *= (argeVar('cmm') ? 0.88 : 1) * kaliteHurdaCarpan();
+  h *= (argeVar('cmm') ? 0.88 : 1) * kaliteHurdaCarpan() * kdHurdaCarpan(sip);
   if (argeVar('robot')) h *= 0.97;
   if (osbAktif()) h *= osbHataCarpan(m);
   return sinirla(h, 0.005, 0.85);
@@ -474,7 +474,7 @@ function cevrimdisiBitir(c) {
 // ---------------------------------------------------------------------
 // Makinenin bir saatlik üretim hızı (iş birimi/saat). Takvim tahmini (js/takvim.js) de aynı formülü kullanır.
 function uretimHizi(m, p, o, gece, yer) {
-  return makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * hamzaHizCarpani(p) * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz();
+  return makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt) * (1 + 0.03 * (p.seviye - 1)) * ozellikDef(p).hiz * hamzaHizCarpani(p) * stajyerHizCarpani(m) * kalipciHiz(p, o) * (p.gorev === UZMAN_GOREV ? UZMAN_HIZ : 1) * (argeVar('yhi') ? 1.10 : 1) * (argeVar('robot') ? 1.06 : 1) * (yer ? yer.hiz : 1) * yedekHiz(gece) * kaliteHiz() * kdHizCarpan();
 }
 function makineSaat(m, gece) {
   if (S.gun < m.kurulumGunu) return;
@@ -576,7 +576,9 @@ function parcaBitti(m, o, p) {
     bildir(o.parca + ': deneme kesiminde program hatası bulundu, düzeltme ' + PROJE_PROGRAM_DUZELTME_SAAT + ' saat sürecek.', 'uyari', false);
   }
   if (programHatasi) { o.ilkHurda = false; bildir(o.parca + ': programda hata çıktı, ilk parça hurda oldu.', 'uyari'); }
-  if (programHatasi || sansli(hata)) {
+  const hatali = programHatasi || sansli(hata), kacak = hatali && !programHatasi && kdKacakMi(o);
+  kdParcaSay(o, hatali, kacak);
+  if (hatali && !kacak) {
     o.hurda++; S.istat.hurda++; kaliteCezasi(o); vardSay('hurda');
     talasEkle(KOVA_HURDA_PARCA);
   } else {
@@ -766,6 +768,7 @@ function teslimEt(o, m) {
   } else {
     S.itibar = sinirla(S.itibar + (o.sonGun - S.gun >= 2 ? 4 : 3) + sehir().itibarBonus, 0, 100);
   }
+  tutar = kdTeslim(o, tutar);
   tutar = zorlukTeslim(disHizmetKes(tutar, o), o);
   ofisGelir(o.paket ? 'paket' : 'cnc', tutar, o);
   let teslimB = null;

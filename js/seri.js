@@ -274,7 +274,7 @@ function seriPartiTeslim(o, m) {
   const pay = son ? o.fiyat - s.odenen : Math.round(o.fiyat * n / o.adet / 10) * 10;
   s.odenen += pay; s.teslim += n; s.k++; s.hurda0 = o.hurda;
   if (son) { o.fiyat = pay; if (o.sozId) { const c = (S.sozlesmeler || []).find(x => x.id === o.sozId); if (c) c.aksama = Math.max(0, c.aksama - 1); } teslimEt(o, m || (o.makineId ? makineBul(o.makineId) : null)); return; }
-  const parti = Object.assign({}, o, { id: yeniId(), adet: n, iyi: n, hurda: 0, fiyat: pay, parca: o.parca + ' · parti ' + s.k + '/' + s.n, seri: null, ceza: 0, makineId: null, montaj: null, sozId: null });
+  const parti = Object.assign({}, o, { id: yeniId(), adet: n, iyi: n, hurda: 0, fiyat: pay, parca: o.parca + ' · parti ' + s.k + '/' + s.n, seri: null, ceza: 0, makineId: null, montaj: null, sozId: null, kacak: 0 });
   teslimEt(parti, null);
   s.sonraki += s.aralik; o.sonGun = s.sonraki; o.gecUyari = false;
   if (seriUretimGerek(o) === false) { const mm = o.makineId ? makineBul(o.makineId) : null; seriDurakla(o, mm); }
