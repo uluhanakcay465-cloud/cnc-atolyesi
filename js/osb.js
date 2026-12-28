@@ -251,14 +251,15 @@ function osbOfisKarti() {
       (s.taksit ? '' : ipucu('Kendi fabrika (taksitli arsa) için ' + OSB.MIN_MAKINE + ' makine ve kasada ' + tl(osbTaksitSart()) + ' lazım (peşinat + bina + 3 aylık sabit gider).')) +
       (kenOk ? '' : ipucu('Peşin arsa için kasada ' + tl(OSB.PARA) + ' lazım.')) + '</div>';
   }
+  const ilk3 = S.gun <= O.basla + 120 ? '<div class="alt" style="color:var(--uyari)"><b>İlk 3 ay:</b> Taşınma sonrası ilk aylarda kasada en az 2 aylık gider tut; makine alırken gider özetine bak.</div>' : '';
   if (O.asama === 'insaat') {
     const top = O.bitis - O.basla, gecen = Math.max(0, S.gun - O.basla), y = Math.min(100, Math.round(gecen / top * 100));
     return '<div class="kart"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et sari">' + (O.kiralik ? 'Hazırlanıyor' : 'İnşaat sürüyor') + '</span></div><div class="alt">' + (O.kiralik ? 'Kiralık fabrika hazırlanıyor' : 'Fabrika binası yapılıyor') + '; eski tesis çalışmaya devam ediyor.</div>' +
-      '<div class="satir"><span>İlerleme</span><b>%' + y + ' · ' + Math.max(0, O.bitis - S.gun) + ' gün</b></div><div class="cubuk"><i style="width:' + y + '%"></i></div></div>';
+      '<div class="satir"><span>İlerleme</span><b>%' + y + ' · ' + Math.max(0, O.bitis - S.gun) + ' gün</b></div><div class="cubuk"><i style="width:' + y + '%"></i></div>' + ilk3 + '</div>';
   }
   if (O.asama === 'tasima') {
     const kalan = OSB_BOLUMLER.filter(b => !O.tasinan[b.id]), top = kalan.reduce((t, b) => t + osbTasimaMaliyet(b.id), 0);
-    return '<div class="kart proje-kart"><div class="kart-ust"><h3>OSB: taşınma</h3><span class="et sari">' + (OSB_BOLUMLER.length - kalan.length) + '/' + OSB_BOLUMLER.length + ' bölüm</span></div><div class="alt">Bölümleri tek tek taşı: taşınan makineler 1-2 gün durur, personel yeni fabrikaya geçer. Hepsi taşınınca fabrika açılır.</div>' +
+    return '<div class="kart proje-kart"><div class="kart-ust"><h3>OSB: taşınma</h3><span class="et sari">' + (OSB_BOLUMLER.length - kalan.length) + '/' + OSB_BOLUMLER.length + ' bölüm</span></div><div class="alt">Bölümleri tek tek taşı: taşınan makineler 1-2 gün durur, personel yeni fabrikaya geçer. Hepsi taşınınca fabrika açılır.</div>' + ilk3 +
       OSB_BOLUMLER.map(b => { const n = osbBolumMakineleri(b.id).length, t = O.tasinan[b.id]; return '<div class="satir"><span>' + b.ad + (n ? ' · ' + n + ' makine' : '') + '</span>' + (t ? '<b>✓ Taşındı</b>' : '<button class="btn kucuk ' + (S.para >= osbTasimaMaliyet(b.id) ? 'birincil' : 'pasif') + '" data-act="osbtasi" data-b="' + b.id + '">Taşı · ' + tlKisa(osbTasimaMaliyet(b.id)) + '</button>') + '</div>'; }).join('') +
       (kalan.length > 1 ? '<div class="butonlar"><button class="btn ' + (S.para >= top ? '' : 'pasif') + '" data-act="osbtasihepsi">Hepsini taşı · ' + tlKisa(top) + '</button></div>' : '') + '</div>';
   }
@@ -274,7 +275,7 @@ function osbOfisKarti() {
   }
   const tvA = osbTesvikAktif() ? '<div class="satir"><span>Teşvik belgesi</span><b>✓ Makine -%' + Math.round(OSB.TESVIK_ORAN * 100) + ' · ' + Math.max(0, O.basla + OSB.TESVIK_PENCERE - S.gun) + ' gün</b></div>' : '';
   return '<div class="kart"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et iyi">' + (O.kiralik ? 'Kiralık' : OSB.HOL[hol].ad) + '</span></div>' +
-    '<div class="satir"><span>Makine yeri</span><b>' + S.makineler.length + ' / ' + osbYer() + '</b></div><div class="satir"><span>Kira / aidat</span><b>' + tl(kira()) + '/ay</b></div>' + tvA + kir +
+    '<div class="satir"><span>Makine yeri</span><b>' + S.makineler.length + ' / ' + osbYer() + '</b></div><div class="satir"><span>Kira / aidat</span><b>' + tl(kira()) + '/ay</b></div>' + tvA + ilk3 + kir +
     (O.kiralik ? '' : O.holBitis ? '<div class="satir"><span>Yeni hol inşaatı</span><b>' + Math.max(0, O.holBitis - S.gun) + ' gün</b></div>' : sonraki ? '<div class="butonlar"><button class="btn ' + (yatirimYeter(sonraki.ucret) ? 'birincil' : 'pasif') + '" data-act="osbhol">' + sonraki.ad + ' · ' + tlKisa(sonraki.ucret) + ' (' + sonraki.yer + ' yer)</button></div>' : '<div class="alt">Fabrika en büyük halinde.</div>') + '</div>';
 }
 const OSB_EYLEM = {
