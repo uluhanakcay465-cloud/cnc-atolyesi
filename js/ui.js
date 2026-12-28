@@ -171,11 +171,12 @@ function ustCiz() {
       '<div class="enerji"><div class="enerji-et"><span style="display:flex;gap:4px;align-items:center">' + ik('simsek') + 'Patron enerjisi</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div>' +
       '<div class="hizlar">' + hizBtn + '</div>' +
     '</div>' +
-    '<div class="rozetler">' +
+    '<div class="rozetler' + (S.mesai.acik && typeof atTakipOzet === 'function' && atTakipOzet() ? ' cok' : '') + '">' +
       '<span class="rz yildiz">' + ik('yildiz') + yildizSayisi().toFixed(1) + ' itibar</span>' +
       '<span class="rz">' + ik('cek') + S.cekler.length + ' çek</span>' +
       '<span class="rz ' + (kalan <= 3 ? 'uyar' : '') + '" data-act="takvimac">' + ik('takvim') + 'Maaşa ' + kalan + ' gün</span>' +
       (S.mesai.acik ? '<span class="rz uyar">' + ik('ay') + 'Mesai ' + saatYaz(MESAI_BITIS) + '</span>' : '') +
+      (typeof atTakipOzet === 'function' && atTakipOzet() ? '<span class="rz" data-act="atgit">' + atTakipOzet() + '</span>' : '') +
     '</div>';
 }
 
@@ -1037,7 +1038,7 @@ function modalIcerik() {
     const ipuclari = DEFTER_IPUCLARI.filter(i => i.kosul(S));
     const notlar = DEFTER_NOTLARI.filter(n => n.gun <= S.gun).concat(atDefterEk()).reverse();
     ic = (ipuclari.length ? ipuclari.map(i => '<div class="defter-ip"><b>' + i.ad + '</b>' + i.metin + '</div>').join('') : '<div class="bos-mesaj">Şimdilik söyleyecek yeni bir şey yok. İşine bak.</div>') +
-      '<div class="alt-baslik">Hatıra notları</div>' + notlar.map(n => '<div class="defter-not">' + n.metin + '</div>').join('');
+      '<div class="alt-baslik">Hatıra notları</div>' + notlar.map(n => n.git ? '<div class="defter-not tikla" data-act="defterbolum" data-k="' + n.git + '">' + n.metin + '<div class="alt" style="font-style:normal;color:var(--vurgu)">Anadolu Tezgâh bölümünü aç ›</div></div>' : '<div class="defter-not">' + n.metin + '</div>').join('');
   } else if (md.tip === 'uc' && m) {
     baslik = 'Uç değiştir';
     ic = Object.entries(UCLAR).map(([tur, u]) =>

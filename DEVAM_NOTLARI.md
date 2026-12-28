@@ -887,3 +887,9 @@ Bot8 (STAJ=3 HZMIN=600000 KALIP=1 TORNA=1 SAV=1) 10 yapılandırma/şehir, tohum
 - Offline: `personelCikar` no-op, doğal azalma durur. Öneri üretilirse (`offFazlaYaz`) rapor `r.fazla {n, ids, adlar, tutar}` taşır; "Sen yokken" özetinde "Yönetimin önerisi: N kişi fazla, çıkarılsın mı?" + Onayla (tazminat penceresini açar, `fazlaonayla`) / Şimdilik kalsın (14 gün sormaz, `fazlakalsin`). Başka tesisin önerisi `r.fazlaDiger` satırı.
 - Online: yönetim kaynaklı çıkarmada tazminat > `TAZMINAT.YONETIM_ONAY` (₺50 bin) ise `yonetimCikarSor` olay penceresi `fazlaonay` (aynı iki düğme).
 - Düzeltme: "Sen yokken" ayrılan sayısı artık tüm tesisleri kapsar (`tumPersonel`); başka şubeye kaydırılanlar `r.kaydirilan` olarak ayrı gösterilir (önceden ayrılan sanılıyordu).
+
+## Anadolu Tezgâh yolu netleştirme
+- Aşama kartı/bildirimde süre artık gerçek (`atGercek` = tablodaki gün x `AT_SURE_CARPAN`). Denge değişmedi.
+- Ofis > Anadolu Tezgâh: "Tüm yol" kartı (`atYolHtml`): 4 şart + önkoşullar (AR-GE zinciri, departmanlar, ISO/ölçüm), ihale, 7 aşama ve aşama yatırımları (hassas bölüm, 5 eksen tezgâh, montaj hattı, ölçüm odası); ✓ tamam, ▶ sıradaki, toplam maliyet/süre aralığı (tahmin).
+- Babanın 120. gün notu tıklanabilir (`DEFTER_NOTLARI[].git`, `defterbolum`); "Bu hedefi takip et" (`S.at.takip`, `attakip`) -> üst barda "Anadolu: 2/4 şart / aşama 3/7 / ihale açık" rozeti (`atTakipOzet`, `atgit`); mesai rozeti de açıksa rozet satırı 2. satıra geçer (`.rozetler.cok`).
+- "Normal gidişte 3-5. yıl" metni bot verisiyle değiştirildi: 10 bottan 3'ü ulaştı; şartlar 720/745/927. gün, prototip 1012/1044/1239. gün (koşuldan prototipe 292-312 gün).

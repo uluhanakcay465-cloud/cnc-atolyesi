@@ -670,7 +670,7 @@ const DEFTER_IPUCLARI = [
 // ---- Babadan hatıra notları (gun: bu günden sonra açılır) ----
 const DEFTER_NOTLARI = [
   { gun: 1,  metin: "Bu dükkân bana ekmek verdi, inşallah sana da verir. — Baban" },
-  { gun: 120, metin: "Bu VM-600'ü Anadolu Tezgâh yapmıştı. Markası kapandı ama ustaları hâlâ bu sokaklarda. Bir gün kendi tezgâhımızı yapacağız. — Baban" },
+  { gun: 120, git: 'anadolu', metin: "Bu VM-600'ü Anadolu Tezgâh yapmıştı. Markası kapandı ama ustaları hâlâ bu sokaklarda. Bir gün kendi tezgâhımızı yapacağız. — Baban" },
   { gun: 2,  metin: "Hasan'ın burçlarına iyi bak, yıllardır müşterimiz." },
   { gun: 3,  metin: "Ben de bu dükkâna çırak olarak girdim." },
   { gun: 4,  metin: "Uçta tasarruf eden, parçada kaybeder." },

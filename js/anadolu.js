@@ -37,6 +37,7 @@ const AT_GOVDE_RISK = { own: 0.08, dis: 0.25 }, AT_GOVDE_EK = { own: 40000, dis:
 const AT_TITRESIM_RISK = 0.35, AT_REV_UCRET = 40000, AT_REV_GUN = 6;
 const AT_CE_ESIK = 60, AT_CE_TEKRAR_UCRET = 40000, AT_CE_TEKRAR_GUN = 12;
 
+const atGercek = g => Math.round(g * AT_SURE_CARPAN);   // aşamanın gerçek süresi (tabloda yazan değer x AT_SURE_CARPAN)
 function atS() {
   if (!S.at) S.at = { marka: false, cizim: false, haber: false, ihale: null, sonKayip: -9999, kazanan: '', proje: null, tamam: false, torenBekle: false, defterSon: false, protoBekle: false, atKontrol: false, ozet: null, model: {}, depo: 0 };
   return S.at;
@@ -144,7 +145,7 @@ function atAsamaBaslat(secim) {
   paraEkle(-b.ucret); P.harcanan += b.ucret;
   P.secim[a.id] = secim || ''; P.toplam = P.kalan = Math.round(b.gun * AT_SURE_CARPAN); P.durum = 'surer'; P.durak = false;
   if (a.id === 'isleme') atRezerveEt(true);
-  bildir(AT_ADI + ': ' + a.ad + ' başladı (' + tl(b.ucret) + ', ~' + b.gun + ' gün).', 'bilgi');
+  bildir(AT_ADI + ': ' + a.ad + ' başladı (' + tl(b.ucret) + ', ~' + atGercek(b.gun) + ' gün).', 'bilgi');
   kaydet();
 }
 // günlük ilerleme hızı ve engel sebebi
@@ -302,7 +303,7 @@ function atProjeHtml() {
   } else {
     const secs = a.secenek ? Object.keys(a.secenek) : [''];
     h += secs.map(s => { const b = a.bilgi(s), e = atAsamaEngel(P.no, s);
-      return '<button class="secenek ' + (e ? 'pasif' : '') + '" data-act="atbasla" data-s="' + s + '"><div><b>' + (s ? a.secenek[s] : 'Aşamayı başlat') + '</b><small>' + tl(b.ucret) + ' · ~' + b.gun + ' gün' + (e ? ' · ' + e : '') + '</small></div><b>Başlat</b></button>'; }).join('');
+      return '<button class="secenek ' + (e ? 'pasif' : '') + '" data-act="atbasla" data-s="' + s + '"><div><b>' + (s ? a.secenek[s] : 'Aşamayı başlat') + '</b><small>' + tl(b.ucret) + ' · ~' + atGercek(b.gun) + ' gün' + (e ? ' · ' + e : '') + '</small></div><b>Başlat</b></button>'; }).join('');
     if (a.id === 'montaj' && !bolumVar('montaj')) {
       const b = TESIS_BOLUMLERI.montaj;
       h += '<div class="butonlar"><button class="btn ' + (S.sanayi ? 'birincil' : 'pasif') + '" data-act="atmontajkur">Montaj hattını kur · ' + tl(b.ucret) + '</button></div>';
@@ -316,6 +317,7 @@ function atOfisKarti() {
   const A = atS();
   let h = '<div class="kart vurgulu at-not"><div class="alt-baslik" style="margin:0 0 4px">Babanın defterinden</div><div style="font-style:italic;line-height:1.45">"' + AT_NOT_BABA.replace(' — Baban', '') + '"</div><div class="alt" style="text-align:right;margin-top:4px">— Baban</div></div>';
   if (A.tamam || A.marka) h += '<div style="margin:6px 0">' + ART.atProtoSvg(!!A.tamam) + '</div>';
+  if (!A.tamam) h += '<div class="butonlar" style="margin:0 0 6px"><button class="btn kucuk ' + (A.takip ? 'birincil' : '') + '" data-act="attakip">' + (A.takip ? '✓ Takip ediliyor (bırak)' : 'Bu hedefi takip et') + '</button></div>';
   if (!A.marka) {
     if (A.ihale) h += atIhaleHtml();
     else {
@@ -323,7 +325,7 @@ function atOfisKarti() {
       if (atKosulTamam()) {
         const g = A.sonKayip > -9000 ? Math.max(0, AT_IHALE.yenidenGun - (S.gun - A.sonKayip)) : 0;
         h += '<div class="alt" style="margin-top:6px">' + (g ? 'Marka ' + A.kazanan + ' tarafından alındı. Yeniden satışa çıkması için ~' + g + ' gün.' : 'Koşullar tamam; marka satışa çıkınca haber gelir.') + '</div>';
-      } else h += '<div class="alt" style="margin-top:6px">Koşullar tamamlanınca marka satışa çıkar. Normal gidişte 3-5. yıl.</div>';
+      } else h += '<div class="alt" style="margin-top:6px">Koşullar tamamlanınca marka satışa çıkar. Botlarla denemede ilk tezgâh 3. oyun yılı dolaylarında (2,8-3,4. yıl) hazır oldu; şartlar çoğunlukla 2-2,6. yılda tamamlandı. 1 oyun yılı = 360 gün (1x hızda gün başına 2 dk).</div>';
       h += '</div>';
     }
   } else if (A.proje) {
@@ -337,8 +339,100 @@ function atOfisKarti() {
       (A.protoBekle ? '<div class="butonlar"><button class="btn birincil" data-act="atprotokur">Prototipi atölyeye kur</button></div>' : '') +
       '<div class="butonlar"><button class="btn" data-act="attoren">Töreni yeniden gör</button></div></div>';
   }
+  if (!A.tamam) h += atYolHtml();
   return h;
 }
+// Üst barda küçük ilerleme göstergesi (yalnız takip edilirken)
+function atTakipOzet(kisa) {
+  try {
+    const A = S && S.at; if (!A || !A.takip || A.tamam) return '';
+    if (A.proje) return kisa ? 'Anadolu ' + (A.proje.no + 1) + '/' + AT_ASAMALAR.length : 'Anadolu: aşama ' + (A.proje.no + 1) + '/' + AT_ASAMALAR.length;
+    if (A.ihale) return kisa ? 'Anadolu ihale' : 'Anadolu: ihale açık';
+    if (A.marka) return 'Anadolu: proje';
+    return kisa ? 'Anadolu ' + atKosul().filter(k => k.ok).length + '/4' : 'Anadolu: ' + atKosul().filter(k => k.ok).length + '/4 şart';
+  } catch (e) { return ''; }
+}
+
+// Tüm yol: şartlar, önkoşullar, ihale, 7 aşama ve her aşamanın yatırımları (tamamlananlar ✓, sıradaki ▶)
+const AT_ARGE_ZINCIR = ['yhi', 'robot', 'cmm', 'kaliteyon', 'anadolu'];
+function atYolHtml() {
+  const A = atS(), P = A.proje, rows = [], say = new Set();
+  let eksikMal = 0, arGun = 0;
+  const bas = ad => rows.push({ bas: ad });
+  const ust = (ok, ad) => rows.push({ ust: true, ok, ad });
+  const yap = (ok, ad, sag, extra) => rows.push(Object.assign({ ok, ad, sag: sag || '' }, extra));
+  const gerek = (anahtar, ok, ad, sag, mal) => { yap(ok, ad, sag, { alt: true }); if (!ok && mal && !say.has(anahtar)) { say.add(anahtar); eksikMal += mal; } };
+  const iso = !!(S.kalite && S.kalite.belge && belgeGecerli('iso9001'));
+  const olcumOk = typeof kaliteSart === 'function' && kaliteSart('olcum', 'iso9001') >= 0.6;
+  const r = typeof siraTrSira === 'function' ? siraTrSira() : null;
+  const kademe = (S.sanayi && S.sanayi.kademe) || 0;
+  bas('Şartlar (4)');
+  ust(!!S.sanayi, 'Sanayi tesisi');
+  gerek('sanayi', !!S.sanayi, 'Büyüme kararı: Sanayi Sitesi', tlKisa(SANAYI_TASINMA_UCRET) + ' taşınma', SANAYI_TASINMA_UCRET);
+  ust(iso, 'ISO 9001 belgesi');
+  gerek('olcum', iso || olcumOk, 'Ölçüm aletleri (kalibre)', tlKisa(KALITE_FIYAT.olcum), KALITE_FIYAT.olcum);   // belge alınmışsa bu şart için tamam sayılır; test aşaması ayrıca ister
+  gerek('iso', iso, 'Başvuru, kalite kitabı, denetim', tlKisa(BELGELER.iso9001.basvuru + BELGELER.iso9001.kitap[0]), BELGELER.iso9001.basvuru + BELGELER.iso9001.kitap[0]);
+  ust(r !== null && r <= AT_TR_ESIK, 'Türkiye sıralaması');
+  gerek('sira', r !== null && r <= AT_TR_ESIK, 'İlk ' + AT_TR_ESIK + ' (' + (r ? 'şu an ' + r + '.' : 'henüz yok') + ')', '', 0);
+  ust(argeVar('anadolu'), 'AR-GE: Kendi tezgâhını tasarla');
+  gerek('ofis', ofisKurulu(), 'Ofis bölümü', tlKisa(OFIS_KURULUM_UCRET), OFIS_KURULUM_UCRET);
+  gerek('arge', atDepAcik('arge'), 'AR-GE departmanı', tlKisa(OFIS_DEPARTMANLARI.arge.ucret), OFIS_DEPARTMANLARI.arge.ucret);
+  gerek('tasarim', atDepAcik('tasarim'), 'Proje tasarım departmanı', tlKisa(OFIS_DEPARTMANLARI.tasarim.ucret), OFIS_DEPARTMANLARI.tasarim.ucret);
+  for (const id of AT_ARGE_ZINCIR) {
+    const a = ARGE_ARASTIRMALAR[id], ok = argeVar(id);
+    gerek('arge-' + id, ok, a.ad + (a.on.length ? ' (önce: ' + a.on.map(o => ARGE_ARASTIRMALAR[o].ad).join(', ') + ')' : ''), tlKisa(a.ucret) + ' · ' + a.sure + ' uzman-günü', a.ucret);
+    if (!ok) arGun += a.sure;
+  }
+  bas('Marka ihalesi');
+  yap(!!A.marka, 'İhaleyi kazan', '₺0,3-1,2 Mn · ' + AT_IHALE.sureGun + ' gün');
+  bas('Geliştirme projesi (7 aşama)');
+  let ucMin = 0, ucMax = 0, gnMin = 0, gnMax = 0;
+  AT_ASAMALAR.forEach((a, i) => {
+    const bit = !!A.tamam || !!(P && i < P.no), cur = !!(P && P.no === i);
+    const bl = (a.secenek ? Object.keys(a.secenek) : ['']).map(s => { const b = a.bilgi(s); return { u: b.ucret, g: atGercek(a.id === 'kavram' && !A.cizim ? Math.round(20 * 0.6) : b.gun) }; });
+    const u0 = Math.min(...bl.map(x => x.u)), u1 = Math.max(...bl.map(x => x.u)), g0 = Math.min(...bl.map(x => x.g)), g1 = Math.max(...bl.map(x => x.g));
+    let sag = (u0 === u1 ? tlKisa(u0) : tlKisa(u0) + '-' + tlKisa(u1)) + ' · ~' + (g0 === g1 ? g0 : g0 + '-' + g1) + ' gün';
+    if (cur && P.durum === 'surer') sag = '%' + atPct(P) + ' · ~' + Math.max(1, Math.ceil(P.kalan)) + ' gün kaldı';
+    yap(bit, (i + 1) + '. ' + a.ad, sag);
+    if (!bit) {
+      if (cur && P.durum === 'surer') { gnMin += Math.max(1, Math.ceil(P.kalan)); gnMax += Math.max(1, Math.ceil(P.kalan)); }
+      else { ucMin += u0; ucMax += u1; gnMin += g0; gnMax += g1; }
+    }
+    const kayit = (anahtar, ok, ad, s2, mal) => { yap(bit || ok, ad, s2, { alt: true }); if (!bit && !ok && mal && !say.has(anahtar)) { say.add(anahtar); eksikMal += mal; } };
+    switch (a.id) {
+      case 'kavram': kayit('k1', !!(ofisUzman('arge') && ofisSeviye('tasarim')), 'AR-GE uzmanı + proje tasarım uzmanı', 'şart 4', 0); break;
+      case 'govde': kayit('k2', !!(S.dokum && dokumHazir().ok), 'Kendi dökümhane (ya da dışarıdan döktür)', 'isteğe bağlı', 0); break;
+      case 'isleme':
+        kayit('hassas', bolumVar('hassas'), 'Hassas işleme bölümü', tlKisa(SANAYI_HASSAS_UCRET) + (kademe < SANAYI_HASSAS_KADEME ? ' + yan bölme ' + tlKisa(SANAYI_KADEMELER[1].ucret) : ''), SANAYI_HASSAS_UCRET + (kademe < SANAYI_HASSAS_KADEME ? SANAYI_KADEMELER[1].ucret : 0));
+        kayit('bes', atBesEksen(), 'Boşta 5 eksen tezgâh', 'örn. Krone ' + tlKisa(MAKINELER.krone5.satin.yeni.fiyat), MAKINELER.krone5.satin.yeni.fiyat); break;
+      case 'montaj':
+        kayit('montaj', bolumVar('montaj'), 'Montaj hattı', tlKisa(TESIS_BOLUMLERI.montaj.ucret), TESIS_BOLUMLERI.montaj.ucret);
+        kayit('montajci', atMontajcilar().length > 0, 'Montajcı (işe al)', 'maaşlı', 0); break;
+      case 'test': kayit('olcum', olcumOk, 'Ölçüm odası (kalibre)', tlKisa(KALITE_FIYAT.olcum), KALITE_FIYAT.olcum); break;
+      case 'ce': kayit('iso', iso, 'Geçerli ISO 9001', 'şart 2', 0); break;
+    }
+  });
+  const arG = Math.ceil(arGun / 1.2);   // seviye 3 uzman günde 1,2 uzman-günü
+  const ihMin = A.marka ? 0 : 300000, ihMax = A.marka ? 0 : 1200000;
+  const sa = g => { const h = g * gunSuresiMs() / 3600000; return h < 10 ? h.toFixed(1).replace('.', ',') : String(Math.round(h)); };
+  const tg0 = arG + gnMin, tg1 = arG + gnMax;
+  const toplam = '<div class="alt-baslik" style="margin:10px 0 2px">Toplam (tahmini)</div>' +
+    '<div class="satir"><span>Kalan aşama ücretleri</span><b>' + (ucMin === ucMax ? tlKisa(ucMin) : tlKisa(ucMin) + '-' + tlKisa(ucMax)) + '</b></div>' +
+    '<div class="satir"><span>Eksik ön yatırımlar' + (ihMax ? ' + ihale' : '') + '</span><b>' + tlKisa(eksikMal + ihMin) + (ihMax ? '-' + tlKisa(eksikMal + ihMax) : '') + '</b></div>' +
+    '<div class="satir"><span><b>Toplam maliyet</b></span><b>' + tlKisa(ucMin + eksikMal + ihMin) + '-' + tlKisa(ucMax + eksikMal + ihMax) + '</b></div>' +
+    '<div class="satir"><span><b>Toplam süre</b></span><b>~' + (tg0 === tg1 ? tg0 : tg0 + '-' + tg1) + ' gün · ' + sa(tg0) + '-' + sa(tg1) + ' sa</b></div>' +
+    '<div class="alt">Süre aşama süreleri ve AR-GE araştırmalarının toplamıdır (tek uzmanla); saat, bugünkü gün süresi ayarında 1x hızdadır. Hazırlıklar paralel yürütülebilir, bu yüzden gerçek toplam daha kısa olabilir. Gövde hatası, titreşim revizyonu ve CE tekrarı dahil değil; maliyete tezgâh ve bölüm kirası, maaşlar girmez.</div>';
+  let bulundu = false;
+  const liste = rows.map(x => {
+    if (x.bas) return '<div class="alt-baslik" style="margin:10px 0 2px">' + x.bas + '</div>';
+    let simdi = false;
+    if (!x.ust && !x.ok && !bulundu) { simdi = true; bulundu = true; }
+    return '<div class="satir at-yol' + (x.alt ? ' at-alt' : '') + (x.ust ? ' at-ust' : '') + (simdi ? ' simdi' : '') + '"><span>' + (x.ok ? '<b class="iyi">✓</b> ' : simdi ? '<b style="color:var(--vurgu)">▶</b> ' : '○ ') + x.ad + '</span>' + (x.sag ? '<b>' + x.sag + '</b>' : '') + '</div>';
+  }).join('');
+  return '<div class="kart"><div class="kart-ust"><div><h3>Tüm yol</h3><div class="alt">Şartlardan prototipe kadar; sıradaki adım ▶ ile işaretli.</div></div></div>' + liste + toplam + '</div>';
+}
+const atDepAcik = id => !!(S.ofis && S.ofis.dep && S.ofis.dep[id] && S.ofis.dep[id].acik);
+const atBesEksen = () => S.makineler.some(m => (makineDef(m).eksenSeviye || 0) >= 2);
 const atOfisOzet = () => { const A = atS(); return A.tamam ? 'Prototip hazır' : A.proje ? (A.proje.no + 1) + '/' + AT_ASAMALAR.length + ' · ' + AT_ASAMALAR[A.proje.no].kisa : A.ihale ? 'İhale açık' : A.marka ? 'Marka senin' : atKosulTamam() ? 'Satış bekleniyor' : atKosul().filter(k => k.ok).length + '/4 koşul'; };
 function atTorenIc() {
   const A = atS();
@@ -350,6 +444,9 @@ function atTorenIc() {
 }
 
 const ANADOLU_EYLEM = {
+  attakip: () => { const A = atS(); A.takip = !A.takip; },
+  atgit: () => { UI.modal = null; UI.sekme = 'ofis'; UI.secili = null; S.ayarlar.akor = S.ayarlar.akor || {}; S.ayarlar.akor['ofis.anadolu'] = true; },
+  defterbolum: d => { UI.modal = null; UI.sekme = 'ofis'; UI.secili = null; S.ayarlar.akor = S.ayarlar.akor || {}; S.ayarlar.akor['ofis.' + (d.k || 'anadolu')] = true; },
   atteklif: d => atTeklif(+d.k || 1),
   atvazgec: () => atVazgec(),
   atbasla: d => atAsamaBaslat(d.s || ''),
