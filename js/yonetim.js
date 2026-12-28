@@ -692,6 +692,7 @@ function personelCikar(id) {
   const p = personelBul(id);
   if (!p || S.personel.length <= 1) return;
   if (p.hamza) { toast('Hamza Usta kadrodan çıkarılamaz.', 'uyari'); return; }
+  if (CEVRIMDISI.aktif) (CEVRIMDISI.rapor.cikarilan = CEVRIMDISI.rapor.cikarilan || []).push(p.ad);   // sen yokken yönetimin işten çıkardığı
   S.personel = S.personel.filter(x => x.id !== id);
   for (const m of S.makineler) { if (m.operatorId === id) m.operatorId = null; if (m.geceOperatorId === id) m.geceOperatorId = null; }
   for (const st of S.stajyerler) if (st.ustaId === id) st.ustaId = null;

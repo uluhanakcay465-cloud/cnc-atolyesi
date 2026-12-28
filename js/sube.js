@@ -439,6 +439,7 @@ function subeTesisKarti(b) {
     '<div class="satir"><span>İtibar</span><b>' + (C.itibar / 20).toFixed(1) + ' yıldız</b></div>';
   if (!ana) {
     h += '<div class="satir"><span>Müdür</span><b>' + (mudur ? mudur.ad + ' · ' + tl(mudur.maas) + '/ay' : 'Yok') + '</b></div>';
+    if (!mudur) h += '<div class="bildirim s1"><span class="b-ik">' + ik(BILDIRIM_IKON[1]) + '</span><div><b>Müdür yok: personel morali düşüyor</b><div class="alt">Sen yokken şube sorumsuz kalır; moral ve istifa riski artar.</div></div></div>';
     if (mudur) h += '<div class="butonlar"><button class="btn" data-act="mudurcikar" data-s="' + b.id + '">Müdürü çıkar</button></div>';
     else if ((C.mudurAdaylari || []).length) h += '<div class="satir"><span>Müdür adayları: ' + C.mudurAdaylari.length + '</span><button class="btn kucuk birincil" data-act="isealimsube" data-s="' + b.id + '">İşe al ekranı</button></div>';
     const kapsamE = subeKapsamEngeli(b.id), savE = subeSavunmaEngeli(b.id);

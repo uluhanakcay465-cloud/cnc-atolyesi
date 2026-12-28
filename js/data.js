@@ -202,6 +202,7 @@ const GECE_ROTASYON_GUN = 7;         // bu kadar gün aynı vardiyada kalan gece
 const GECE_MORAL_DUSUS = 1.5;        // günlük moral kaybı (vardiya değişimi sayacı sıfırlar)
 
 // ---- Oyun kapalıyken ilerleme ----
+const GUN_OGRETICI = 30;          // ilk 30 oyun günü otomatik 1 dakika (öğretici dönemi)
 const GUN_GERCEK_MS = 120000;        // 1x hızda gerçek 2 dakika = 1 oyun günü (2x ve 3x buna göre çarpılır)
 const OFFLINE_MAX_SAAT = 360;        // en fazla 15 oyun günü (gerçek 30 dakika)
 const OFFLINE_SANIYE_SAAT = 5;       // gerçek 5 saniye = 1 oyun saati (2 dakika = 1 gün)

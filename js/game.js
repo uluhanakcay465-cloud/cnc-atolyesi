@@ -296,7 +296,9 @@ function hizAyarla(n) {
 function zamanDurdur() { clearTimeout(zamanlayici); }
 
 // Bir oyun günü 1x hızda GUN_GERCEK_MS sürer: adım aralığı = günün adım sayısına bölünür (önceki günün adım sayısı; gece vardiyası olunca adım artar)
-const adimAraligi = () => Math.max(150, GUN_GERCEK_MS / Math.min(40, Math.max(4, (S && S.adimOnce) || 10)) / Math.max(1, S.hiz));
+// Gün süresi: ilk GUN_OGRETICI gün 1 dk; sonra Ayarlar'daki seçim (1 dk / 2 dk, varsayılan 2 dk)
+const gunSuresiMs = () => (S.gun <= GUN_OGRETICI || (S.ayarlar && S.ayarlar.gunDk === 1)) ? GUN_GERCEK_MS / 2 : GUN_GERCEK_MS;
+const adimAraligi = () => Math.max(150, gunSuresiMs() / Math.min(40, Math.max(4, (S && S.adimOnce) || 10)) / Math.max(1, S.hiz));
 function zamanlamaYap() {
   clearTimeout(zamanlayici);
   if (S.hiz > 0) zamanlayici = setTimeout(zamanAdimi, adimAraligi());
@@ -414,7 +416,7 @@ function cevrimdisiBaslat(sn) {
   const D = S.dokum;
   const bas = { gun: S.gun, saat: S.saat, para: S.para, parca: S.istat.parca, teslim: S.istat.teslim, dokumAdet: D ? D.stat.adet : 0, dokumTeslim: D ? D.stat.dis + D.stat.paket : 0, sorumlu: !!S.sorumlu, yonetici: !!kararVerici('gunduz'),
     gecikme: S.istat.gecikme || 0, kabul: S.istat.kabul || 0, arizaSay: S.istat.arizaSay || 0, personel: S.personel.map(p => ({ id: p.id, ad: p.ad })), sureler: cevrimdisiSureler(), t0: Date.now() };
-  const r = { gercekSn: Math.round(sn), gelir: 0, gider: 0, ariza: 0, uc: 0, tamir: 0, olaylar: [] };
+  const r = { gercekSn: Math.round(sn), gelir: 0, gider: 0, ariza: 0, uc: 0, tamir: 0, olaylar: [], istifalar: [], istifaSube: {} };
   CEVRIMDISI.aktif = true; CEVRIMDISI.rapor = r;
   return { saatler, harcanan: 0, guard: 0, bas, r };
 }
@@ -1227,6 +1229,25 @@ function yeniGun() {
 
 // ---- yeniGun parçaları (şubeler de kullanır) ----
 // Moral, istifa ve rakip teklifi
+// Çevrimdışıyken (oyuncu yokken) personel koruması: moral düşüşü ve istifa ihtimali yarıya iner; müdürsüz şubede en çok 1 istifa
+const offYarim = () => CEVRIMDISI.aktif ? 0.5 : 1;
+const subeMudursuz = () => !!(S.subeler && SUBE_CUR !== 'ana' && !S.sorumlu);
+function offIstifaIzin() {
+  if (!CEVRIMDISI.aktif || !subeMudursuz()) return true;
+  const r = CEVRIMDISI.rapor; return !((r.istifaSube && r.istifaSube[SUBE_CUR]) >= 1);
+}
+function offIstifaYaz(p, neden) {
+  if (!CEVRIMDISI.aktif) return;
+  const r = CEVRIMDISI.rapor; r.istifaSube = r.istifaSube || {}; r.istifalar = r.istifalar || [];
+  r.istifaSube[SUBE_CUR] = (r.istifaSube[SUBE_CUR] || 0) + 1;
+  r.istifalar.push({ ad: p.ad, sube: S.subeler ? subeAd(SUBE_CUR) : '', neden: neden + (subeMudursuz() ? ', müdür yok' : '') });
+}
+function istifaNeden(p) {
+  if (geceCalisan(p) && S.makineler.some(m => m.geceOperatorId === p.id) && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN) return 'uzun gece vardiyası';
+  if (kirlilik() > 0.4) return 'kirli atölye';
+  if (p.ardisikMesai > MORAL_ASIRI_MESAI_GUN) return 'aşırı mesai';
+  return 'moral düşük';
+}
 function moralGunluk() {
   // Moral: dünkü mesaiye göre güncelle
   for (const p of S.personel) {
@@ -1234,7 +1255,7 @@ function moralGunluk() {
     const once = moralDurum(p).ad;
     if (p.mesaiBugun) { p.ardisikMesai = (p.ardisikMesai || 0) + 1; p.mesaisizGun = 0; }
     else { p.ardisikMesai = 0; p.mesaisizGun = (p.mesaisizGun || 0) + 1; }
-    let mo = moralDeger(p);
+    let mo = moralDeger(p); const mo0 = mo;
     const geceYorgun = geceCalisan(p) && S.makineler.some(m => m.geceOperatorId === p.id) && S.gun - (p.vardiyaBas || 0) >= GECE_ROTASYON_GUN;   // haftadan uzun süredir aynı gece vardiyasında
     if (geceYorgun) mo -= GECE_MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1);
     if (p.hsBugun) { mo -= HS_MORAL_DUSUS * (p.ozellik === 'tembel' ? 1.3 : 1); p.hsBugun = false; }   // hafta sonu mesaisi
@@ -1243,6 +1264,7 @@ function moralGunluk() {
     mo -= KIRLI_MORAL_DUSUS * kirlilik();                                                     // kirli zemin moral bozar
     if (mo < 100) mo += osbMoral();
     if (mo < 100 && typeof muzeMoral === 'function') mo += muzeMoral();                     // müze köşesi: kalıcı küçük moral
+    if (CEVRIMDISI.aktif && mo < mo0) mo = mo0 + (mo - mo0) * offYarim();   // yokken moral düşüşü yarıya iner
     p.moral = sinirla(mo, 0, 100);
     p.mesaiBugun = false;
     const sonra = moralDurum(p).ad;
@@ -1252,7 +1274,8 @@ function moralGunluk() {
   // Bıkkın çalışan başka firmaya geçebilir (sadakat yüksekse çok düşük ihtimal)
   for (const p of S.personel.slice()) {
     if (p.hamza) continue;
-    if (moralDurum(p).ad === 'Bıkkın' && S.personel.length > 1 && sansli((1 - sadakatDeger(p) / 100) * SADAKAT_AYRILMA * ikIstifaCarpan())) {
+    if (moralDurum(p).ad === 'Bıkkın' && S.personel.length > 1 && sansli((1 - sadakatDeger(p) / 100) * SADAKAT_AYRILMA * ikIstifaCarpan() * offYarim()) && offIstifaIzin()) {
+      offIstifaYaz(p, istifaNeden(p));
       S.personel = S.personel.filter(x => x.id !== p.id);
       for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
       for (const st of S.stajyerler) if (st.ustaId === p.id) st.ustaId = null;
@@ -1264,7 +1287,8 @@ function moralGunluk() {
   for (const p of S.personel.slice()) {
     if (p.hamza) continue;
     const sd = sadakatDeger(p);
-    if (sd < SADAKAT_RAKIP_ESIK && S.personel.length > 1 && sansli((SADAKAT_RAKIP_ESIK - sd) / SADAKAT_RAKIP_ESIK * SADAKAT_RAKIP_OLASILIK * ikIstifaCarpan())) {
+    if (sd < SADAKAT_RAKIP_ESIK && S.personel.length > 1 && sansli((SADAKAT_RAKIP_ESIK - sd) / SADAKAT_RAKIP_ESIK * SADAKAT_RAKIP_OLASILIK * ikIstifaCarpan() * offYarim()) && offIstifaIzin()) {
+      offIstifaYaz(p, 'sadakat düşük, rakip teklifi');
       S.personel = S.personel.filter(x => x.id !== p.id);
       for (const m of S.makineler) if (m.operatorId === p.id) m.operatorId = null;
       for (const st of S.stajyerler) if (st.ustaId === p.id) st.ustaId = null;

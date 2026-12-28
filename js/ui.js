@@ -936,6 +936,12 @@ function krediKarti() {
     (krediler ? '<div class="alt-baslik">Açık krediler</div>' + krediler : '') + '</div>';
 }
 
+function gunSuresiBlogu() {
+  const dk = S.ayarlar.gunDk === 1 ? 1 : 2, ogr = S.gun <= GUN_OGRETICI;
+  return '<div class="kart-ust" style="margin-top:10px"><b>Gün süresi (1x hız)</b><span class="et">' + (ogr ? '1 dk (öğretici)' : dk + ' dk') + '</span></div>' +
+    '<div class="alt">Gerçek zamanda bir oyun günü. İlk ' + GUN_OGRETICI + ' gün otomatik 1 dakikadır, sonra buradaki seçim geçerli olur. 2x ve 3x buna göre hızlanır. Oyun kapalıyken en fazla 15 gün ilerler (30 dk), bu seçimden etkilenmez.</div>' +
+    '<div class="butonlar"><button class="btn kucuk ' + (dk === 1 ? 'birincil' : '') + '" data-act="gunsure" data-dk="1">1 dk</button><button class="btn kucuk ' + (dk === 2 ? 'birincil' : '') + '" data-act="gunsure" data-dk="2">2 dk</button></div>';
+}
 function ayarlarKart() {
   return '<div class="kart"><h3>Ayarlar</h3>' + firmaAyarBlogu() + (typeof robotLimitSatiri === 'function' && (argeVar('robot') || robotSayisiTum()) ? robotLimitSatiri() : '') + hediyeKodSatiri() + hediyeKodBlogu() + '<div class="alt">Oyun otomatik kaydedilir.</div>' +
     '<div class="butonlar" style="margin-top:8px"><button class="btn" data-act="basarimac">Başarımlar (' + Object.keys(S.basarim.ac).length + '/' + BASARIMLAR.length + ')</button><button class="btn" data-act="yardimac">Yardım</button><button class="btn" data-act="ogrtekrar">Öğreticiyi tekrar göster</button></div>' +
@@ -945,7 +951,7 @@ function ayarlarKart() {
     '<div class="kart-ust" style="margin-top:10px"><b>Otomatik nakit koruma</b><span class="et ' + (nakitKorumaAcik() ? 'iyi' : '') + '">' + (nakitKorumaAcik() ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Maaş gününe ' + MAAS_OTO_GUN + ' gün kala kasa yetmezse en kısa vadeli çekleri (kesintiyle) kendiliğinden kırdırır; 180. günden sonra gerekirse kısa vadeli kredi çeker, yatırımları erteler, iflasa bir adım kala acil makine satar; müdür varsa o yapar.</div>' +
     '<div class="butonlar"><button class="btn" data-act="nakitkoruma">' + (nakitKorumaAcik() ? 'Kapat' : 'Aç') + '</button></div>' +
-    sesAyarKarti() + animAyarBlogu() +
+    gunSuresiBlogu() + sesAyarKarti() + animAyarBlogu() +
     '<div class="kart-ust" style="margin-top:10px"><b>Sessiz mod</b><span class="et ' + (S.ayarlar.sessiz ? 'sari' : '') + '">' + (S.ayarlar.sessiz ? 'Açık' : 'Kapalı') + '</span></div>' +
     '<div class="alt">Açıkken yalnızca iflas riski, büyük proje teklifi ve onay isteyen büyük harcamalar pencere olur; gerisi zildeki kutuya yazılır. Kapalıyken de kritik pencere günde en çok ' + KRITIK_GUNLUK + ' kez açılır.</div>' +
     '<div class="butonlar"><button class="btn" data-act="sessizayar">' + (S.ayarlar.sessiz ? 'Kapat' : 'Aç') + '</button></div>' +
@@ -1328,12 +1334,14 @@ function modalIcerik() {
     const olayHtml = (L, n) => L.slice(0, n).map(o => '<div class="bildirim s' + o.sev + ' yeni"><span class="b-ik">' + ik(BILDIRIM_IKON[o.sev]) + '</span><div><b>' + o.metin + '</b></div></div>').join('');
     const kisi = L => L && L.length ? (L.length <= 2 ? L.join(', ') : L.slice(0, 2).join(', ') + ' +' + (L.length - 2)) : '';
     const tesl = r.teslim + r.dokumTeslim;
+    const istifaMetin = i => i.ad + (i.sube ? ' (' + i.sube + ')' : '') + ': ' + i.neden;
     ic = satir('Geçen süre', sure + ' · ' + gun + ' oyun günü (gün ' + r.basGun + ' → ' + r.sonGun + ')') +
       satir('Kasa', tlKisa(r.para0) + ' → ' + tlKisa(r.para1) + ' (' + (net >= 0 ? '+' : '') + tlKisa(net) + ')', net >= 0 ? 'iyi' : 'kotu') +
       satir('Gelir / gider', '+' + tlKisa(r.gelir) + ' / -' + tlKisa(r.gider)) +
       satir('Teslim edilen / geciken iş', tesl + ' / ' + (r.gecikme || 0), r.gecikme ? 'kotu' : '') +
       satir('Arıza / tamir biten', r.ariza + ' / ' + (r.tamir || 0), r.ariza ? 'kotu' : '') +
       satir('Personel', (r.ise && r.ise.length ? '+' + r.ise.length + ' işe alındı' : 'işe alım yok') + (r.ayrilan && r.ayrilan.length ? ' · ' + r.ayrilan.length + ' ayrıldı (' + kisi(r.ayrilan) + ')' : ''), r.ayrilan && r.ayrilan.length ? 'kotu' : '') +
+      (r.istifalar && r.istifalar.length ? satir('İstifa nedeni', r.istifalar.length > 1 ? r.istifalar.length + ' kişi (Detaylar)' : istifaMetin(r.istifalar[0]), 'kotu') : '') +
       satir('Kritik olay', kritik.length ? kritik.length + ' adet' : 'yok', kritik.length ? 'kotu' : '') +
       (kritik.length ? olayHtml(kritik, md.detay ? 20 : 2) : '') +
       (r.bekleyen ? '<div class="alt">Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak (süreleri işlemedi).</div>' : '');
@@ -1342,6 +1350,8 @@ function modalIcerik() {
       satir('Kabul edilen yeni iş', String(r.kabul || 0)) +
       satir('Kırık uç', String(r.uc), r.uc ? 'kotu' : '') +
       (r.ise && r.ise.length ? satir('İşe alınan', kisi(r.ise), 'iyi') : '') +
+      (r.cikarilan && r.cikarilan.length ? satir('Yönetimin işten çıkardığı', kisi(r.cikarilan), 'kotu') : '') +
+      (r.istifalar && r.istifalar.length ? '<div class="alt-baslik">İstifalar</div>' + r.istifalar.map(i => '<div class="alt">' + istifaMetin(i) + '</div>').join('') + '<div class="alt">Sen yokken moral düşüşü ve istifa ihtimali yarıya iner; müdürsüz şubede en çok 1 kişi ayrılır.</div>' : '') +
       (teslimler.length ? '<div class="alt-baslik">Teslimler</div>' + teslimler.slice(0, 6).map(o => '<div class="alt">' + o.metin + '</div>').join('') : '') +
       (onemli.length > kritik.length ? '<div class="alt-baslik">Önemli olaylar</div>' + olayHtml(onemli.filter(o => o.sev < 2), 8) + (onemli.length > 8 + kritik.length ? '<div class="alt">+' + (onemli.length - 8 - kritik.length) + ' olay daha: bildirim kutusunda.</div>' : '') : '') +
       '<div class="alt">' + (r.sorumlu ? 'Vardiya sorumlusu kurallarına göre atölyeyi yönetti.' : r.yonetici ? 'Müdür kurallarına göre atölyeyi yönetti.' : 'Sorumlu ya da müdür olmadığı için makineler eldeki işi sürdürdü, yeni iş alınmadı.') + ' Patron evde dinlendi (enerji %100); program yazma gerektiren işler bekledi. Maaş günü, borç vadeleri ve nakit koruma yine işledi.</div>';
@@ -1837,6 +1847,7 @@ const EYLEMLER = {
   surumdenetle: () => { location.href = location.pathname + '?yenile=' + Date.now(); },
   akor: d => { S.ayarlar.akor = S.ayarlar.akor || {}; S.ayarlar.akor[d.k] = !S.ayarlar.akor[d.k]; },
   ayarac: () => { UI.modal = { tip: 'ayarlar' }; },
+  gunsure: d => { S.ayarlar.gunDk = +d.dk === 1 ? 1 : 2; if (S.hiz > 0) zamanlamaYap(); },
   sessizayar: () => { S.ayarlar.sessiz = !S.ayarlar.sessiz; },
   modalic: () => {}
 };
