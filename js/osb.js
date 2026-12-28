@@ -3,12 +3,17 @@
    osb.js — OSB fabrikası (Sanayi Sitesi'nden sonraki büyüme aşaması), v87
    Durum: S.sanayi.osb = { asama: 'insaat' | 'tasima' | 'aktif', bitis, tasinan: {bolum:true}, hol: 0|1|2, holBitis, ... }
    (S.sanayi içinde durduğu için şubelerde de aynı kodla, tesis başına ayrı çalışır)
-   Açılma: Sanayi Sitesi son kademe, 22 makine ve %75 doluluk, kasa >= ₺12.000.000, ISO 9001 var.
+   Açılma: Sanayi Sitesi son kademe, 18 makine (kiralıkta 16) ve %70 doluluk, kasa >= ₺7.000.000 (kiralıkta ₺2.500.000), ISO 9001 var.
+   İki yol: KİRALIK hazır fabrika (depozito + aylık yüksek kira, 7 gün; sonradan kendi fabrikana geçilir, kira biter) ya da KENDİ fabrika
+   (arsa peşin ya da %25 peşinat + 24 ay taksit, bina yapımı 28 gün). İsteğe bağlı ücretsiz Yatırım Teşvik Belgesi: OSB'de makine alımları %15 ucuz, yatırım kredisi faizi %15 düşük.
    İnşaat (arsa + bina, eski tesis çalışır) -> bölüm bölüm taşınma (makine 1-2 gün durur) -> OSB aktif (30 / 40 / 60 makine yeri)
    ===================================================================== */
 const OSB = {
-  PARA: 12000000, MIN_MAKINE: 22, MIN_DOLULUK: 0.75, BELGE: 'iso9001',
+  PARA: 7000000, PARA_KIRALIK: 2500000, MIN_MAKINE: 18, MIN_MAKINE_KIRALIK: 16, MIN_DOLULUK: 0.70, BELGE: 'iso9001',
   ARSA: 3000000, BINA: 5000000, INSAAT_GUN: 28,
+  ARSA_PESINAT: 0.25, ARSA_AY: 24, ARSA_FAIZ: 0.10,                  // taksitli arsa: %25 peşinat, kalan 24 ay (toplam %10 vade farkı)
+  KIRALIK_DEPOZITO: 1200000, KIRALIK_HAZIR_GUN: 7, KIRALIK_KIRA: 1.5,  // kiralık hazır fabrika: depozito (kendi fabrikaya geçince mahsup), kira x1,5
+  TESVIK_GUN: 30, TESVIK_ORAN: 0.15, TESVIK_FAIZ: 0.85, TESVIK_PENCERE: 600,   // teşvik belgesi: başvuru süresi, makine indirimi, yatırım kredisi faiz çarpanı, OSB başlangıcından sonra geçerlilik (gün)
   HOL: [
     { ad: 'Ana fabrika', yer: 30, ucret: 0, gun: 0 },
     { ad: 'Yeni hol 1',  yer: 40, ucret: 3500000, gun: 14 },
@@ -39,7 +44,26 @@ const osbTeklifEk = () => (osbAktif() ? OSB.TEKLIF_EK[osbHol()] : 0);
 const osbAdetCarpan = () => (osbAktif() ? OSB.ADET_CARPAN : null);
 const osbTeklifOran = () => (osbAktif() ? OSB.TEKLIF_ORAN : 1);
 const osbBuyukFiyat = fiyat => (osbAktif() && fiyat >= OSB.BUYUK_IS ? OSB.BUYUK_FIYAT : 1);
-const osbKiraEk = () => OSB.KIRA_TABAN + OSB.KIRA_MAKINE * Math.max(OSB.KIRA_ALT, S.makineler.length);
+const osbKiraEk = () => (OSB.KIRA_TABAN + OSB.KIRA_MAKINE * Math.max(OSB.KIRA_ALT, S.makineler.length)) * (osbKiralik() ? OSB.KIRALIK_KIRA : 1);
+const osbKiralik = () => { const o = osbS(); return !!(o && o.kiralik); };
+const osbArsaTaksit = () => Math.round(OSB.ARSA * (1 - OSB.ARSA_PESINAT) * (1 + OSB.ARSA_FAIZ) / OSB.ARSA_AY / 10) * 10;
+const osbKendiPesin = taksit => taksit ? OSB.BINA + Math.round(OSB.ARSA * OSB.ARSA_PESINAT) : OSB.ARSA + OSB.BINA;
+// Yatırım Teşvik Belgesi (hayali): ücretsiz, başvurudan 30 gün sonra onaylanır; OSB'ye geçtikten sonra makine alımları %15 ucuz, yatırım kredisi faizi %15 düşük
+const osbTesvikS = () => (S && S.sanayi && S.sanayi.osbTesvik) || null;
+const osbTesvikDurum = () => { const t = osbTesvikS(); return !t ? 'yok' : t.onay ? 'onayli' : 'basvuru'; };
+const osbTesvikAktif = () => { const t = osbTesvikS(), o = osbS(); return !!(t && t.onay && o && S.gun <= (o.basla || 0) + OSB.TESVIK_PENCERE); };
+const osbTesvikCarpan = () => (osbTesvikAktif() ? 1 - OSB.TESVIK_ORAN : 1);
+const osbTesvikFaizCarpan = () => (osbTesvikAktif() ? OSB.TESVIK_FAIZ : 1);
+// Makinenin güncel alış fiyatı (teşvik indirimi dahil)
+const makineFiyat = (d, ikinciEl) => Math.round((ikinciEl ? d.satin.ikinciEl.fiyat : d.satin.yeni.fiyat) * osbTesvikCarpan());
+function osbTesvikBasvur() {
+  const sy = S.sanayi;
+  if (!sy || sy.osbTesvik) return false;
+  sy.osbTesvik = { basvuru: S.gun, onay: 0, bitis: S.gun + OSB.TESVIK_GUN };
+  bildir('Yatırım Teşvik Belgesi başvurusu yapıldı (ücretsiz). ' + OSB.TESVIK_GUN + ' gün sonra sonuçlanır; onaylanınca OSB\'de makine alımları %' + Math.round(OSB.TESVIK_ORAN * 100) + ' ucuz olur.', 'iyi', { sev: 1 });
+  kaydet();
+  return true;
+}
 // Makinenin bölümü (makine türüne göre; robotlu makine robot hücresi bölümünde)
 function osbBolum(m) {
   if (m.robot) return 'robot';
@@ -51,11 +75,13 @@ const osbBolumMakineleri = id => S.makineler.filter(m => osbBolum(m) === id);
 function osbSartlar() {
   const sy = S.sanayi;
   const kad = !!sy && (sy.kademe || 0) >= SANAYI_KADEMELER.length - 1;
-  const mak = S.makineler.length >= OSB.MIN_MAKINE;
+  const mak = S.makineler.length >= OSB.MIN_MAKINE, makK = S.makineler.length >= OSB.MIN_MAKINE_KIRALIK;
   const dolV = typeof geceDoluluk === 'function' ? geceDoluluk() : null, dol = dolV !== null && dolV >= OSB.MIN_DOLULUK;
-  const para = S.para >= OSB.PARA;
+  const para = S.para >= OSB.PARA, paraK = S.para >= OSB.PARA_KIRALIK;
   const belge = typeof belgeGecerli === 'function' && !!S.kalite && belgeGecerli(OSB.BELGE);
-  return { kad, mak, dol, dolV, para, belge, tamam: kad && mak && dol && para && belge && !(sy && sy.osb) && !tasiniyor() };
+  const ortak = kad && dol && belge && !(sy && sy.osb) && !tasiniyor();
+  const kendi = ortak && mak && para, kiralik = ortak && makK && paraK;
+  return { kad, mak, makK, dol, dolV, para, paraK, belge, kendi, kiralik, tamam: kendi || kiralik };
 }
 const osbAcik = () => osbSartlar().tamam;
 const osbYatirim = () => OSB.ARSA + OSB.BINA;
@@ -63,7 +89,7 @@ const osbYatirim = () => OSB.ARSA + OSB.BINA;
 function osbGayrimenkulDegeri(V) {
   const O = V && V.sanayi && V.sanayi.osb;
   if (!O) return 0;
-  let t = OSB.ARSA + OSB.BINA;
+  let t = O.kiralik ? 0 : OSB.ARSA + OSB.BINA;
   if (O.alt) for (const id in O.alt) if (OSB_ALT[id]) t += OSB_ALT[id].ucret;
   for (let i = 1; i <= (O.asama === 'aktif' ? (O.hol || 0) : 0); i++) t += OSB.HOL[i].ucret;
   return Math.round(t);
@@ -73,16 +99,21 @@ function osbGunluk() {
   if (!sy) return;
   const O = sy.osb;
   while (S.yerler.length < maxYer()) S.yerler.push({ id: yeniId(), makineId: null, gelen: null });   // arka hol 24 yer oldu: eski kayıtlara yeni yerler eklenir
+  if (sy.osbTesvik && !sy.osbTesvik.onay && S.gun >= sy.osbTesvik.bitis) { sy.osbTesvik.onay = S.gun; bildir('Yatırım Teşvik Belgesi onaylandı: OSB\'ye geçince makine alımları %' + Math.round(OSB.TESVIK_ORAN * 100) + ' ucuz, yatırım kredisi faizi %' + Math.round((1 - OSB.TESVIK_FAIZ) * 100) + ' düşük.', 'iyi', { sev: 1, onemli: true }); }
   if (!O) {
     if (!sy.osbHaber && osbAcik()) {
       sy.osbHaber = true;
-      bildir((subedeMi() ? subeAd(SUBE_CUR) + ': ' : '') + 'Babanın defterine yeni bir not düştü: OSB fabrikası. Sanayi Sitesi artık dar; Ofis > Departmanlar\'dan "OSB\'ye taşın" kararını verebilirsin.', 'iyi', { sev: 1, onemli: true, git: { sekme: 'ofis' } });
+      bildir((subedeMi() ? subeAd(SUBE_CUR) + ': ' : '') + 'Babanın defterine yeni bir not düştü: OSB fabrikası. OSB\'ye geçiş şartları tamam: Ofis > Departmanlar > OSB\'ye geçiş yol haritası kartından kiralık ya da kendi fabrika kararını verebilirsin.', 'iyi', { sev: 1, onemli: true, git: { sekme: 'ofis' } });
     }
     return;
   }
+  if (O.kendi && S.gun >= O.kendi.bitis) {
+    O.kiralik = false; O.kendi = null; paraEkle(-OSB.TASI_SABIT);
+    bildir('Kendi OSB fabrikan tamamlandı: kira sona erdi, yer 40 ve 60 makineye genişletilebilir (taşınma ' + tl(OSB.TASI_SABIT) + ').', 'iyi', { sev: 1, onemli: true });
+  }
   if (O.asama === 'insaat' && S.gun >= O.bitis) {
     O.asama = 'tasima';
-    bildir('OSB fabrika binası tamamlandı! Makineleri ve personeli bölüm bölüm taşıyabilirsin (Ofis > Departmanlar). Taşınan makine 1-2 gün durur.', 'iyi', { sev: 1, onemli: true, git: { sekme: 'ofis' } });
+    bildir(O.kiralik ? 'Kiralık OSB fabrikası hazır! Makineleri ve personeli bölüm bölüm taşıyabilirsin (Ofis > OSB\'ye geçiş). Taşınan makine 1-2 gün durur.' : 'OSB fabrika binası tamamlandı! Makineleri ve personeli bölüm bölüm taşıyabilirsin (Ofis > OSB\'ye geçiş). Taşınan makine 1-2 gün durur.', 'iyi', { sev: 1, onemli: true, git: { sekme: 'ofis' } });
   }
   if (O.asama === 'aktif' && O.holBitis && S.gun >= O.holBitis) {
     O.hol = Math.min(OSB.HOL.length - 1, (O.hol || 0) + 1); O.holBitis = 0;
@@ -90,14 +121,35 @@ function osbGunluk() {
     bildir(OSB.HOL[O.hol].ad + ' tamamlandı: artık ' + OSB.HOL[O.hol].yer + ' makine yeri var.', 'iyi', { sev: 1, onemli: true });
   }
 }
-function osbBasla() {
-  const s = osbSartlar();
-  if (!s.tamam) { toast('OSB şartları tamam değil.', 'uyari'); return false; }
-  if (!yatirimYeter(osbYatirim())) { toast('Arsa + bina için ' + tl(osbYatirim()) + ' lazım.', 'uyari'); return false; }
-  yatirimOde(osbYatirim());
-  S.sanayi.osb = { asama: 'insaat', bitis: S.gun + OSB.INSAAT_GUN, basla: S.gun, tasinan: {}, hol: 0, holBitis: 0 };
+function osbArsaBorc() {
+  S.borclar.push({ id: yeniId(), tur: 'kredi', alt: 'isletme', ad: 'OSB arsa taksidi', tutar: Math.round(OSB.ARSA * (1 - OSB.ARSA_PESINAT)), ay: OSB.ARSA_AY, taksit: osbArsaTaksit(), kalanTaksit: OSB.ARSA_AY, gecikme: 0, geciken: 0, osbArsa: true });
+}
+// mod: 'kiralik' (hazır fabrika) | 'kendi' (arsa + bina); taksit: kendi arsada %25 peşinat + 24 ay
+function osbBasla(mod, taksit) {
+  const s = osbSartlar(), kir = mod === 'kiralik';
+  if (!(kir ? s.kiralik : s.kendi)) { toast('OSB şartları tamam değil.', 'uyari'); return false; }
+  const pesin = kir ? OSB.KIRALIK_DEPOZITO : osbKendiPesin(taksit);
+  if (!yatirimYeter(pesin)) { toast((kir ? 'Depozito için ' : 'İlk ödeme için ') + tl(pesin) + ' lazım.', 'uyari'); return false; }
+  yatirimOde(pesin);
+  if (!kir && taksit) osbArsaBorc();
+  S.sanayi.osb = { asama: 'insaat', bitis: S.gun + (kir ? OSB.KIRALIK_HAZIR_GUN : OSB.INSAAT_GUN), basla: S.gun, tasinan: {}, hol: 0, holBitis: 0, kiralik: kir, depozito: kir ? OSB.KIRALIK_DEPOZITO : 0, arsaTaksit: !kir && !!taksit };
   UI.osbOnay = false;
-  bildir('OSB\'de arsa alındı, fabrika binası inşaatı başladı (' + OSB.INSAAT_GUN + ' gün, ' + tl(osbYatirim()) + '). Bu sürede eski tesis çalışmaya devam eder.', 'iyi', { sev: 1, onemli: true });
+  bildir(kir ? 'OSB\'de kiralık hazır fabrika tutuldu (depozito ' + tl(pesin) + ', aylık kira x' + OSB.KIRALIK_KIRA + '). ' + OSB.KIRALIK_HAZIR_GUN + ' gün sonra taşınabilirsin; eski tesis çalışmaya devam eder.'
+    : 'OSB\'de arsa alındı' + (taksit ? ' (peşinat + ' + OSB.ARSA_AY + ' ay taksit)' : '') + ', fabrika binası inşaatı başladı (' + OSB.INSAAT_GUN + ' gün, ilk ödeme ' + tl(pesin) + '). Bu sürede eski tesis çalışmaya devam eder.', 'iyi', { sev: 1, onemli: true });
+  kaydet();
+  return true;
+}
+// Kiralık fabrikadayken kendi fabrikaya geçiş: bina yapılırken kira sürer, bitince kira biter (depozito mahsup)
+function osbKendiyeGec(taksit) {
+  const O = osbS();
+  if (!O || !O.kiralik || O.asama !== 'aktif' || O.kendi) return false;
+  const pesin = Math.max(0, osbKendiPesin(taksit) - (O.depozito || 0));
+  if (!yatirimYeter(pesin)) { toast('İlk ödeme ' + tl(pesin) + ' (depozito mahsup).', 'uyari'); return false; }
+  yatirimOde(pesin);
+  if (taksit) { osbArsaBorc(); O.arsaTaksit = true; }
+  O.depozito = 0;
+  O.kendi = { bitis: S.gun + OSB.INSAAT_GUN, basla: S.gun };
+  bildir('Kendi OSB fabrikanın inşaatı başladı (' + OSB.INSAAT_GUN + ' gün, ilk ödeme ' + tl(pesin) + '). Bitince kira sona erer.', 'iyi', { sev: 1, onemli: true });
   kaydet();
   return true;
 }
@@ -143,6 +195,7 @@ function osbTamamla() {
 function osbHolAl() {
   const O = osbS();
   if (!O || O.asama !== 'aktif' || O.holBitis) return;
+  if (O.kiralik) { toast('Kiralık fabrikada hol yapılmaz: önce kendi fabrikana geç.', 'uyari'); return; }
   const s = OSB.HOL[(O.hol || 0) + 1];
   if (!s) { toast('Fabrika zaten en büyük halinde.', 'bilgi'); return; }
   if (!yatirimYeter(s.ucret)) { toast('Yeni hol ' + tl(s.ucret), 'uyari'); return; }
@@ -154,22 +207,46 @@ function osbHolAl() {
 // ---- Arayüz ----
 function osbOfisKarti() {
   const sy = S.sanayi;
-  if (!sy || (sy.kademe || 0) < SANAYI_KADEMELER.length - 1) return '';
+  if (!sy) return '';
   const O = sy.osb, s = osbSartlar();
   const satir = (ad, ok, deger) => '<div class="satir"><span>' + ad + '</span><b class="' + (ok ? '' : 'kotu') + '">' + (ok ? '✓ ' : '○ ') + deger + '</b></div>';
+  const ipucu = t => '<div class="alt">' + t + '</div>';
   if (!O) {
-    const h = '<div class="kart ' + (s.tamam ? 'proje-kart' : '') + '"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et ' + (s.tamam ? 'sari' : '') + '">' + (s.tamam ? 'Karar bekliyor' : 'Şartlar') + '</span></div>' +
-      '<div class="alt">Sanayi Sitesi artık dar. Kendi arsan ve fabrika binan: 30 makineyle başlar, yeni hollerle 40 ve 60\'a çıkar; bölümlere ayrılır.</div>' +
-      satir('Sanayi Sitesi (son kademe)', s.kad, s.kad ? 'Tamam' : 'Arka holü aç') + satir('Makine (dolu)', s.mak, S.makineler.length + '/' + OSB.MIN_MAKINE) + satir('Makine doluluğu (30 gün)', s.dol, (s.dolV === null ? 'veri yok' : '%' + Math.round(s.dolV * 100)) + ' / %' + Math.round(OSB.MIN_DOLULUK * 100)) +
-      satir('Kasa', s.para, tlKisa(S.para) + ' / ' + tlKisa(OSB.PARA)) + satir('ISO 9001 belgesi', s.belge, s.belge ? 'Var' : 'Yok');
-    if (!s.tamam) return h + (!s.mak ? '<div class="alt kotu">Henüz erken: ' + OSB.MIN_MAKINE + ' makine gerekli. Yarı boş atölyeyle fabrikaya taşınılmaz.</div>' : !s.dol ? '<div class="alt kotu">Henüz erken: makineler yeterince dolu değil (%' + Math.round(OSB.MIN_DOLULUK * 100) + ' gerekli).</div>' : '') + '</div>';
-    if (UI.osbOnay) return h + '<div class="alt kotu">Arsa ' + tl(OSB.ARSA) + ' + fabrika binası ' + tl(OSB.BINA) + ' = ' + tl(osbYatirim()) + '. İnşaat ' + OSB.INSAAT_GUN + ' gün sürer; eski tesis çalışmaya devam eder. Bina bitince bölüm bölüm taşınırsın.</div>' +
-      '<div class="butonlar"><button class="btn birincil" data-act="osbbasla">Evet, ' + tlKisa(osbYatirim()) + ' yatır</button><button class="btn" data-act="osbvazgec">Vazgeç</button></div></div>';
-    return h + '<div class="butonlar"><button class="btn birincil" data-act="osbonay">OSB\'ye taşın</button></div></div>';
+    const n = S.makineler.length, tv = osbTesvikDurum();
+    const adimlar = [
+      [s.kad, 'Sanayi Sitesi son kademe', s.kad ? 'Tamam' : 'Arka holü aç', 'Sanayi Sitesi\'ni son kademeye kadar büyüt.'],
+      [s.makK, 'Makine sayısı', n + ' / ' + OSB.MIN_MAKINE_KIRALIK + ' (kendi: ' + OSB.MIN_MAKINE + ')', 'Atölyeye ' + (s.mak ? 'devam' : Math.max(0, (s.makK ? OSB.MIN_MAKINE : OSB.MIN_MAKINE_KIRALIK) - n) + ' makine daha al') + '.'],
+      [s.dol, 'Makine doluluğu (30 gün)', (s.dolV === null ? 'veri yok' : '%' + Math.round(s.dolV * 100)) + ' / %' + Math.round(OSB.MIN_DOLULUK * 100), 'Tezgâhları boş bırakma: yeterli iş al, vardiyayı doldur.'],
+      [s.paraK, 'Kasa', tlKisa(S.para) + ' / ' + tlKisa(OSB.PARA_KIRALIK) + ' (kendi: ' + tlKisa(OSB.PARA) + ')', 'Kasada kiralıkta ' + tlKisa(OSB.PARA_KIRALIK) + ', kendi fabrikada ' + tlKisa(OSB.PARA) + ' bulundur; kredin varsa önce onu kapat.'],
+      [s.belge, 'ISO 9001 belgesi', s.belge ? 'Var' : 'Yok', 'Kalite bölümünden ISO 9001 belgesini al.']
+    ];
+    const tamamSay = adimlar.filter(x => x[0]).length;
+    const siradaki = adimlar.find(x => !x[0]);
+    let h = '<div class="kart ' + (s.tamam ? 'proje-kart' : '') + '"><div class="kart-ust"><h3>OSB\'ye geçiş yol haritası</h3><span class="et ' + (s.tamam ? 'sari' : '') + '">' + tamamSay + '/' + adimlar.length + '</span></div>' +
+      ipucu('Sanayi Sitesi dar kalınca OSB\'de fabrikaya geçersin: kiralık hazır fabrika (düşük başlangıç) ya da kendi fabrikan (arsa taksitli olabilir).') +
+      '<div class="cubuk"><i style="width:' + Math.round(tamamSay / adimlar.length * 100) + '%"></i></div>' +
+      adimlar.map(x => satir(x[1], x[0], x[2]) + (x[0] ? '' : '<div class="alt kucuk">→ ' + x[3] + '</div>')).join('') +
+      satir('Yatırım Teşvik Belgesi (isteğe bağlı)', tv === 'onayli', tv === 'onayli' ? 'Onaylı' : tv === 'basvuru' ? 'Sonuç ' + Math.max(0, sy.osbTesvik.bitis - S.gun) + ' gün' : 'Başvurulmadı') +
+      (tv === 'yok' ? ipucu('Ücretsiz, ' + OSB.TESVIK_GUN + ' gün sürer. OSB\'de makine alımları %' + Math.round(OSB.TESVIK_ORAN * 100) + ' ucuz, yatırım kredisi faizi %' + Math.round((1 - OSB.TESVIK_FAIZ) * 100) + ' düşük. Geçmeden önce başvur.') + '<div class="butonlar"><button class="btn" data-act="osbtesvik">Teşvik belgesine başvur</button></div>' : '');
+    if (!s.tamam) return h + (siradaki ? '<div class="alt kotu">Sıradaki adım: ' + siradaki[3] + '</div>' : '') + '</div>';
+    const kirOk = s.kiralik, kenOk = s.kendi;
+    const tk = osbArsaTaksit();
+    if (UI.osbOnay) {
+      const mod = UI.osbOnay;
+      const bil = mod === 'kiralik' ? 'Kiralık hazır fabrika: depozito ' + tl(OSB.KIRALIK_DEPOZITO) + ' (kendi fabrikana geçince mahsup edilir), ' + OSB.KIRALIK_HAZIR_GUN + ' gün sonra taşınırsın. Aylık kira normalin x' + OSB.KIRALIK_KIRA + ' katı. İstediğin an kendi fabrikanı yapabilirsin; o zaman kira biter.'
+        : mod === 'taksit' ? 'Kendi fabrikan, taksitli arsa: ilk ödeme ' + tl(osbKendiPesin(true)) + ' (bina + %' + Math.round(OSB.ARSA_PESINAT * 100) + ' arsa peşinatı), arsanın kalanı ' + OSB.ARSA_AY + ' ay × ' + tl(tk) + '. İnşaat ' + OSB.INSAAT_GUN + ' gün; eski tesis çalışır.'
+        : 'Kendi fabrikan, peşin arsa: arsa ' + tl(OSB.ARSA) + ' + bina ' + tl(OSB.BINA) + ' = ' + tl(osbYatirim()) + '. İnşaat ' + OSB.INSAAT_GUN + ' gün; eski tesis çalışır.';
+      const tut = mod === 'kiralik' ? OSB.KIRALIK_DEPOZITO : osbKendiPesin(mod === 'taksit');
+      return h + '<div class="alt kotu">' + bil + '</div><div class="butonlar"><button class="btn birincil" data-act="osbbasla" data-mod="' + mod + '">Evet, ' + tlKisa(tut) + ' öde</button><button class="btn" data-act="osbvazgec">Vazgeç</button></div></div>';
+    }
+    return h + '<div class="alt">Karar: nasıl geçeceksin?</div><div class="butonlar" style="flex-direction:column">' +
+      (kirOk ? '<button class="btn birincil" data-act="osbonay" data-mod="kiralik">Kiralık fabrika · ' + tlKisa(OSB.KIRALIK_DEPOZITO) + ' depozito</button>' : '') +
+      (kenOk ? '<button class="btn birincil" data-act="osbonay" data-mod="taksit">Kendi fabrika · taksitli arsa · ' + tlKisa(osbKendiPesin(true)) + '</button><button class="btn" data-act="osbonay" data-mod="pesin">Kendi fabrika · peşin · ' + tlKisa(osbYatirim()) + '</button>' : '') + '</div>' +
+      (kenOk ? '' : ipucu('Kendi fabrika için ' + OSB.MIN_MAKINE + ' makine ve ' + tlKisa(OSB.PARA) + ' kasa lazım.')) + '</div>';
   }
   if (O.asama === 'insaat') {
     const top = O.bitis - O.basla, gecen = Math.max(0, S.gun - O.basla), y = Math.min(100, Math.round(gecen / top * 100));
-    return '<div class="kart"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et sari">İnşaat sürüyor</span></div><div class="alt">Fabrika binası yapılıyor; eski tesis çalışmaya devam ediyor.</div>' +
+    return '<div class="kart"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et sari">' + (O.kiralik ? 'Hazırlanıyor' : 'İnşaat sürüyor') + '</span></div><div class="alt">' + (O.kiralik ? 'Kiralık fabrika hazırlanıyor' : 'Fabrika binası yapılıyor') + '; eski tesis çalışmaya devam ediyor.</div>' +
       '<div class="satir"><span>İlerleme</span><b>%' + y + ' · ' + Math.max(0, O.bitis - S.gun) + ' gün</b></div><div class="cubuk"><i style="width:' + y + '%"></i></div></div>';
   }
   if (O.asama === 'tasima') {
@@ -179,14 +256,26 @@ function osbOfisKarti() {
       (kalan.length > 1 ? '<div class="butonlar"><button class="btn ' + (S.para >= top ? '' : 'pasif') + '" data-act="osbtasihepsi">Hepsini taşı · ' + tlKisa(top) + '</button></div>' : '') + '</div>';
   }
   const hol = osbHol(), sonraki = OSB.HOL[hol + 1];
-  return '<div class="kart"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et iyi">' + OSB.HOL[hol].ad + '</span></div>' +
-    '<div class="satir"><span>Makine yeri</span><b>' + S.makineler.length + ' / ' + osbYer() + '</b></div><div class="satir"><span>Kira / aidat</span><b>' + tl(kira()) + '/ay</b></div>' +
-    (O.holBitis ? '<div class="satir"><span>Yeni hol inşaatı</span><b>' + Math.max(0, O.holBitis - S.gun) + ' gün</b></div>' : sonraki ? '<div class="butonlar"><button class="btn ' + (yatirimYeter(sonraki.ucret) ? 'birincil' : 'pasif') + '" data-act="osbhol">' + sonraki.ad + ' · ' + tlKisa(sonraki.ucret) + ' (' + sonraki.yer + ' yer)</button></div>' : '<div class="alt">Fabrika en büyük halinde.</div>') + '</div>';
+  let kir = '';
+  if (O.kiralik) {
+    if (O.kendi) kir = '<div class="satir"><span>Kendi fabrika inşaatı</span><b>' + Math.max(0, O.kendi.bitis - S.gun) + ' gün</b></div>' + ipucu('Bitince kira sona erer.');
+    else {
+      const ps = Math.max(0, osbKendiPesin(false) - (O.depozito || 0)), pt = Math.max(0, osbKendiPesin(true) - (O.depozito || 0));
+      kir = ipucu('Kiralık fabrikadasın (kira x' + OSB.KIRALIK_KIRA + '). Kendi fabrikanı yaparsan kira biter; depozito mahsup edilir.') +
+        '<div class="butonlar"><button class="btn ' + (yatirimYeter(pt) ? 'birincil' : 'pasif') + '" data-act="osbkendi" data-mod="taksit">Kendi fabrikanı yap · taksitli arsa · ' + tlKisa(pt) + '</button><button class="btn ' + (yatirimYeter(ps) ? '' : 'pasif') + '" data-act="osbkendi" data-mod="pesin">Peşin arsa · ' + tlKisa(ps) + '</button></div>';
+    }
+  }
+  const tvA = osbTesvikAktif() ? '<div class="satir"><span>Teşvik belgesi</span><b>✓ Makine -%' + Math.round(OSB.TESVIK_ORAN * 100) + ' · ' + Math.max(0, O.basla + OSB.TESVIK_PENCERE - S.gun) + ' gün</b></div>' : '';
+  return '<div class="kart"><div class="kart-ust"><h3>OSB fabrikası</h3><span class="et iyi">' + (O.kiralik ? 'Kiralık' : OSB.HOL[hol].ad) + '</span></div>' +
+    '<div class="satir"><span>Makine yeri</span><b>' + S.makineler.length + ' / ' + osbYer() + '</b></div><div class="satir"><span>Kira / aidat</span><b>' + tl(kira()) + '/ay</b></div>' + tvA + kir +
+    (O.kiralik ? '' : O.holBitis ? '<div class="satir"><span>Yeni hol inşaatı</span><b>' + Math.max(0, O.holBitis - S.gun) + ' gün</b></div>' : sonraki ? '<div class="butonlar"><button class="btn ' + (yatirimYeter(sonraki.ucret) ? 'birincil' : 'pasif') + '" data-act="osbhol">' + sonraki.ad + ' · ' + tlKisa(sonraki.ucret) + ' (' + sonraki.yer + ' yer)</button></div>' : '<div class="alt">Fabrika en büyük halinde.</div>') + '</div>';
 }
 const OSB_EYLEM = {
-  osbonay: () => { UI.osbOnay = true; },
+  osbonay: d => { UI.osbOnay = d.mod || 'pesin'; },
+  osbtesvik: () => { osbTesvikBasvur(); },
+  osbkendi: d => { osbKendiyeGec(d.mod === 'taksit'); },
   osbvazgec: () => { UI.osbOnay = false; },
-  osbbasla: () => { osbBasla(); },
+  osbbasla: d => { osbBasla(d.mod === 'kiralik' ? 'kiralik' : 'kendi', d.mod === 'taksit'); },
   osbtasi: d => { osbBolumTasi(d.b); },
   osbtasihepsi: () => { osbHepsiniTasi(); },
   osbhol: () => { osbHolAl(); }

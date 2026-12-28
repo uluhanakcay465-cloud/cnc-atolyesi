@@ -1038,7 +1038,7 @@ const yerIkinci = y => !!((y.makineId && S.yerler.find(q => q.makineId === y.mak
 function makineSatinAl(tip, ikinciEl) {
   const d = MAKINELER[tip];
   if (d.sadece === 'sanayi' && !S.sanayi) { toast('Bu tezgâh sadece Sanayi Sitesi\'nde kurulur.', 'uyari'); return; }
-  const fiyat = ikinciEl ? d.satin.ikinciEl.fiyat : d.satin.yeni.fiyat;
+  const fiyat = makineFiyat(d, ikinciEl);
   if (!yatirimYeter(fiyat)) { toast('Yetersiz bakiye. ' + tl(fiyat) + ' lazım.', 'uyari'); return; } if (maasAlimEngeli(fiyat, () => makineSatinAl(tip, ikinciEl))) return;
   const gerek = yerGerek(d), bosYerler = S.yerler.filter(y => !y.makineId && !y.gelen);
   const yer = bosYerler[0], yer2 = gerek > 1 ? bosYerler[1] : null;
@@ -1399,7 +1399,7 @@ const krediBelgeSayisi = () => S.kalite ? Object.values(S.kalite.belge || {}).fi
 function krediLimitCarpan() { return 1 + (S.itibar >= 80 ? 0.2 : S.itibar >= 60 ? 0.1 : 0) + 0.05 * Math.min(3, krediBelgeSayisi()); }
 function krediFaizOran(tur) {
   const itib = S.itibar >= 80 ? 0.85 : S.itibar >= 60 ? 0.93 : S.itibar < 30 ? 1.1 : 1;
-  return KREDI_TURLERI[tur].faiz * krediFaizCarpan() * itib * (1 - 0.03 * Math.min(4, krediBelgeSayisi()));
+  return KREDI_TURLERI[tur].faiz * krediFaizCarpan() * itib * (1 - 0.03 * Math.min(4, krediBelgeSayisi())) * (tur === 'yatirim' ? osbTesvikFaizCarpan() : 1);
 }
 const krediLimit = () => Math.max(0, Math.round(krediNetVarlik() * KREDI_LIMIT_ORAN * krediLimitCarpan() / 1000) * 1000);
 const krediMusait = () => Math.max(0, krediLimit() - krediKullanilan());

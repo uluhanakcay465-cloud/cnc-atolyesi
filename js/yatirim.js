@@ -32,7 +32,7 @@ function geriOdemeBilgi(tip, ikinciEl) {
   const d = MAKINELER[tip];
   if (!d || !d.satin || (ikinciEl && !d.satin.ikinciEl)) return null;
   const mk = yatAktifMakine(), n = Math.max(1, mk.length);
-  const fiyat = ikinciEl ? d.satin.ikinciEl.fiyat : d.satin.yeni.fiyat;
+  const fiyat = makineFiyat(d, ikinciEl);
   const yer = S.yerler.some(y => !y.makineId && !y.gelen) || S.sanayi ? 0 : AYAR.yerFiyati;
   const ayGelir = yatGelirGun(30) * 30;
   const perMak = ayGelir > 0 ? ayGelir / n : 32000;
