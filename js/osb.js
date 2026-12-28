@@ -50,7 +50,9 @@ const osbArsaTaksit = () => Math.round(OSB.ARSA * (1 - OSB.ARSA_PESINAT) * (1 + 
 const osbTaksitSart = () => osbKendiPesin(true) + 3 * aylikGider();   // taksitli kendi fabrika: ilk ödeme + 3 aylık sabit gider
 const osbTasimaToplam = () => OSB_BOLUMLER.reduce((t, b) => t + osbTasimaMaliyet(b.id), 0);
 // Geçiş sonrası kasa (ilk ödeme + tüm taşınma düşülür) ve 2 aylık gider
-const osbGecisSonrasi = mod => ({ kasa: S.para - (mod === 'kiralik' ? OSB.KIRALIK_DEPOZITO : osbKendiPesin(mod === 'taksit')) - osbTasimaToplam(), gider2: 2 * aylikGider() });
+// Yedek = 2 aylık sabit gider + önümüzdeki 60 günde vadesi gelen taksit/borç ödemeleri
+const osbYedek = () => 2 * aylikGider() + planliEkOdeme(60);
+const osbGecisSonrasi = mod => ({ kasa: S.para - (mod === 'kiralik' ? OSB.KIRALIK_DEPOZITO : osbKendiPesin(mod === 'taksit')) - osbTasimaToplam(), gider2: 2 * aylikGider(), ek: planliEkOdeme(60), yedek: osbYedek() });
 const osbKendiPesin = taksit => taksit ? OSB.BINA + Math.round(OSB.ARSA * OSB.ARSA_PESINAT) : OSB.ARSA + OSB.BINA;
 // Yatırım Teşvik Belgesi (hayali): ücretsiz, başvurudan 30 gün sonra onaylanır; OSB'ye geçtikten sonra makine alımları %15 ucuz, yatırım kredisi faizi %15 düşük
 const osbTesvikS = () => (S && S.sanayi && S.sanayi.osbTesvik) || null;
@@ -242,8 +244,8 @@ function osbOfisKarti() {
         : mod === 'taksit' ? 'Kendi fabrikan, taksitli arsa: ilk ödeme ' + tl(osbKendiPesin(true)) + ' (bina + %' + Math.round(OSB.ARSA_PESINAT * 100) + ' arsa peşinatı), arsanın kalanı ' + OSB.ARSA_AY + ' ay × ' + tl(tk) + '. İnşaat ' + OSB.INSAAT_GUN + ' gün; eski tesis çalışır.'
         : 'Kendi fabrikan, peşin arsa: arsa ' + tl(OSB.ARSA) + ' + bina ' + tl(OSB.BINA) + ' = ' + tl(osbYatirim()) + '. İnşaat ' + OSB.INSAAT_GUN + ' gün; eski tesis çalışır.';
       const tut = mod === 'kiralik' ? OSB.KIRALIK_DEPOZITO : osbKendiPesin(mod === 'taksit');
-      const gs = osbGecisSonrasi(mod), uyar = mod !== 'pesin' && gs.kasa < gs.gider2;
-      return h + '<div class="alt kotu">' + bil + '</div>' + (uyar ? '<div class="alt" style="color:var(--uyari)">Taşınma sonrası kasa ' + tl(Math.max(0, gs.kasa)) + ' kalacak, 2 aylık gider ' + tl(gs.gider2) + '.</div>' : '') + '<div class="butonlar"><button class="btn birincil" data-act="osbbasla" data-mod="' + mod + '">' + (uyar ? 'Yine de geç · ' : 'Evet, ') + tlKisa(tut) + ' öde</button><button class="btn" data-act="osbvazgec">Vazgeç</button></div></div>';
+      const gs = osbGecisSonrasi(mod), uyar = mod !== 'pesin' && gs.kasa < gs.yedek;
+      return h + '<div class="alt kotu">' + bil + '</div>' + (uyar ? '<div class="alt" style="color:var(--uyari)">Taşınma sonrası kasa ' + tl(Math.max(0, gs.kasa)) + ' kalacak, 2 aylık gider ' + tl(gs.gider2) + (gs.ek > 0 ? ' + 60 günde vadesi gelen ödemeler ' + tl(gs.ek) : '') + '.</div>' : '') + '<div class="butonlar"><button class="btn birincil" data-act="osbbasla" data-mod="' + mod + '">' + (uyar ? 'Yine de geç · ' : 'Evet, ') + tlKisa(tut) + ' öde</button><button class="btn" data-act="osbvazgec">Vazgeç</button></div></div>';
     }
     return h + '<div class="alt">Karar: nasıl geçeceksin?</div><div class="butonlar" style="flex-direction:column">' +
       (kirOk ? '<button class="btn birincil" data-act="osbonay" data-mod="kiralik">Kiralık fabrika · ' + tlKisa(OSB.KIRALIK_DEPOZITO) + ' depozito</button>' : '') +

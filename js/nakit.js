@@ -17,6 +17,33 @@ function nakitDondur(sessiz) {
   if (!sessiz) bildir('Yatırım ertelendi: ' + NAKIT_DONDUR_GUN + ' gün boyunca sorumlu/müdür yeni işe alım ve makine önerisi yapmaz.', 'bilgi', { sev: 1, popup: false });
   return true;
 }
+// ---- Planlı ödemeler (maaş günü toplamı, Hacı/servis borç vadeleri) ----
+// aylikGider() taksiti ve borç vadelerini içermez: ek yedek = bu ikisi
+function planliOdemeler(gunSay) {
+  const son = S.gun + gunSay, L = [], don = AYAR.odemeDongusu || 30;
+  for (let mg = S.gun + maasaKalan(); mg <= son; mg += don) L.push({ gun: mg, tutar: odenecekToplam(), ad: 'maaş + kira + taksit ödemesi', tur: 'maas' });
+  for (const b of S.borclar) if ((b.tur === 'haci' || b.tur === 'servis') && b.vade <= son) L.push({ gun: Math.max(S.gun, b.vade), tutar: b.tutar, ad: (b.tur === 'servis' ? 'servis borcu' : 'borç') + ' ödemesi', tur: 'borc', id: b.id });
+  return L.sort((a, b) => a.gun - b.gun);
+}
+// gunSay içinde, aylikGider() dışında kalan ödemeler: taksitler (her maaş gününde) + borç vadeleri
+function planliEkOdeme(gunSay = 60) {
+  const L = planliOdemeler(gunSay), maasSay = L.filter(x => x.tur === 'maas').length;
+  return taksitToplami() * maasSay + L.filter(x => x.tur === 'borc').reduce((t, x) => t + x.tutar, 0);
+}
+// 7 gün önceden uyarı: 250 bin üstü her planlı ödeme (bir kez)
+const NAKIT_PLAN_ESIK = 250000, NAKIT_PLAN_ONCE = 7;
+function nakitPlanUyari() {
+  if (subedeMi() || S.iflas) return;
+  const N = nakitS(); N.planUyari = N.planUyari || {};
+  for (const k of Object.keys(N.planUyari)) if (N.planUyari[k] < S.gun - 40) delete N.planUyari[k];
+  for (const x of planliOdemeler(NAKIT_PLAN_ONCE)) {
+    if (x.tutar < NAKIT_PLAN_ESIK || x.gun <= S.gun) continue;
+    const anahtar = x.tur + ':' + (x.id || x.gun);
+    if (N.planUyari[anahtar]) continue;
+    N.planUyari[anahtar] = S.gun;
+    bildir((x.gun - S.gun) + ' gün sonra ' + tlKisa(x.tutar) + ' ' + x.ad + ' var' + (S.para < x.tutar ? ' (kasa şu an ' + tlKisa(S.para) + ')' : '') + '.', 'uyari', { sev: 1, popup: false });
+  }
+}
 const nakitOdenen = t => { nakitS().odenen = Math.round(t); };
 
 // Günlük net nakit akışı (maaş ödemesi hariç) ve 30 gün öncesinden uyarı
@@ -25,10 +52,12 @@ function nakitGunluk() {
   if (N.sonPara !== undefined) { N.akis.push(S.para - N.sonPara + (N.odenen || 0)); if (N.akis.length > 30) N.akis.shift(); }
   N.odenen = 0; N.sonPara = S.para;
   if (nakitGecOyun() && nakitKorumaAcik()) nakitUyariKontrol();
+  nakitPlanUyari();
 }
 const nakitOrtAkis = () => { const a = nakitS().akis; return a.length >= 10 ? a.reduce((t, x) => t + x, 0) / a.length : null; };
 function nakitTahmin() {
-  const kalan = maasaKalan(), gerek = odenecekToplam(), ak = nakitOrtAkis();
+  const kalan = maasaKalan(), ak = nakitOrtAkis();
+  const gerek = odenecekToplam() + S.borclar.filter(b => b.tur === 'haci' && b.vade <= S.gun + kalan).reduce((t, b) => t + b.tutar, 0);   // Hacı Usta vadesi de maaş gününden önce gelirse sayılır
   const tahmin = S.para + (ak === null ? 0 : ak * kalan);
   return { kalan, gerek, tahmin: Math.round(tahmin), acik: ak === null ? 0 : Math.max(0, Math.round(gerek - tahmin)) };
 }
