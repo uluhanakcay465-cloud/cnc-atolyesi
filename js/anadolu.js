@@ -28,7 +28,7 @@ const AT_ASAMALAR = [
     bilgi: s => s === 'atkontrol' ? { ucret: 250000, gun: 35 } : { ucret: 350000, gun: 8 } },
   { id: 'montaj', ad: 'Montaj', kisa: 'Montaj', gerek: 'Montaj hattı bölümü ve en az 1 montajcı',
     bilgi: () => ({ ucret: 100000, gun: 10 }) },
-  { id: 'test', ad: 'Test ve hassasiyet ölçümü', kisa: 'Test', gerek: 'Ölçüm odası (ölçüm aletleri alınmış ve kalibre)',
+  { id: 'test', ad: 'Test ve hassasiyet ölçümü', kisa: 'Test', gerek: 'Kalite odası + CMM (kalibrasyonu geçerli)',
     bilgi: () => ({ ucret: 60000, gun: 8 }) },
   { id: 'ce', ad: 'CE belgesi denetimi', kisa: 'CE', gerek: 'Geçerli ISO 9001',
     bilgi: () => ({ ucret: 80000, gun: 10 }) }
@@ -371,6 +371,8 @@ function atYolHtml() {
   gerek('sanayi', !!S.sanayi, 'Büyüme kararı: Sanayi Sitesi', tlKisa(SANAYI_TASINMA_UCRET) + ' taşınma', SANAYI_TASINMA_UCRET);
   ust(iso, 'ISO 9001 belgesi');
   gerek('olcum', iso || olcumOk, 'Ölçüm aletleri (kalibre)', tlKisa(KALITE_FIYAT.olcum), KALITE_FIYAT.olcum);   // belge alınmışsa bu şart için tamam sayılır; test aşaması ayrıca ister
+  gerek('kdoda', !!kdS().oda, 'Kalite odası (test aşaması için)', tlKisa(KDEP.ODA_UCRET), KDEP.ODA_UCRET);
+  gerek('kdcmm', kdGecerli('cmm'), 'CMM köprü tipi (test aşaması için)', tlKisa(KD_CIHAZ.cmm.fiyat), KD_CIHAZ.cmm.fiyat);
   gerek('iso', iso, 'Başvuru, kalite kitabı, denetim', tlKisa(BELGELER.iso9001.basvuru + BELGELER.iso9001.kitap[0]), BELGELER.iso9001.basvuru + BELGELER.iso9001.kitap[0]);
   ust(r !== null && r <= AT_TR_ESIK, 'Türkiye sıralaması');
   gerek('sira', r !== null && r <= AT_TR_ESIK, 'İlk ' + AT_TR_ESIK + ' (' + (r ? 'şu an ' + r + '.' : 'henüz yok') + ')', '', 0);
@@ -408,7 +410,7 @@ function atYolHtml() {
       case 'montaj':
         kayit('montaj', bolumVar('montaj'), 'Montaj hattı', tlKisa(TESIS_BOLUMLERI.montaj.ucret), TESIS_BOLUMLERI.montaj.ucret);
         kayit('montajci', atMontajcilar().length > 0, 'Montajcı (işe al)', 'maaşlı', 0); break;
-      case 'test': kayit('olcum', olcumOk, 'Ölçüm odası (kalibre)', tlKisa(KALITE_FIYAT.olcum), KALITE_FIYAT.olcum); break;
+      case 'test': kayit('kdoda', !!kdS().oda, 'Kalite odası (klimalı)', tlKisa(KDEP.ODA_UCRET), KDEP.ODA_UCRET); kayit('kdcmm', kdGecerli('cmm'), 'CMM köprü tipi (kalibre)', tlKisa(KD_CIHAZ.cmm.fiyat), KD_CIHAZ.cmm.fiyat); break;
       case 'ce': kayit('iso', iso, 'Geçerli ISO 9001', 'şart 2', 0); break;
     }
   });

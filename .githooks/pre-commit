@@ -1,2 +1,6 @@
 #!/bin/sh
+# Önce açılış testi (çakışma + headless Edge); hata varsa commit durur. Atlamak için: SKIP_ACILIS=1 git commit ...
+if [ -z "$SKIP_ACILIS" ]; then
+  node tools/acilis-testi.mjs || { echo "Açılış testi başarısız: commit durduruldu."; exit 1; }
+fi
 sh tools/surum.sh

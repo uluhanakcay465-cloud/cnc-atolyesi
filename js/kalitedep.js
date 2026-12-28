@@ -16,7 +16,8 @@ const KDEP = {
   TABAN: 4,                     // her tesiste operatörün elindeki temel kontrol (puan)
   TABAN_KAP: 8,                 // kadrosuz kontrol kapasitesi (makine sayısı)
   KACIS: 0.10,                  // hiç kontrol yokken hatalı parçanın müşteriye kaçma ihtimali
-  HURDA_AZALMA: 0.22,           // tam kapsam + tam kapasitede hata oranındaki azalma
+  HURDA_AZALMA: 0.40,           // tam kalite kurulumunda (oda + ileri cihazlar + tam kadro) hurda ve kaçak oranındaki azalma
+  AZ_TEMEL: 0.15, AZ_ORTA: 0.25,   // yalnız temel set tam / orta set tam iken azalma (ileri set tamamlanınca HURDA_AZALMA)
   SUBE_CARPAN: 0.7,             // merkezdeki cihazların şubelere etkisi (numune merkeze gider)
   TEMEL_PAKET: 18000,           // temel cihazların tümü (tek tek alınca 22.700)
   IADE_CARPAN: 1.5, IADE_SABIT: 300, RAPOR_KES: { sav: 0.12, ana: 0.12, ihr: 0.07, tibbi: 0.07 },
@@ -84,6 +85,19 @@ function kdKapsam(kat) {
   const ob = kdOnb(); if (ob.kap[kat] !== undefined) return ob.kap[kat];
   return (ob.kap[kat] = kdKapsamHesap(kat));
 }
+// Cihazların hata azaltması: her seviyenin kendi cihazları (iş türüne uygun olan tam, olmayan yarım ağırlık) tamamlandıkça pay alır:
+// temel set tam -> %15, + orta set tam -> %25, + ileri set tam -> %40 (aradaki değerler orantılı)
+function kdAzalma(kat) {
+  const ob = kdOnb(), a = 'az' + kat; if (ob.kap[a] !== undefined) return ob.kap[a];
+  const f = { temel: [0, 0], orta: [0, 0], ileri: [0, 0] }, E = KDEP, sb = SUBE_CUR !== 'ana' ? E.SUBE_CARPAN : 1;
+  for (const id in KD_CIHAZ) {
+    const T = KD_CIHAZ[id], w = (!T.kat || T.kat.indexOf(kat) >= 0) ? 1 : 0.5;
+    f[T.sv][1] += T.puan * w; if (kdGecerli(id)) f[T.sv][0] += T.puan * w;
+  }
+  const r = s => f[s][1] ? f[s][0] / f[s][1] : 0;
+  const v = (E.AZ_TEMEL * r('temel') + (E.AZ_ORTA - E.AZ_TEMEL) * r('orta') + (E.HURDA_AZALMA - E.AZ_ORTA) * r('ileri')) * sb;
+  return (ob.kap[a] = v);
+}
 function kdKapsamHesap(kat) {
   const H = KD_HEDEF[kat] || KD_HEDEF.genel, sube = SUBE_CUR !== 'ana';
   let p = 0;
@@ -113,11 +127,11 @@ function kdHizCarpan() { return (!kdAktif() || kdAtla()) ? 1 : 1 - KDEP.YAVASLAM
 function kdHurdaCarpan(o) {
   if (!kdAktif()) return 1;
   const kat = (o && o.kategori) || 'genel';
-  return 1 - KDEP.HURDA_AZALMA * kdKapsam(kat) * (0.4 + 0.6 * kdKontrolEtkin());
+  return 1 - kdAzalma(kat) * (0.4 + 0.6 * kdKontrolEtkin());
 }
 function kdKacisOran(o) {
   const kat = (o && o.kategori) || 'genel';
-  return sinirla(KDEP.KACIS * (1 - 0.85 * kdKapsam(kat) * kdKontrolEtkin()), 0.004, KDEP.KACIS);
+  return sinirla(KDEP.KACIS * (1 - kdAzalma(kat) * (0.4 + 0.6 * kdKontrolEtkin())), 0.004, KDEP.KACIS);
 }
 
 // ---- Parça ve teslim kancaları ----

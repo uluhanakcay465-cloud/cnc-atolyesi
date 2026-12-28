@@ -37,6 +37,7 @@ function savunmaSartlar() {
     { ad: 'ISO 9001 belgesi', ok: belgeGecerli('iso9001'), not: 'Kalite ve belgeler' },
     { ad: 'Tesis Güvenlik Belgesi', ok: belgeGecerli('savunma'), not: 'Kalite ve belgeler (hazırlık 90 gün)' },
     { ad: 'Kalite sorumlusu', ok: kaliteKadroVar('sorumlu'), not: 'Personel > Ofis > Kalite' },
+    { ad: 'Kalite odası + CMM (geçerli kalibrasyon)', ok: !kdAnadoluEngel(), not: 'Ofis > Kalite: oda ' + tlKisa(KDEP.ODA_UCRET) + ' + CMM ' + tlKisa(KD_CIHAZ.cmm.fiyat) },
     { ad: 'Hatasız teslim: ' + Math.min(temiz, SAV.hataliGun) + '/' + SAV.hataliGun + ' gün, ' + Math.min(v.sayi, SAV.minTeslim) + '/' + SAV.minTeslim + ' teslim', ok: temiz >= SAV.hataliGun && v.sayi >= SAV.minTeslim, not: '7+ gün geç teslim ya da çok hurdalı teslim sayacı sıfırlar' }
   ];
 }
