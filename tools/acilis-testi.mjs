@@ -64,7 +64,7 @@ try {
   const ev = async expr => { const r = await gonder('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result.result.value; };
   await gonder('Runtime.enable'); await gonder('Page.enable');
   await gonder('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  const git = async url => { await gonder('Page.navigate', { url }); await sleep(1800); };
+  const git = async url => { await gonder('Page.navigate', { url }); await sleep(600); for (let i = 0; i < 60; i++) { try { if (await ev("document.readyState==='complete' && typeof UI!=='undefined' && typeof KAYIT_ANAHTARI!=='undefined'")) break; } catch (e) {} await sleep(250); } await sleep(500); };
   const url = pathToFileURL(path.join(kok, 'index.html')).href;
   const kayit = fs.readFileSync(path.join(kok, 'tools/test-kayit.json'), 'utf8');
 

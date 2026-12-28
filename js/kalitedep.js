@@ -15,6 +15,7 @@ const KDEP = {
   KAL_GUN: 360,                 // yıllık kalibrasyon
   TABAN: 4,                     // her tesiste operatörün elindeki temel kontrol (puan)
   TABAN_KAP: 8,                 // kadrosuz kontrol kapasitesi (makine sayısı)
+  KACIS_TAM: 0.01,              // tam kalite kurulumunda kaçış oranı (%1); kurulum arttıkça taban değerden buna iner
   KACIS: 0.10,                  // hiç kontrol yokken hatalı parçanın müşteriye kaçma ihtimali
   HURDA_AZALMA: 0.40,           // tam kalite kurulumunda (oda + ileri cihazlar + tam kadro) hurda ve kaçak oranındaki azalma
   AZ_TEMEL: 0.15, AZ_ORTA: 0.25,   // yalnız temel set tam / orta set tam iken azalma (ileri set tamamlanınca HURDA_AZALMA)
@@ -131,7 +132,8 @@ function kdHurdaCarpan(o) {
 }
 function kdKacisOran(o) {
   const kat = (o && o.kategori) || 'genel';
-  return sinirla(KDEP.KACIS * (1 - kdAzalma(kat) * (0.4 + 0.6 * kdKontrolEtkin())), 0.004, KDEP.KACIS);
+  const u = sinirla(kdAzalma(kat) / KDEP.HURDA_AZALMA * (0.4 + 0.6 * kdKontrolEtkin()), 0, 1);   // 0 = kalitesiz, 1 = tam kurulum
+  return KDEP.KACIS - (KDEP.KACIS - KDEP.KACIS_TAM) * u;
 }
 
 // ---- Parça ve teslim kancaları ----
