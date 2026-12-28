@@ -881,3 +881,9 @@ Bot8 (STAJ=3 HZMIN=600000 KALIP=1 TORNA=1 SAV=1) 10 yapılandırma/şehir, tohum
 ## Offline personel koruması + gün süresi ayarı
 - Offline (CEVRIMDISI.aktif) iken `moralGunluk`: moral düşüşü yarıya iner (`offYarim`), bıkıp ayrılma ve rakip teklifi ihtimali ×0.5; müdürsüz şubede (`subeMudursuz`) offline boyunca en çok 1 istifa (`offIstifaIzin/offIstifaYaz`). Rapor: `r.istifalar [{ad,sube,neden}]`, `r.cikarilan` (yönetimin işten çıkardığı, `personelCikar`). "Sen yokken" özetinde "İstifa nedeni" satırı, Detaylar'da liste. Şube tesis kartında müdür yoksa "Müdür yok: personel morali düşüyor" uyarısı.
 - Gün süresi: `S.ayarlar.gunDk` (1|2, varsayılan 2), Ayarlar'da "Gün süresi (1x hız)"; ilk `GUN_OGRETICI`=30 gün otomatik 1 dk (`gunSuresiMs()` game.js). Offline sınırı bundan bağımsız 15 gün.
+
+## Yönetim ve işten çıkarma (offline / ₺50 bin kuralı)
+- Kodda yönetimin kendi başına işten çıkardığı bir yol YOK: `personelCikar` yalnız oyuncu onaylı `tzHam` ve doğal azalma (`robotFazlaGunluk`, kendi isteğiyle ayrılma) tarafından çağrılır. Fabrika müdürü fazlaları eğitir/kaydırır/önerir.
+- Offline: `personelCikar` no-op, doğal azalma durur. Öneri üretilirse (`offFazlaYaz`) rapor `r.fazla {n, ids, adlar, tutar}` taşır; "Sen yokken" özetinde "Yönetimin önerisi: N kişi fazla, çıkarılsın mı?" + Onayla (tazminat penceresini açar, `fazlaonayla`) / Şimdilik kalsın (14 gün sormaz, `fazlakalsin`). Başka tesisin önerisi `r.fazlaDiger` satırı.
+- Online: yönetim kaynaklı çıkarmada tazminat > `TAZMINAT.YONETIM_ONAY` (₺50 bin) ise `yonetimCikarSor` olay penceresi `fazlaonay` (aynı iki düğme).
+- Düzeltme: "Sen yokken" ayrılan sayısı artık tüm tesisleri kapsar (`tumPersonel`); başka şubeye kaydırılanlar `r.kaydirilan` olarak ayrı gösterilir (önceden ayrılan sanılıyordu).

@@ -1191,6 +1191,12 @@ function modalIcerik() {
         '<button class="secenek" data-act="projekarar" data-s="red"><div><b>Reddet</b><small>Teklif başka atölyeye gider</small></div></button>' +
         '<div class="alt">Pencereyi kapatırsan teklif ' + Math.max(0, t.bitis - S.gun) + ' gün daha bekler (Siparişler sekmesi).</div>';
     }
+  } else if (md.tip === 'fazlaonay') {
+    const o = S.olaylar[0] || {};
+    baslik = 'Yönetimin önerisi';
+    const ad = (o.ids || []).map(id => personelBul(id)).filter(Boolean).map(p => p.ad);
+    ic = '<div class="defter-ip"><b>' + ad.length + ' kişi fazla, çıkarılsın mı?</b>' + ad.join(', ') + '</div><div class="satir"><span>Tahmini tazminat</span><b>' + tl(o.tutar || 0) + '</b></div><div class="alt">' + tl(TAZMINAT.YONETIM_ONAY) + ' üstü tazminat olduğu için yönetim kendi başına çıkarmaz.</div>' +
+      '<div class="butonlar"><button class="btn tehlike" data-act="fazlaonayla">Onayla</button><button class="btn" data-act="fazlakalsin">Şimdilik kalsın</button></div>';
   } else if (md.tip === 'personelonay') {
     const o = S.olaylar[0] || {};
     baslik = 'Personel kararı onayı';
@@ -1342,6 +1348,8 @@ function modalIcerik() {
       satir('Arıza / tamir biten', r.ariza + ' / ' + (r.tamir || 0), r.ariza ? 'kotu' : '') +
       satir('Personel', (r.ise && r.ise.length ? '+' + r.ise.length + ' işe alındı' : 'işe alım yok') + (r.ayrilan && r.ayrilan.length ? ' · ' + r.ayrilan.length + ' ayrıldı (' + kisi(r.ayrilan) + ')' : ''), r.ayrilan && r.ayrilan.length ? 'kotu' : '') +
       (r.istifalar && r.istifalar.length ? satir('İstifa nedeni', r.istifalar.length > 1 ? r.istifalar.length + ' kişi (Detaylar)' : istifaMetin(r.istifalar[0]), 'kotu') : '') +
+      (r.fazla ? '<div class="defter-ip"><b>Yönetimin önerisi: ' + r.fazla.n + ' kişi fazla, çıkarılsın mı?</b>' + kisi(r.fazla.adlar) + ' · tahmini tazminat ' + tl(r.fazla.tutar) + '. Sen yokken kimse çıkarılmadı.</div><div class="butonlar"><button class="btn tehlike" data-act="fazlaonayla">Onayla</button><button class="btn" data-act="fazlakalsin">Şimdilik kalsın</button></div>' : '') +
+      (r.fazlaDiger && r.fazlaDiger.length ? '<div class="alt">Fazla personel önerisi: ' + r.fazlaDiger.join(', ') + ' (o tesise geçince Personel ihtiyacı kartında).</div>' : '') +
       satir('Kritik olay', kritik.length ? kritik.length + ' adet' : 'yok', kritik.length ? 'kotu' : '') +
       (kritik.length ? olayHtml(kritik, md.detay ? 20 : 2) : '') +
       (r.bekleyen ? '<div class="alt">Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak (süreleri işlemedi).</div>' : '');
@@ -1350,7 +1358,7 @@ function modalIcerik() {
       satir('Kabul edilen yeni iş', String(r.kabul || 0)) +
       satir('Kırık uç', String(r.uc), r.uc ? 'kotu' : '') +
       (r.ise && r.ise.length ? satir('İşe alınan', kisi(r.ise), 'iyi') : '') +
-      (r.cikarilan && r.cikarilan.length ? satir('Yönetimin işten çıkardığı', kisi(r.cikarilan), 'kotu') : '') +
+      (r.kaydirilan ? satir('Başka şubeye/göreve kaydırılan', String(r.kaydirilan)) : '') +
       (r.istifalar && r.istifalar.length ? '<div class="alt-baslik">İstifalar</div>' + r.istifalar.map(i => '<div class="alt">' + istifaMetin(i) + '</div>').join('') + '<div class="alt">Sen yokken moral düşüşü ve istifa ihtimali yarıya iner; müdürsüz şubede en çok 1 kişi ayrılır.</div>' : '') +
       (teslimler.length ? '<div class="alt-baslik">Teslimler</div>' + teslimler.slice(0, 6).map(o => '<div class="alt">' + o.metin + '</div>').join('') : '') +
       (onemli.length > kritik.length ? '<div class="alt-baslik">Önemli olaylar</div>' + olayHtml(onemli.filter(o => o.sev < 2), 8) + (onemli.length > 8 + kritik.length ? '<div class="alt">+' + (onemli.length - 8 - kritik.length) + ' olay daha: bildirim kutusunda.</div>' : '') : '') +

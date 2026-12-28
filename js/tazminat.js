@@ -282,8 +282,10 @@ function robotFazlaGunluk() {
   const n = robotFazla();
   if (K0.dogal && !n) { K0.dogal = false; bildir('Doğal azalma tamamlandı: fazla personel kalmadı, işe alım dondurması kalktı.', 'iyi', { sev: 0 }); }
   if (!n) return;
-  if (K0.dogal && sansli(TAZMINAT.DOGAL_ORAN)) {
+  if (K0.dogal && !CEVRIMDISI.aktif && sansli(TAZMINAT.DOGAL_ORAN)) {   // sen yokken doğal azalma da durur
     const p = robotFazlaKisiler().filter(x => !x.ihbarGun)[0];
+    const tz = p ? tzToplam(tzHesap(p), 'pesin') : 0;
+    if (p && tz > TAZMINAT.YONETIM_ONAY) { yonetimCikarSor([p.id], tz); return; }   // yüksek tazminat: önce patrona sorulur
     if (p && S.personel.length > 1) { personelCikar(p.id); bildir(p.ad + ' kendi isteğiyle ayrıldı (doğal azalma). Yerine kimse alınmayacak.', 'bilgi'); return; }
   }
   const kim = kararVerici('gunduz');
@@ -302,6 +304,7 @@ function robotFazlaGunluk() {
   K0.bekle.robotfazla = S.gun + 14;
   const kalan = robotFazlaKisiler();
   if (!kalan.length) return;
+  offFazlaYaz();
   let cikMal = 0; for (const p of kalan) cikMal += tzToplam(tzHesap(p), 'pesin');
   kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: ' + kalan.length + ' kişi fazla. Seçenekler: robot teknisyeni kursu (kişi başı ' + tl(TAZMINAT.KURS_UCRET) + '), başka yere kaydırma, doğal azalma (işe alım dondurma) ya da işten çıkarma (toplam tazminat ' + tl(cikMal) + '). İşten çıkarma kararı sadece sende (Personel ihtiyacı kartı).', 'bilgi');
 }
@@ -388,7 +391,28 @@ function fazlaVardiyaKaydir(id) {
   return true;
 }
 
+// Yönetimin otomatik çıkarması ya da önerisi: patron yokken uygulanmaz, ₺50 bin üstü tazminatta önce sorulur
+function offFazlaYaz() {
+  if (!CEVRIMDISI.aktif) return;
+  const r = CEVRIMDISI.rapor; r.fazlaSube = r.fazlaSube || {}; r.fazlaSube[SUBE_CUR] = true;
+}
+function yonetimCikarSor(ids, tutar) {
+  if (CEVRIMDISI.aktif || S.olaylar.some(o => o.tip === 'fazlaonay')) return;
+  S.olaylar.push({ tip: 'fazlaonay', ids, tutar });
+  bildir('Yönetim işten çıkarma öneriyor (tazminat ' + tl(tutar) + '): kararın sende.', 'uyari', { sev: 1, popup: false });
+}
 const TAZMINAT_EYLEM = {
+  fazlaonayla: () => {
+    const md = UI.modal; let ids = [];
+    if (md && md.tip === 'rapor' && md.rapor.fazla) { ids = md.rapor.fazla.ids; if (UI.raporHiz) { S.hiz = UI.raporHiz; UI.raporHiz = 0; zamanlamaYap(); } UI.modal = null; }
+    else if (md && md.olay && S.olaylar[0] && S.olaylar[0].tip === 'fazlaonay') { ids = S.olaylar.shift().ids; UI.modal = null; }
+    cikarAc(ids.filter(id => personelBul(id)).map(id => ({ tur: 'personel', id })));   // tazminat ve ihbar seçimi onay penceresinde
+  },
+  fazlakalsin: () => {
+    const md = UI.modal, K0 = S.kadro; K0.bekle = K0.bekle || {}; K0.bekle.fazla = K0.bekle.robotfazla = S.gun + 14;
+    if (md && md.tip === 'rapor') md.rapor.fazla = null;
+    else if (md && md.olay && S.olaylar[0] && S.olaylar[0].tip === 'fazlaonay') { S.olaylar.shift(); UI.modal = null; }
+  },
   tekndon: () => { let n = 0; for (const p of teknFazlaKisiler()) if (teknOperatoreDon(p.id, true)) n++; if (n) { bildir(n + ' fazla robot teknisyeni operatöre döndü.', 'bilgi', { sev: 0, popup: false }); vardiyaAtaTum(false); kaydet(); } },
   cikarac: d => cikarAc([{ tur: d.tur, id: d.id === undefined || d.id === '' ? undefined : (isNaN(+d.id) ? d.id : +d.id), uid: d.uid === undefined ? undefined : +d.uid, s: d.s, k: d.k }]),
   cikaronay: () => cikarOnay(),

@@ -674,6 +674,7 @@ function fazlaOneri() {
   const kim = kararVerici('gunduz');
   if (!kim) return;
   K0.bekle.fazla = S.gun + 14;
+  offFazlaYaz();
   kararLog(kim, kim.unvan + ' ' + kim.ad + ' öneriyor: şirket genelinde ' + f.fazla + ' kişi fazla (' + f.gun + ' gündür). İşten çıkarılabilecek: ' + f.p.ad + ' (seviye ' + f.p.seviye + '). Karar sende.', 'bilgi');
 }
 
@@ -692,7 +693,7 @@ function personelCikar(id) {
   const p = personelBul(id);
   if (!p || S.personel.length <= 1) return;
   if (p.hamza) { toast('Hamza Usta kadrodan çıkarılamaz.', 'uyari'); return; }
-  if (CEVRIMDISI.aktif) (CEVRIMDISI.rapor.cikarilan = CEVRIMDISI.rapor.cikarilan || []).push(p.ad);   // sen yokken yönetimin işten çıkardığı
+  if (CEVRIMDISI.aktif) return;                          // sen yokken kimse işten çıkarılmaz (öneriler "Sen yokken" özetinde bekler)
   S.personel = S.personel.filter(x => x.id !== id);
   for (const m of S.makineler) { if (m.operatorId === id) m.operatorId = null; if (m.geceOperatorId === id) m.geceOperatorId = null; }
   for (const st of S.stajyerler) if (st.ustaId === id) st.ustaId = null;

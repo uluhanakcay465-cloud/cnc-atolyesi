@@ -408,6 +408,11 @@ function cevrimdisiSureGeri(o) {
   if (Z && Z.tr) Z.tr.son = S.gun + (o.tr !== null ? o.tr : ZOR.TRANSFER_KARAR);
   if (S.projeTeklif) S.projeTeklif.bitis = S.gun + (o.proje !== null ? o.proje : 14);
 }
+function tumPersonel() {   // tüm tesislerdeki personel (kaydırma/taşıma ayrılma sayılmasın)
+  const L = S.personel.slice();
+  if (S.subeler) for (const b of S.subeler.liste) if (b.ctx && b.ctx.personel) L.push(...b.ctx.personel);
+  return L;
+}
 function cevrimdisiBaslat(sn) {
   if (!S || !S.sehir || S.iflas || CEVRIMDISI.aktif) return null;
   const saatler = Math.min(OFFLINE_MAX_SAAT, Math.floor(sn / OFFLINE_SANIYE_SAAT));
@@ -415,7 +420,7 @@ function cevrimdisiBaslat(sn) {
   zamanDurdur();
   const D = S.dokum;
   const bas = { gun: S.gun, saat: S.saat, para: S.para, parca: S.istat.parca, teslim: S.istat.teslim, dokumAdet: D ? D.stat.adet : 0, dokumTeslim: D ? D.stat.dis + D.stat.paket : 0, sorumlu: !!S.sorumlu, yonetici: !!kararVerici('gunduz'),
-    gecikme: S.istat.gecikme || 0, kabul: S.istat.kabul || 0, arizaSay: S.istat.arizaSay || 0, personel: S.personel.map(p => ({ id: p.id, ad: p.ad })), sureler: cevrimdisiSureler(), t0: Date.now() };
+    gecikme: S.istat.gecikme || 0, kabul: S.istat.kabul || 0, arizaSay: S.istat.arizaSay || 0, personel: tumPersonel().map(p => ({ id: p.id, ad: p.ad })), cur: S.personel.map(p => p.id), sureler: cevrimdisiSureler(), t0: Date.now() };
   const r = { gercekSn: Math.round(sn), gelir: 0, gider: 0, ariza: 0, uc: 0, tamir: 0, olaylar: [], istifalar: [], istifaSube: {} };
   CEVRIMDISI.aktif = true; CEVRIMDISI.rapor = r;
   return { saatler, harcanan: 0, guard: 0, bas, r };
@@ -443,9 +448,15 @@ function cevrimdisiBitir(c) {
   const bas = c.bas, r = c.r;
   CEVRIMDISI.aktif = false;
   cevrimdisiSureGeri(bas.sureler);
-  const onceki = new Set(bas.personel.map(p => p.id)), simdiki = new Set(S.personel.map(p => p.id));
-  r.ise = S.personel.filter(p => !onceki.has(p.id)).map(p => p.ad);
-  r.ayrilan = bas.personel.filter(p => !simdiki.has(p.id)).map(p => p.ad);
+  const tum = tumPersonel(), onceki = new Set(bas.personel.map(p => p.id)), simdiki = new Set(tum.map(p => p.id)), curNow = new Set(S.personel.map(p => p.id));
+  r.ise = tum.filter(p => !onceki.has(p.id)).map(p => p.ad);
+  r.ayrilan = bas.personel.filter(p => !simdiki.has(p.id)).map(p => p.ad);                    // gerçekten ayrılanlar
+  r.kaydirilan = bas.cur.filter(id => !curNow.has(id) && simdiki.has(id)).length;                // başka şubeye/tesise kaydırılanlar
+  if (r.fazlaSube && r.fazlaSube[SUBE_CUR] && typeof fazlaKisiler === 'function') {                // yönetimin çıkarma önerisi: oyuncuya kalır
+    const L = fazlaKisiler().filter(p => !p.hamza);
+    if (L.length) r.fazla = { n: L.length, ids: L.map(p => p.id), adlar: L.map(p => p.ad), tutar: L.reduce((t, p) => t + tzToplam(tzHesap(p), 'pesin'), 0) };
+  }
+  r.fazlaDiger = Object.keys(r.fazlaSube || {}).filter(k => k !== SUBE_CUR).map(k => subeAd(k));
   r.gecikme = (S.istat.gecikme || 0) - bas.gecikme; r.kabul = (S.istat.kabul || 0) - bas.kabul; r.yonetici = bas.yonetici; r.hesapMs = Date.now() - bas.t0;
   S.patron.enerji = 100;                                  // patron evde dinlendi
   S.olaylar = S.olaylar.filter(o => o.tip !== 'teslim');  // "reklamla ödeme 2 katı" teklifi anlamsız

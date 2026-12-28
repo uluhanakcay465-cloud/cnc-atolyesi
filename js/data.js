@@ -1075,5 +1075,5 @@ const TAZMINAT = {
   IZIN_YIL: 14, ESKI_KAYIT_GUN: 180,          // yıllık izin günü; eski kayıtlarda işe giriş bilinmiyorsa varsayılan kıdem
   MORAL_KISI: 2, MORAL_SINIR: 8, IHBAR_MORAL: 45,   // çıkarılan kişi başı kalanların moral kaybı (üst sınır) ve ihbardaki kişinin morali
   COK_CIKARMA: 10, ITIBAR: 2, ADAY_GUN: 90,   // bir ayda bu kadar çıkarma: itibar kaybı ve kötü aday dönemi
-  KURS_UCRET: 12000, KURS_GUN: 8, DOGAL_ORAN: 0.04   // robot teknisyeni kursu; doğal azalmada günlük ayrılma ihtimali
+  KURS_UCRET: 12000, KURS_GUN: 8, DOGAL_ORAN: 0.04, YONETIM_ONAY: 50000   // yönetimin otomatik çıkarmasında bu tazminat tutarının üstü önce patrona sorulur; // robot teknisyeni kursu; doğal azalmada günlük ayrılma ihtimali
 };
