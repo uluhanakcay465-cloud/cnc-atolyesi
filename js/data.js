@@ -202,8 +202,9 @@ const GECE_ROTASYON_GUN = 7;         // bu kadar gün aynı vardiyada kalan gece
 const GECE_MORAL_DUSUS = 1.5;        // günlük moral kaybı (vardiya değişimi sayacı sıfırlar)
 
 // ---- Oyun kapalıyken ilerleme ----
-const OFFLINE_MAX_SAAT = 24;         // en fazla 1 oyun günü
-const OFFLINE_SANIYE_SAAT = 60;      // gerçek 1 dakika = 1 oyun saati (24 saatlik üst sınır için 24 dakika)
+const GUN_GERCEK_MS = 120000;        // 1x hızda gerçek 2 dakika = 1 oyun günü (2x ve 3x buna göre çarpılır)
+const OFFLINE_MAX_SAAT = 360;        // en fazla 15 oyun günü (gerçek 30 dakika)
+const OFFLINE_SANIYE_SAAT = 5;       // gerçek 5 saniye = 1 oyun saati (2 dakika = 1 gün)
 const OFFLINE_MIN_SN = 60;           // bundan kısa süren ayrılmalarda ilerleme/rapor yok (oyun duraklatılmışken kapatılırsa hiç ilerleme olmaz)
 
 const SORUMLU_KURAL_VARSAYILAN = { minKar: 30, odeme: 'cek', vade: 60, acil: false, kovaStajyer: false, mesai: false, programSorumlu: true, bakimSorumlu: true, harcamaLimit: 2000, dokumSorumlu: true };

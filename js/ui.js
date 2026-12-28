@@ -1321,21 +1321,31 @@ function modalIcerik() {
     const r = md.rapor;
     baslik = 'Sen yokken neler oldu';
     const sure = r.gercekSn >= 3600 ? Math.floor(r.gercekSn / 3600) + ' sa ' + Math.round(r.gercekSn % 3600 / 60) + ' dk' : r.gercekSn >= 60 ? Math.round(r.gercekSn / 60) + ' dk' : r.gercekSn + ' sn';
-    const net = r.gelir - r.gider;
+    const net = r.gelir - r.gider, gun = r.gunSay !== undefined ? r.gunSay : r.sonGun - r.basGun;
     const satir = (a, b, sinif) => '<div class="satir"><span>' + a + '</span><b class="' + (sinif || '') + '">' + b + '</b></div>';
     const teslimler = r.olaylar.filter(o => /teslim (edildi|etti)/.test(o.metin));
-    const onemli = r.olaylar.filter(o => o.sev >= 1);
-    const gor = onemli.slice(0, 8).map(o => '<div class="bildirim s' + o.sev + ' yeni"><span class="b-ik">' + ik(BILDIRIM_IKON[o.sev]) + '</span><div><b>' + o.metin + '</b></div></div>').join('');
-    ic = satir('Geçen süre', sure + ' (oyunda ' + r.oyunSaat + ' saat · gün ' + r.basGun + ' → ' + r.sonGun + ')') +
+    const onemli = r.olaylar.filter(o => o.sev >= 1), kritik = r.olaylar.filter(o => o.sev >= 2);
+    const olayHtml = (L, n) => L.slice(0, n).map(o => '<div class="bildirim s' + o.sev + ' yeni"><span class="b-ik">' + ik(BILDIRIM_IKON[o.sev]) + '</span><div><b>' + o.metin + '</b></div></div>').join('');
+    const kisi = L => L && L.length ? (L.length <= 2 ? L.join(', ') : L.slice(0, 2).join(', ') + ' +' + (L.length - 2)) : '';
+    const tesl = r.teslim + r.dokumTeslim;
+    ic = satir('Geçen süre', sure + ' · ' + gun + ' oyun günü (gün ' + r.basGun + ' → ' + r.sonGun + ')') +
+      satir('Kasa', tlKisa(r.para0) + ' → ' + tlKisa(r.para1) + ' (' + (net >= 0 ? '+' : '') + tlKisa(net) + ')', net >= 0 ? 'iyi' : 'kotu') +
+      satir('Gelir / gider', '+' + tlKisa(r.gelir) + ' / -' + tlKisa(r.gider)) +
+      satir('Teslim edilen / geciken iş', tesl + ' / ' + (r.gecikme || 0), r.gecikme ? 'kotu' : '') +
+      satir('Arıza / tamir biten', r.ariza + ' / ' + (r.tamir || 0), r.ariza ? 'kotu' : '') +
+      satir('Personel', (r.ise && r.ise.length ? '+' + r.ise.length + ' işe alındı' : 'işe alım yok') + (r.ayrilan && r.ayrilan.length ? ' · ' + r.ayrilan.length + ' ayrıldı (' + kisi(r.ayrilan) + ')' : ''), r.ayrilan && r.ayrilan.length ? 'kotu' : '') +
+      satir('Kritik olay', kritik.length ? kritik.length + ' adet' : 'yok', kritik.length ? 'kotu' : '') +
+      (kritik.length ? olayHtml(kritik, md.detay ? 20 : 2) : '') +
+      (r.bekleyen ? '<div class="alt">Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak (süreleri işlemedi).</div>' : '');
+    if (md.detay) ic += '<div class="alt-baslik">Detaylar</div>' +
       satir('Üretilen parça', r.parca + (S.dokum ? ' (+ ' + r.dokumAdet + ' döküm)' : '')) +
-      satir('Teslim edilen iş', (r.teslim + r.dokumTeslim) + (teslimler.length ? '' : '')) +
-      satir('Kazanılan para', '+' + tl(r.gelir), 'iyi') + satir('Harcanan para', '-' + tl(r.gider), r.gider ? 'kotu' : '') +
-      satir('Net / kasa', (net >= 0 ? '+' : '') + tl(net) + ' → ' + tl(r.para1), net >= 0 ? 'iyi' : 'kotu') +
-      satir('Arıza / kırık uç', r.ariza + ' / ' + r.uc, r.ariza + r.uc ? 'kotu' : '') +
-      (teslimler.length ? '<div class="alt-baslik">Teslimler</div>' + teslimler.slice(0, 5).map(o => '<div class="alt">' + o.metin + '</div>').join('') : '') +
-      (gor ? '<div class="alt-baslik">Önemli olaylar</div>' + gor + (onemli.length > 8 ? '<div class="alt">+' + (onemli.length - 8) + ' olay daha: bildirim kutusunda.</div>' : '') : '') +
-      '<div class="alt">' + (r.sorumlu ? 'Vardiya sorumlusu kurallarına göre atölyeyi yönetti.' : 'Vardiya sorumlusu olmadığı için makineler eldeki işi sürdürdü, yeni iş alınmadı.') + ' Patron evde dinlendi (enerji %100); program yazma gerektiren işler seni bekliyor.' + (r.bekleyen ? ' Senden karar bekleyen ' + r.bekleyen + ' konu var, sırayla sorulacak.' : '') + '</div>' +
-      '<button class="btn birincil" data-act="modalkapat">Tamam</button>';
+      satir('Kabul edilen yeni iş', String(r.kabul || 0)) +
+      satir('Kırık uç', String(r.uc), r.uc ? 'kotu' : '') +
+      (r.ise && r.ise.length ? satir('İşe alınan', kisi(r.ise), 'iyi') : '') +
+      (teslimler.length ? '<div class="alt-baslik">Teslimler</div>' + teslimler.slice(0, 6).map(o => '<div class="alt">' + o.metin + '</div>').join('') : '') +
+      (onemli.length > kritik.length ? '<div class="alt-baslik">Önemli olaylar</div>' + olayHtml(onemli.filter(o => o.sev < 2), 8) + (onemli.length > 8 + kritik.length ? '<div class="alt">+' + (onemli.length - 8 - kritik.length) + ' olay daha: bildirim kutusunda.</div>' : '') : '') +
+      '<div class="alt">' + (r.sorumlu ? 'Vardiya sorumlusu kurallarına göre atölyeyi yönetti.' : r.yonetici ? 'Müdür kurallarına göre atölyeyi yönetti.' : 'Sorumlu ya da müdür olmadığı için makineler eldeki işi sürdürdü, yeni iş alınmadı.') + ' Patron evde dinlendi (enerji %100); program yazma gerektiren işler bekledi. Maaş günü, borç vadeleri ve nakit koruma yine işledi.</div>';
+    ic += '<div class="butonlar"><button class="btn" data-act="raporayrinti">' + (md.detay ? 'Özet' : 'Detaylar') + '</button><button class="btn birincil" data-act="modalkapat">Tamam</button></div>';
   } else return null;
   const oSube = md.olay && S.olaylar[0] && S.olaylar[0].sube && subeVar() ? S.olaylar[0].sube : null;
   if (oSube && oSube !== (GORUNEN_SUBE || SUBE_CUR)) ic += '<div class="butonlar"><button class="btn" data-act="olaygit" data-id="' + oSube + '">' + subeYone(subeAd(oSube)) + ' git</button></div>';
@@ -1809,6 +1819,7 @@ const EYLEMLER = {
   yenioyunonay: () => { yeniOyunBaslat(); },
   sehirsec: d => { yeniOyunKur(d.id); UI.sehirSecimi = false; UI.sekme = 'atolye'; UI.secili = null; UI.modal = null; ogreticiBaslat(); firmaKurulumAc('yeni', 1); toast(sehir().ad + ' atölyesine hoş geldin patron.', 'iyi'); },
   modalkapat: () => { modalKapat(); },
+  raporayrinti: () => { if (UI.modal && UI.modal.tip === 'rapor') UI.modal.detay = !UI.modal.detay; },
   cekkirdir: d => cekKirdir(+d.id),
   kredial: d => krediAl(d.tur, +d.tutar, +d.ay),
   fmal: d => fmAl(+d.id || d.id),
@@ -1873,6 +1884,25 @@ function dokunmaKur() {
   });
 }
 
+// Çevrimdışı hesap: ilk 1,5 sn içinde biterse sessiz; uzarsa "Hesaplanıyor..." çubuğu gösterilir (parçalı çalışır, ekran donmaz)
+function hesaplaGoster(oran) {
+  let el = document.getElementById('hesapla');
+  if (!el) { el = document.createElement('div'); el.id = 'hesapla'; el.style.cssText = 'position:absolute;inset:0;z-index:9999;background:rgba(18,16,14,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center'; el.innerHTML = '<b style="font-size:18px">Hesaplanıyor...</b><div style="color:#bbb;font-size:13px">Sen yokken geçen günler işleniyor</div><div class="cubuk" style="width:80%"><i id="hesaplaCubuk" style="width:0%"></i></div>'; $('telefon').appendChild(el); }
+  const c = document.getElementById('hesaplaCubuk'); if (c) c.style.width = Math.min(100, Math.round(oran * 100)) + '%';
+}
+function hesaplaGizle() { const el = document.getElementById('hesapla'); if (el) el.remove(); }
+function cevrimdisiYurut(sn, bitti) {
+  const c = cevrimdisiBaslat(sn);
+  if (!c) { bitti(null); return; }
+  const tur = ilk => {
+    let d;
+    try { d = cevrimdisiAdim(c, ilk ? 1500 : 40); } catch (e) { hesaplaGizle(); CEVRIMDISI.aktif = false; throw e; }
+    if (d) { hesaplaGizle(); bitti(cevrimdisiBitir(c)); return; }
+    hesaplaGoster(c.harcanan / c.saatler);
+    setTimeout(() => tur(false), 0);
+  };
+  tur(true);
+}
 function baslat() {
   // iOS Safari: çimdikle yakınlaştırma ve çift dokunma zoom'unu engelle
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(o => document.addEventListener(o, e => e.preventDefault()));
@@ -1886,8 +1916,9 @@ function baslat() {
   try { hediyeKur(); hediyeSenkron(false); } catch (e) { /* hediye sistemi oyunu durdurmaz */ }
   ART.kuruluma();
   if (kayitVar && UI.acilisHiz > 0) {                    // duraklatılmış oyun kapalıyken ilerlemez
-    const r = cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000);
-    if (r) { UI.modal = { tip: 'rapor', rapor: r }; S.hiz = UI.acilisHiz; kaydet(); S.hiz = 0; }   // kayıtta hız korunur
+    cevrimdisiYurut((Date.now() - (S.sonZaman || Date.now())) / 1000, r => {
+      if (r) { UI.modal = { tip: 'rapor', rapor: r }; const h = S.hiz; S.hiz = UI.acilisHiz; kaydet(); S.hiz = h; arayuzCiz(true); }   // kayıtta hız korunur
+    });
   }   // oyun kapalıyken geçen süre
   // Üst bar her zaman görünsün: pencereler onun altından başlar (yüksekliği CSS değişkenine yaz)
   const ustOlc = () => $('telefon').style.setProperty('--ust-yuk', $('ust').offsetHeight + 'px');
@@ -1899,14 +1930,17 @@ function baslat() {
   const oyundaMi = () => S && S.sehir && !UI.acilis && !UI.sehirSecimi && !S.iflas;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      if (CEVRIMDISI.aktif) return;                          // hesap sürerken arka plana alındı: yarım durum kaydedilmez
       if (oyundaMi() && UI.gizliHiz === undefined) { UI.gizliHiz = S.hiz; zamanDurdur(); }
       kaydet(true);
     } else if (UI.gizliHiz !== undefined) {
       const hiz = UI.gizliHiz; UI.gizliHiz = undefined;
-      const r = oyundaMi() && hiz > 0 ? cevrimdisiIlerle((Date.now() - (S.sonZaman || Date.now())) / 1000) : null;
-      if (r) { UI.raporHiz = hiz; S.hiz = 0; UI.modal = { tip: 'rapor', rapor: r }; }
-      else S.hiz = hiz;
-      zamanlamaYap(); arayuzCiz(true);
+      const bitir = r => {
+        if (r) { UI.raporHiz = hiz; S.hiz = 0; UI.modal = { tip: 'rapor', rapor: r }; }
+        else S.hiz = hiz;
+        zamanlamaYap(); arayuzCiz(true);
+      };
+      if (oyundaMi() && hiz > 0) cevrimdisiYurut((Date.now() - (S.sonZaman || Date.now())) / 1000, bitir); else bitir(null);
     }
   });
   window.addEventListener('pagehide', () => { if (S && S.sehir) kaydet(true); });

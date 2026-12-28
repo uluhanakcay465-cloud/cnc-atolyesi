@@ -31,7 +31,16 @@ const dukkanMu = () => !!(S && !S.sanayi && !S.dokum);
 const tasiniyor = () => !!(S && S.sanayi && S.gun < S.sanayi.tasinmaBitis);
 const sertifikaKilitli = o => !!o.sertifika && !sertifikaAcik(o.kategori);
 const makineBul = id => S.makineler.find(m => m.id === id) || null;
-const personelBul = id => S.personel.find(p => p.id === id) || null;
+// Kimlikten personel: dizi/uzunluk değişince indeks yeniden kurulur (çevrimdışı hesapta çok çağrılır); isabet doğrulanır, ıska doğrusal aramaya düşer
+let _pbDizi = null, _pbUz = -1, _pbHarita = null;
+function personelBul(id) {
+  if (id == null) return null;
+  const L = S.personel;
+  if (_pbDizi !== L || _pbUz !== L.length) { _pbDizi = L; _pbUz = L.length; _pbHarita = new Map(); for (let i = 0; i < L.length; i++) _pbHarita.set(L[i].id, i); }
+  const i = _pbHarita.get(id);
+  if (i !== undefined && L[i] && L[i].id === id) return L[i];
+  return L.find(p => p.id === id) || null;
+}
 const aktifSiparis = id => S.siparisler.aktif.find(o => o.id === id) || null;
 const ozellikDef = p => OZELLIKLER[p.ozellik];
 // ---- Hafta sonu: Pazar insan vardiyası yok, Cumartesi yarım gün; isteyen "hafta sonu mesaisi" açar (ücret 2 kat, moral düşer). Robotlar 7/24 kurallarıyla çalışır ----
@@ -286,9 +295,11 @@ function hizAyarla(n) {
 
 function zamanDurdur() { clearTimeout(zamanlayici); }
 
+// Bir oyun günü 1x hızda GUN_GERCEK_MS sürer: adım aralığı = günün adım sayısına bölünür (önceki günün adım sayısı; gece vardiyası olunca adım artar)
+const adimAraligi = () => Math.max(150, GUN_GERCEK_MS / Math.min(40, Math.max(4, (S && S.adimOnce) || 10)) / Math.max(1, S.hiz));
 function zamanlamaYap() {
   clearTimeout(zamanlayici);
-  if (S.hiz > 0) zamanlayici = setTimeout(zamanAdimi, 1000 / S.hiz);
+  if (S.hiz > 0) zamanlayici = setTimeout(zamanAdimi, adimAraligi());
 }
 
 function zamanAdimi() {
@@ -300,8 +311,9 @@ function zamanAdimi() {
 // Oyunda 1 saat ilerler
 function saatIlerlet() {
   if (S.iflas) return;                                  // atölye kapandı
+  S.adimSay = (S.adimSay || 0) + 1;
   const gece = (geceAcikMi() && insanGeceVar()) || subeGeceIstiyor() || isiksizGeceVar() || subeIsiksizVar();        // bir şubede gece vardiyası açıksa gün gece boyu sürer
-  if (S.saat >= gunSonuSaati()) { if (gece && geceAcikMi() && insanGeceVar()) vardiyaDevir('gece'); yeniGun(); if (S.makineler.length && !S.iflas) atamaKontrol(); return; }   // gece vardiyası yoksa geceyi atla
+  if (S.saat >= gunSonuSaati()) { S.adimOnce = S.adimSay; S.adimSay = 0; if (gece && geceAcikMi() && insanGeceVar()) vardiyaDevir('gece'); yeniGun(); if (S.makineler.length && !S.iflas) atamaKontrol(); return; }   // gece vardiyası yoksa geceyi atla
   if (gece && geceSaatiMi()) geceSaati();
   else if (S.saat < mesaiBitisSaati()) mesaiSaati();
   else if (isiksizGeceVar()) robotAksamSaati();                                     // akşam saatleri (mesai bitişi-22): yalnız robot hücreleri; ışıksız üretim yoksa üretim yok
@@ -383,27 +395,60 @@ function mesaiSaati() {
 // Vardiya sorumlusu varsa atölye kurallarla çalışmaya devam eder; yoksa makineler eldeki işi bitirip durur.
 // Patron atölyede değildir: enerjisi dolar, program yazma gerektiren işler bekler.
 // Büyük kararlar (proje teklifi, sınır üstü harcama...) S.olaylar kuyruğunda birikir, açılınca sırayla sorulur.
-function cevrimdisiIlerle(sn) {
+// Karar bekleyen teklifler oyuncu yokken beklesin: süreleri işlemez (zam talebi, rakip transferi, proje teklifi)
+function cevrimdisiSureler() {
+  const Z = typeof zS === 'function' ? zS() : null;
+  return { zam: Z && Z.zam && Z.zam.durum === 'karar' ? Z.zam.son - S.gun : null, tr: Z && Z.tr ? Z.tr.son - S.gun : null, proje: S.projeTeklif ? S.projeTeklif.bitis - S.gun : null };
+}
+function cevrimdisiSureGeri(o) {
+  const Z = typeof zS === 'function' ? zS() : null;
+  if (Z && Z.zam && Z.zam.durum === 'karar') Z.zam.son = S.gun + (o.zam !== null ? o.zam : ZOR.ZAM_KARAR);
+  if (Z && Z.tr) Z.tr.son = S.gun + (o.tr !== null ? o.tr : ZOR.TRANSFER_KARAR);
+  if (S.projeTeklif) S.projeTeklif.bitis = S.gun + (o.proje !== null ? o.proje : 14);
+}
+function cevrimdisiBaslat(sn) {
   if (!S || !S.sehir || S.iflas || CEVRIMDISI.aktif) return null;
   const saatler = Math.min(OFFLINE_MAX_SAAT, Math.floor(sn / OFFLINE_SANIYE_SAAT));
   if (!(sn >= OFFLINE_MIN_SN) || saatler < 1) return null;
   zamanDurdur();
   const D = S.dokum;
-  const bas = { gun: S.gun, saat: S.saat, para: S.para, parca: S.istat.parca, teslim: S.istat.teslim, dokumAdet: D ? D.stat.adet : 0, dokumTeslim: D ? D.stat.dis + D.stat.paket : 0, sorumlu: !!S.sorumlu };
-  const r = { gercekSn: Math.round(sn), gelir: 0, gider: 0, ariza: 0, uc: 0, olaylar: [] };
+  const bas = { gun: S.gun, saat: S.saat, para: S.para, parca: S.istat.parca, teslim: S.istat.teslim, dokumAdet: D ? D.stat.adet : 0, dokumTeslim: D ? D.stat.dis + D.stat.paket : 0, sorumlu: !!S.sorumlu, yonetici: !!kararVerici('gunduz'),
+    gecikme: S.istat.gecikme || 0, kabul: S.istat.kabul || 0, arizaSay: S.istat.arizaSay || 0, personel: S.personel.map(p => ({ id: p.id, ad: p.ad })), sureler: cevrimdisiSureler(), t0: Date.now() };
+  const r = { gercekSn: Math.round(sn), gelir: 0, gider: 0, ariza: 0, uc: 0, tamir: 0, olaylar: [] };
   CEVRIMDISI.aktif = true; CEVRIMDISI.rapor = r;
-  let harcanan = 0;
+  return { saatler, harcanan: 0, guard: 0, bas, r };
+}
+// Bütçe (ms) dolana kadar saat ilerletir; bittiyse true
+function cevrimdisiAdim(c, butceMs) {
+  const t0 = Date.now();
   try {
-    for (let guard = 0; !S.iflas && guard < 120; guard++) {
-      const c = saatMaliyeti();
-      if (harcanan + c > saatler) break;
-      saatIlerlet(); harcanan += c;
+    for (; !S.iflas && c.guard < 2000; c.guard++) {
+      const m = saatMaliyeti();
+      if (c.harcanan + m > c.saatler) return true;
+      saatIlerlet(); c.harcanan += m;
+      if (Date.now() - t0 > butceMs) return false;
     }
-  } finally { CEVRIMDISI.aktif = false; }
+  } catch (e) { CEVRIMDISI.aktif = false; throw e; }
+  return true;
+}
+function cevrimdisiIlerle(sn) {
+  const c = cevrimdisiBaslat(sn);
+  if (!c) return null;
+  while (!cevrimdisiAdim(c, 1e9)) { /* tamamlanana kadar */ }
+  return cevrimdisiBitir(c);
+}
+function cevrimdisiBitir(c) {
+  const bas = c.bas, r = c.r;
+  CEVRIMDISI.aktif = false;
+  cevrimdisiSureGeri(bas.sureler);
+  const onceki = new Set(bas.personel.map(p => p.id)), simdiki = new Set(S.personel.map(p => p.id));
+  r.ise = S.personel.filter(p => !onceki.has(p.id)).map(p => p.ad);
+  r.ayrilan = bas.personel.filter(p => !simdiki.has(p.id)).map(p => p.ad);
+  r.gecikme = (S.istat.gecikme || 0) - bas.gecikme; r.kabul = (S.istat.kabul || 0) - bas.kabul; r.yonetici = bas.yonetici; r.hesapMs = Date.now() - bas.t0;
   S.patron.enerji = 100;                                  // patron evde dinlendi
   S.olaylar = S.olaylar.filter(o => o.tip !== 'teslim');  // "reklamla ödeme 2 katı" teklifi anlamsız
   const D2 = S.dokum;
-  Object.assign(r, { oyunSaat: harcanan, basGun: bas.gun, basSaat: bas.saat, sonGun: S.gun, sonSaat: S.saat, sorumlu: bas.sorumlu,
+  Object.assign(r, { oyunSaat: c.harcanan, gunSay: S.gun - bas.gun, basGun: bas.gun, basSaat: bas.saat, sonGun: S.gun, sonSaat: S.saat, sorumlu: bas.sorumlu,
     parca: S.istat.parca - bas.parca, teslim: S.istat.teslim - bas.teslim, dokumAdet: D2 ? D2.stat.adet - bas.dokumAdet : 0, dokumTeslim: D2 ? D2.stat.dis + D2.stat.paket - bas.dokumTeslim : 0,
     para0: bas.para, para1: S.para, bekleyen: S.olaylar.length });
   S.sonZaman = Date.now();
@@ -650,6 +695,7 @@ function teklifleriYenile(ilk) {
 function siparisKabul(id, sessiz) {
   const t = S.siparisler.teklif.find(o => o.id === id);
   if (!t) return;
+  if (CEVRIMDISI.aktif && !kararVerici('gunduz')) return;   // oyuncu yokken sorumlu/müdür yoksa yeni iş kabul edilmez
   if (kopruEngel(t)) { toast(kopruEngel(t), 'uyari'); return; }
   if (tornaEngel(t)) { toast(tornaEngel(t), 'uyari'); return; }
   if (sertifikaKilitli(t)) { toast(t.sav && savLisansAktif() && !savTesisBelge() ? 'Bu tesiste güvenlik belgesi yok (Ofis > Kalite > Savunma).' : 'Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }

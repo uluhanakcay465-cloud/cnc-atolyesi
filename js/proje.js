@@ -280,7 +280,7 @@ function projeYuk() {
 function projeGunluk() {
   if (S.iflas) return;
   // Teklifin süresi doldu mu
-  if (S.projeTeklif && S.gun > S.projeTeklif.bitis) {
+  if (S.projeTeklif && S.gun > S.projeTeklif.bitis && !CEVRIMDISI.aktif) {
     bildir(S.projeTeklif.musteri + ' kalıp projesi için beklemekten vazgeçti.', 'bilgi');
     S.projeTeklif = null; S.projeSon = S.gun;
     S.olaylar = S.olaylar.filter(o => o.tip !== 'proje' || (o.sube || SUBE_CUR) !== SUBE_CUR);

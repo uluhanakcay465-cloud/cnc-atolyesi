@@ -58,7 +58,7 @@ function zZamGunluk() {
   if (Z.zam.durum === 'haber' && S.gun >= Z.zam.talep) {
     Z.zam.durum = 'karar'; Z.zam.son = S.gun + ZOR.ZAM_KARAR;
     bildir('Maaş zammı talebi geldi: %' + Math.round(Z.zam.oran * 100) + ' (aylık +' + tl(Math.round(zZamMaliyet(Z.zam.oran))) + '). ' + ZOR.ZAM_KARAR + ' gün içinde karar ver (Ofis > Hedefler ve yatırımlar). Karar vermezsen reddedilmiş sayılır.', 'uyari', { sev: 1, onemli: true, popup: true, git: { sekme: 'ofis' } });
-  } else if (Z.zam.durum === 'karar' && S.gun >= Z.zam.son) zZamUygula('red', true);
+  } else if (Z.zam.durum === 'karar' && S.gun >= Z.zam.son && !CEVRIMDISI.aktif) zZamUygula('red', true);   // oyuncu yokken süre işlemez
 }
 function zZamUygula(secim, otomatik) {
   const Z = zS(); if (!Z.zam || Z.zam.durum !== 'karar') return;
@@ -83,7 +83,7 @@ function zTransferGunluk() {
   if (Z.tr) {
     const p = personelBul(Z.tr.pid);
     if (!p) { Z.tr = null; return; }
-    if (S.gun >= Z.tr.son) {
+    if (S.gun >= Z.tr.son && !CEVRIMDISI.aktif) {
       S.personel = S.personel.filter(x => x.id !== p.id);
       for (const m of S.makineler) { if (m.operatorId === p.id) m.operatorId = null; if (m.geceOperatorId === p.id) m.geceOperatorId = null; }
       bildir(p.ad + ' rakip firmaya (' + Z.tr.firma + ') geçti. İşe alım listesinde yeni adaylara bak.', 'uyari', { sev: 1 });

@@ -100,6 +100,7 @@ function tamirGunluk() {
     tamirEskiKayit(m);
     if (m.tamir && S.gun >= m.tamir.bitis) {
       m.tamir = null; m.durSaat = 0; m.durSebep = '';
+      if (CEVRIMDISI.aktif) CEVRIMDISI.rapor.tamir++;
       bildir(kisaAd(m) + ': tamir bitti, makine çalışmaya hazır.', 'iyi', { sev: 0, popup: false });
     }
     if (m.arizaTur === 'ariza' && m.arizaBekle && S.gun >= m.arizaBekle) {
