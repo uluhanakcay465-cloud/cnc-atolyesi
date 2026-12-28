@@ -346,10 +346,10 @@ function atOfisKarti() {
 function atTakipOzet(kisa) {
   try {
     const A = S && S.at; if (!A || !A.takip || A.tamam) return '';
-    if (A.proje) return kisa ? 'Anadolu ' + (A.proje.no + 1) + '/' + AT_ASAMALAR.length : 'Anadolu: aşama ' + (A.proje.no + 1) + '/' + AT_ASAMALAR.length;
-    if (A.ihale) return kisa ? 'Anadolu ihale' : 'Anadolu: ihale açık';
-    if (A.marka) return 'Anadolu: proje';
-    return kisa ? 'Anadolu ' + atKosul().filter(k => k.ok).length + '/4' : 'Anadolu: ' + atKosul().filter(k => k.ok).length + '/4 şart';
+    if (A.proje) return kisa ? (A.proje.no + 1) + '/' + AT_ASAMALAR.length : 'Anadolu: aşama ' + (A.proje.no + 1) + '/' + AT_ASAMALAR.length;
+    if (A.ihale) return kisa ? 'ihale' : 'Anadolu: ihale açık';
+    if (A.marka) return kisa ? 'proje' : 'Anadolu: proje';
+    return kisa ? atKosul().filter(k => k.ok).length + '/4' : 'Anadolu: ' + atKosul().filter(k => k.ok).length + '/4 şart';
   } catch (e) { return ''; }
 }
 

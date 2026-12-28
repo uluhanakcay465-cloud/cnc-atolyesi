@@ -160,6 +160,8 @@ function ustCiz() {
   const hizBtn = [0, 1, 2, 3].map(h =>
     '<button data-act="hiz" data-h="' + h + '" class="' + (S.hiz === h ? 'secili' : '') + '" aria-label="' + (h ? h + 'x' : 'Durdur') + '">' + (h === 0 ? ik('duraklat') : h + 'x') + '</button>').join('');
   const kalan = maasaKalan();
+  const atOz = typeof atTakipOzet === 'function' ? atTakipOzet() : '';
+  const kisa = !!((atOz && S.mesai.acik) || ((atOz || S.mesai.acik) && S.cekler.length >= 100));   // rozetler birlikte sığmazsa kısa biçim (satır hep tek satır, sabit yükseklik; taşarsa yatay kayar)
   return '' +
     '<div class="ust-satir">' +
       '<div class="rozet-patron">UA' + (testAcik() && S.test ? '<span class="test-et" data-act="testhile">TEST</span>' : '') + '</div>' +
@@ -171,12 +173,12 @@ function ustCiz() {
       '<div class="enerji"><div class="enerji-et"><span style="display:flex;gap:4px;align-items:center">' + ik('simsek') + 'Patron enerjisi</span><span>%' + en + '</span></div><div class="cubuk ' + (en < 20 ? 'dusuk' : '') + '"><i style="width:' + en + '%"></i></div></div>' +
       '<div class="hizlar">' + hizBtn + '</div>' +
     '</div>' +
-    '<div class="rozetler' + (S.mesai.acik && typeof atTakipOzet === 'function' && atTakipOzet() ? ' cok' : '') + '">' +
-      '<span class="rz yildiz">' + ik('yildiz') + yildizSayisi().toFixed(1) + ' itibar</span>' +
-      '<span class="rz">' + ik('cek') + S.cekler.length + ' çek</span>' +
-      '<span class="rz ' + (kalan <= 3 ? 'uyar' : '') + '" data-act="takvimac">' + ik('takvim') + 'Maaşa ' + kalan + ' gün</span>' +
-      (S.mesai.acik ? '<span class="rz uyar">' + ik('ay') + 'Mesai ' + saatYaz(MESAI_BITIS) + '</span>' : '') +
-      (typeof atTakipOzet === 'function' && atTakipOzet() ? '<span class="rz" data-act="atgit">' + atTakipOzet() + '</span>' : '') +
+    '<div class="rozetler">' +
+      '<span class="rz yildiz">' + ik('yildiz') + yildizSayisi().toFixed(1) + (kisa ? '' : ' itibar') + '</span>' +
+      '<span class="rz">' + ik('cek') + S.cekler.length + (kisa ? '' : ' çek') + '</span>' +
+      '<span class="rz ' + (kalan <= 3 ? 'uyar' : '') + '" data-act="takvimac">' + ik('takvim') + (kisa ? '' : 'Maaşa ') + kalan + ' gün</span>' +
+      (S.mesai.acik ? '<span class="rz uyar">' + ik('ay') + (kisa ? '' : 'Mesai ') + saatYaz(MESAI_BITIS) + '</span>' : '') +
+      (atOz ? '<span class="rz" data-act="atgit" aria-label="' + atOz + '">' + (kisa ? ik('fabrika') + atTakipOzet(true) : atOz) + '</span>' : '') +
     '</div>';
 }
 
