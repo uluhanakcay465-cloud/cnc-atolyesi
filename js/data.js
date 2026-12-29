@@ -168,7 +168,7 @@ const SADAKAT_TOPARLANMA = 0.15;    // moralli çalışanın sadakati günde bu 
 // Vardiya sorumlusu ve CAM programcısı
 const SORUMLU_MIN_MAKINE = 2, SORUMLU_MIN_PERSONEL = 3;   // "Vardiya sorumlusu al" bu kadar makine ve personelle (stajyer hariç) açılır
 const SORUMLU_MAAS_CARPAN = 1.5;    // operatör maaşının ~1,5 katı
-const SORUMLU_ADAY_GUN = 20;        // adaylar bu kadar günde bir yenilenir
+const SORUMLU_ADAY_GUN = 7;         // adaylar bu kadar günde bir yenilenir (her yönetici rolünde en az 2-3 aday)
 const SORUMLU_UC_ESIK = 20;         // uç bu yüzdenin altına inince sorumlu değiştirir
 const SORUMLU_ENERJI_CARPAN = 0.6;  // sorumlu varken patron enerjisi %40 daha yavaş düşer
 const SORUMLU_LOG_MAX = 40;

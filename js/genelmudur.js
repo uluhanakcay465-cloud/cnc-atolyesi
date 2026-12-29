@@ -9,7 +9,7 @@
    ===================================================================== */
 
 const GM_MAAS_CARPAN = 4.2;                 // operatör maaşı tabanının katı (fabrika müdüründen yüksek)
-const GM_ADAY_GUN = 15;
+const GM_ADAY_GUN = 7;
 const GM_REZERV_ORAN = 0.15;                // şirket bütçesinin bu kısmı genel müdürün işletme rezervi (nakliye, paket)
 const GM_BUTCE_VARSAYILAN = 300000, GM_BUTCE_ADIM = 50000;
 const GM_ONERI_OMUR = 20, GM_RED_GUN = 30, GM_ONERI_ARALIK = 7, GM_ONERI_MAX = 4;
@@ -37,8 +37,8 @@ function gmAdayUret() {
 const anaSehirMaas = () => { const a = S.subeler && subeBul('ana'); const C = a ? subeVeri(a) : S; return (SEHIRLER[C.sehir] || { maasCarpan: 1 }).maasCarpan; };
 function gmAdaylariYenile(zorla) {
   if (S.gm || !subeVar()) { S.gmAdaylari = []; return; }
-  if (zorla || !(S.gmAdaylari || []).length || S.gun - (S.gmAdayGunu || 0) >= GM_ADAY_GUN) {
-    S.gmAdaylari = Array.from({ length: rastgeleTam(1, 2) }, gmAdayUret);
+  if (zorla || (S.gmAdaylari || []).length < 2 || S.gun - (S.gmAdayGunu || 0) >= GM_ADAY_GUN) {
+    S.gmAdaylari = Array.from({ length: rastgeleTam(2, 3) }, gmAdayUret);
     S.gmAdayGunu = S.gun;
   }
 }

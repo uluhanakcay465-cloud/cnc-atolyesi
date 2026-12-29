@@ -217,8 +217,8 @@ function kalipSorAdayUret() {
 
 function yonetimAdaylari(zorla) {
   if (S.kalipSor || !kalipSorAcik()) { S.kalipSorAdaylari = []; return; }
-  if (zorla || !S.kalipSorAdaylari.length || S.gun - (S.kadro.kAdayGun || 0) >= SORUMLU_ADAY_GUN) {
-    S.kalipSorAdaylari = Array.from({ length: rastgeleTam(1, 2) }, kalipSorAdayUret);
+  if (zorla || S.kalipSorAdaylari.length < 2 || S.gun - (S.kadro.kAdayGun || 0) >= SORUMLU_ADAY_GUN) {
+    S.kalipSorAdaylari = Array.from({ length: rastgeleTam(2, 3) }, kalipSorAdayUret);
     S.kadro.kAdayGun = S.gun;
   }
 }

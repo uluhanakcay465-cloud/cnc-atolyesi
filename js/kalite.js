@@ -190,7 +190,7 @@ function musteriDenetimi(t) {
 function kaliteGunluk() {
   const K = S.kalite;
   K.bugunKaza = false;
-  if (dukkanMu()) { K.son = { parca: S.istat.parca, hurda: S.istat.hurda }; return; }   // dükkânda kalite/belge sistemi kapalı
+  if (dukkanMu()) { K.son = { parca: S.istat.parca, hurda: S.istat.hurda }; if (typeof yaGunluk === 'function') yaGunluk(); return; }   // dükkânda kalite/belge sistemi kapalı
   // hurda oranı (üstel ortalama)
   const dp = S.istat.parca - K.son.parca, dh = S.istat.hurda - K.son.hurda;
   K.son = { parca: S.istat.parca, hurda: S.istat.hurda };
@@ -225,6 +225,7 @@ function kaliteGunluk() {
   }
   if (K.sorusBitis && S.gun >= K.sorusBitis) K.sorusBitis = 0;
   if (typeof kdGunluk === 'function') kdGunluk();
+  if (typeof yaGunluk === 'function') yaGunluk();
   if (typeof subeGozetimPlanla === 'function') subeGozetimPlanla();
 }
 
@@ -304,7 +305,7 @@ function kaliteKadroAl(k) {
   if (k !== 'sorumlu' && !K.kadro.sorumlu) { toast('Önce kalite sorumlusu al.', 'uyari'); return; }
   if (kdKadroMakine(d) < d.on) { toast('En az ' + d.on + ' makine gerekir.', 'uyari'); return; }
   if (d.once && !K.kadro[d.once]) { toast('Önce ' + KALITE_KADRO[d.once].ad + ' al.', 'uyari'); return; }
-  K.kadro[k] = { ad: sec(KALITE_ISIMLER) + ' ' + sec(['Aydın', 'Çelik', 'Demir', 'Erdem', 'Kılıç', 'Özkan']), maas: d.maas };
+  K.kadro[k] = { ad: sec(KALITE_ISIMLER) + ' ' + sec(['Aydın', 'Çelik', 'Demir', 'Erdem', 'Kılıç', 'Özkan']), maas: d.maas, gun: S.gun };
   bildir(d.ad + ' ' + K.kadro[k].ad + ' işe başladı.', 'iyi');
 }
 function kaliteKadroCikar(k) {
@@ -376,7 +377,7 @@ function kaliteKadroKarti() {
     const engel = k !== 'sorumlu' && !K.kadro.sorumlu ? 'Önce kalite sorumlusu' : (S.makineler.length < d.on ? 'En az ' + d.on + ' makine' : '');
     return '<div class="kart bolum-ofis"><div class="kart-ust"><h3>' + d.ad + '</h3><span class="et ' + (u ? 'iyi' : '') + '">' + (u ? 'Çalışıyor' : 'Yok') + '</span></div>' +
       '<div class="alt">' + d.aciklama + '</div>' + (u ? '<div class="satir"><span>' + u.ad + '</span><b>' + tl(u.maas) + '/ay</b></div><div class="butonlar"><button class="btn" data-act="kalitekadro" data-k="' + k + '" data-s="cikar">İşten çıkar</button></div>'
-        : (k === 'sorumlu' ? iaYonDugme('kal', engel || ('Kalite sorumlusu (' + tl(d.maas) + '/ay): Personel > İşe al > Yöneticiler')) : '<div class="alt">' + (engel || ('Boş kadro: ' + tl(d.maas) + '/ay. Personel > İşe al ekranından alınır.')) + '</div>')) + '</div>';
+        : ((k === 'sorumlu' || k === 'mudur') ? iaYonDugme('kal', engel || (d.ad + ' (' + tl(d.maas) + '/ay): Personel > İşe al > Yöneticiler')) : '<div class="alt">' + (engel || ('Boş kadro: ' + tl(d.maas) + '/ay. Personel > İşe al ekranından alınır.')) + '</div>')) + '</div>';
   }).join('');
 }
 // Denetçi: denetim gününde atölyede dolaşan küçük figür

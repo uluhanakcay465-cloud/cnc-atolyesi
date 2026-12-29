@@ -10,7 +10,7 @@
 
 const FM_MIN_MAKINE = 5;            // sanayi sitesi/dökümhane aşamasında en az bu kadar makine
 const FM_MAAS_CARPAN = 2.6;         // operatör maaşı tabanının katı (yüksek maaş)
-const FM_ADAY_GUN = 10;
+const FM_ADAY_GUN = 7;
 const unvanAd = sr => (sr && sr.unvan) || 'Sorumlu';
 
 const subedeMi = () => !!(S.subeler && typeof SUBE_CUR !== 'undefined' && SUBE_CUR !== 'ana');
@@ -31,8 +31,8 @@ function fmAdayUret() {
 function fmAdaylariYenile(zorla) {
   if (subedeMi()) return;
   if (S.fm || !fmAcik()) { S.fmAdaylari = []; return; }
-  if (zorla || !S.fmAdaylari.length || S.gun - S.fmAdayGunu >= FM_ADAY_GUN) {
-    S.fmAdaylari = Array.from({ length: rastgeleTam(1, 2) }, fmAdayUret);
+  if (zorla || S.fmAdaylari.length < 2 || S.gun - S.fmAdayGunu >= FM_ADAY_GUN) {
+    S.fmAdaylari = Array.from({ length: rastgeleTam(2, 3) }, fmAdayUret);
     S.fmAdayGunu = S.gun;
   }
 }

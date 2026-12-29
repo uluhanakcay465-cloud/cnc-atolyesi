@@ -929,3 +929,12 @@ Bot8 (STAJ=3 HZMIN=600000 KALIP=1 TORNA=1 SAV=1) 10 yapılandırma/şehir, tohum
 ## Kadro ölçekleme ve oyun akışı testi
 - Ek kadro (data.js, `toplam: true`: tüm tesislerin toplam makinesine bakar, `once`: önceki rol şart): teknisyen2/3/4 (25/50/75 makine), raporcu2 (50 makine). Yalnız kontrol kapasitesi ekler (hurda/denetim/kitap etkisi yok, aksi halde çarpanlar üst üste biner). Teknisyen kapasitesi 20 makine. Kalite müdürü tek. Bot `kdBot` ek rolleri alır. 55+ makineli botlarda kontrol kapasitesi 0,65-0,84 -> 1,00, kalite puanı 73-85 -> 84-93 (tam seviye, 10 bot x 2000 gün, hepsi hayatta).
 - `tools/akis-testi.mjs` (vm, tarayıcı yok, ~0,3 sn): test kaydıyla 30 gün; her gün başı ilk 3 uygun teklif kabul, 3. gün aktif işlere zorla `kacak=2` (iade), 8. gün bir makineye arıza; kontrol: 30 gün ilerledi, iş kabul, teslim, maaş günü, tamir, iade/şikâyet, kalite parça sayımı, atılan hata ve hata günlüğü boş. Pre-commit'te açılış testiyle paralel koşar (toplam ~6-7 sn, sınır 20 sn). Atlamak: `SKIP_ACILIS=1`.
+
+## Yönetici işe alım ekranı (aday havuzları, terfi, arama firması)
+- Teşhis: havuzlar bozuk değildi ama küçüktü (1-2 aday), 10/15/20 günde bir yenileniyordu, havuz boşken ekranda hiçbir şey çıkmıyordu; kalite müdürünün aday havuzu hiç yoktu (Adaylar > Kalite'de tek aday, anında alım).
+- Tüm yönetici havuzları (fabrika müdürü, genel müdür, vardiya sorumlusu, kalıp sorumlusu, şube müdürü) 7 günde bir yenilenir, her zaman 2-3 aday. Havuz boşsa "Şu an aday yok. Yeni adaylar N gün sonra".
+- Kalite müdürü havuzu (`js/yonaday.js`, `yaMudurAdaylari`): 2-3 aday, Yöneticiler sekmesinde. Kalite sekmesindeki müdür kartı oraya yönlendirir.
+- İçeriden terfi (`YA` sabitleri): usta operatör (seviye>=3, >=60 gün) -> vardiya sorumlusu, son kalite teknisyeni -> kalite müdürü, CAM'ci (>=3) -> tasarım sorumlusu (tasarım departmanı açık, uzman boşsa). Maaş x1,25 (kalite müdüründe en az x1,5), moral +15, sadakat +20, ekip morali +3; yerine yeni eleman gerekir.
+- Eleman arama firması: ücret ~1,5x maaş, 5 gün sonra rol havuzuna seviye>=4 iki aday; ihtiyaç ortadan kalkarsa iade (`S.yonArama`).
+- Kartlarda seviye, deneyim (yıl), maaş; terfide şimdiki/terfi sonrası maaş.
+- Kısıt: vardiya sorumlusu/kalite müdürü nesnelerinin moral sistemi yok; terfideki moral/sadakat alan olarak saklanır, fiilen yalnız ekip morali +3 uygulanır.

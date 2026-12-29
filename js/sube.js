@@ -277,7 +277,7 @@ function mudurAdayUret() {
 }
 function mudurAdaylariYenile() {
   if (SUBE_CUR === 'ana' || S.sorumlu) { S.mudurAdaylari = []; return; }
-  if (!S.mudurAdaylari || !S.mudurAdaylari.length || S.gun % 10 === 0) S.mudurAdaylari = Array.from({ length: 2 }, mudurAdayUret);
+  if (!S.mudurAdaylari || S.mudurAdaylari.length < 2 || S.gun % 7 === 0) S.mudurAdaylari = Array.from({ length: rastgeleTam(2, 3) }, mudurAdayUret);
 }
 function mudurAl(sid, aid) {
   subeIcinde(sid, () => {

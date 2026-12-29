@@ -32,7 +32,7 @@ function iaTopla() {
       hire: v => camciAl(a.id, v || 'gunduz'), var: () => S.camciAdaylari.some(x => x.id === a.id) });
   }
   if (typeof KALITE_KADRO !== 'undefined' && S.kalite && !dukkanMu()) for (const k of Object.keys(KALITE_KADRO)) {
-    if (S.kalite.kadro[k]) continue;
+    if (S.kalite.kadro[k] || k === 'mudur') continue;   // kalite müdürü: Yöneticiler sekmesinde aday havuzu / terfi
     const d = KALITE_KADRO[k];
     const yon = k === 'sorumlu';
     add({ rol: yon ? 'kal' : 'kalite', grup: yon ? 'yon' : '', id: 'k' + k, ad: d.ad, rolAd: yon ? 'Kalite sorumlusu' : 'Kalite', maas: d.maas, oz: { ad: d.ad, aciklama: d.aciklama }, hemen: true,
@@ -77,15 +77,18 @@ function iaYoneticiler(add) {
   const sube = typeof subedeMi === 'function' && subedeMi();
   if (!sube && !S.fm) {   // fabrika müdürü
     if (!fmAcik()) kilitli('fm', 'Fabrika müdürü', 'Fabrika müdürü: Sanayi Sitesi ya da dökümhane aşamasında ve en az ' + FM_MIN_MAKINE + ' makine gerekli (şu an ' + S.makineler.length + ')');
+    else if (!S.fmAdaylari.length) kilitli('fm', 'Fabrika müdürü', 'Şu an aday yok. Yeni adaylar ' + Math.max(1, FM_ADAY_GUN - (S.gun - S.fmAdayGunu)) + ' gün sonra');
     else for (const a of S.fmAdaylari) sor('fm', 'Fabrika müdürü', a, () => fmAl(a.id), () => S.fmAdaylari.some(x => x.id === a.id), () => FM_ADAY_GUN - (S.gun - S.fmAdayGunu), 'Teklif, pazarlık, işe alım ve kursları yönetir. Maaşı yüksektir.');
   }
   if (!S.sorumlu || ikinciAdayAcik()) {   // vardiya sorumlusu (ikinci sorumlu gece için)
     const ad = S.sorumlu ? 'İkinci vardiya sorumlusu' : 'Vardiya sorumlusu';
     if (!kadroAcik()) kilitli('vsor', ad, 'Vardiya sorumlusu: en az ' + SORUMLU_MIN_MAKINE + ' makine ve ' + SORUMLU_MIN_PERSONEL + ' personel gerekli (şu an ' + S.makineler.length + ' makine, ' + S.personel.length + ' personel)');
+    else if (!S.sorumluAdaylari.length) kilitli('vsor', ad, 'Şu an aday yok. Yeni adaylar ' + Math.max(1, SORUMLU_ADAY_GUN - (S.gun - S.sorumluAdayGunu)) + ' gün sonra');
     else for (const a of S.sorumluAdaylari) sor('vsor', ad, a, () => sorumluAl(a.id), () => S.sorumluAdaylari.some(x => x.id === a.id), () => SORUMLU_ADAY_GUN - (S.gun - S.sorumluAdayGunu), 'Sipariş alır, işi makineye atar, uç değiştirir, teslim eder, programı yazar. Kuralları sen koyarsın.');
   }
   if (S.sanayi && !S.kalipSor) {   // kalıphane sorumlusu
     if (!kalipSorAcik()) kilitli('ksor', 'Kalıphane sorumlusu', 'Kalıphane sorumlusu: en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı gerekli (şu an ' + kalipciler().length + ')');
+    else if (!S.kalipSorAdaylari.length) kilitli('ksor', 'Kalıphane sorumlusu', 'Şu an aday yok. Yeni adaylar ' + Math.max(1, SORUMLU_ADAY_GUN - (S.gun - (S.kadro.kAdayGun || 0))) + ' gün sonra');
     else for (const a of S.kalipSorAdaylari) sor('ksor', 'Kalıphane sorumlusu', a, () => kalipSorAl(a.id), () => S.kalipSorAdaylari.some(x => x.id === a.id), () => SORUMLU_ADAY_GUN - (S.gun - (S.kadro.kAdayGun || 0)), 'Kalıp projelerini yönetir: gecikmeyi önceden uyarır, revizyon hatalarını azaltır.');
   } else if (!S.sanayi && !sube) kilitli('ksor', 'Kalıphane sorumlusu', 'Kalıphane sorumlusu: Sanayi Sitesi ve en az ' + KALIPHANE_MIN_KALIPCI + ' kalıpçı gerekli');
   if (typeof isg === 'function' && !sube && !dukkanMu()) {   // İSG uzmanı / hizmeti / hekimi
@@ -97,14 +100,17 @@ function iaYoneticiler(add) {
       add({ rol: 'isg', grup: 'yon', id: 'isg-' + k, ad: d.ad, rolAd: 'İSG', maas, oz: { ad: k === 'osgb' ? 'Dış hizmet' : 'Kadrolu', aciklama: d.aciklama }, kilit: kil, hemen: true, hire: () => isgEkipAyar(k), var: () => !isg().ekip[k] });
     }
   }
+  if (typeof yaKartlar === 'function') yaKartlar(add, kilitli, sube);
   if (!sube) iaHamza(add);   // sabit karakter: Hamza Yiğit
   if (!sube) {   // genel müdür
     if (!S.gm) {
       if (!subeVar()) kilitli('gm', 'Genel müdür', 'Genel müdür: en az 2 tesis gerekli (şu an 1)');
+      else if (!(S.gmAdaylari || []).length) kilitli('gm', 'Genel müdür', 'Şu an aday yok. Yeni adaylar ' + Math.max(1, GM_ADAY_GUN - (S.gun - (S.gmAdayGunu || 0))) + ' gün sonra');
       else for (const a of (S.gmAdaylari || [])) { const k = GM_KARAKTERLER[a.karakter]; add({ rol: 'gm', grup: 'yon', id: a.id, ad: a.ad, rolAd: 'Genel müdür', seviye: a.seviye, maas: a.maas, oz: k, yenile: () => GM_ADAY_GUN - (S.gun - (S.gmAdayGunu || 0)), ik: 0, ek: 'Şubeler arası dengeyi kurar, bütçeyi dağıtır, strateji önerir.', hire: () => gmAl(a.id), var: () => (S.gmAdaylari || []).some(x => x.id === a.id) }); }
     }
     if (!subeVar()) kilitli('sm', 'Şube müdürü', 'Şube müdürü: önce en az 1 şube açılmalı (2 tesis)');
   } else if (!S.sorumlu) {   // şube müdürü (şube bağlamında)
+    if (!(S.mudurAdaylari || []).length) kilitli('sm', 'Şube müdürü', 'Şu an aday yok. Yeni adaylar birkaç gün içinde gelir');
     for (const a of (S.mudurAdaylari || [])) sor('sm', 'Şube müdürü', a, () => mudurAl(SUBE_CUR, a.id), () => (S.mudurAdaylari || []).some(x => x.id === a.id), null, 'Şubeyi vardiya sorumlusu kurallarıyla yürütür.');
   }
 }
@@ -145,7 +151,7 @@ function iaVeri() {
   v.L.forEach(c => { c.tesis = tid; });
   return v;
 }
-const IA_YON_ROLLER = [{ k: 'tum', ad: 'Tümü' }, { k: 'fm', ad: 'Fabrika müdürü' }, { k: 'vsor', ad: 'Vardiya sor.' }, { k: 'ksor', ad: 'Kalıphane sor.' }, { k: 'hamza', ad: 'Stajyer sor.' }, { k: 'isg', ad: 'İSG' }, { k: 'kal', ad: 'Kalite sor.' }, { k: 'gm', ad: 'Genel müdür' }, { k: 'sm', ad: 'Şube müdürü' }];
+const IA_YON_ROLLER = [{ k: 'tum', ad: 'Tümü' }, { k: 'fm', ad: 'Fabrika müdürü' }, { k: 'vsor', ad: 'Vardiya sor.' }, { k: 'ksor', ad: 'Kalıphane sor.' }, { k: 'hamza', ad: 'Stajyer sor.' }, { k: 'isg', ad: 'İSG' }, { k: 'kal', ad: 'Kalite' }, { k: 'tas', ad: 'Tasarım sor.' }, { k: 'gm', ad: 'Genel müdür' }, { k: 'sm', ad: 'Şube müdürü' }];
 const iaRolListe = (v) => iaDurum().grup === 'yon' ? IA_YON_ROLLER.filter(r => r.k === 'tum' || v.L.some(c => c.rol === r.k)) : IA_ROLLER.filter(r => {
   if (r.k === 'tum' || r.k === 'operator') return true;
   if (r.k === 'ayar') return S.makineler.some(m => m.robot);
@@ -171,6 +177,7 @@ function iaEtiketler(c, v, D) {
   if (e2 && e2 !== t[0]) t.push(e2);
   return t.slice(0, 2);
 }
+const iaYil = c => c.yil || (c.grup === 'yon' && c.seviye && !c.arama && !c.kilit && typeof yaYil === 'function' ? yaYil(c.seviye, c.id) : 0);
 const iaKey = c => c.tesis + '|' + c.rol + '|' + c.id;
 
 // ---- İşe alma ----
@@ -231,8 +238,8 @@ function iaOzetKart(v, D) {
 function iaKart(c, v, D, onerilen) {
   if (c.kilit) return '<button class="ia-kart ia-kilit" data-act="iasec" data-k="' + iaKey(c) + '"><span class="ia-a"><b>' + c.rolAd + '</b></span><span class="ia-m">Kilitli</span><span class="ia-r ia-sart">' + c.kilit + '</span><span class="ia-t"></span></button>';
   const t = iaEtiketler(c, v, D);
-  return '<button class="ia-kart" data-act="iasec" data-k="' + iaKey(c) + '"><span class="ia-a"><b>' + c.ad + '</b>' + (onerilen ? '<i class="ia-rozet">Önerilen</i>' : '') + '</span><span class="ia-m">' + tl(c.maas) + '/ay</span>' +
-    '<span class="ia-r">' + c.rolAd + (c.seviye ? ' · Seviye ' + c.seviye : '') + '</span><span class="ia-t">' + t.map(x => '<em>' + x + '</em>').join('') + '</span></button>';
+  return '<button class="ia-kart" data-act="iasec" data-k="' + iaKey(c) + '"><span class="ia-a"><b>' + c.ad + '</b>' + (onerilen ? '<i class="ia-rozet">Önerilen</i>' : '') + '</span><span class="ia-m">' + tl(c.maas) + (c.arama ? ' tek sefer' : '/ay') + '</span>' +
+    '<span class="ia-r">' + c.rolAd + (c.seviye ? ' · Seviye ' + c.seviye : '') + (iaYil(c) ? ' · ' + iaYil(c) + ' yıl' : '') + '</span><span class="ia-t">' + t.map(x => '<em>' + x + '</em>').join('') + '</span></button>';
 }
 function iaDetay(c, v, D) {
   const vardSec = c.vard && !c.hemen;
@@ -240,21 +247,21 @@ function iaDetay(c, v, D) {
   const sat = (a, b) => '<div class="satir"><span>' + a + '</span><b>' + b + '</b></div>';
   let h = '<div class="ia-ust" data-act="iadetaykapat"><div class="ia-panel ia-detay" data-act="modalic"><div class="sheet-tutamak"></div>' +
     '<div class="modal-bas"><h3>' + c.ad + '</h3><button class="kapat" data-act="iadetaykapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="alt">' + c.rolAd + '</div>' +
-    '<div class="ia-bilgi">' + (c.seviye ? sat('Tecrübe', 'Seviye ' + c.seviye + '/' + MAX_SEVIYE) : '') + sat('Aylık maaş', tl(c.maas)) + sat('Başlama', 'Hemen (aynı gün)') +
+    '<div class="ia-bilgi">' + (c.seviye ? sat('Seviye', c.seviye + '/' + MAX_SEVIYE) : '') + (iaYil(c) ? sat('Deneyim', iaYil(c) + ' yıl') : '') + (c.terfi ? sat('Şimdiki maaş', tl(c.eskiMaas)) + sat('Terfi sonrası maaş', tl(c.maas)) : c.arama ? sat('Ücret (tek sefer)', tl(c.maas)) + sat('Teslim', YA.ARAMA_GUN + ' gün içinde 2 aday') : sat('Aylık maaş', tl(c.maas))) + (c.arama ? '' : sat('Başlama', c.terfi ? 'Hemen (terfi)' : 'Hemen (aynı gün)')) +
     (c.oz && c.oz.ad ? sat('Özellik', c.oz.ad) : '') + '</div>' + (c.oz && c.oz.aciklama ? '<div class="alt">' + c.oz.aciklama + '</div>' : '') + (c.ek ? '<div class="alt">' + c.ek + '</div>' : '');
   if (c.kilit) return '<div class="ia-ust" data-act="iadetaykapat"><div class="ia-panel ia-detay" data-act="modalic"><div class="sheet-tutamak"></div><div class="modal-bas"><h3>' + c.rolAd + '</h3><button class="kapat" data-act="iadetaykapat" aria-label="Kapat">' + ik('kapat') + '</button></div><div class="alt kotu">' + c.kilit + '</div>' + (c.oz && c.oz.aciklama ? '<div class="alt">' + c.oz.aciklama + '</div>' : '') + '<div class="butonlar"><button class="btn pasif" style="flex:1">İşe al · şart sağlanmadı</button></div></div></div>';
   if (c.engel && iaIc(c.tesis, c.engel)) h += '<div class="alt kotu">' + iaIc(c.tesis, c.engel) + '</div>';
   h += '<div class="alt-baslik" style="margin:4px 0 0">İşe alma</div>' + sat('Tesis', subeVar() ? subeAd(c.tesis) : sehir().ad);
   if (vardSec) h += '<div class="segment"><button data-act="iavard" data-v="gunduz" class="' + (vard !== 'gece' ? 'secili' : '') + '">Gündüz</button><button data-act="iavard" data-v="gece" class="' + (vard === 'gece' ? 'secili' : '') + (geceOk ? '' : ' pasif') + '">Gece</button></div>' +
     (!geceOk && vard === 'gece' ? '<div class="alt kotu">Gece vardiyası için önce vardiya sorumlusu gerekir.</div>' : '');
-  h += giderOzet(c.maas);
+  if (!c.arama) h += giderOzet(c.terfi ? c.maas - c.eskiMaas : c.maas);
   if (D.hireOnay === iaKey(c)) {   // kasada 1 maaşlık para yok: onay sor
     h += '<div class="alt kotu">Kasada ' + tl(S.para) + ' var; bir aylık maaş ' + tl(c.maas) + '. Maaş günü ödeme sıkışabilir. Yine de işe alınsın mı?</div>' +
       '<div class="butonlar"><button class="btn" data-act="iahireiptal">Vazgeç</button><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '" data-onay="1">Yine de işe al</button></div></div></div>';
     return h;
   }
   if (c.engel && iaIc(c.tesis, c.engel)) { h += '<div class="butonlar"><button class="btn pasif" style="flex:1">İşe al · şu an alınamaz</button></div></div></div>'; return h; }
-  h += '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '">İşe al · ' + tl(c.maas) + '/ay</button></div></div></div>';
+  h += '<div class="butonlar"><button class="btn birincil" style="flex:1" data-act="iahire" data-v="' + vard + '">' + (c.terfi ? 'Terfi ettir · ' + tl(c.maas) + '/ay' : c.arama ? 'Aramayı başlat · ' + tl(c.maas) : 'İşe al · ' + tl(c.maas) + '/ay') + '</button></div></div></div>';
   return h;
 }
 function iaDoldurOnay(v, D) {

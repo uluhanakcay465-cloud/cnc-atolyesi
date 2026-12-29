@@ -46,12 +46,13 @@ function sorumluAdaylariYenile(zorla) {
   if (!kadroAcik()) { S.sorumluAdaylari = []; S.camciAdaylari = []; return; }
   const sure = S.gun - S.sorumluAdayGunu >= SORUMLU_ADAY_GUN;
   const sorumluAlinsin = !S.sorumlu || ikinciAdayAcik();
-  if (!zorla && !sure && (S.sorumluAdaylari.length || !sorumluAlinsin) && (S.camciAdaylari.length || camFazla())) { yonetimAdaylari(zorla); return; }
+  if (!zorla && !sure && (S.sorumluAdaylari.length >= 2 || !sorumluAlinsin) && (S.camciAdaylari.length || camFazla())) { yonetimAdaylari(zorla); return; }
+  const yenidenSor = sorumluAlinsin && (zorla || sure || S.sorumluAdaylari.length < 2);
   if (!sorumluAlinsin) S.sorumluAdaylari = [];
-  else if (zorla || sure || !S.sorumluAdaylari.length) S.sorumluAdaylari = Array.from({ length: rastgeleTam(1, 2) }, sorumluAdayUret);
+  else if (yenidenSor) S.sorumluAdaylari = Array.from({ length: rastgeleTam(2, 3) }, sorumluAdayUret);
   if (camFazla()) S.camciAdaylari = [];
   else if (zorla || sure || !S.camciAdaylari.length) S.camciAdaylari = Array.from({ length: rastgeleTam(1, 2) }, camciAdayUret);
-  if (zorla || sure) S.sorumluAdayGunu = S.gun;
+  if (zorla || sure || yenidenSor) S.sorumluAdayGunu = S.gun;
   yonetimAdaylari(zorla);
 }
 
