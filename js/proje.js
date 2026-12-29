@@ -213,6 +213,7 @@ function projeParti(o, m) {
   const P = S.proje;
   if (!P || P.id !== o.projeId) return;
   P.biten += o.adet; P.hurda += o.hurda || 0;
+  if (typeof kdParti === 'function') kdParti(o);
   S.istat.teslim++; ses('kasa');
   PROJE_ARA_ODEME.forEach((a, i) => {
     if (!P.araOdendi[i] && P.biten / P.adet >= a.esik) {

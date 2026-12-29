@@ -20,7 +20,10 @@ const KDEP = {
   HURDA_AZALMA: 0.40,           // tam kalite kurulumunda (oda + ileri cihazlar + tam kadro) hurda ve kaçak oranındaki azalma
   AZ_TEMEL: 0.15, AZ_ORTA: 0.25,   // yalnız temel set tam / orta set tam iken azalma (ileri set tamamlanınca HURDA_AZALMA)
   SUBE_CARPAN: 0.7,             // merkezdeki cihazların şubelere etkisi (numune merkeze gider)
-  TEMEL_PAKET: 18000,           // temel cihazların tümü (tek tek alınca 22.700)
+  TEMEL_PAKET: 48000,           // temel cihazların tümü, yüzey pürüzlülük dahil (tek tek alınca ~60.700)
+  YUM_FIYAT: 0.95,              // gerekli cihaz yoksa (kalıp/proje) teslim fiyatı %5 düşer
+  YUM_KACIS: 2,                 // gerekli cihaz yoksa kaçış oranı çarpanı
+  YUM_IADE: 0.85,               // gerekli cihaz yoksa kaçan parça iade ile sonuçlanma ihtimali
   IADE_CARPAN: 1.5, IADE_SABIT: 300, RAPOR_KES: { sav: 0.12, ana: 0.12, ihr: 0.07, tibbi: 0.07 },
   YAVASLAMA: 0.15               // kadro yetersizken (kontroller atlanmıyorsa) üretim hızı kaybı üst sınırı
 };
@@ -33,7 +36,7 @@ const KD_CIHAZ = {
   yukmastar:  { ad: 'Yükseklik mastarı', sv: 'temel', fiyat: 2000, kal: 400, puan: 1, kat: null },
   aci:        { ad: 'Açı ölçer', sv: 'temel', fiyat: 1200, kal: 300, puan: 0.5, kat: null },
   mihengir:   { ad: 'Mihengir (granit tabla)', sv: 'temel', fiyat: 6000, kal: 1500, puan: 1, kat: null },
-  yuzey:      { ad: 'Yüzey pürüzlülük cihazı', sv: 'orta', fiyat: 38000, kal: 6000, puan: 4, kat: ['kalip', 'otomotiv', 'hassas', 'medikal'], not: 'Kalıp işlerinin şartı' },
+  yuzey:      { ad: 'Yüzey pürüzlülük cihazı', sv: 'temel', fiyat: 38000, kal: 6000, puan: 4, kat: ['kalip', 'otomotiv', 'hassas', 'medikal'], not: 'Kalıp işlerinin şartı' },
   sertlik:    { ad: 'Sertlik ölçüm cihazı', sv: 'orta', fiyat: 32000, kal: 5000, puan: 3, kat: ['savunma', 'otomotiv', 'hassas', 'medikal', 'hidrolik'] },
   projeksiyon:{ ad: 'Profil projeksiyon', sv: 'orta', fiyat: 85000, kal: 9000, puan: 4, kat: ['hassas', 'medikal', 'otomotiv', 'savunma'] },
   dyukseklik: { ad: 'Dijital yükseklik ölçer', sv: 'orta', fiyat: 48000, kal: 6000, puan: 2, kat: null },
@@ -46,7 +49,8 @@ const KD_SEVIYE = { temel: 'Temel', orta: 'Orta', ileri: 'İleri' };
 const KD_TEMEL = Object.keys(KD_CIHAZ).filter(k => KD_CIHAZ[k].sv === 'temel');
 // Kapsam hedefi (puan) ve iş şartı (bu cihaz olmadan teklif kabul edilmez)
 const KD_HEDEF = { genel: 8, tarim: 8, hidrolik: 9, beyazesya: 10, otomotiv: 20, kalip: 20, hassas: 32, medikal: 32, savunma: 38 };
-const KD_SART = { savunma: ['cmm'], kalip: ['yuzey'] };
+const KD_SART = { savunma: ['cmm'] };            // sert şart: cihaz yoksa iş kabul edilemez
+const KD_YUMUSAK = { kalip: ['yuzey'] };         // yumuşak şart: iş kabul edilir, uyarı + fiyat kırılır + kaçak/iade riski artar
 // Kadronun kontrol kapasitesi (makine) ve müdürün verim çarpanı
 const KD_KAP = { sorumlu: 6, teknisyen: 14, muhendis: 8, mudur: 10, raporcu: 3 };
 const KD_MUDUR_VERIM = 1.15;
@@ -144,8 +148,10 @@ function kdParcaSay(o, hatali, kacak) {
   b.o += kdKapsam((o && o.kategori) || 'genel') * kdKontrolEtkin();
 }
 function kdKacakMi(o) {
-  if (!kdAktif() || o.seri || o.projeId) return false;
-  if (!sansli(kdKacisOran(o))) return false;
+  if (!kdAktif() || o.seri) return false;
+  const ek = kdYumEksik(o);
+  if (o.projeId && !ek) return false;
+  if (!sansli(Math.min(0.4, kdKacisOran(o) * (ek ? KDEP.YUM_KACIS : 1)))) return false;
   o.kacak = (o.kacak || 0) + 1;
   return true;
 }
@@ -162,11 +168,18 @@ function kdTeslim(o, tutar) {
       if (S.gun - (d.uyari.rapor || -999) >= 30) { d.uyari.rapor = S.gun; bildir(o.musteri + ' kalite raporu bulamadı: ödeme %' + Math.round(kes * 100) + ' kırıldı. Kalite raporcusu al (Ofis > Kalite).', 'uyari'); }
     }
   }
+  if (kdYumEksik(o)) tutar = Math.round(tutar * KDEP.YUM_FIYAT / 10) * 10;
+  kdIade(o);
+  return tutar;
+}
+// Müşteriye kaçan hatalı parçalar: şikâyet ya da iade (masraf + itibar)
+function kdIade(o) {
+  const d = kdS(), b = d.bugun;
   const n = o.kacak || 0;
   if (n > 0) {
     b.s++;
     const ceza = Math.round(o.fiyat / Math.max(1, o.adet) * n * KDEP.IADE_CARPAN + KDEP.IADE_SABIT);
-    if (n >= 2 || sansli(0.5)) {
+    if (n >= 2 || sansli(kdYumEksik(o) ? KDEP.YUM_IADE : 0.5)) {
       paraEkle(-ceza); b.i++;
       S.itibar = sinirla(S.itibar - Math.min(4, 1 + n), 0, 100);
       bildir(o.musteri + ' ' + o.parca + ' işinde ' + n + ' hatalı parça buldu ve iade etti: iade masrafı ' + tl(ceza) + ', itibar düştü. Kalite kontrolünü güçlendir.', 'kotu');
@@ -175,7 +188,12 @@ function kdTeslim(o, tutar) {
       bildir(o.musteri + ' ' + o.parca + ' işinden hatalı parça şikâyeti geldi (' + n + ' adet).', 'uyari');
     }
   }
-  return tutar;
+}
+// Büyük proje partisi teslimi (proje.js projeParti): fiyat kırılması ve iade
+function kdParti(o) {
+  if (!kdAktif()) return;
+  if (kdYumEksik(o)) { const kes = Math.round(o.fiyat * (1 - KDEP.YUM_FIYAT) / 10) * 10; paraEkle(-kes); kdS().bugun.rk++; bildir(o.musteri + ' ' + o.parca + ': ' + kdYumUyari(o) + ', ' + tl(kes) + ' fiyat kırıldı.', 'uyari', false); }
+  kdIade(o);
 }
 
 // ---- Günlük: kayıt, kalibrasyon uyarıları, kadro uyarısı ----
@@ -207,6 +225,17 @@ function kdOzet() {
 }
 
 // ---- İş şartı (savunma: CMM, kalıp: yüzey pürüzlülük) ----
+// Yumuşak şart: eksik cihazın kodu ('' = tamam)
+function kdYumEksik(o) {
+  if (!o || !kdAktif()) return '';
+  const kat = o.sav ? 'savunma' : (o.kategori === 'kalip' || o.projeId) ? 'kalip' : o.kategori;
+  const g = KD_YUMUSAK[kat]; if (!g) return '';
+  return g.find(id => !kdGecerli(id)) || '';
+}
+function kdYumUyari(o) {
+  const e = kdYumEksik(o); if (!e) return '';
+  return ({ yuzey: 'Yüzey' }[e] || KD_CIHAZ[e].ad) + ' cihazı yok: iade riski yüksek';
+}
 function kaliteIsEngeli(o) {
   if (!o || !kdAktif()) return '';
   const kat = o.sav ? 'savunma' : (o.kategori === 'kalip' || o.projeId) ? 'kalip' : o.kategori;

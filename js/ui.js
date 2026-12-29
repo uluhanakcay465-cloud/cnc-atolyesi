@@ -384,6 +384,7 @@ function cncTeklifKarti(o, bosUygun) {
     '<span class="et">Teslim: ' + o.sure + ' gün</span>' + (o.pazarlik ? '<span class="et uyari">Pazarlık yapıldı</span>' : '') + (S.sorumlu ? '<span class="et">Tahmini kâr %' + Math.round(teklifKar(o)) + '</span>' : '') + '</div>' +
     (o.turNot ? '<div class="alt kotu">Sorumlu notu: ' + o.turNot + '. Patron karar versin.</div>' : '') + (o.sav ? savunmaUygunSatir(o) : '') +
     (kopruEngel(o) || tornaEngel(o) ? '<div class="alt kotu">' + (kopruEngel(o) || tornaEngel(o)) + '</div>' : '') +
+    (kdYumUyari(o) ? '<div class="alt kotu">' + kdYumUyari(o) + ' (fiyat %5 düşük, kaçak riski artar). Ofis > Kalite.</div>' : '') +
     '<div class="butonlar"><button class="btn ' + (sertifikaKilitli(o) || kopruEngel(o) || tornaEngel(o) ? 'pasif' : 'birincil') + '" data-act="kabul" data-id="' + o.id + '">' + (sertifikaKilitli(o) ? 'Kilitli' : kopruEngel(o) ? (o.kopru && !kopruVar() ? 'Köprülü tezgâh yok' : 'Kalite cihazı yok') : tornaEngel(o) ? (o.torna >= 2 ? 'Döner takımlı torna yok' : 'Torna yok') : 'Kabul et') + '</button>' +
     '<button class="btn ' + (o.pazarlik || sertifikaKilitli(o) ? 'pasif' : '') + '" data-act="pazarlik" data-id="' + o.id + '">Pazarlık yap</button></div></div>';
 }
@@ -1187,6 +1188,7 @@ function modalIcerik() {
         '<div class="alt">Avans (%' + Math.round(PROJE_AVANS * 100) + '): ' + tl(an.avans) + ' · ara ödemeler: ' + an.ara.map(a => '%' + Math.round(a.esik * 100) + ' teslimde ' + tl(a.tutar)).join(', ') + ' · sonunda ' + tl(an.son) + '</div>' +
         '<div class="alt">Gecikmede günlük ceza ' + tl(an.cezaGun) + '.</div>' +
         (projeEngel() ? '<div class="alt kotu">' + projeEngel() + '</div>' : '') +
+        (kdYumUyari(t) ? '<div class="alt kotu">' + kdYumUyari(t) + ' (her parti %5 düşük ödenir, kaçak riski artar). Ofis > Kalite.</div>' : '') +
         '<button class="secenek' + (projeEngel() ? ' pasif' : '') + '" data-act="projekarar" data-s="kabul"><div><b>Kabul et</b><small>' + (projeEngel() ? (kopruEngel(t) ? ((t && t.kopru && !kopruVar()) ? 'Köprülü tezgâh yok: kabul edilemez' : 'Kalite cihazı yok: kabul edilemez') : 'Kalıpçı yetersiz: kabul edilemez') : 'Avans ' + tl(an.avans) + ' hemen kasaya girer') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazpara"><div><b>Pazarlık: daha fazla para</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Fiyatı %8-15 artırmayı dene (red riski var)') + '</small></div></button>' +
         '<button class="secenek ' + (t.pazarlik ? 'pasif' : '') + '" data-act="projekarar" data-s="pazsure"><div><b>Pazarlık: daha fazla süre</b><small>' + (t.pazarlik ? 'Pazarlık yapıldı' : 'Süreyi %15-25 uzatmayı dene') + '</small></div></button>' +
