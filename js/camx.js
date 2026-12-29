@@ -153,6 +153,7 @@ function camYukOran() {
 function camGunluk() {
   const Y = S.camYuk = S.camYuk || { ema: 0, n: 0, bugun: 0 };
   Y.ema = Y.n ? Y.ema * 0.93 + Y.bugun * 0.07 : Y.bugun; Y.n++; Y.bugun = 0;
+  isAzGunluk();
   { const g = Y.bt ? Y.bk / Y.bt : 0; Y.bkE = Y.bkE === undefined ? g : Y.bkE * 0.9 + g * 0.1; Y.bk = 0; Y.bt = 0; }
   for (const c of camcilar()) if (c.kursBitis && S.gun >= c.kursBitis) {
     c.kursBitis = 0; c.cam = Math.min(5, c.cam + 1); c.maas = Math.round(c.maas * (1 + CAM_KURS.artis));

@@ -91,7 +91,7 @@ function ibTemizle() {
   }
 }
 function isBolSaat() {
-  ibTemizle();
+  ibTemizle(); isAzSay();
   if (!ibOtoBolAcik() || !gunduzSorumlu()) return;
   const isler = S.siparisler.aktif.filter(o => ibBolunur(o) && o.makineId && o.programli && ibKalanSaat(o) >= IB.MIN_SAAT).sort((a, b) => ibKalanSaat(b) - ibKalanSaat(a));
   for (const o of isler) if (ibGerekEk(o) > 0 && !ibEngel(o)) ibBol(o.id, true);
@@ -172,15 +172,67 @@ function ibOfisSatiri() {
   const s = ibSatisVar();
   return '<div class="alt-baslik">Boş makineye otomatik iş al</div>' +
     '<div class="satir"><span>Durum</span><b class="' + (ibOtoAlAcik() && s ? 'iyi' : '') + '">' + (ibOtoAlAcik() ? (s ? 'Açık' : 'Açık (satış uzmanı / sorumlu yok)') : 'Kapalı') + '</b></div>' +
-    '<div class="satir"><span>En düşük tahmini kâr</span><span><button class="btn kucuk" data-act="otokar" data-d="-1">-</button> %' + ibKarEsik() + ' <button class="btn kucuk" data-act="otokar" data-d="1">+</button></span></div>' +
+    '<div class="satir" style="flex-wrap:wrap"><span>En düşük tahmini kâr</span><span>' + [15, 25, 35].map(v => '<button class="btn kucuk ' + (ibKarEsik() === v ? 'birincil' : '') + '" data-act="otokar" data-v="' + v + '">%' + v + '</button>').join(' ') + '</span></div>' +
+    (![15, 25, 35].includes(ibKarEsik()) ? '<div class="alt">Şu an %' + ibKarEsik() + ' (eski ayar); yukarıdan birini seç.</div>' : '') +
     '<div class="alt">Yalnız boş makineye uyan, teslimi yetişecek, kapasiteyi aşmayan, ' + IB.VADE_MAX + ' güne kadar vadeli ve acil olmayan işleri alır; kabul edilenler bildirim olarak gelir.</div>' +
     '<div class="butonlar"><button class="btn ' + (ibOtoAlAcik() ? 'tehlike' : 'birincil') + '" data-act="otoal">' + (ibOtoAlAcik() ? 'Otomatik iş almayı kapat' : 'Otomatik iş almayı aç') + '</button></div>' +
     '<div class="satir"><span>Sorumlu varken işleri otomatik böl</span><b class="' + (ibOtoBolAcik() ? 'iyi' : '') + '">' + (ibOtoBolAcik() ? 'Açık' : 'Kapalı') + '</b></div>' +
     '<div class="butonlar"><button class="btn" data-act="otobol">' + (ibOtoBolAcik() ? 'Otomatik bölmeyi kapat' : 'Otomatik bölmeyi aç') + '</button></div>';
 }
+// ---------------------------------------------------------------------
+// "İş az geliyor" teşhisi ve öneri kartı (Ofis üstü)
+// Son 7 günde (tesis başına): mesai makine-saatinin %70'inden azı çalışıyor VE boş makine-saatlerinin yarıdan fazlasında
+// boş makineye uyan teklif sayısı boş makine sayısından az.
+// ---------------------------------------------------------------------
+const IS_AZ = { GUN: 7, DOLULUK: 0.7, AZ_PAY: 0.5, MIN_MAKINE: 4 };
+const isAzAnahtar = () => (typeof SUBE_CUR !== 'undefined' && SUBE_CUR) || 'ana';
+function isAzKayit() { S.isAz = S.isAz || {}; return S.isAz[isAzAnahtar()] || (S.isAz[isAzAnahtar()] = { gun: [], bugun: { mh: 0, c: 0, bos: 0, az: 0 } }); }
+function isAzSay() {
+  const mk = S.makineler.filter(m => !m.atRezerve && S.gun >= m.kurulumGunu);
+  if (mk.length < IS_AZ.MIN_MAKINE || haftaSonuMu()) return;
+  const K = isAzKayit().bugun, bos = mk.filter(m => makineDurum(m).k === 'bos' && (robotMu(m) || personelBul(m.operatorId)));
+  K.mh += mk.length; K.c += mk.filter(m => makineDurum(m).k === 'calisiyor').length;
+  if (bos.length) {
+    const tk = S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && bos.some(m => makineUygunIs(m, t))).length;
+    K.bos += bos.length; if (tk < bos.length) K.az += bos.length;
+  }
+}
+function isAzGunluk() {
+  const R = isAzKayit();
+  if (R.bugun.mh) R.gun.push(Object.assign({ d: S.gun }, R.bugun));
+  R.bugun = { mh: 0, c: 0, bos: 0, az: 0 };
+  if (R.gun.length > IS_AZ.GUN) R.gun.shift();
+}
+function isAzDurum() {
+  const R = isAzKayit(), T = R.gun.reduce((t, x) => ({ mh: t.mh + x.mh, c: t.c + x.c, bos: t.bos + x.bos, az: t.az + x.az }), { mh: 0, c: 0, bos: 0, az: 0 });
+  if (R.gun.length < IS_AZ.GUN || !T.mh) return null;
+  const dol = T.c / T.mh, azPay = T.bos ? T.az / T.bos : 0;
+  return { dol, azPay, az: dol < IS_AZ.DOLULUK && azPay > IS_AZ.AZ_PAY };
+}
+function isAzKarti() {
+  const d = isAzDurum();
+  if (!d || !d.az) return '';
+  const oner = [];
+  const ofisVar = ofisKurulu(), sv = ofisVar ? ofisSeviye('satis') : 0;
+  if (!ofisVar) oner.push(['dept', 'Ofis kur, satış uzmanı al', 'Satış uzmanı günlük ek teklif ve daha büyük sipariş getirir.']);
+  else if (!sv) oner.push(['dept', 'Satış uzmanı al', 'Her gün ek teklif gelir, siparişler büyür, pazarlık kolaylaşır (Ofis > Departmanlar > Satış).']);
+  else if (sv < 5) oner.push(['dept', 'Satış uzmanını geliştir', 'Şu an seviye ' + sv + '/5: seviye arttıkça günlük ek teklif ve sektör müşteri ağları açılır.']);
+  if (ofisVar && S.sanayi && typeof ofisDepAc === 'function') {
+    const dt = S.ofis.dep && S.ofis.dep.disticaret;
+    if (!dt || !dt.acik) oner.push(['dept', 'İhracat aç', 'Dış ticaret departmanı euro ödemeli ihracat siparişleri getirir (kur ve nakliye riski var).']);
+    else if (!ofisUzman('disticaret')) oner.push(['dept', 'Dış ticaret uzmanı al', 'Departman açık ama uzman yok: ihracat siparişleri için uzman gerekir.']);
+  } else if (ofisVar && !S.sanayi) oner.push(['dept', 'İhracat (Sanayi Sitesi\'nde)', 'Dış ticaret departmanı Sanayi Sitesi\'ne geçince açılır.']);
+  if (typeof osbAktif === 'function' && osbAktif()) oner.push(['siparis', 'Ana sanayi sözleşmesi', 'OSB\'de otomotiv, beyaz eşya ve raylı sistem firmalarının yıllık seri sözleşmeleri: Siparişler > Teklifler\'de "ana sanayi" teklifini ara (sıkı teslim, kalite şartı).']);
+  if (S.at && S.at.tamam) oner.push(['anadolu', 'Fuara katıl', 'Anadolu tezgâh üreticisi fuarı yılda bir: yeni müşteri ve itibar (Ofis > ' + AT_ADI + ').']);
+  const kd = typeof kdPuan === 'function' && typeof kdAktif === 'function' && kdAktif() ? ' · kalite puanı ' + Math.round(kdPuan()) : '';
+  oner.push(['kalite', 'İtibar ve kalite puanını artır', 'İtibar ' + Math.round(S.itibar) + kd + ': yüksek itibar ve kalite puanı daha çok teklif ve daha iyi fiyat getirir (Ofis > Kalite).']);
+  return '<div class="kart bolum-ofis"><div class="kart-ust"><div><h3>İş az geliyor</h3><div class="alt kotu">Son 7 günde makine doluluğu %' + Math.round(d.dol * 100) + '; boş makinelerin %' + Math.round(d.azPay * 100) + '\'i uygun teklif bulamadı.</div></div><span class="et uyari">Satış önerisi</span></div>' +
+    oner.map((x, i) => '<div class="satir" style="flex-wrap:wrap"><span>' + (i + 1) + ') ' + x[1] + '<br><small style="color:var(--yazi2)">' + x[2] + '</small></span><button class="btn kucuk birincil" data-act="azgit" data-k="' + x[0] + '">Git</button></div>').join('') + '</div>';
+}
 const IB_EYLEM = {
+  azgit: d => { UI.modal = null; if (d.k === 'siparis') { UI.sekme = 'siparis'; UI.siparisSekme = 'teklif'; UI.secili = null; } else { UI.sekme = 'ofis'; UI.secili = null; S.ayarlar.akor = S.ayarlar.akor || {}; S.ayarlar.akor['ofis.' + d.k] = true; } },
   isbol: d => { ibBol(+d.id, false); },
   otoal: () => { ibAyar().otoIsAl = !ibOtoAlAcik(); kaydet(); },
   otobol: () => { ibAyar().otoBol = !ibOtoBolAcik(); kaydet(); },
-  otokar: d => { ibAyar().otoKar = sinirla(ibKarEsik() + (+d.d) * IB.KAR_ADIM, 0, 60); kaydet(); }
+  otokar: d => { ibAyar().otoKar = sinirla(+d.v, 0, 60); kaydet(); }
 };
