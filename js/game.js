@@ -653,7 +653,7 @@ function teklifUret(kilitsiz) {
   const ih = (ag || kilitsiz) ? null : ihracatSec();        // Dış ticaret: ihracat siparişi
   const fm = (!ag && !ih) ? fuarMusteriSec() : null;       // fuar etkisi: fuardan gelen yeni müşteri
   const p = ag ? ag.parca : parcaSec(kilitsiz || !!ih);
-  karisimKayit(p);
+  karisimKayit(p); fuarTekSay();
   const temsil = !ag && !ih && temsilciVar() && sansli(DIS_HIZMET.temsilci.pay);
   const adetEk = (ag || ih) ? 0 : (temsilciVar() ? (temsil ? satisAdetEk() : 0) : satisAdetEk()) + fuarAdetEk();   // Satış: sipariş büyüklüğü
   const tasarimli = !ag && !ih && !p.sertifika && tasarimliSec();   // Proje tasarım: fikir getiren müşteri
