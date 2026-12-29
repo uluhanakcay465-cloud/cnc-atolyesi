@@ -901,7 +901,7 @@ function ofisSayfa() {
     } else liste = [ek[0], ek[1]].concat(bolumler);
   }
   return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="btn kucuk" style="margin-left:auto;margin-right:8px" data-act="takvimac">Takvim</button><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
-    tesisBanner() + liste.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
+    tesisBanner() + camOneriKarti() + liste.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
 }
 
 // Akordiyon başlığı: sabit yükseklik; içerik yalnızca açıkken çizilir (açık/kapalı durumu hatırlanır)

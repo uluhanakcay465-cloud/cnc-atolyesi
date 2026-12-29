@@ -141,7 +141,8 @@ function camGerekHesap(n) {
   const eski = Math.ceil(n / CAM_MAKINE_ORAN), y = camYukSaat();
   if (y === null) return eski;
   const vs = S.mesai.gece ? 2 : 1;
-  return Math.max(1, Math.min(Math.ceil(n / 6), Math.ceil(y / (CAM_CAMCI_KAPASITE * vs))));
+  const ek = (camBekOran() || 0) > 0.1 ? 1 : 0;           // ölçülen yük düşük görünse de makineler program bekliyorsa bir programcı daha gerekir
+  return Math.max(1, Math.min(Math.ceil(n / 6) + ek, Math.ceil(y / (CAM_CAMCI_KAPASITE * vs)) + ek));
 }
 // Gündüz programcıları günlük kapasitenin ne kadarını kullanıyor (0..1+)
 function camYukOran() {
@@ -152,6 +153,7 @@ function camYukOran() {
 function camGunluk() {
   const Y = S.camYuk = S.camYuk || { ema: 0, n: 0, bugun: 0 };
   Y.ema = Y.n ? Y.ema * 0.93 + Y.bugun * 0.07 : Y.bugun; Y.n++; Y.bugun = 0;
+  { const g = Y.bt ? Y.bk / Y.bt : 0; Y.bkE = Y.bkE === undefined ? g : Y.bkE * 0.9 + g * 0.1; Y.bk = 0; Y.bt = 0; }
   for (const c of camcilar()) if (c.kursBitis && S.gun >= c.kursBitis) {
     c.kursBitis = 0; c.cam = Math.min(5, c.cam + 1); c.maas = Math.round(c.maas * (1 + CAM_KURS.artis));
     bildir(c.ad + ' CAM kursunu bitirdi: seviye ' + c.cam + '.', 'iyi');
@@ -162,9 +164,9 @@ function camGunluk() {
     else { S.camYaz = 0; S.camLisansBit = 0; bildir('CAM lisansı yenilenemedi, Temel yazılıma dönüldü.', 'uyari'); }
   }
   const o = camYukOran();
-  if (o !== null && o > 0.9 && S.gun - (S.camUyariGun || -99) >= 30 && S.makineler.length >= 8) {
+  if (camYukluMu() && S.gun - (S.camUyariGun || -99) >= 30) {
     S.camUyariGun = S.gun;
-    bildir('CAM yükü yüksek: programcılar günlük kapasitenin %' + Math.round(o * 100) + '\'ini kullanıyor. Programcı al, kursa gönder ya da yazılımı yükselt.', 'uyari');
+    bildir('CAM yetişmiyor: ' + (camBekOran() !== null ? 'işi olan makinelerin %' + Math.round(camBekOran() * 100) + '\'i program bekliyor, ' : '') + 'programcılar günlük kapasitenin %' + Math.round((o || 0) * 100) + '\'ini kullanıyor. 1) CAM\'ci al 2) Yazılımı yükselt 3) Sorumlu programlamayı aç. Ofis ekranının üstündeki kartta her biri tek dokunuşla ilgili ekrana götürür.', 'uyari');
   }
 }
 
@@ -219,7 +221,32 @@ function camKarti() {
     '<button class="btn kucuk ' + (S.ayarlar.camBuro === false ? '' : 'birincil') + '" data-act="camburo">' + (S.ayarlar.camBuro === false ? 'Kapalı' : 'Açık') + '</button></div>';
   return h;
 }
+// CAM yükü %90'ı geçince öneri kartı (Ofis ekranının üstünde ve Personel sayfasında)
+// Gerçek darboğaz ölçüsü: mesai saatlerinde, uygun işi bekleyen ama tüm programcılar meşgul olduğu için başlayamayan makinelerin payı (günlük ortalama)
+function camBekSay() {
+  const Y = S.camYuk = S.camYuk || { ema: 0, n: 0, bugun: 0 };
+  const mk = S.makineler.filter(m => !m.atRezerve && S.gun >= m.kurulumGunu);
+  if (!mk.length || camciSec() || !camcilar().length) return;
+  const bek = mk.filter(m => makineMusait(m) && makineyeGercekIs(m) && !gercekBekleyenIs().some(o => makineUygunIs(m, o) && o.onayBekler)).length;
+  Y.bk = (Y.bk || 0) + bek; Y.bt = (Y.bt || 0) + mk.length;
+}
+const camBekOran = () => (S.camYuk && S.camYuk.bkE !== undefined && S.camYuk.n >= CAM_YUK_GUN) ? S.camYuk.bkE : null;
+const camYukluMu = () => { const o = camYukOran(), b = camBekOran(); return S.makineler.length >= 8 && ((o !== null && o > 0.9) || (b !== null && b > 0.1)); };
+function camOneriKarti() {
+  if (!camYukluMu()) return '';
+  const o = camYukOran(), k = (typeof K === 'function' ? K() : S.kurallar) || {}, sy = camYazSev(), son = sy >= CAM_YAZ.length - 1;
+  const sir = typeof programSira === 'function' ? S.siparisler.aktif.filter(x => !x.makineId && !x.bitti && !x.projeId && seriUretimGerek(x)).length : 0;
+  const oner = [];
+  oner.push(['camonericam', 'CAM\'ci al', S.camciAdaylari && S.camciAdaylari.length ? S.camciAdaylari.length + ' aday var' : 'şu an aday yok, yenisi gelince']);
+  if (!son) { const e = camYazEngel(sy + 1); oner.push(['camoneriyaz', 'Yazılımı yükselt', CAM_YAZ[sy + 1].ad + (e ? ' · ' + e : '')]); }
+  if (S.sorumlu && !k.programSorumlu) oner.push(['camonerisor', 'Sorumlu programlamayı aç', 'sorumlu programları kendisi yazar']);
+  return '<div class="kart bolum-ofis"><div class="kart-ust"><div><h3>CAM yetişmiyor</h3><div class="alt kotu">' + (camBekOran() !== null ? 'Makine saatinin %' + Math.round(camBekOran() * 100) + '\'i programcı bekleyerek kaybediliyor. ' : '') + 'Programcılar günlük kapasitenin %' + Math.round((o || 0) * 100) + '\'ini kullanıyor' + (sir ? ', sırada ' + sir + ' iş var' : '') + '.</div></div><span class="et uyari">İK uyarısı</span></div>' +
+    oner.map((x, i) => '<div class="satir" style="flex-wrap:wrap"><span>' + (i + 1) + ') ' + x[1] + '<br><small style="color:var(--yazi2)">' + x[2] + '</small></span><button class="btn kucuk birincil" data-act="' + x[0] + '">Git</button></div>').join('') + '</div>';
+}
 const CAM_EYLEM = {
+  camonericam: () => { EYLEMLER.isealim({ rol: 'cam' }); },
+  camoneriyaz: () => { UI.modal = null; UI.sekme = 'ofis'; S.ayarlar.akor = S.ayarlar.akor || {}; S.ayarlar.akor['ofis.cam'] = true; },
+  camonerisor: () => { UI.modal = null; UI.sekme = 'personel'; },
   camyaz: d => camYazAl(d.i),
   camusta: () => { S.ayarlar.camUsta = S.ayarlar.camUsta === false; },
   camburo: () => { S.ayarlar.camBuro = S.ayarlar.camBuro === false; },

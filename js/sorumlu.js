@@ -183,11 +183,13 @@ function sorumluSaatIc(sr, gece) {
   }
   if (sr.gorev) {                                         // programda: atölye kendi başına
     const g = sr.gorev;
+    if (g.tip === 'program' && camciBos()) sorumluIsAta(sr);       // sorumlu programdayken boştaki CAM programcısı beklemesin
     if (!aktifSiparis(g.siparisId) || !makineBul(g.makineId)) { sr.gorev = null; return; }
     if (--g.saat <= 0) programTamam(g, 'Sorumlu ' + sr.ad, () => { sr.gorev = null; sr.programSayisi = (sr.programSayisi || 0) + 1; });
     return;
   }
   sorumluTeslim(sr);
+  if (camciBos()) sorumluIsAta(sr);                         // boştaki CAM programcısına bekleyen iş hemen verilir (sorumlunun şansına bırakılmaz)
   if (K().bakimSorumlu) { sorumluAriza(sr); if (sr.gorev) return; sorumluBakim(sr); }   // bakım her saat kontrol edilir: geç kalmaz
   if (!sansli(sorumluTurOlasiligi(sr))) return;
   for (let i = 0; i < sorumluKarakter(sr).islem && !sr.gorev; i++) {
@@ -424,6 +426,7 @@ function programTamam(g, kim, bitir) {
 
 // CAM programcısı saatlik çalışması
 function camciSaat(gece) {
+  if (!gece) camBekSay();
   camUstaSaat(gece); if (!gece) camBuroSaat();
   for (const c of camcilar()) {
     if (!c.gorev || (camVardiya(c) === 'gece') !== !!gece) continue;

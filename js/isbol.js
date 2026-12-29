@@ -144,6 +144,7 @@ function bosSebep(m) {
   if (m.ortakIs) return null;
   if (!(robotMu(m) || personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId)))) return { ad: 'Boş: operatör yok', uzun: 'Boşta: makineye operatör atanmamış', sinif: 'uyari' };
   const bekle = gercekBekleyenIs().filter(o => makineUygunIs(m, o));
+  if (bekle.length && !bekle[0].onayBekler && (camcilar().length || (S.sorumlu && S.kurallar && S.kurallar.programSorumlu)) && !camciSec()) return { ad: 'CAM yetişmiyor · ' + bekle.length + ' iş', uzun: 'Program bekliyor: CAM yetişmiyor (sırada ' + bekle.length + ' iş)', sinif: 'uyari' };
   if (bekle.length) return { ad: 'Boş: iş sırada', uzun: 'Boşta: ' + bekle.length + ' uygun iş sırada, ' + (bekle[0].onayBekler ? 'program onayını bekliyor' : 'atama bekliyor'), sinif: 'bekle' };
   const tk = S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && makineUygunIs(m, t));
   if (tk.length) return { ad: 'Boş: ' + tk.length + ' teklif var', uzun: 'Boşta: ' + tk.length + ' uygun teklif var, kabul edilmemiş', sinif: 'uyari' };
