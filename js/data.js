@@ -1045,6 +1045,9 @@ const KALITE_KADRO = {
 };
 KALITE_KADRO.mudur = { ad: 'Kalite müdürü', maas: 34000, on: 8, hazir: 6, denetim: 5, hurda: 0.94, kitap: 0.85, aciklama: 'Departmanın verimini (kontrol kapasitesi %15) ve denetim puanını artırır; ISO ve savunma denetimlerinde etkilidir. Kalite sorumlusu gerekir.' };
 KALITE_KADRO.raporcu = { ad: 'Kalite raporcusu', maas: 13000, on: 6, hazir: 2, denetim: 1, hurda: 1, kitap: 1, aciklama: 'İlk numune ve müşteri raporlarını hazırlar. Ana sanayi, savunma, ihracat ve medikal işler raporsuz teslim alınmaz ya da fiyat kırılır.' };
+// Fabrika büyüdükçe kadro ölçeklenir: ek teknikerler her ~25 makinede, 2. raporcu 50 makinede (toplam makine sayısına göre; yalnız kontrol kapasitesi ekler)
+['teknisyen2:25:2.', 'teknisyen3:50:3.', 'teknisyen4:75:4.'].forEach(s => { const [k, on, no] = s.split(':'); KALITE_KADRO[k] = { ad: 'Kalite teknikeri (' + no + ')', maas: 12000, on: +on, toplam: true, once: 'teknisyen' + (no === '2.' ? '' : String(+no[0] - 1)), hazir: 0, denetim: 0, hurda: 1, kitap: 1, aciklama: 'Ek kalite teknikeri: fabrika büyüdükçe kontrol kapasitesini artırır (her ~25 makineye bir tane).' }; });
+KALITE_KADRO.raporcu2 = { ad: 'Kalite raporcusu (2.)', maas: 13000, on: 50, toplam: true, once: 'raporcu', hazir: 0, denetim: 0, hurda: 1, kitap: 1, aciklama: 'İkinci raporcu: 50 makinenin üstünde rapor yükünü paylaşır, kontrol kapasitesini artırır.' };
 const KALITE_DANISMAN = { oran: 2.5, hazir: 10, kitapGun: 5 };   // ücret = belgenin başvuru ücreti × oran
 
 

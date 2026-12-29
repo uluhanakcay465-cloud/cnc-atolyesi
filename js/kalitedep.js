@@ -55,7 +55,9 @@ const KD_HEDEF = { genel: 8, tarim: 8, hidrolik: 9, beyazesya: 10, otomotiv: 20,
 const KD_SART = { savunma: ['cmm'] };            // sert şart: cihaz yoksa iş kabul edilemez
 const KD_YUMUSAK = { kalip: ['yuzey'] };         // yumuşak şart: iş kabul edilir, uyarı + fiyat kırılır + kaçak/iade riski artar
 // Kadronun kontrol kapasitesi (makine) ve müdürün verim çarpanı
-const KD_KAP = { sorumlu: 6, teknisyen: 14, muhendis: 8, mudur: 10, raporcu: 3 };
+const KD_KAP = { sorumlu: 6, teknisyen: 20, teknisyen2: 20, teknisyen3: 20, teknisyen4: 20, muhendis: 8, mudur: 10, raporcu: 3, raporcu2: 3 };
+// Kadro alımı için makine sayısı: ek roller (toplam: true) tüm tesislerin toplamına bakar
+function kdKadroMakine(d) { return d && d.toplam ? kdMakine().tum : S.makineler.length; }
 const KD_MUDUR_VERIM = 1.15;
 
 function kdAktif() { return !!(S && S.kalite && (!dukkanMu() || SUBE_CUR !== 'ana')); }

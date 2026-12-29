@@ -1,6 +1,13 @@
 #!/bin/sh
-# Önce açılış testi (çakışma + headless Edge); hata varsa commit durur. Atlamak için: SKIP_ACILIS=1 git commit ...
+# Önce testler (açılış: çakışma + headless Edge, akış: 30 günlük oyun simülasyonu; ikisi paralel); hata varsa commit durur. Atlamak için: SKIP_ACILIS=1 git commit ...
 if [ -z "$SKIP_ACILIS" ]; then
-  node tools/acilis-testi.mjs || { echo "Açılış testi başarısız: commit durduruldu."; exit 1; }
+  T0=$(date +%s)
+  node tools/akis-testi.mjs > .git/akis-testi.log 2>&1 &
+  AKIS=$!
+  node tools/acilis-testi.mjs; A=$?
+  wait $AKIS; B=$?
+  cat .git/akis-testi.log
+  echo "Pre-commit testleri: $(( $(date +%s) - T0 )) sn"
+  if [ $A -ne 0 ] || [ $B -ne 0 ]; then echo "Test başarısız: commit durduruldu."; exit 1; fi
 fi
 sh tools/surum.sh

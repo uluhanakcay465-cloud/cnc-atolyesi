@@ -37,7 +37,7 @@ function iaTopla() {
     const yon = k === 'sorumlu';
     add({ rol: yon ? 'kal' : 'kalite', grup: yon ? 'yon' : '', id: 'k' + k, ad: d.ad, rolAd: yon ? 'Kalite sorumlusu' : 'Kalite', maas: d.maas, oz: { ad: d.ad, aciklama: d.aciklama }, hemen: true,
       kilit: yon && S.makineler.length < d.on ? 'Kalite sorumlusu: en az ' + d.on + ' makine gerekli (şu an ' + S.makineler.length + ')' : '',
-      engel: () => k !== 'sorumlu' && !S.kalite.kadro.sorumlu ? 'Önce kalite sorumlusu al' : (S.makineler.length < d.on ? 'En az ' + d.on + ' makine gerekir' : ''),
+      engel: () => k !== 'sorumlu' && !S.kalite.kadro.sorumlu ? 'Önce kalite sorumlusu al' : (d.once && !S.kalite.kadro[d.once] ? 'Önce ' + KALITE_KADRO[d.once].ad + ' al' : (kdKadroMakine(d) < d.on ? 'En az ' + d.on + ' makine gerekir' + (d.toplam ? ' (tüm tesisler)' : '') : '')),
       hire: () => kaliteKadroAl(k), var: () => !S.kalite.kadro[k] });
   }
   if (typeof ofisKurulu === 'function' && ofisKurulu()) for (const id of OFIS_DEP_SIRA) {

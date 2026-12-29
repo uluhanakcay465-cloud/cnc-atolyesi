@@ -302,7 +302,8 @@ function kaliteKadroAl(k) {
   const d = KALITE_KADRO[k], K = S.kalite;
   if (K.kadro[k]) return;
   if (k !== 'sorumlu' && !K.kadro.sorumlu) { toast('Önce kalite sorumlusu al.', 'uyari'); return; }
-  if (S.makineler.length < d.on) { toast('En az ' + d.on + ' makine gerekir.', 'uyari'); return; }
+  if (kdKadroMakine(d) < d.on) { toast('En az ' + d.on + ' makine gerekir.', 'uyari'); return; }
+  if (d.once && !K.kadro[d.once]) { toast('Önce ' + KALITE_KADRO[d.once].ad + ' al.', 'uyari'); return; }
   K.kadro[k] = { ad: sec(KALITE_ISIMLER) + ' ' + sec(['Aydın', 'Çelik', 'Demir', 'Erdem', 'Kılıç', 'Özkan']), maas: d.maas };
   bildir(d.ad + ' ' + K.kadro[k].ad + ' işe başladı.', 'iyi');
 }
