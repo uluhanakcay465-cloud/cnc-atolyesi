@@ -337,7 +337,7 @@ function sorumluIsAta(sr) {
 function sorumluIsAta1(sr) {
   seriOnHazirlik();                                        // fikstürsüz seri işlere fikstür yaptır
   const musait = S.makineler.filter(makineMusait);
-  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o))).sort((a, b) => ((b.savDur || b.kesDur) ? 1 : 0) - ((a.savDur || a.kesDur) ? 1 : 0) || a.sonGun - b.sonGun);   // duraklatılmış savunma işi önce
+  const isler = S.siparisler.aktif.filter(o => !o.makineId && !seriFiksturEngeli(o) && seriUretimGerek(o) && musait.some(m => makineUygunIs(m, o) && ustKazancli(m, o))).sort((a, b) => ((b.savDur || b.kesDur) ? 1 : 0) - ((a.savDur || a.kesDur) ? 1 : 0) || a.sonGun - b.sonGun);   // duraklatılmış savunma işi önce
   if (!musait.length || !isler.length) return;
   const es = isMakineEsle(musait, isler);                  // 5 eksen işi önce 5 eksen makineye; tam uyum yoksa 3 eksen işi üst makineye
   if (!es) return;

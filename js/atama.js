@@ -51,6 +51,9 @@ const IS_UYUM = { eks3: ['eks3', 'eks32', 'eks5', 'kopru'], eks32: ['eks32', 'ek
 //    Maliyet: makine türünün saatlik gideri (elektrik, amortisman, uzman maaşı) parça fiyatının oranı olarak; işin gerektirdiğinden pahalı makinede fark ek maliyettir.
 const IS_MAKINE_MALIYET = { eks3: 0, kopru: 0.05, eks32: 0.04, eks5: 0.08, torna: 0, tornac: 0.05 };
 const TUR_TASMA_PAY = 0.5;        // alt tür işleri üst makineye en çok bu kadar kuyrukla taşar (5 eksen işlerine yer kalsın)
+// Üst makineye taşma yalnız kazançlıysa: ek maliyet düşüldükten sonra tahmini kâr en az bu kadar kalmalı (puan)
+const UST_MIN_KAR = 15;
+const ustKazancli = (m, o) => { const oran = isUstMaliyetOran(m, o); return !oran || teklifKar(o) - oran * 100 >= UST_MIN_KAR; };
 const isUstMaliyetOran = (m, o) => Math.max(0, (IS_MAKINE_MALIYET[makineTur(m)] || 0) - (IS_MAKINE_MALIYET[isTur(o)] || 0));
 // Fazla yetenek puanı: 0 = tam uyum; büyük = daha "üst" makine (köprülü sıradan işte biraz üst sayılır)
 const isFazla = (m, o) => { const d = makineDef(m); return Math.max(0, (d.eksenSeviye || 0) - (o.eksenGerek || 0)) + (d.kopru && !o.kopru ? 0.5 : 0) + Math.max(0, (d.torna || 0) - (o.torna || 0)); };
@@ -59,7 +62,7 @@ const isFazla = (m, o) => { const d = makineDef(m); return Math.max(0, (d.eksenS
 function isMakineEsle(musait, isler) {
   let en = null;
   for (const o of isler) {
-    const ad = musait.filter(m => makineUygunIs(m, o));
+    const ad = musait.filter(m => makineUygunIs(m, o) && ustKazancli(m, o));
     if (!ad.length) continue;
     const tam = ad.some(m => isFazla(m, o) === 0);
     // tam uyum önce; ikisi de tam değilse 3 eksen tezgâhta yapılamayan (3+2) iş, teslimi en çok 3 gün geç olsa da öne alınır
