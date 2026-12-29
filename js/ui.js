@@ -211,7 +211,7 @@ function makineKarti(m) {
   return '<div class="mk ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '">' +
     operatorRozeti(m) + '<i class="andon ' + andonSinif(m, du) + '" title="' + ANDON_AD[andonSinif(m, du)] + '"></i>' + et + ART.makine({ id: m.id, gorsel: makineDef(m).gorsel, k: du.k, etiket: makineDef(m).eksen === '3+2' ? '3+2' : '5X', robot: !!m.robot, karanlik: isiksizAktif(m) }) +
     '<div class="mk-ad">' + m.ad + '</div>' +
-    '<div class="mk-durum ' + du.sinif + (du.k === 'program' ? ' prog' : '') + '"' + (du.ad === 'Boş, iş al' ? ' data-act="isal" data-id="' + m.id + '"' : '') + '>' + (du.k === 'program' ? (programBilgi(o) || du.ad) : du.ad) + '</div>' +
+    '<div class="mk-durum ' + du.sinif + (du.k === 'program' ? ' prog' : '') + '"' + (du.sebepUzun ? ' title="' + du.sebepUzun + '"' : '') + (du.ad === 'Boş, iş al' ? ' data-act="isal" data-id="' + m.id + '"' : '') + '>' + (du.k === 'program' ? (programBilgi(o) || du.ad) : (du.sebep || du.ad)) + '</div>' +
     '<div class="mk-yuzde"><span>%' + yuzde + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div>' +
     (patronBurada ? '<div class="patron-fig kucuk">' + ART.kisi('patron', true, 30) + '</div>' : '') + birikinti +
     '</div>';
@@ -223,7 +223,7 @@ function makineSatiri(m) {
   const yuzde = o ? Math.min(100, Math.round(o.iyi / o.adet * 100)) : 0;
   const nokta = 'a-' + andonSinif(m, du);
   return '<div class="lr ' + (UI.secili === m.id ? 'secili' : '') + '" data-act="sec" data-id="' + m.id + '"><i class="ld ' + nokta + '"></i>' +
-    '<div class="lr-ad"><b>' + m.ad + '</b><small>' + du.ad + ' · ' + (robotModu(m) ? 'robot hücresi' : p ? p.ad : o ? 'operatör yok' : '—') + (o ? ' · ' + o.parca : '') + '</small></div>' +
+    '<div class="lr-ad"><b>' + m.ad + '</b><small>' + (du.sebepUzun || du.ad) + ' · ' + (robotModu(m) ? 'robot hücresi' : p ? p.ad : o ? 'operatör yok' : '—') + (o ? ' · ' + o.parca : '') + '</small></div>' +
     '<div class="lr-yuzde"><span>' + (o ? '%' + yuzde : '—') + '</span><div class="cubuk"><i style="width:' + yuzde + '%"></i></div></div></div>';
 }
 function atolyeListe() {
@@ -415,7 +415,7 @@ function cncAktifKarti(o) {
     '<div class="cubuk iyi"><i style="width:' + yuzde + '%"></i></div>' +
     '<div class="etiketler">' + ofisEtiketleri(o) + seriEtiket(o) + (S.dokum ? (o.paket ? bolumEt('dokum', 'Paket') : bolumEt('cnc', 'İşleme')) : '') + (o.acil ? '<span class="et uyari">ACİL</span>' : '') + (o.eksenGerek ? '<span class="et sari">' + (o.eksenGerek === 2 ? '5 eksen' : '3+2 eksen') + '</span>' : '') + (o.kopru ? '<span class="et sari">Köprülü gerekir</span>' : '') + (o.torna ? '<span class="et sari">' + (o.torna >= 2 ? 'Döner takımlı torna' : 'Torna') + '</span>' : '') + '<span class="et ' + (kalan < 0 ? 'uyari' : kalan <= 1 ? 'sari' : '') + '">' + (kalan < 0 ? Math.abs(kalan) + ' gün gecikti' : kalan === 0 ? 'Teslim: bugün' : kalan + ' gün kaldı') + '</span>' +
     '<span class="et">' + odemeYaz(o.vade) + '</span>' + (m && !o.projeId && isUstMaliyetOran(m, o) ? '<span class="et sari" title="Üst makinede yapılıyor: saatlik maliyet daha yüksek">' + (makineTur(m) === 'eks5' ? '5 eksende işleniyor' : makineTur(m) === 'eks32' ? '3+2 tezgâhta işleniyor' : 'köprülüde işleniyor') + ' · +%' + Math.round(isUstMaliyetOran(m, o) * 100) + ' maliyet</span>' : '') + (o.hurda ? '<span class="et uyari">' + o.hurda + ' hurda</span>' : '') + (o.ceza ? '<span class="et uyari">Kalite cezası ' + tl(o.ceza) + '</span>' : '') + '</div>' +
-    '<div class="alt">' + durum + '</div>' + seriAktifBlok(o) + '</div>';
+    '<div class="alt">' + durum + '</div>' + seriAktifBlok(o) + ibKartEk(o) + '</div>';
 }
 
 function siparisSayfa() {
@@ -1586,7 +1586,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...KD_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...KD_EYLEM, ...IB_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

@@ -137,7 +137,7 @@ function makineDurum(m) {
   if (gece ? !((geceAcikMi() && insanGeceVar() && m.geceOperatorId) || (robotModu(m) && robotCalisma(m, true).ok)) : !mesaiMi()) { const nd = (gece && robotModu(m)) ? robotNeden(m, true) : null; return { k: 'gece', ad: nd || 'Mesai dışı', sinif: nd ? 'uyari' : 'bekle' }; }
   if (m.durdu) return { k: 'durdu', ad: 'Durduruldu', sinif: 'bekle' };
   const o = m.siparisId ? aktifSiparis(m.siparisId) : null;
-  if (!o) { const is = makineyeGercekIs(m); return { k: 'bos', ad: is ? 'İş var, atanıyor' : 'Boş, iş al', sinif: is ? 'bekle' : 'uyari' }; }
+  if (!o) { const is = makineyeGercekIs(m); const bs = bosSebep(m); return { k: 'bos', ad: is ? 'İş var, atanıyor' : 'Boş, iş al', sinif: is ? 'bekle' : 'uyari', sebep: bs ? bs.ad : null, sebepUzun: bs ? bs.uzun : null }; }
   if (o.bitti) return { k: 'teslim', ad: 'Teslim bekliyor', sinif: 'bekle' };
   if (!o.programli) return { k: 'program', ad: 'Program yazılıyor', sinif: 'bekle' };
   if (robotModu(m)) {
@@ -380,7 +380,7 @@ function mesaiSaati() {
   const temiz = S.temizlik;
   for (const m of S.makineler) makineSaat(m, false);
   stajyerSaat();
-  if (!fazla) { sorumluSaat(false); camciSaat(); dokumSaat(); yonetimSaat(null); }          // sorumlu ve CAM programcısı normal mesai saatlerinde çalışır
+  if (!fazla) { sorumluSaat(false); camciSaat(); dokumSaat(); yonetimSaat(null); isBolSaat(); otoIsAlSaat(); }          // sorumlu ve CAM programcısı normal mesai saatlerinde çalışır
   if (temiz) {                                           // temizlik bu saat sürdü
     temiz.saat--;
     if (temiz.saat <= 0) {

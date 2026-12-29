@@ -35,6 +35,7 @@ for (let i = 0; i < GUN * 16 && cal('S.gun') < gun0 + GUN; i++) {
     dene('olay', () => cal('S.olaylar = []; UI.modal = null'));
     dene('kabul', () => { for (const id of JSON.parse(cal('JSON.stringify(S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && !kopruEngel(t) && !tornaEngel(t) && t.mat * t.adet < S.para * 0.4).slice(0, 3).map(t => t.id))'))) { const once = cal('S.siparisler.aktif.length'); cal(`siparisKabul(${id}, true)`); if (cal('S.siparisler.aktif.length') > once) say.kabul++; } });
     if (d === 3) dene('iade', () => cal('for (const o of S.siparisler.aktif) if (!o.projeId && !o.seri) o.kacak = 2'));   // teslimde iade/şikâyet akışı çalışsın
+    if (d >= 4 && d <= 12 && !say.bol) dene('bol', () => { for (const id of JSON.parse(cal('JSON.stringify(S.siparisler.aktif.filter(o => o.makineId && o.programli).map(o => o.id))'))) { cal(`(()=>{ const o = aktifSiparis(${id}); if (o && !o.seri && o.iyi < 5) { o.adet *= 20; o.cycle0 = o.cycle0 || o.cycle; } })()`); if (cal(`ibBol(${id}, true)`) > 0) { say.bol = id; break; } } });   // iş bölme: uygun boş makine varsa bölünür
     if (d === 8) dene('ariza', () => { const id = cal('(S.makineler.find(m => !m.arizaTur) || {}).id'); if (id) { say.arizaId = id; cal(`(()=>{ const m = makineBul(${id}); m.arizaTur = 'ariza'; m.arizaBekle = true; })()`); say.ariza++; } });
   }
   dene('saat', () => cal('saatIlerlet()'));
@@ -44,6 +45,8 @@ const bld = cal('globalThis.__bld');
 say.iade = bld.filter(m => /iade etti|şikâyeti geldi/.test(m)).length;
 say.maas = bld.filter(m => /Maaş günü/.test(m)).length;
 say.tamirEdildi = say.arizaId ? !cal(`(makineBul(${say.arizaId}) || {}).arizaTur`) : false;
+say.ortakTutarsiz = cal('S.makineler.filter(m => (m.ortakIs && (!aktifSiparis(m.ortakIs) || m.siparisId !== m.ortakIs)) || (m.siparisId && !aktifSiparis(m.siparisId))).length');
+say.otoAl = bld.filter(m => /Otomatik iş alma/.test(m)).length; say.bolBildirim = bld.filter(m => /makineye bölündü/.test(m)).length;
 const kd = dene('kalite', () => JSON.parse(cal('JSON.stringify(kdOzet())')));
 const teslim = cal('S.istat.teslim') - say.teslimOnce;
 const gunSon = cal('S.gun') - gun0;
@@ -56,8 +59,9 @@ kontrol(teslim > 0, 'hiç teslim olmadı');
 kontrol(say.maas > 0, 'maaş günü olmadı');
 kontrol(kd && kd.parca > 0, 'kalite kontrolü parça saymadı');
 kontrol(say.tamirEdildi, 'arızalı makine 22 gün içinde tamir edilmedi');
+kontrol(say.ortakTutarsiz === 0, 'ortak makine kaydı tutarsız (' + say.ortakTutarsiz + ')');
 kontrol(say.iade > 0, 'zorlanan iade/şikâyet gerçekleşmedi');
-console.log('Akış testi: ' + gunSon + ' gün, kabul ' + say.kabul + ', teslim ' + teslim + ', iade/şikâyet ' + say.iade + ', maaş günü ' + say.maas + ', arıza ' + say.ariza + ' (tamir ' + (say.tamirEdildi ? 'tamam' : 'yok') + ')' + ', kalite parça ' + (kd ? kd.parca : '?') + ', hata günlüğü ' + gunluk.length);
+console.log('Akış testi: ' + gunSon + ' gün, kabul ' + say.kabul + ', teslim ' + teslim + ', iade/şikâyet ' + say.iade + ', maaş günü ' + say.maas + ', iş bölme ' + say.bolBildirim + ', oto iş ' + say.otoAl + ', arıza ' + say.ariza + ' (tamir ' + (say.tamirEdildi ? 'tamam' : 'yok') + ')' + ', kalite parça ' + (kd ? kd.parca : '?') + ', hata günlüğü ' + gunluk.length);
 gunluk.forEach(h => hatalar.push('Hata günlüğü: ' + h.m));
 [...new Set(hatalar)].slice(0, 6).forEach(h => console.error('  HATA: ' + h));
 console.log((hatalar.length ? 'BAŞARISIZ' : 'Tamam') + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn)');

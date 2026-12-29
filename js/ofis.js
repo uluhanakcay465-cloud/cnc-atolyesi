@@ -485,7 +485,7 @@ function ofisKartlari() {
         '<div class="butonlar"><button class="btn ' + (O.oto.acik ? 'tehlike' : 'birincil') + '" data-act="otostok">' + (O.oto.acik ? 'Otomatik stoğu kapat' : 'Otomatik stoğu aç') + '</button></div>';
     } else if (id === 'satis') {
       h += s('Günlük ek teklif', '+' + satisTeklifEk()) + s('Sipariş büyüklüğü', '+' + yuzdeYaz(satisAdetEk())) + s('Pazarlık başarısı', '+' + yuzdeYaz(satisPazarlikEk())) + s('Büyük proje teklifi sıklığı', '×' + satisProjeCarpan().toFixed(2)) +
-        s('Bu ay satışın ek cirosu', tl(O.ay.satisEk)) +
+        s('Bu ay satışın ek cirosu', tl(O.ay.satisEk)) + ibOfisSatiri() +
         '<div class="alt-baslik">Sektör müşteri ağları</div>' +
         Object.entries(SEKTOR_AGLARI).map(([k, a]) => {
           const g = O.ag[k], e = g ? null : agEngeli(k);
