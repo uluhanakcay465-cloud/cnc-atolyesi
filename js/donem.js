@@ -39,7 +39,7 @@ function donemGunluk() {
     const yuk = D.sira.r - r; D.sira = { g: S.gun, r };
     if (yuk >= 8) { const odul = 20000 + 2000 * Math.min(yuk, 40); paraEkle(odul); bildir('Bölgenin yükselen atölyesi: Türkiye sıralamasında ' + yuk + ' basamak çıktın (şimdi ' + r + '.). Odanın ödülü: +' + tl(odul) + '.', 'iyi', { sev: 1, popup: false }); return; }
   }
-  const t = sansli(0.5) ? 'sektor' : (sansli(0.5) && D.fuarSon + DONEM_FUAR_ARA <= S.gun && S.makineler.length >= 4 && S.para >= donemFuarUcret() * 3) ? 'fuar' : 'rakip';
+  const t = sansli(0.5) ? 'sektor' : 'rakip';          // fuar daveti kalktı: genel sanayi fuarı artık fuar.js (yılda 2)
   if (t === 'sektor') {
     const n = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) S.siparisler.teklif.push(teklifUret(true));

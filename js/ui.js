@@ -443,7 +443,7 @@ function siparisSayfa() {
   }
   const filtre = dk ? '<div class="segment sfiltre">' + [['tumu', 'Tümü'], ['isleme', 'İşleme'], ['dokum', 'Döküm'], ['paket', 'Paket']].map(([k, a]) => '<button data-act="sfiltre" data-f="' + k + '" class="' + (f === k ? 'secili' : '') + '">' + a + '</button>').join('') + '</div>' +
     (f === 'paket' || f === 'tumu' ? '<div class="alt">Paket: önce dökümhane döker (1. Döküm), sonra parçalar CNC\'de işlenir (2. İşleme).</div>' : '') : '';
-  return '<div class="sayfa"><h2>Siparişler</h2>' + islerBant() + reklamTeslimKartlari() + filtre + turDolulukKarti() +
+  return '<div class="sayfa"><h2>Siparişler</h2>' + islerBant() + reklamTeslimKartlari() + filtre + (UI.siparisSekme === 'teklif' ? fuarKarti() : '') + turDolulukKarti() +
     '<div class="segment"><button data-act="ssekme" data-s="teklif" class="' + (UI.siparisSekme === 'teklif' ? 'secili' : '') + '">Teklifler (' + nTeklif + ')</button>' +
     '<button data-act="ssekme" data-s="aktif" class="' + (UI.siparisSekme === 'aktif' ? 'secili' : '') + '">Aktif işler (' + nAktif + ')</button></div>' + ic + '</div>';
 }
@@ -1586,7 +1586,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...KD_EYLEM, ...IB_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...KD_EYLEM, ...IB_EYLEM, ...FUAR_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,

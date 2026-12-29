@@ -223,7 +223,10 @@ function isAzKarti() {
     else if (!ofisUzman('disticaret')) oner.push(['dept', 'Dış ticaret uzmanı al', 'Departman açık ama uzman yok: ihracat siparişleri için uzman gerekir.']);
   } else if (ofisVar && !S.sanayi) oner.push(['dept', 'İhracat (Sanayi Sitesi\'nde)', 'Dış ticaret departmanı Sanayi Sitesi\'ne geçince açılır.']);
   if (typeof osbAktif === 'function' && osbAktif()) oner.push(['siparis', 'Ana sanayi sözleşmesi', 'OSB\'de otomotiv, beyaz eşya ve raylı sistem firmalarının yıllık seri sözleşmeleri: Siparişler > Teklifler\'de "ana sanayi" teklifini ara (sıkı teslim, kalite şartı).']);
-  if (S.at && S.at.tamam) oner.push(['anadolu', 'Fuara katıl', 'Anadolu tezgâh üreticisi fuarı yılda bir: yeni müşteri ve itibar (Ofis > ' + AT_ADI + ').']);
+  { const fu = typeof fuarSonraki === 'function' && fuarMusait() ? fuarSonraki() : null;
+    if (fu && fu.gun - S.gun <= FUAR_ONCE && !fuarS().kat[fu.gun]) oner.push(['siparis', 'Fuara katıl', fu.ad + ' ' + (fu.gun - S.gun) + ' gün sonra: ziyaretçi ücretsiz, stant ücretli; fuardan sonra 60-90 gün daha çok teklif gelir (Siparişler > Teklifler).']);
+    else if (fu && !(fuarEtki() > 0)) oner.push(['siparis', 'Fuara hazırlan', fu.ad + ' ' + (fu.gun - S.gun) + ' gün sonra; kayıt ' + Math.max(0, fu.gun - FUAR_ONCE - S.gun) + ' gün sonra açılır.']); }
+  if (S.at && S.at.tamam && typeof atFuarEngeli === 'function' && !atFuarEngeli()) oner.push(['anadolu', 'Tezgâh fuarına katıl', 'Anadolu tezgâh üreticisi fuarı (ayrı fuar): Avrupa siparişi ve marka itibarı (Ofis > ' + AT_ADI + ').']);
   const kd = typeof kdPuan === 'function' && typeof kdAktif === 'function' && kdAktif() ? ' · kalite puanı ' + Math.round(kdPuan()) : '';
   oner.push(['kalite', 'İtibar ve kalite puanını artır', 'İtibar ' + Math.round(S.itibar) + kd + ': yüksek itibar ve kalite puanı daha çok teklif ve daha iyi fiyat getirir (Ofis > Kalite).']);
   return '<div class="kart bolum-ofis"><div class="kart-ust"><div><h3>İş az geliyor</h3><div class="alt kotu">Son 7 günde makine doluluğu %' + Math.round(d.dol * 100) + '; boş makinelerin %' + Math.round(d.azPay * 100) + '\'i uygun teklif bulamadı.</div></div><span class="et uyari">Satış önerisi</span></div>' +

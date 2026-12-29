@@ -133,6 +133,7 @@ function yonetimGunluk() {
   uzmanTakip();
   isgGunluk();
   geceGunluk();
+  fuarGunluk();
   donemGunluk();
   makineOneriGunluk();
   geceSoruGunluk();
