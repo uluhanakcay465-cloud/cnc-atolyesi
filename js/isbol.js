@@ -105,7 +105,6 @@ function ibTeklifEngel(t) {   // kabul edilemeyen teklifler (kilitli, köprü/to
 }
 function otoIsAlSaat() {
   if (!ibOtoAlAcik() || !ibSatisVar() || S.iflas) return;
-  if (S.saat !== AYAR.mesaiBas && S.saat !== 12) return;        // günde iki kez: açılışta ve öğle
   if (S.siparisler.aktif.filter(x => !x.projeId && !x.paket && !seriHazirBekler(x)).length >= aktifLimit()) return;
   let bos = S.makineler.filter(m => makineMusait(m) && !m.ortakIs && !makineyeGercekIs(m));
   if (!bos.length) return;
@@ -117,8 +116,7 @@ function otoIsAlSaat() {
       if (ibTeklifEngel(t) || t.acil || t.vade > IB.VADE_MAX) return false;
       if (typeof cekAgirEngel === 'function' && cekAgirEngel(t)) return false;
       if (teklifKar(t) < esik) return false;
-      const T = turSecim(t, kq);
-      if (kq[T] !== undefined && kq[T] >= TUR_KUYRUK_GUN) return false;          // kapasiteyi aşma
+      if (!kapOk(t)) return false;                                               // kapasiteyi aşma (teslim süresine göre boş makine-saati)
       const mk = bos.filter(m => makineUygunIs(m, t));
       if (!mk.length) return false;
       const hiz = Math.max(...mk.map(ibHiz));

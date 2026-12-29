@@ -272,9 +272,8 @@ function sorumluSiparis(sr, fmCagri) {
   // Makine türü kapasitesi: dolu türe iş alma (not düş, karar patrona kalsın); az dolu türleri tercih et
   const kq = turKuyruk();
   for (const t of S.siparisler.teklif) {
-    const T = turSecim(t, kq);
-    if (kq[T] !== undefined && kq[T] >= TUR_KUYRUK_GUN) {
-      const metin = TUR_AD[T] + ' ' + Math.ceil(kq[T]) + ' gün dolu, kabul edersek gecikme riski var';
+    if (!kapOk(t)) {
+      const metin = KAP_UYARI;
       if (!t.turNot) sLog(unvanAd(sr) + ' ' + sr.ad + ': ' + ilgi(t.musteri) + ' ' + t.parca + ' için ' + metin + '. Karar sende.', 'bilgi', { sev: 0, popup: false });
       t.turNot = metin;
     } else delete t.turNot;
@@ -302,7 +301,7 @@ function sorumluSiparis(sr, fmCagri) {
   for (let i = 0; i < kabulMax; i++) {
     const kq2 = i ? turKuyruk() : kq;
     const oncekiN = S.siparisler.aktif.length;
-    const en = uyanlar().filter(t => { const q = kq2[turSecim(t, kq2)]; return q === undefined || q < TUR_KUYRUK_GUN; }).sort((a, b) => (turOnce(a) - turOnce(b)) || (teklifKar(b) - teklifKar(a)))[0];
+    const en = uyanlar().filter(t => kapOk(t)).sort((a, b) => (turOnce(a) - turOnce(b)) || (teklifKar(b) - teklifKar(a)))[0];
     if (!en) break;
     sorumluKabul(sr, en, false);
     if (S.siparisler.aktif.length === oncekiN) break;

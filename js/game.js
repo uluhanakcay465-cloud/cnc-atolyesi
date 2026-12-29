@@ -716,6 +716,7 @@ function siparisKabul(id, sessiz) {
   if (sertifikaKilitli(t)) { toast(t.sav && savLisansAktif() && !savTesisBelge() ? 'Bu tesiste güvenlik belgesi yok (Ofis > Kalite > Savunma).' : 'Bu iş belge ister. Kalite bölümünden ilgili belgeyi al (Ofis > Kalite ve belgeler).', 'uyari'); return; }
   if (!t.ana && S.siparisler.aktif.filter(x => !x.projeId && !x.paket && !x.ana && !seriHazirBekler(x)).length >= aktifLimit()) { toast('Aktif iş sınırına ulaştın. Önce birini bitir.', 'uyari'); return; }
   if (!musteriDenetimi(t)) { kaydet(); return; }
+  const kapUy = !sessiz && !kapOk(t);
   S.siparisler.teklif = S.siparisler.teklif.filter(o => o.id !== id);
   S.siparisler.aktif.push(Object.assign({}, t, {
     kabulGun: S.gun, sonGun: S.gun + (t.seri ? t.sure : teslimSuresiAyarla(t.sure)), programli: false, makineId: null, iyi: 0, hurda: 0, gecUyari: false
@@ -725,6 +726,7 @@ function siparisKabul(id, sessiz) {
   if (!sessiz) {
     bildir(t.musteri + ' siparişi kabul edildi. Teslim: ' + t.sure + ' gün.', 'iyi', false);
     toast('Sipariş kabul edildi. Şimdi program yükle.', 'iyi'); ses('kabul');
+    if (kapUy) bildir(t.musteri + ': ' + KAP_UYARI + ' (kabul ettin, teslim ' + t.sure + ' gün).', 'uyari');
   }
   kaydet();
 }

@@ -429,6 +429,57 @@ function turKuyruk() {
   for (const t of Object.keys(cap)) sonuc[t] = yuk[t] / cap[t];
   return sonuc;
 }
+// ---- Teslim süresine göre kapasite (gerçek boş makine-saati) ----
+// Bir teklif için: teslim süresi (D gün) içinde, teslimi D günden önce olan tüm işler + bu iş, uyumlu makinelerin kapasitesine sığıyor mu?
+// Kısıtlı türler (5 eksen, köprülü, torna) önce yerleşir; 3 eksen işi boş 3+2 / 5 eksen / köprülü kapasiteye de taşabilir (üst makinelerin %30'u kısıtlı işlere ayrılır).
+const KAP_PROG_GUN = 1, KAP_ADIM = ['eks5', 'kopru', 'tornac', 'torna', 'eks32', 'eks3'], KAP_REZERV = 0.3;
+let KAP_ONBELLEK = null;
+function kapTemel() {
+  const a = S.siparisler.aktif, k = S.gun * 100 + S.saat + ':' + a.length + ':' + S.makineler.length + ':' + (a[a.length - 1] ? a[a.length - 1].id : 0);
+  if (KAP_ONBELLEK && KAP_ONBELLEK.k === k && KAP_ONBELLEK.s === S) return KAP_ONBELLEK.v;
+  const gs = AYAR.mesaiBit - AYAR.mesaiBas, cap = {};
+  for (const t of TUR_SIRA) {
+    const mk = turMakineleri(t);
+    if (mk.length) cap[t] = mk.reduce((x, m) => x + makineDef(m).hiz * m.carp.hiz * (1 + 0.08 * m.yukselt), 0) * gs * TUR_VERIM;
+  }
+  const isler = [];
+  for (const o of a) {
+    if (o.bitti || seriHazirBekler(o)) continue;
+    let w, due;
+    if (o.seri) { w = Math.max(0, Math.min(o.seri.parti, o.adet - o.seri.teslim) - (o.iyi - o.seri.teslim)) * o.cycle; due = Math.max(1, (o.seri.sonraki || o.sonGun) - S.gun); }
+    else { w = Math.max(0, o.adet - (o.iyi || 0)) * o.cycle; due = Math.max(1, o.sonGun - S.gun); }
+    if (w > 0) isler.push({ tur: isTur(o), w, due });
+  }
+  const v = { cap, isler };
+  KAP_ONBELLEK = { k, s: S, v };
+  return v;
+}
+function kapUygun(t) {
+  const B = kapTemel(), D = Math.max(1, t.sure - KAP_PROG_GUN), free = {}, tam = {};
+  for (const u in B.cap) { free[u] = B.cap[u] * D; tam[u] = B.cap[u] * D; }
+  const yeni = { tur: isTur(t), w: (t.seri ? Math.min(t.seri.parti, t.adet) : t.adet) * t.cycle, due: D, yeni: true };
+  const liste = B.isler.filter(x => x.due <= D).concat([yeni]);
+  liste.sort((x, y) => (KAP_ADIM.indexOf(x.tur) - KAP_ADIM.indexOf(y.tur)) || (x.due - y.due) || ((x.yeni ? 1 : 0) - (y.yeni ? 1 : 0)));
+  let artan = 0;
+  for (const x of liste) {
+    let w = x.w;
+    IS_UYUM[x.tur].forEach((u, i) => {
+      if (w <= 0 || free[u] === undefined) return;
+      const mevcut = i === 0 ? free[u] : Math.max(0, free[u] - KAP_REZERV * tam[u]);
+      const al = Math.min(w, mevcut);
+      free[u] -= al; w -= al;
+    });
+    if (x.yeni) artan = w;
+  }
+  return { ok: artan <= 1e-6, eksik: artan, gun: D };
+}
+// Kabul edilebilir mi? (S.ayarlar.kapEski: karşılaştırma testi için eski "kuyruk 5 gün" kuralı)
+function kapOk(t) {
+  if (S.ayarlar && S.ayarlar.kapEski) { const q = turKuyruk()[turSecim(t)]; return q === undefined || q < TUR_KUYRUK_GUN; }
+  return kapUygun(t).ok;
+}
+const KAP_UYARI = 'Bu türde kapasite dolu, teslim gecikebilir';
+
 // Bir işin fiilen gireceği tür: kendi türü doluysa ONU YAPABİLEN, boş kapasitesi olan türe (3 eksen işi 5 eksene); hiçbiri yoksa kendi (ilk var olan) türü
 function turSecim(o, q) {
   q = q || turKuyruk();
