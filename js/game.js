@@ -660,7 +660,7 @@ function teklifUret(kilitsiz) {
   const odeme = ih ? { gun: ih.def.vade, carpan: 1 } : odemeSec();
   const acil = !ih && sansli(ACIL_OLASILIK);
   const makGun = adet * p.cycle / REFERANS_HIZ / (AYAR.mesaiBit - AYAR.mesaiBas);   // makinede gereken iş günü
-  const fiyat = Math.round(adet * p.fiyat * osbBuyukFiyat(adet * p.fiyat) * (p.sav ? savFiyatCarpan() : 1) * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * kucukIsletmeCarpan() * sh.fiyatCarpan * ((sh.kategoriFiyat && sh.kategoriFiyat[p.kategori]) || 1) * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) * sertifikaFiyat(p.kategori) * (ih ? ih.def.fiyat : 1) * (tasarimli ? TASARIMLI_IS.fiyat : 1) / 10) * 10;
+  const fiyat = Math.round(kdFiyatCarpan() * adet * p.fiyat * osbBuyukFiyat(adet * p.fiyat) * (p.sav ? savFiyatCarpan() : 1) * rastgele(0.92, 1.12) * GENEL_FIYAT_CARPANI * kucukIsletmeCarpan() * sh.fiyatCarpan * ((sh.kategoriFiyat && sh.kategoriFiyat[p.kategori]) || 1) * odeme.carpan * (acil ? ACIL_FIYAT_CARPANI : 1) * sertifikaFiyat(p.kategori) * (ih ? ih.def.fiyat : 1) * (tasarimli ? TASARIMLI_IS.fiyat : 1) / 10) * 10;
   const gunSayisi = (acil ? Math.ceil(makGun * rastgele(1.1, 1.35)) + 1 : Math.ceil(makGun * rastgele(1.5, 2.2)) + 2) + (tasarimli ? TASARIMLI_IS.sure : 0);
   return {
     id: yeniId(), musteri: ih ? sec(ih.def.musteriler) : p.sav ? savMusteri() : musteriSec(ag ? p.musteriler : ((sh.musteriler && sh.musteriler[p.kategori]) || p.musteriler)), parca: (tasarimli ? 'Tasarımlı ' : '') + p.ad, malzeme: p.malzeme,
@@ -689,7 +689,7 @@ function teklifleriYenile(ilk) {
   const t = S.siparisler.teklif;
   if (!ilk) S.siparisler.teklif = t.filter(o => o.geldi + AYAR.teklifOmru >= S.gun && !(dukkanMu() && o.sertifika));
   const ek = sehir().teklifEk + (S.sanayi ? SANAYI_TEKLIF_EK[S.sanayi.kademe || 0] + osbTeklifEk() : S.dokum ? dokumKampusDef().teklifEk : 0) + satisTeklifEk() + siraTeklifEk() + tesisTeklifEk() + savunmaTeklifEk();
-  const hedef = Math.round(rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek) * osbTeklifOran() * zTalepCarpan() * harcTeklifCarpan());
+  const hedef = Math.round(rastgeleTam(AYAR.minTeklif + ek, AYAR.maxTeklif + ek) * osbTeklifOran() * zTalepCarpan() * harcTeklifCarpan() * kdTalepCarpan());
   // Hedef yalnız kilitsiz teklifle sayılır: belge ister diye kilitli kalan işler (Ankara'da savunma) havuzu doldurup iş miktarını yarıya indirmesin
   const kilitsiz = () => S.siparisler.teklif.filter(o => !sertifikaKilitli(o)).length, kilitli = () => S.siparisler.teklif.length - kilitsiz(), ust = Math.round((AYAR.maxTeklif + ek) * osbTeklifOran()), KILITLI_MAX = 3;
   let guv = 0;

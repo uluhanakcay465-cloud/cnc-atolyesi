@@ -21,10 +21,13 @@ const KDEP = {
   AZ_TEMEL: 0.15, AZ_ORTA: 0.25,   // yalnız temel set tam / orta set tam iken azalma (ileri set tamamlanınca HURDA_AZALMA)
   SUBE_CARPAN: 0.7,             // merkezdeki cihazların şubelere etkisi (numune merkeze gider)
   TEMEL_PAKET: 48000,           // temel cihazların tümü, yüzey pürüzlülük dahil (tek tek alınca ~60.700)
+  PUAN_ALT: 45,                 // bu puanın altında fiyat avantajı yok, teklif havuzu en düşük
+  SIKAYET_ESIK: 5, SIKAYET_AZALMA_GUN: 30, SIKAYET_BEKLE: 30,   // müşteri şikâyet puanı eşiği (şikâyet +1, iade +2), puan 30 günde 1 düşer, şikâyetten sonra 30 gün az iş verir
   YUM_FIYAT: 0.95,              // gerekli cihaz yoksa (kalıp/proje) teslim fiyatı %5 düşer
   YUM_KACIS: 2,                 // gerekli cihaz yoksa kaçış oranı çarpanı
   YUM_IADE: 0.85,               // gerekli cihaz yoksa kaçan parça iade ile sonuçlanma ihtimali
-  IADE_CARPAN: 1.5, IADE_SABIT: 300, RAPOR_KES: { sav: 0.12, ana: 0.12, ihr: 0.07, tibbi: 0.07 },
+  YENIDEN_CARPAN: 0.6, NAKLIYE_SABIT: 500, NAKLIYE_PARCA: 100,   // iade masrafı = parça bedeli + yeniden işleme (parçanın %60'ı) + nakliye
+  RAPOR_KES: { sav: 0.12, ana: 0.12, ihr: 0.07, tibbi: 0.07 },   // raporcu yoksa fiyat kırılması
   YAVASLAMA: 0.15               // kadro yetersizken (kontroller atlanmıyorsa) üretim hızı kaybı üst sınırı
 };
 // puan: kapsama katkı; kat: hangi iş türlerinde sayılır (null = hepsi); oda: ölçüm odası şart; kal: yıllık kalibrasyon ücreti
@@ -173,16 +176,31 @@ function kdTeslim(o, tutar) {
   return tutar;
 }
 // Müşteriye kaçan hatalı parçalar: şikâyet ya da iade (masraf + itibar)
+// Müşteri şikâyet puanı: şikâyette +1, iadede +2; yüksekse müşteri kaybedilir, yakın zamanda şikâyet eden az iş verir
+function kdMusteriSikayet(ad, puan) {
+  if (!ad || typeof musteriKayit !== 'function') return;
+  const c = musteriKayit(ad);
+  c.sik = (c.sik || 0) + puan; c.sikGun = S.gun; c.sikAzGun = c.sikAzGun || S.gun;
+  c.memnun = sinirla(c.memnun - 4 * puan, 0, 100);
+  if (c.sik >= KDEP.SIKAYET_ESIK && !c.kayip) {
+    c.kayip = true; c.kayipGun = S.gun; c.sik = 0;
+    kdS().bugun.mk = (kdS().bugun.mk || 0) + 1;
+    bildir(ad + ' çok şikâyet etti ve seninle çalışmayı bıraktı.', 'kotu');
+  }
+}
 function kdIade(o) {
   const d = kdS(), b = d.bugun;
   const n = o.kacak || 0;
   if (n > 0) {
     b.s++;
-    const ceza = Math.round(o.fiyat / Math.max(1, o.adet) * n * KDEP.IADE_CARPAN + KDEP.IADE_SABIT);
+    const birim = o.fiyat / Math.max(1, o.adet);
+    const parcaB = Math.round(birim * n), yenidenB = Math.round(birim * n * KDEP.YENIDEN_CARPAN), nakliyeB = Math.round(KDEP.NAKLIYE_SABIT + KDEP.NAKLIYE_PARCA * n);
+    const ceza = parcaB + yenidenB + nakliyeB;
+    kdMusteriSikayet(o.musteri, n >= 2 || kdYumEksik(o) ? 2 : 1);
     if (n >= 2 || sansli(kdYumEksik(o) ? KDEP.YUM_IADE : 0.5)) {
       paraEkle(-ceza); b.i++;
       S.itibar = sinirla(S.itibar - Math.min(4, 1 + n), 0, 100);
-      bildir(o.musteri + ' ' + o.parca + ' işinde ' + n + ' hatalı parça buldu ve iade etti: iade masrafı ' + tl(ceza) + ', itibar düştü. Kalite kontrolünü güçlendir.', 'kotu');
+      bildir(o.musteri + ' ' + o.parca + ' işinde ' + n + ' hatalı parça buldu ve iade etti: iade masrafı ' + tl(ceza) + ' (parça ' + tl(parcaB) + ' + yeniden işleme ' + tl(yenidenB) + ' + nakliye ' + tl(nakliyeB) + '), itibar düştü. Kalite kontrolünü güçlendir.', 'kotu');
     } else {
       S.itibar = sinirla(S.itibar - 1, 0, 100);
       bildir(o.musteri + ' ' + o.parca + ' işinden hatalı parça şikâyeti geldi (' + n + ' adet).', 'uyari');
@@ -199,6 +217,7 @@ function kdParti(o) {
 // ---- Günlük: kayıt, kalibrasyon uyarıları, kadro uyarısı ----
 function kdGunluk() {
   const d = kdS(); if (!d) return;
+  if (S.gun % KDEP.SIKAYET_AZALMA_GUN === 0) for (const ad in S.musteriler) { const c = S.musteriler[ad]; if (c.sik > 0) c.sik--; }
   d.top = d.top || {}; for (const k in d.bugun) d.top[k] = (d.top[k] || 0) + d.bugun[k];
   d.log.push(Object.assign({ g: S.gun }, d.bugun)); d.bugun = kdBugun();
   while (d.log.length > 30) d.log.shift();
@@ -210,15 +229,25 @@ function kdGunluk() {
   }
   if (kdKontrolKap() < 0.7 && S.gun - (d.uyari.kadro || -999) >= 45) { d.uyari.kadro = S.gun; bildir('Kalite kadrosu yetersiz: kontroller ' + (d.atla ? 'atlanıyor, hatalı parça kaçışı artıyor' : 'yavaşlıyor') + '. Kalite teknikeri / müdürü al (Ofis > Kalite).', 'uyari'); }
 }
+// Kalite puanı (günde bir hesaplanır): teklif sayısı ve fiyatı bunu izler
+function kdPuan() {
+  const ob = kdOnb(); if (ob.puan === undefined) ob.puan = kdOzet().puan;
+  return ob.puan;
+}
+const kdPuanOran = () => sinirla((kdPuan() - KDEP.PUAN_ALT) / (90 - KDEP.PUAN_ALT), 0, 1);   // 45 -> 0, 90 -> 1
+// Teklif havuzu çarpanı: puan <= 45 -> x0,85, 90 -> x1,15
+const kdTalepCarpan = () => kdAktif() ? 0.85 + 0.30 * kdPuanOran() : 1;
+// Fiyat çarpanı: puan <= 45 -> x1, 90 -> x1,08
+const kdFiyatCarpan = () => kdAktif() ? 1 + 0.08 * kdPuanOran() : 1;
 function kdOzet() {
   const d = kdS(), L = d.log.concat([d.bugun]).slice(-30);
   const t = L.reduce((a, x) => { for (const k in x) if (k !== 'g') a[k] = (a[k] || 0) + x[k]; return a; }, {});
   const p = Math.max(1, t.p || 0);
   const hurda = (t.h || 0) / p, kacak = (t.k || 0) / p;
-  // kalite puanı: kapsam 40, kontrol kapasitesi 25, hurda 20, iade 15
+  // kalite puanı: cihaz seviyesi 40, kontrol kapasitesi 25, hurda 20, iade 15
   const katlar = {}; for (const o of S.siparisler.aktif) katlar[o.kategori || 'genel'] = 1;
   const ks = Object.keys(katlar); if (!ks.length) ks.push('genel');
-  const kap = ks.reduce((a, k) => a + kdKapsam(k), 0) / ks.length;
+  const kap = ks.reduce((a, k) => a + kdAzalma(k) / KDEP.HURDA_AZALMA, 0) / ks.length;   // cihaz seviyesi 0-1 (temel 0,375 / orta 0,625 / tam 1)
   const hp = sinirla(1 - hurda / 0.12, 0, 1), ip = sinirla(1 - (t.i || 0) / 4, 0, 1);
   const puan = Math.round(40 * kap + 25 * kdKontrolKap() + 20 * hp + 15 * ip);
   return { hurda, kacak, olculen: Math.round(t.o || 0), parca: t.p || 0, iade: t.i || 0, sikayet: t.s || 0, rapor: t.r || 0, raporsuz: t.rk || 0, puan, kap, kontrol: kdKontrolKap() };

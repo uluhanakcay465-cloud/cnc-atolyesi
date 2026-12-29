@@ -23,7 +23,10 @@ function musteriTeslim(ad, gec) {
 
 // Teklif için müşteri seç: kaybedilenler gelmez; hepsi gittiyse yeni müşteri çıkar
 function musteriSec(liste) {
-  const acik = liste.filter(ad => !(S.musteriler[ad] && S.musteriler[ad].kayip));
+  let acik = liste.filter(ad => !(S.musteriler[ad] && S.musteriler[ad].kayip));
+  // yakın zamanda şikâyet eden müşteri bir süre az iş verir
+  const taze = acik.filter(ad => !(S.musteriler[ad] && S.musteriler[ad].sikGun && S.gun - S.musteriler[ad].sikGun < 30 && Math.random() < 0.7));
+  if (taze.length) acik = taze;
   return acik.length ? sec(acik) : sec(YENI_MUSTERILER);
 }
 
