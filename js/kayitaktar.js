@@ -83,10 +83,10 @@ function kayitAktarBlogu() {
     '<div class="butonlar"><button class="btn" data-act="kayitaktarac">Kaydı dışa / içe aktar</button></div>';
 }
 if (typeof document !== 'undefined') {
-  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.kayitMetin && UI.kayitAktar) UI.kayitAktar.metin = t.value; });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.kayitMetin && typeof UI !== 'undefined' && UI.kayitAktar) UI.kayitAktar.metin = t.value; });
   document.addEventListener('change', e => {
     const t = e.target;
-    if (!t || !t.dataset || !t.dataset.kayitDosya || !t.files || !t.files[0] || !UI.kayitAktar) return;
+    if (!t || !t.dataset || !t.dataset.kayitDosya || !t.files || !t.files[0] || typeof UI === 'undefined' || !UI.kayitAktar) return;
     const f = new FileReader();
     f.onload = () => { UI.kayitAktar.metin = String(f.result || ''); kayitIceAktarKontrol(); arayuzCiz(true); };
     f.onerror = () => { UI.kayitAktar.mesaj = 'Dosya okunamadı.'; arayuzCiz(true); };

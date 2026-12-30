@@ -19,6 +19,18 @@ const SesAyar = (() => {
 function sesAyarKaydet() { try { localStorage.setItem(SES_ANAHTAR, JSON.stringify(SesAyar)); } catch (e) { /* depolama yok */ } }
 
 let sesCtx = null, sesMaster = null, sesSon = {}, sesUgul = null;
+// iOS ses cihazı başlatılamazsa (Failed to start the audio device) oyun etkilenmesin: sessiz yakala, sonraki dokunuşta yeniden dene; günlüğe günde en çok bir uyarı yaz
+function sesHata(e) {
+  try {
+    const g = typeof S !== 'undefined' && S && S.gun !== undefined ? S.gun : 0, k = 'cnc_ses_uyari', bugun = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem(k) === bugun) return;
+    localStorage.setItem(k, bugun);
+    if (typeof hataYaz === 'function') hataYaz('Uyarı: ses cihazı başlatılamadı, ses kapalı gibi devam (' + String(e && e.message || e).slice(0, 80) + ')', '', 'ses');
+  } catch (x) { /* günlük yazılamazsa sessizce geç */ }
+}
+function sesDene(islem) {   // senkron ya da söz (promise) dönen ses çağrısını güvenle çalıştırır
+  try { const r = islem(); if (r && typeof r.catch === 'function') r.catch(sesHata); } catch (e) { sesHata(e); }
+}
 function sesBaglam() {
   if (sesCtx) return sesCtx;
   const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
@@ -28,7 +40,7 @@ function sesBaglam() {
     sesMaster = sesCtx.createGain();
     sesMaster.gain.value = 1;
     sesMaster.connect(sesCtx.destination);
-  } catch (e) { sesCtx = null; }
+  } catch (e) { sesCtx = null; sesMaster = null; sesHata(e); }   // sonraki dokunuşta yeniden denenir
   return sesCtx;
 }
 const sesArkaPlan = () => typeof document !== 'undefined' && !!document.hidden;
@@ -38,14 +50,14 @@ const sesCarpan = () => (SES_SEVIYELER[SesAyar.seviye] || SES_SEVIYELER[0]).k;
 function sesAc() {
   const c = sesBaglam();
   if (!c) return;
-  if (c.state !== 'running') { try { c.resume(); } catch (e) { /* */ } }
+  if (c.state !== 'running') sesDene(() => c.resume());
   try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) { /* */ }
 }
 if (typeof document !== 'undefined') {
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(o => document.addEventListener(o, sesAc, { passive: true }));
   document.addEventListener('visibilitychange', () => {
     if (!sesCtx) return;
-    if (document.hidden) { try { sesCtx.suspend(); } catch (e) { /* */ } } else { try { sesCtx.resume(); } catch (e) { /* */ } }
+    if (document.hidden) sesDene(() => sesCtx.suspend()); else sesDene(() => sesCtx.resume());
   });
 }
 
@@ -116,7 +128,7 @@ function ses(ad, zorla) {
     }
     const c = sesBaglam();
     if (!c) return;
-    if (c.state !== 'running') { try { c.resume(); } catch (e) { /* */ } }
+    if (c.state !== 'running') sesDene(() => c.resume());
     sesMaster.gain.value = sesCarpan();
     SES_TURLER[ad]();
   } catch (e) { /* ses hiçbir zaman oyunu bozmaz */ }

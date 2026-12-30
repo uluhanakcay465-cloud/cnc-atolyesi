@@ -73,10 +73,10 @@ function hesapSilModalIc() {
     '<button class="btn tehlike kucuk pasif" data-act="hesapsil3" disabled>Sil (' + hesapSilKalan() + ')</button></div>';
 }
 if (typeof document !== 'undefined') {
-  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.hesapOnay && UI.hesapSil) { UI.hesapSil.yazi = t.value; hesapSilDugmeYaz(); } });
-  setInterval(() => { if (UI && UI.modal && UI.modal.tip === 'hesapsil' && UI.hesapSil && UI.hesapSil.adim === 2) hesapSilDugmeYaz(); }, 250);
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.hesapOnay && typeof UI !== 'undefined' && UI.hesapSil) { UI.hesapSil.yazi = t.value; hesapSilDugmeYaz(); } });
+  setInterval(() => { if (typeof UI !== 'undefined' && UI && UI.modal && UI.modal.tip === 'hesapsil' && UI.hesapSil && UI.hesapSil.adim === 2) hesapSilDugmeYaz(); }, 250);
   // geri tuşu pencereyi kapatır (iptal)
-  window.addEventListener('popstate', () => { if (UI && UI.modal && UI.modal.tip === 'hesapsil') { UI.modal = null; UI.hesapSil = null; if (typeof arayuzCiz === 'function') arayuzCiz(true); } });
+  window.addEventListener('popstate', () => { if (typeof UI !== 'undefined' && UI && UI.modal && UI.modal.tip === 'hesapsil') { UI.modal = null; UI.hesapSil = null; if (typeof arayuzCiz === 'function') arayuzCiz(true); } });
 }
 
 // ---- Firma bildirme ----

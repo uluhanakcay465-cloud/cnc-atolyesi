@@ -98,6 +98,47 @@ try {
   const konsolHata = [...new Set(konsol)];
   konsolHata.forEach(h => kotu('Konsol: ' + h));
   console.log('Tarayıcı testi: ' + ozet.sekme + ' sekme, ' + ozet.alt + ' alt sekme, ' + ozet.akor + ' bölüm açıldı, konsol hatası ' + konsolHata.length);
+  // c) yavaş / sırasız yükleme: script yanıtları rastgele geciktirilir (ui.js en geç); açılışta hata çıkmamalı (UI tanımsız vb.)
+  {
+    konsol.length = 0;
+    const gec = new Map();
+    const dinle = ev => {
+      const m = JSON.parse(ev.data);
+      if (m.method !== 'Fetch.requestPaused') return;
+      const u = m.params.request.url, ms = /\/ui\.js/.test(u) ? 1800 : Math.floor(Math.random() * 500);
+      setTimeout(() => { gonder('Fetch.continueRequest', { requestId: m.params.requestId }).catch(() => {}); }, ms);
+    };
+    ws.addEventListener('message', dinle);
+    await gonder('Fetch.enable', { patterns: [{ urlPattern: '*.js*', requestStage: 'Request' }] });
+    await ev(`(()=>{try{localStorage.removeItem('cnc_hata_gunlugu')}catch(e){} return 1})()`);
+    await gonder('Page.navigate', { url });
+    let acildi = false;
+    for (let i = 0; i < 80 && !acildi; i++) { await sleep(150); try { acildi = await ev("document.readyState==='complete' && typeof UI!=='undefined' && typeof arayuzCiz==='function'"); } catch (e) { /* sayfa yükleniyor */ } }
+    await sleep(800);
+    await gonder('Fetch.disable'); ws.removeEventListener('message', dinle);
+    if (!acildi) kotu('Yavaş yüklemede oyun açılmadı');
+    const yav = [...new Set(konsol)];
+    yav.forEach(h => kotu('Yavaş yükleme konsol: ' + h));
+    const gunluk = await ev(`JSON.stringify((JSON.parse(localStorage.getItem('cnc_hata_gunlugu')||'[]')).map(x=>x.m))`);
+    if (gunluk !== '[]') kotu('Yavaş yüklemede hata günlüğüne yazıldı: ' + gunluk.slice(0, 200));
+    console.log('Yavaş yükleme testi: oyun ' + (acildi ? 'açıldı' : 'AÇILMADI') + ', konsol hatası ' + yav.length);
+  }
+  // d) ses cihazı başlatılamazsa (iOS "Failed to start the audio device"): hata fırlamamalı, günlüğe günde en çok bir uyarı
+  {
+    konsol.length = 0;
+    await ev(`(()=>{try{localStorage.removeItem('cnc_hata_gunlugu');localStorage.removeItem('cnc_ses_uyari')}catch(e){}
+      sesCtx=null; window.AudioContext=function(){throw new Error('Failed to start the audio device')}; window.webkitAudioContext=undefined;
+      for(let i=0;i<4;i++){sesAc(); try{ses('kabul',true)}catch(e){}} return 1})()`);
+    await ev(`(()=>{ sesCtx=null; const bos=()=>({connect(){},gain:{value:1,setValueAtTime(){},exponentialRampToValueAtTime(){}},frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},start(){},stop(){},type:''});
+      window.AudioContext=function(){ this.state='suspended'; this.currentTime=0; this.destination={}; this.createGain=bos; this.createOscillator=bos; this.createBuffer=()=>({}); this.createBufferSource=bos; this.resume=()=>Promise.reject(new Error('Failed to start the audio device')); this.suspend=()=>Promise.reject(new Error('x')); };
+      for(let i=0;i<3;i++) sesAc(); document.dispatchEvent(new Event('visibilitychange')); return 1})()`);
+    await sleep(500);
+    const ses = [...new Set(konsol)];
+    ses.forEach(h => kotu('Ses hatası fırladı: ' + h));
+    const log = JSON.parse(await ev(`localStorage.getItem('cnc_hata_gunlugu')||'[]'`));
+    if (log.length > 1 || (log[0] && !/^Uyarı: ses/.test(log[0].m))) kotu('Ses uyarısı günde bir kez ve "Uyarı" olarak yazılmalıydı: ' + JSON.stringify(log.map(x => x.m)).slice(0, 200));
+    console.log('Ses hatası testi: fırlayan hata ' + ses.length + ', günlük kaydı ' + log.length);
+  }
   ws.close();
 } catch (e) { kotu('Tarayıcı testi çalışmadı: ' + e.message); }
 clearTimeout(zaman); temizle();
