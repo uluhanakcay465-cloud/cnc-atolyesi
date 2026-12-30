@@ -210,6 +210,8 @@ function kaliteGunluk() {
       else { b.durum = 'askida'; bildir(BELGELER[id].ad + ' belgesi uyarı süresinde düzeltilmediği için askıya alındı.', 'kotu'); }
     }
   }
+  // Denetim gününde 15:00 saati işlenemediyse (çevrimdışı atlama, uygulama kapalı) denetim sonsuza dek bekleyip yeni başvuruyu kilitlemesin: bugüne alınır
+  for (const d of [K.basvuru, K.gozetim]) if (d && d.tarih < S.gun) d.tarih = S.gun;
   // gözetim denetimi planla
   if (!K.gozetim && !K.basvuru) {
     for (const id in K.belge) {
