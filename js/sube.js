@@ -200,6 +200,7 @@ function subeGunSonu() {
   montajGunluk();                                        // ana tesiste biten montajlar
   if (typeof kopyaGunluk === 'function') kopyaGunluk();   // makine parkı kopyalama planları
   if (typeof gmGunluk === 'function') gmGunluk();        // genel müdür: denge, paket, bütçe, öneri
+  if (typeof danGmGunluk === 'function') danGmGunluk();  // yatırım danışmanı önerilerini (ayar açıksa) genel müdür uygular
 }
 
 // ---- Açılma ----

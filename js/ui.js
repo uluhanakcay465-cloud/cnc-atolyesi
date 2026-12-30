@@ -902,7 +902,7 @@ function ofisSayfa() {
     } else liste = [ek[0], ek[1]].concat(bolumler);
   }
   return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="btn kucuk" style="margin-left:auto;margin-right:8px" data-act="takvimac">Takvim</button><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
-    tesisBanner() + camOneriKarti() + isAzKarti() + liste.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
+    tesisBanner() + danKarti() + camOneriKarti() + isAzKarti() + liste.filter(b => b[3]).map(b => akordiyon('ofis', b[0], b[1], b[2], b[3], b[0] === 'dept' && bekliyor)).join('') + '</div>';
 }
 
 // Akordiyon başlığı: sabit yükseklik; içerik yalnızca açıkken çizilir (açık/kapalı durumu hatırlanır)
@@ -1197,6 +1197,8 @@ function modalIcerik() {
         '<button class="secenek" data-act="projekarar" data-s="red"><div><b>Reddet</b><small>Teklif başka atölyeye gider</small></div></button>' +
         '<div class="alt">Pencereyi kapatırsan teklif ' + Math.max(0, t.bitis - S.gun) + ' gün daha bekler (Siparişler sekmesi).</div>';
     }
+  } else if (md.tip === 'danonay') {
+    const dm = danModal(); baslik = dm.baslik; ic = dm.ic;
   } else if (md.tip === 'fazlaonay') {
     const o = S.olaylar[0] || {};
     baslik = 'Yönetimin önerisi';
@@ -1587,7 +1589,7 @@ const EYLEMLER = {
   ...KAYITAKTAR_EYLEM,
   ...ROBOT7_EYLEM,
   ...OGRETICI_EYLEM, ...TAKVIM_EYLEM, ...BASARIM_EYLEM, ...TAMIR_EYLEM,
-  ...ISEALIM_EYLEM, ...KD_EYLEM, ...IB_EYLEM, ...FUAR_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
+  ...ISEALIM_EYLEM, ...KD_EYLEM, ...IB_EYLEM, ...FUAR_EYLEM, ...DAN_EYLEM, ...SES_EYLEM, ...SAV_EYLEM, ...DIKEY_EYLEM, ...TEZGAH_EYLEM, ...ZOR_EYLEM, ...HARC_EYLEM, ...CAM_EYLEM, ...ANIM_EYLEM, ...NAKIT_EYLEM, ...HAMZA_EYLEM, ...PERSONEL_EYLEM, ...MAKINESAT_EYLEM, ...MUZE_EYLEM, ...OSB_EYLEM,
   ...TAZMINAT_EYLEM,
   ...ANADOLU_EYLEM,
   ...YAYIN_EYLEM,
