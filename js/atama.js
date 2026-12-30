@@ -53,7 +53,14 @@ const IS_MAKINE_MALIYET = { eks3: 0, kopru: 0.05, eks32: 0.04, eks5: 0.08, torna
 const TUR_TASMA_PAY = 0.5;        // alt tür işleri üst makineye en çok bu kadar kuyrukla taşar (5 eksen işlerine yer kalsın)
 // Üst makineye taşma yalnız kazançlıysa: ek maliyet düşüldükten sonra tahmini kâr en az bu kadar kalmalı (puan)
 const UST_MIN_KAR = 15;
-const ustKazancli = (m, o) => { const oran = isUstMaliyetOran(m, o); return !oran || teklifKar(o) - oran * 100 >= UST_MIN_KAR; };
+const ustKazancli = (m, o) => { if (kopruKucukEngel(m, o)) return false; const oran = isUstMaliyetOran(m, o); return !oran || teklifKar(o) - oran * 100 >= UST_MIN_KAR; };
+// Köprülü yalnız gerçekten büyük parça (dev kalıp) işleri için ayrılır. Küçük 3 eksen işi köprülüye ancak (a) köprülüde bekleyen büyük iş yoksa
+// VE (b) uygun normal 3 eksen / 3+2 / 5 eksen tezgâhların hepsi doluysa (boş + operatörlü yok) verilir. S.ayarlar.kopruEski: eski serbest kural.
+function kopruKucukEngel(m, o) {
+  if (isTur(o) === 'kopru' || makineTur(m) !== 'kopru' || (S.ayarlar && S.ayarlar.kopruEski)) return false;
+  if (S.siparisler.aktif.some(x => !x.makineId && !x.bitti && !x.projeId && x.kopru)) return true;                          // büyük iş sırada: köprülü ona kalsın
+  return S.makineler.some(x => makineTur(x) !== 'kopru' && makineMusait(x) && makineUygunIs(x, o));                        // normal / 5 eksen boş: oraya
+}
 const isUstMaliyetOran = (m, o) => Math.max(0, (IS_MAKINE_MALIYET[makineTur(m)] || 0) - (IS_MAKINE_MALIYET[isTur(o)] || 0));
 // Fazla yetenek puanı: 0 = tam uyum; büyük = daha "üst" makine (köprülü sıradan işte biraz üst sayılır)
 const isFazla = (m, o) => { const d = makineDef(m); return Math.max(0, (d.eksenSeviye || 0) - (o.eksenGerek || 0)) + (d.kopru && !o.kopru ? 0.5 : 0) + Math.max(0, (d.torna || 0) - (o.torna || 0)); };

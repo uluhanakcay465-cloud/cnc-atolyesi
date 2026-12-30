@@ -434,6 +434,32 @@ function turKuyruk() {
 // Bir teklif için: işler teslim tarihine göre (EDF) türlerin kapasitesine yerleştirilir; teklif yalnız kendisi sığıyorsa ve mevcut işlerden hiçbirini kapasite dışına itmiyorsa kabul edilir.
 // 3 eksen işi boş 3+2 / 5 eksen / köprülü kapasiteye taşabilir (üst makinelerin %30'u kısıtlı işlere ayrılır; ek maliyet düşüldükten sonra kâr >= UST_MIN_KAR olmalı).
 const KAP_PROG_GUN = 1, KAP_REZERV = 0.3;
+// Üst makine rezervi: 5 eksen / 3+2 kapasitesinin %30'u kısıtlı (5 eksen, 3+2) işlere ayrılır. AMA sırada o türden iş yoksa ve
+// önümüzdeki E5K.yakinGun (2) günde teslimi olan böyle bir iş de yoksa rezerv sıfırdır: üst makineler 3 eksen ve 3+2 işlerini alır.
+// 5 eksen işi gelince öncelik yine onda (e5Oncelik / isMakineEsle). S.ayarlar.rezervEski: eski sabit %30 (karşılaştırma testi).
+// Köprülü rezervi hep %30 kalır (büyük parça işlerine yer).
+function kapRezervTalep() {
+  const T = { eks5: false, eks32: false };
+  for (const o of S.siparisler.aktif) {
+    if (o.bitti || o.projeId) continue;
+    const t = isTur(o);
+    if (t !== 'eks5' && t !== 'eks32') continue;
+    if (!o.makineId || o.sonGun - S.gun <= E5K.yakinGun) T[t] = true;
+  }
+  T.eks32 = T.eks32 || T.eks5;                        // 5 eksen işi 3+2 tezgâha da gidemez ama 3+2 işleri 5 eksene taşar: ikisi birlikte korunur
+  return T;
+}
+let KAP_REZERV_SIFIR = false;      // yalnız teşhis (bosSebepUst): rezervi geçici sıfırla
+function kapRezerv(u) {
+  if (KAP_REZERV_SIFIR && (u === 'eks5' || u === 'eks32')) return 0;
+  if (S.ayarlar && S.ayarlar.rezervEski) return KAP_REZERV;
+  if (u !== 'eks5' && u !== 'eks32') return KAP_REZERV;
+  const k = KAP_REZERV_ONB;
+  const g = S.gun * 100 + S.saat + ':' + S.siparisler.aktif.length;
+  if (!k || k.s !== S || k.g !== g) KAP_REZERV_ONB = { s: S, g, v: kapRezervTalep() };
+  return KAP_REZERV_ONB.v[u] ? KAP_REZERV : 0;
+}
+let KAP_REZERV_ONB = null;
 let KAP_ONBELLEK = null;
 function kapTemel() {
   const a = S.siparisler.aktif, k = S.gun * 100 + S.saat + ':' + a.length + ':' + S.makineler.length + ':' + (a[a.length - 1] ? a[a.length - 1].id : 0);
@@ -467,7 +493,7 @@ function kapUygun(t) {
       IS_UYUM[x.tur].forEach((u, i) => {
         if (w <= 0 || B.cap[u] === undefined) return;
         if (i > 0 && x.kar - ((IS_MAKINE_MALIYET[u] || 0) - (IS_MAKINE_MALIYET[x.tur] || 0)) * 100 < UST_MIN_KAR) return;   // üst makineye taşma yalnız kazançlıysa
-        const tavan = B.cap[u] * x.due * (i === 0 ? 1 : 1 - KAP_REZERV);
+        const tavan = B.cap[u] * x.due * (i === 0 ? 1 : 1 - kapRezerv(u));
         const al = Math.min(w, Math.max(0, tavan - (alloc[u] || 0)));
         alloc[u] = (alloc[u] || 0) + al; w -= al;
       });

@@ -130,11 +130,18 @@ function dagilimMagazaNot(tip, d) {
   const fazla = N >= 5 && sonra > o + 15;
   return '<div class="alt">Önerilen dağılım: ' + DAGILIM_AD[t] + ' %' + o + ' · şu an ' + sim + '/' + N + ' (%' + pay + ')' + (fazla ? '. <b style="color:var(--uyari)">Önerilenden çok fazla olur (%' + sonra + '); iş karışımı park\'a göre geldiği için fazlası boş kalabilir.</b>' : '') + '</div>';
 }
+// Köprülü yükü sürekli yüksekse (30 gün doluluğu >= %85 ve kuyruk >= 1,5 gün) bir köprülü tezgâh daha önerilir
+function kopruTavsiye(c) {
+  if (!c.kopru) return '';
+  const d = dagilimDoluluk('kopru'), q = (typeof turKuyruk === 'function' ? turKuyruk().kopru : 0) || 0;
+  if (d === null || d < 85 || q < 1.5) return '';
+  return '<div class="alt"><b style="color:var(--uyari)">Köprülü yükü sürekli yüksek</b> (doluluk %' + d + ', kuyruk ' + (Math.round(q * 10) / 10 + '').replace('.', ',') + ' gün): ' + (c.kopru === 1 ? 'ikinci köprülü' : 'bir köprülü daha') + ' tezgâh önerilir. Büyük parça işleri sırada bekliyor.</div>';
+}
 function dagilimKarti() {
   const { c, N } = dagilimSayim(), o = dagilimOneri();
   if (!N) return '';
   const satir = ['eks3', 'eks32', 'eks5', 'kopru', 'torna', 'tornac'].filter(t => c[t] || o[t] >= 10).map(t => { const d = dagilimDoluluk(t), pay = Math.round(c[t] / N * 100); return '<div class="satir"><span>' + DAGILIM_AD[t] + '</span><span><b>' + c[t] + '</b> · %' + pay + ' <small class="alt">(önerilen %' + o[t] + ')</small> · doluluk ' + (d === null ? '—' : '%' + d) + '</span></div>'; }).join('');
-  return '<div class="span6"><div class="kart"><div class="kart-ust"><h3>Makine dağılımı</h3></div>' + satir + '<div class="alt">Doluluk: son 30 günde açık saatlerde çalışma oranı. Dağılım yalnız tavsiyedir; gelen iş türleri mevcut parka göre belirlenir.</div></div></div>';
+  return '<div class="span6"><div class="kart"><div class="kart-ust"><h3>Makine dağılımı</h3></div>' + satir + kopruTavsiye(c) + '<div class="alt">Doluluk: son 30 günde açık saatlerde çalışma oranı. Dağılım yalnız tavsiyedir; gelen iş türleri mevcut parka göre belirlenir.</div></div></div>';
 }
 const MUZE_EYLEM = {
   muzekoymodal: () => { UI.modal = { tip: 'muze', tur: 'koy' }; },

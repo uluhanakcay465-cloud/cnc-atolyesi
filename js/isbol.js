@@ -117,7 +117,7 @@ function otoIsAlSaat() {
       if (typeof cekAgirEngel === 'function' && cekAgirEngel(t)) return false;
       if (teklifKar(t) < esik) return false;
       if (!kapOk(t)) return false;                                               // kapasiteyi aşma (teslim süresine göre boş makine-saati)
-      const mk = bos.filter(m => makineUygunIs(m, t));
+      const mk = bos.filter(m => makineUygunIs(m, t) && !kopruKucukEngel(m, t));       // köprülü boşken küçük iş almaz
       if (!mk.length) return false;
       const hiz = Math.max(...mk.map(ibHiz));
       const gun = t.adet * t.cycle / hiz / gs + 1;                              // program dahil tahmini makine günü
@@ -125,7 +125,7 @@ function otoIsAlSaat() {
     }).sort((a, b) => teklifKar(b) - teklifKar(a))[0];
     if (!aday) break;
     const onceki = S.siparisler.aktif.length, kar = Math.round(teklifKar(aday));
-    const mk = bos.filter(m => makineUygunIs(m, aday)).sort((a, b) => ibHiz(b) - ibHiz(a))[0];
+    const mk = bos.filter(m => makineUygunIs(m, aday) && !kopruKucukEngel(m, aday)).sort((a, b) => ibHiz(b) - ibHiz(a))[0];
     siparisKabul(aday.id, true);
     if (S.siparisler.aktif.length === onceki) break;
     kabul++;
@@ -143,12 +143,49 @@ function bosSebep(m) {
   if (!(robotMu(m) || personelBul(m.operatorId) || (geceAcikMi() && personelBul(m.geceOperatorId)))) return { ad: 'Boş: operatör yok', uzun: 'Boşta: makineye operatör atanmamış', sinif: 'uyari' };
   const bekle = gercekBekleyenIs().filter(o => makineUygunIs(m, o));
   if (bekle.length && !bekle[0].onayBekler && (camcilar().length || (S.sorumlu && S.kurallar && S.kurallar.programSorumlu)) && !camciSec()) return { ad: 'CAM yetişmiyor · ' + bekle.length + ' iş', uzun: 'Program bekliyor: CAM yetişmiyor (sırada ' + bekle.length + ' iş)', sinif: 'uyari' };
+  const ust = bosSebepUst(m, bekle); if (ust) return ust;
   if (bekle.length) return { ad: 'Boş: iş sırada', uzun: 'Boşta: ' + bekle.length + ' uygun iş sırada, ' + (bekle[0].onayBekler ? 'program onayını bekliyor' : 'atama bekliyor'), sinif: 'bekle' };
   const tk = S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && makineUygunIs(m, t));
   if (tk.length) return { ad: 'Boş: ' + tk.length + ' teklif var', uzun: 'Boşta: ' + tk.length + ' uygun teklif var, kabul edilmemiş', sinif: 'uyari' };
   const hep = gercekBekleyenIs().length + S.siparisler.teklif.filter(t => !sertifikaKilitli(t)).length;
   if (hep) return { ad: 'Boş: iş uymuyor', uzun: 'Boşta: mevcut iş ve teklifler bu makineye uymuyor (' + isTurAdi(makineTur(m)) + ')', sinif: 'uyari' };
   return { ad: 'Boş: teklif yok', uzun: 'Boşta: şu an uygun teklif yok', sinif: 'uyari' };
+}
+// 5 eksen / 3+2 / köprülü tezgâh boşsa nedeni (makine kartı): kural, kâr eşiği, rezerv ya da iş türü
+function bosSebepUst(m, bekle) {
+  const tur = makineTur(m);
+  if (tur !== 'eks5' && tur !== 'eks32' && tur !== 'kopru') return null;
+  const ad = isTurAdi(tur);
+  if (bekle.length) {
+    if (tur === 'kopru' && bekle.every(o => kopruKucukEngel(m, o))) return { ad: 'Boş: köprülü büyük işe ayrıldı', uzun: 'Boşta: köprülü yalnız büyük parça alır; ' + bekle.length + ' küçük iş normal/5 eksen doluysa gelir', sinif: 'bekle' };
+    if (bekle.every(o => !ustKazancli(m, o))) return { ad: 'Boş: sıradaki iş kârsız', uzun: 'Boşta: ' + bekle.length + ' iş burada yapılırsa kâr eşiğinin altında kalıyor', sinif: 'bekle' };
+    return null;
+  }
+  const tk = S.siparisler.teklif.filter(t => !sertifikaKilitli(t) && makineUygunIs(m, t));
+  if (!tk.length) return null;
+  const tam = tk.some(t => isTur(t) === tur);
+  const dolu = tk.filter(t => !kapUygun(t).ok);
+  if (dolu.length && (tur === 'eks5' || tur === 'eks32') && kapRezerv(tur) > 0) {
+    const eski = KAP_REZERV_SIFIR; KAP_REZERV_SIFIR = true;
+    let kurtar = 0; try { kurtar = dolu.filter(t => kapUygun(t).ok).length; } finally { KAP_REZERV_SIFIR = eski; }
+    if (kurtar) return { ad: 'Boş: %30 rezerve takıldı', uzun: 'Boşta: ' + kurtar + ' teklif, ' + ad + ' %30 rezervine takılıyor (sırada ' + ad + ' işi var)', sinif: 'uyari' };
+  }
+  if (!tam && tur !== 'kopru') return { ad: 'Boş: ' + ad + ' işi yok', uzun: 'Boşta: ' + ad + ' işi yok; ' + tk.length + ' sıradan teklif kabul edilirse buraya gelir', sinif: 'uyari' };
+  if (tur === 'kopru' && !tam) return { ad: 'Boş: büyük iş yok', uzun: 'Boşta: büyük parça (dev kalıp) işi yok; küçük işler normal tezgâha gider', sinif: 'bekle' };
+  // Uygun teklifler var ama alınmadı: en ilerleyen tekliften nedeni bul (otomatik iş alma süzgeci sırasıyla)
+  const esik = ibKarEsik(), gs = AYAR.mesaiBit - AYAR.mesaiBas;
+  let en = 0;
+  for (const t of tk) {
+    let d = 0;
+    if (ibTeklifEngel(t)) d = 0; else if (t.acil || t.vade > IB.VADE_MAX) d = 1; else if (typeof cekAgirEngel === 'function' && cekAgirEngel(t)) d = 2; else if (teklifKar(t) < esik) d = 3;
+    else if (!kapOk(t)) d = 4; else if (t.adet * t.cycle / ibHiz(m) / gs + 1 > t.sure * IB.SURE_PAY) d = 5; else d = 6;
+    if (d > en) en = d;
+  }
+  const N = ['Boş: teklifler kilitli/engelli', 'Boş: teklifler acil/uzun vadeli', 'Boş: çek vadesi ağır', 'Boş: kâr eşiğin altında', 'Boş: kapasite dolu görünüyor', 'Boş: teslim süresi yetmiyor'];
+  const U = ['sertifika/köprülü/seri koşulu var', 'acil ya da vadesi ' + IB.VADE_MAX + ' günden uzun', 'bekleyen çek çok', 'kârı %' + esik + ' eşiğinin altında', 'kapasite dolu görünüyor', 'teslim süresi yetişmiyor'];
+  if (en < 6) return { ad: N[en], uzun: 'Boşta: ' + tk.length + ' ' + ad + ' uyumlu teklif var, ' + U[en], sinif: 'uyari' };
+  if (!ibOtoAlAcik() || !ibSatisVar()) return { ad: 'Boş: oto iş alma kapalı', uzun: 'Boşta: ' + tk.length + ' teklif alınabilir; oto iş alma kapalı, sen kabul et', sinif: 'uyari' };
+  return null;
 }
 const isTurAdi = t => (typeof TUR_AD !== 'undefined' && TUR_AD[t]) || t;
 
