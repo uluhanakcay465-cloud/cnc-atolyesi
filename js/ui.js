@@ -779,12 +779,13 @@ function tesisKarKarti(id) {
 }
 function tesislerTablosu() {
   const L = S.subeler.liste, K = L.map(tesisKarZarar);
-  const satir = (ad, f, c) => '<tr><td style="text-align:left;color:var(--yazi2)">' + ad + '</td>' + L.map((b, i) => '<td class="' + (c ? c(K[i]) : '') + '">' + f(K[i], b) + '</td>').join('') + '</tr>';
+  const satir = (ad, f, c) => '<tr><td style="text-align:left;color:var(--yazi2)">' + ad + '</td>' + L.map((b, i) => '<td class="' + (c ? c(K[i], b) : '') + '">' + f(K[i], b) + '</td>').join('') + '</tr>';
   const topNet = K.reduce((t, k) => t + k.net, 0);
   return '<div class="kart"><div class="kart-ust"><h3>Tesisler karşılaştırması</h3><span class="et">' + K[0].donem + '</span></div>' +
     '<table class="tesis-tablo"><thead><tr><th style="width:' + (L.length > 3 ? 28 : 34) + '%"></th>' + L.map(b => '<th>' + b.ad + '</th>').join('') + '</tr></thead><tbody>' +
     satir('Gelir', k => tlKisa(k.gelir)) + satir('Maaş', k => tlKisa(k.maas)) + satir('Kira', k => tlKisa(k.kira)) + satir('Elektrik', k => tlKisa(k.elek)) +
-    satir('Net', k => tlKisa(k.net), k => k.net >= 0 ? 'iyi' : 'kotu') + '</tbody></table>' +
+    satir('Net', k => tlKisa(k.net), k => k.net >= 0 ? 'iyi' : 'kotu') + satir('OSB', (k, b) => osbTesisDurum(b), (k, b) => /Kiralık|Kendi|İnşaat|Taşınma/.test(osbTesisDurum(b)) ? 'iyi' : '') + '</tbody></table>' +
+    '<div class="alt">OSB: her tesis kendi şehrinin OSB\'sine ayrı geçer (tesisin Ofis > OSB kartı). Hazır = geçiş şartları tamam.</div>' +
     '<div class="satir"><span>Firma toplamı (net)</span><b class="' + (topNet >= 0 ? 'iyi' : 'kotu') + '">' + tl(topNet) + '</b></div>' +
     '<div class="butonlar">' + L.filter(b => b.id !== SUBE_CUR).map(b => '<button class="btn kucuk" data-act="subegor" data-id="' + b.id + '">' + (b.id === 'ana' ? 'Merkeze geç' : b.ad + ' ofisine geç') + '</button>').join('') + '</div></div>';
 }
@@ -897,7 +898,7 @@ function ofisSayfa() {
     const ek = [['tesisbilgi', ad + ': kâr-zarar', 'Net ' + tlKisa(k0.net), tesisKarKarti(SUBE_CUR)], ['tesisler', 'Tesisler', S.subeler.liste.length + ' tesis', tesislerTablosu()]];
     if (SUBE_CUR !== 'ana') {
       const kal = ['vardiya', 'cam', 'sube', 'ayar'];
-      liste = [ek[0], ['yerel', 'Yerel departmanlar', sehirMudurVar() ? 'Müdür var' : 'Müdür yok', yerelOfisKarti()], ['merkez', 'Merkez departmanları', 'Salt okunur', merkezOfisKarti()], ek[1]].concat(bolumler.filter(b => kal.includes(b[0])));
+      liste = [ek[0], ['osb', osbAd(), osbOzet(), osbOfisKarti()], ['yerel', 'Yerel departmanlar', sehirMudurVar() ? 'Müdür var' : 'Müdür yok', yerelOfisKarti()], ['merkez', 'Merkez departmanları', 'Salt okunur', merkezOfisKarti()], ek[1]].concat(bolumler.filter(b => kal.includes(b[0])));
     } else liste = [ek[0], ek[1]].concat(bolumler);
   }
   return '<div class="sayfa"><div class="ofis-bas"><h2>Ofis</h2><button class="btn kucuk" style="margin-left:auto;margin-right:8px" data-act="takvimac">Takvim</button><button class="dugme-ayar" data-act="ayarac" aria-label="Ayarlar">' + ik('ayar') + '</button></div>' + ipucuKart('ofis') +
