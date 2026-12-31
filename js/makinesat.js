@@ -58,6 +58,7 @@ function makineKulSaat() {
     if (!G || G.g !== S.gun) { G = { g: S.gun, c: 0, a: 0 }; m.kulAy.push(G); if (m.kulAy.length > 31) m.kulAy.shift(); }
     G.a++; if (m.kulHs === S.gun * 100 + S.saat) G.c++;
   }
+  if (typeof danSay === 'function') danSay();
 }
 function makineKullanim(m) {
   const L = (m.kulAy || []).filter(G => G.g < S.gun).slice(-MSAT.GUN);

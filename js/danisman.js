@@ -30,14 +30,39 @@ function danOneriler() {
 }
 
 // ---- 1) CAM beklemesi ----
+// Saatlik sayaç (makineKulSaat'ten): her tür için "program bekleyen makine payı" (pb) ve "iş makine bekliyor" payı (mb), ~30 günlük üstel ortalama.
+// pb: türün makinelerinden programı yazılan ya da (boş + uygun iş sırada) olanların oranı; mb: sırada iş var ve hiçbir makine programı/işi beklemiyor (hepsi çalışıyor/serviste).
+function danSay() {
+  const D = S.danisman = S.danisman || { gmSon: 0, log: [] };
+  D.mb = D.mb || {};
+  const sb = (typeof SUBE_CUR !== 'undefined' && SUBE_CUR) || 'ana', T = D.mb[sb] = D.mb[sb] || {};
+  const sirada = S.siparisler.aktif.filter(o => !o.makineId && !o.bitti && !o.projeId && !seriHazirBekler(o));
+  for (const t of ['eks3', 'kopru', 'eks32', 'eks5']) {
+    const mk = turMakineleri(t).filter(m => !m.atRezerve && S.gun >= m.kurulumGunu);
+    if (!mk.length) continue;
+    let prog = 0;
+    for (const m of mk) {
+      if (m.siparisId) { const o = aktifSiparis(m.siparisId); if (o && !o.programli && !o.bitti) prog++; }
+      else if (makineMusait(m) && sirada.some(o => makineUygunIs(m, o))) prog++;
+    }
+    const sr = sirada.some(o => etkinTur(o) === t);
+    const r = T[t] = T[t] || { pb: 0, mb: 0, n: 0 }, a = Math.max(1 / 240, 1 / (r.n + 1));
+    r.pb += (prog / mk.length - r.pb) * a; r.mb += ((sr && prog === 0 ? 1 : 0) - r.mb) * a; r.n++;
+  }
+}
+const danTur = t => { const D = S.danisman, sb = (typeof SUBE_CUR !== 'undefined' && SUBE_CUR) || 'ana'; return (D && D.mb && D.mb[sb] && D.mb[sb][t]) || null; };
+const DAN_PB = 0.15, DAN_MB = 0.3, DAN_MIN_SAAT = 120;      // CAM'e bağlı sayılma eşiği, makine beklemesi eşiği, en az gözlem (saat)
+function danCamTur() { let e = null; for (const t of ['eks3', 'kopru', 'eks32', 'eks5']) { const r = danTur(t); if (r && r.n >= DAN_MIN_SAAT && r.pb >= DAN_PB && (!e || r.pb > e.pb)) e = { t, pb: r.pb }; } return e; }
 function danCam(L) {
-  if (typeof camYukluMu !== 'function' || !camYukluMu()) return;
-  const b = camBekOran() || 0, n = camcilar().length, sy = camYazSev();
+  if (typeof camYukluMu !== 'function') return;
+  const ct = danCamTur();
+  if (!camYukluMu() && !ct) return;
+  const b = Math.max(camBekOran() || 0, ct ? ct.pb : 0), n = camcilar().length, sy = camYazSev();
   const skor = 60 + b * 100;
   const adaylar = (S.camciAdaylari || []).slice().sort((a, c) => c.cam - a.cam || a.maas - c.maas);
   if (adaylar.length && !camFazla()) {
     const a = adaylar[0], art = n ? 1 / (n + 1) : 1, az = Math.round(100 * art * 0.8);
-    L.push({ id: 'cam-camci', skor, baslik: 'CAM programcısı al: ' + a.ad + ' (CAM ' + a.cam + '/5)', neden: 'Makine saatinin %' + danOn(b) + '\'i programcı beklemekle kaybediliyor.',
+    L.push({ id: 'cam-camci', skor, baslik: 'CAM programcısı al: ' + a.ad + ' (CAM ' + a.cam + '/5)', neden: ct && !camYukluMu() ? TUR_AD[ct.t] + ' makinelerinin %' + danOn(ct.pb) + '\'i program bekliyor: sorun makine değil CAM.' : 'Makine saatinin %' + danOn(b) + '\'i programcı beklemekle kaybediliyor.',
       maliyet: a.maas, maliyetYaz: 'aylık ' + tl(a.maas), etki: 'program beklemesi ≈ -%' + az + ', doluluk ≈ +' + Math.max(1, Math.round(b * 100 * art * 0.8)) + ' puan', yap: () => camciAl(a.id), ok: () => !camFazla() && S.camciAdaylari.some(x => x.id === a.id) });
   }
   if (sy < CAM_YAZ.length - 1 && !camYazEngel(sy + 1)) {
@@ -55,15 +80,18 @@ function danMakine(L) {
   for (const t of ['eks3', 'kopru', 'eks32', 'eks5']) {
     const dol = dagilimDoluluk(t), kq = q[t];
     if (dol === null || kq === undefined || dol < DAN.DOLULUK || kq <= DAN.KUYRUK) continue;
+    const r = danTur(t);
+    if (!r || r.n < DAN_MIN_SAAT || r.pb >= DAN_PB || r.mb < DAN_MB) continue;     // işler program bekliyorsa (CAM) ya da makine beklemiyorsa makine önerilmez
     if (!en || kq > en.kq) en = { t, dol, kq };
   }
   if (!en) return;
+  en.mb = danTur(en.t).mb;
   if (S.yerler.some(y => y.gelen && !y.gelen.ikinci && MAKINELER[y.gelen.tip] && makineDefTur(MAKINELER[y.gelen.tip]) === en.t)) return;   // aynı türden makine zaten yolda
   const tip = DAN_MAKINE[en.t], d = MAKINELER[tip], say = turMakineleri(en.t).length || 1;
   const fiyat = makineFiyat(d, false), gerek = yerGerek(d), bos = S.yerler.filter(y => !y.makineId && !y.gelen).length;
-  const yeniKq = Math.round(en.kq * say / (say + 1) * 10) / 10, yeniDol = Math.round(en.dol - 100 / (say + 1) * 0.25);
-  const etki = 'kuyruk ' + String(Math.round(en.kq * 10) / 10).replace('.', ',') + ' → ' + String(yeniKq).replace('.', ',') + ' gün, kapasite +%' + Math.round(100 / say) + ' (doluluk %' + en.dol + ' → ≈ %' + Math.max(60, yeniDol) + ')';
-  const neden = TUR_AD[en.t] + ' makineleri %' + en.dol + ' dolu, işler ' + String(Math.round(en.kq * 10) / 10).replace('.', ',') + ' gün kuyrukta.';
+  const N = Math.max(1, S.makineler.filter(m => !m.atRezerve).length), ciro = Math.round(100 * en.mb * (1 / (say + 1)) * (say / N) * 0.7 * 10) / 10;     // ek kapasitenin yalnız makine bekleyen iş payı kadarı, o türün tesis içindeki payıyla
+  const etki = 'o türün kapasitesi +%' + Math.round(100 / say) + ' · işler saatlerin %' + danOn(en.mb) + '\'inde makine bekliyor · tesis cirosu ≈ ' + (ciro < 1 ? '<+%1' : '+%' + String(ciro).replace('.', ','));
+  const neden = TUR_AD[en.t] + ' makineleri %' + en.dol + ' dolu, işler ' + String(Math.round(en.kq * 10) / 10).replace('.', ',') + ' gün kuyrukta; programı hazır işler makine bekliyor.';
   const skor = 70 + (en.dol - 85) + en.kq * 4;
   if (d.sadece === 'sanayi' && !S.sanayi) return;
   if (bos >= gerek) {

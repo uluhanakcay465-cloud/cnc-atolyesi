@@ -176,6 +176,7 @@ function tedarikciSec(id) { if (ofisUzman('satinalma') && TEDARIKCILER[id]) { S.
 // ---- Tesis başına uç stoğu ----
 // Her tesisin kendi stoğu (S.stok), kendi tüketimi, kendi sipariş ayarı ve yolda siparişleri var. Ana tesis eski alanları (S.ofis.oto / bekleyen) kullanır;
 // şubeler S.ofis.otoT[sid] altında tutulur (ilk erişimde ana tesisin ayarından kopyalanır; eski kayıtlar bozulmaz). Masraf siparişin verildiği tesisin giderine yazılır.
+const OTO_ACIL_FIYAT = 1.2;                                              // uzmansız acil alım: %20 pahalı
 const OTO_GUN = 5, OTO_ACIL_GUN = 3, OTO_TAHMIN_GUN = 0.03;          // hedef stok günü, acil eşik günü, makine başına günlük uç (veri yokken tahmin)
 function otoDurum(sid) {
   sid = sid || (typeof SUBE_CUR !== 'undefined' && SUBE_CUR) || 'ana';
@@ -226,12 +227,12 @@ function otoStokGunluk() {
   const kalan = ucGunKaldi();
   if (kalan <= OTO_ACIL_GUN && S.gun - d.tuk.uyari >= 3 && !d.bekleyen.some(x => x.gun - S.gun <= kalan)) {
     d.tuk.uyari = S.gun;
-    const ned = !kim ? ' (satın alma uzmanı yok: Mağaza\'dan uç al)' : !d.oto.acik ? ' (otomatik stok kapalı)' : '';
+    const ned = !kim ? ' (satın alma uzmanı yok: acil alım yapılacak)' : !d.oto.acik ? ' (otomatik stok kapalı)' : '';
     bildir(ucStokToplam() === 0 ? (sb ? subeAd(d.sid) + ' şubesinde uç stoğu bitti' : 'Uç stoğu bitti') + ned + '.' : (sb ? subeAd(d.sid) + ' şubesinde uç ' : 'Uç stoğu ') + (kalan < 1 ? 'bugün' : Math.ceil(kalan) + ' gün sonra') + ' bitecek' + ned + '.', 'uyari', { sev: 1, popup: false, git: { sekme: 'ofis' } });
   }
-  if (!kim || !d.oto.acik) return;
-  const yerel = kim === 'yerel';
-  const t = yerel ? ofisTedarikci() : subeIcinde('ana', () => ofisTedarikci());
+  if (kim && !d.oto.acik) return;
+  const yerel = kim === 'yerel', acil = !kim;            // acil: hiçbir yerde satın alma uzmanı yok; vardiya sorumlusu / fabrika müdürü / patron %20 pahalıya alır
+  const t = acil ? { teslim: 1 } : yerel ? ofisTedarikci() : subeIcinde('ana', () => ofisTedarikci());
   if (!t) return;
   for (const tur of ['ucuz', 'pahali']) {
     const ayar = d.oto[tur], g = ucGunluk(tur);
@@ -240,12 +241,13 @@ function otoStokGunluk() {
     const esik = yerel ? Math.max(ayar.alt, hedef) : Math.ceil(g * OTO_ACIL_GUN);     // merkez yalnız acil (3 günlük) alım yapar
     if (!ayar.adet || S.stok[tur] + yolda > esik) continue;
     const adet = Math.max(ayar.adet, hedef);
-    const taban = UCLAR[tur].fiyat * adet, net = Math.round(yerel ? satinAlmaFiyat(taban) : subeIcinde('ana', () => satinAlmaFiyat(taban)));
+    const taban = UCLAR[tur].fiyat * adet, net = Math.round(acil ? taban * OTO_ACIL_FIYAT : yerel ? satinAlmaFiyat(taban) : subeIcinde('ana', () => satinAlmaFiyat(taban)));
     if (S.para < net + 2000) { bildir(on + 'otomatik stok: ' + UCLAR[tur].ad.toLowerCase() + ' siparişi için kasa yetmedi.', 'uyari', { git: { sekme: 'ofis' } }); continue; }
     paraEkle(-net);                                                            // masraf bu tesisin giderine yazılır (subeGiderYaz SUBE_CUR)
     d.bekleyen.push({ gun: S.gun + t.teslim + (yerel ? 0 : 1), tur, n: adet });
     O.ay.otoAlim += net; d.tuk.harcama = (d.tuk.harcama || 0) + net;                 // tesise yazılan toplam uç masrafı
-    if (!yerel) bildir(on + 'satın alma uzmanı yok, merkez ' + adet + ' adet ' + UCLAR[tur].ad.toLowerCase() + ' acil sipariş etti (' + tl(net) + ').', 'bilgi', { sev: 0, popup: false });
+    if (acil) { const sr = (typeof gunduzSorumlu === 'function' && gunduzSorumlu()), kisi = sr ? 'Vardiya sorumlusu ' + sr.ad : (!sb && S.fm) ? 'Fabrika müdürü ' + S.fm.ad : 'Patron'; bildir(on + 'Satın alma uzmanı yok, acil alım yapıldı (pahalı): ' + kisi + ' ' + adet + ' adet ' + UCLAR[tur].ad.toLowerCase() + ' aldı (' + tl(net) + ', %' + Math.round((OTO_ACIL_FIYAT - 1) * 100) + ' pahalı).', 'uyari', { sev: 0, popup: false }); }
+    else if (!yerel) bildir(on + 'satın alma uzmanı yok, merkez ' + adet + ' adet ' + UCLAR[tur].ad.toLowerCase() + ' acil sipariş etti (' + tl(net) + ').', 'bilgi', { sev: 0, popup: false });
   }
 }
 // Ofis > Satın alma: tesisin uç stoğu ve otomatik sipariş ayarı (her tesis ofisinde kendi stoğu)
@@ -259,7 +261,7 @@ function ucStokBlok() {
     (d.tuk.harcama ? s('Otomatik alım masrafı (toplam, bu tesisin gideri)', tl(d.tuk.harcama)) : '') + s('Günlük tüketim', '≈ ' + String(Math.round(g * 10) / 10).replace('.', ',') + ' uç · ' + (kal >= 999 ? '—' : 'yeter ≈ ' + Math.floor(kal) + ' gün'), kal <= OTO_ACIL_GUN ? 'kotu' : '') +
     '<div class="alt">' + (kim === 'yerel' ? 'Sipariş bu tesisin satın alma uzmanından, masraf bu tesisin giderine yazılır. Stok ' + OTO_GUN + ' günlük ihtiyacın altına inince sipariş verilir (teslim ' + T.teslim + ' gün).'
       : kim === 'merkez' ? 'Bu tesiste satın alma uzmanı yok: merkezin uzmanı stok ' + OTO_ACIL_GUN + ' günlük ihtiyacın altına inince acil sipariş verir (teslim ' + (T.teslim + 1) + ' gün); masraf bu tesisin giderine yazılır.'
-      : 'Satın alma uzmanı yok: otomatik sipariş çalışmaz, uçları Mağaza\'dan almalısın.') + ' Malzeme parça başına alındığı için ayrı stok tutulmaz; toplu malzeme stoğu merkezde ortaktır.</div>';
+      : 'Satın alma uzmanı yok (merkezde de): stok ' + OTO_ACIL_GUN + ' günlük ihtiyacın altına inince vardiya sorumlusu, fabrika müdürü ya da patron %' + Math.round((OTO_ACIL_FIYAT - 1) * 100) + ' pahalıya acil alım yapar.') + ' Malzeme parça başına alındığı için ayrı stok tutulmaz; toplu malzeme stoğu merkezde ortaktır.</div>';
   if (kim) {
     h += ['ucuz', 'pahali'].map(t => '<div class="satir" style="flex-wrap:wrap"><span>' + UCLAR[t].ad + ' · en az alt ve sipariş</span>' +
       '<span class="adim"><button class="btn kucuk" data-act="otoayar" data-tur="' + t + '" data-alan="alt" data-d="-1">-</button> alt ' + d.oto[t].alt + ' <button class="btn kucuk" data-act="otoayar" data-tur="' + t + '" data-alan="alt" data-d="1">+</button> · ' +

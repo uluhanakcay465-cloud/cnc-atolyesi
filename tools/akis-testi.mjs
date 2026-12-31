@@ -58,7 +58,8 @@ dene('ucsube', () => {
     S.ofis.dep.satinalma = { acik: true, uzman: { ad: 'Test', seviye: 2, xp: 0, maas: 1, karakter: Object.keys(OFIS_KARAKTERLER)[0] }, ekip: [], adaylar: [], adayGun: 0 };
     subeleriBaslat(); const id = 's' + (++S.subeler.sayac);
     S.subeler.liste.push({ id, sehir: 'ankara', ad: SEHIRLER.ankara.ad, kademe: 0, ctx: subeCtxOlustur('ankara'), muh: { ay: muhAy(), gecen: muhAy() } }); })()`);
-  for (const kip of ['merkez', 'yerel']) {
+  for (const kip of ['merkez', 'yerel', 'acil']) {
+    if (kip === 'acil') cal("(()=>{ S.ofis.dep.satinalma.uzman = null; subeIcinde('s1', () => { yerOfis().dep.satinalma.uzman = null; }); })()");
     if (kip === 'yerel') cal("(()=>{ S.ofis.dep.satinalma.uzman = null; subeIcinde('s1', () => { const y = yerOfis(); y.dep.satinalma = { acik: true, uzman: { ad: 'Yerel', seviye: 2, xp: 0, maas: 1, karakter: Object.keys(OFIS_KARAKTERLER)[0] }, ekip: [], adaylar: [], adayGun: 0 }; }); })()");
     cal("subeIcinde('s1', () => { S.stok = { ucuz: 0, pahali: 0 }; if (S.ofis.otoT) delete S.ofis.otoT.s1; })");
     const o0 = cal('(S.ofis.tuk && S.ofis.tuk.s1 && S.ofis.tuk.s1.harcama) || 0'), g0 = cal("subeBul('s1').muh.ay.gider"), gS = cal('S.gun');
@@ -85,8 +86,9 @@ kontrol(kd && kd.parca > 0, 'kalite kontrolü parça saymadı');
 kontrol(say.tamirEdildi, 'arızalı makine 22 gün içinde tamir edilmedi');
 kontrol(say.ortakTutarsiz === 0, 'ortak makine kaydı tutarsız (' + say.ortakTutarsiz + ')');
 kontrol(say.iade > 0, 'zorlanan iade/şikâyet gerçekleşmedi');
-console.log('Akış testi: ' + gunSon + ' gün, şube uç ' + (ucSube.merkez && ucSube.yerel ? 'merkez ' + ucSube.merkez.yolda + '/yerel ' + ucSube.yerel.yolda : 'yok') + ', kabul ' + say.kabul + ', teslim ' + teslim + ', iade/şikâyet ' + say.iade + ', maaş günü ' + say.maas + ', iş bölme ' + say.bolBildirim + ', oto iş ' + say.otoAl + ', arıza ' + say.ariza + ' (tamir ' + (say.tamirEdildi ? 'tamam' : 'yok') + ')' + ', kalite parça ' + (kd ? kd.parca : '?') + ', hata günlüğü ' + gunluk.length);
-for (const kip of ['merkez', 'yerel']) { const u = ucSube[kip]; kontrol(u && u.yolda > 0, 'şubede uç bitince sipariş verilmedi (' + kip + ')'); kontrol(u && u.stok > 0, 'şube uç siparişi stoğa girmedi (' + kip + ')'); kontrol(u && u.sube, 'uç masrafı şube giderine yazılmadı (' + kip + ')'); }
+console.log('Akış testi: ' + gunSon + ' gün, şube uç ' + (ucSube.merkez && ucSube.yerel && ucSube.acil ? 'merkez ' + ucSube.merkez.yolda + '/yerel ' + ucSube.yerel.yolda + '/acil ' + (ucSube.acil ? ucSube.acil.yolda : 0) : 'yok') + ', kabul ' + say.kabul + ', teslim ' + teslim + ', iade/şikâyet ' + say.iade + ', maaş günü ' + say.maas + ', iş bölme ' + say.bolBildirim + ', oto iş ' + say.otoAl + ', arıza ' + say.ariza + ' (tamir ' + (say.tamirEdildi ? 'tamam' : 'yok') + ')' + ', kalite parça ' + (kd ? kd.parca : '?') + ', hata günlüğü ' + gunluk.length);
+kontrol(cal('globalThis.__bld').some(m => /Satın alma uzmanı yok, acil alım yapıldı \(pahalı\)/.test(m)), 'uzmansız acil uç alımı bildirimi yok');
+for (const kip of ['merkez', 'yerel', 'acil']) { const u = ucSube[kip]; kontrol(u && u.yolda > 0, 'şubede uç bitince sipariş verilmedi (' + kip + ')'); kontrol(u && u.stok > 0, 'şube uç siparişi stoğa girmedi (' + kip + ')'); kontrol(u && u.sube, 'uç masrafı şube giderine yazılmadı (' + kip + ')'); }
 gunluk.forEach(h => hatalar.push('Hata günlüğü: ' + h.m));
 [...new Set(hatalar)].slice(0, 6).forEach(h => console.error('  HATA: ' + h));
 console.log((hatalar.length ? 'BAŞARISIZ' : 'Tamam') + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn)');
