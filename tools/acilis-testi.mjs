@@ -43,7 +43,7 @@ if (!EDGE) { console.warn('Edge bulunamadı: tarayıcı testi atlandı (yalnız 
 
 const port = 9500 + Math.floor(Math.random() * 400);
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-acilis-'));
-const proc = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--window-size=390,844', '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--window-size=390,844', '--no-first-run', '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
 const temizle = () => { try { proc.kill(); } catch (e) {} setTimeout(() => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} }, 500); };
 const zaman = setTimeout(() => { console.error('Açılış testi zaman aşımı (90 sn)'); temizle(); process.exit(1); }, 90000);
 
@@ -98,6 +98,27 @@ try {
   const konsolHata = [...new Set(konsol)];
   konsolHata.forEach(h => kotu('Konsol: ' + h));
   console.log('Tarayıcı testi: ' + ozet.sekme + ' sekme, ' + ozet.alt + ' alt sekme, ' + ozet.akor + ' bölüm açıldı, konsol hatası ' + konsolHata.length);
+  // ç) Canlı görünüm (3D): kütüphane açılışta yüklenmez; pencere açılıp kapanır, hata çıkmaz, kapanınca kalıntı kalmaz
+  {
+    konsol.length = 0;
+    const onceTHREE = await ev('typeof THREE');
+    if (onceTHREE !== 'undefined') kotu('Canlı görünüm: three.js oyun açılışında yüklenmiş (yalnız pencere açılınca yüklenmeli)');
+    const r = await ev(`(async()=>{ window.kaydet=()=>{}; UI.modal=null; S.olaylar=[]; const m=S.makineler.find(canliDestek); if(!m) return {yok:1};
+      UI.sekme='atolye'; UI.secili=m.id; arayuzCiz(true); const bt=!!document.querySelector('[data-act=canli]'); EYLEMLER.canli();
+      for(let i=0;i<100&&!(CANLI.ac&&(CANLI.ac.sahne||/açılamadı|yüklenemedi/.test(CANLI.ac.kok.innerText)));i++) await new Promise(r=>setTimeout(r,100));
+      const acik=!!CANLI.ac, s=CANLI.ac&&CANLI.ac.sahne; if(s){ for(let i=0;i<40;i++) s.adim(0.05); }
+      const ilk=!!s; canliKapat(); EYLEMLER.canli(); canliKapat();
+      return {bt,acik,sahne:ilk,kapali:CANLI.ac===null&&!document.getElementById('canli')}; })()`);
+    if (!r.yok) {
+      if (!r.bt) kotu('Canlı görünüm düğmesi makine kartında yok');
+      if (!r.acik) kotu('Canlı görünüm penceresi açılmadı');
+      if (!r.kapali) kotu('Canlı görünüm kapanınca kalıntı kaldı');
+    }
+    await sleep(300);
+    const cv = [...new Set(konsol)]; cv.forEach(h => kotu('Canlı görünüm konsol: ' + h));
+    console.log('Canlı görünüm testi: ' + (r.yok ? 'makine yok, atlandı' : 'pencere açıldı' + (r.sahne ? ' (3D sahne kuruldu)' : ' (WebGL yok: ileti gösterildi)') + ', kapandı') + ', konsol hatası ' + cv.length);
+  }
+
   // c) yavaş / sırasız yükleme: script yanıtları rastgele geciktirilir (ui.js en geç); açılışta hata çıkmamalı (UI tanımsız vb.)
   {
     konsol.length = 0;
