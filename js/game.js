@@ -486,6 +486,7 @@ function makineSaat(m, gece) {
   const rb = robotModu(m) ? robotCalisma(m, gece) : null;
   if (rb && !gece && !rb.ok) return;                           // ayar operatörü yok: robot hücresi başlayamaz
   if (gece && !m.geceOperatorId && !(rb && rb.ok)) return;     // gece vardiyasında operatörü yoksa makine durur (robot hücresi hariç)
+  if (!rb && ucOtoDene(m, gece)) { /* operatör ucu kendisi taktı: durSaat=1, bu saat kısa duruş */ }
   if (m.arizaTur) return;
   if (m.durSaat > 0) { m.durSaat--; return; }
   if (m.durdu) return;
@@ -864,6 +865,43 @@ function programBitti(g) {
 // ---------------------------------------------------------------------
 // Makine işlemleri
 // ---------------------------------------------------------------------
+// ---- Otomatik uç değişimi ----
+// Makinede çalışan operatör varsa (gündüz operatörü, gece operatörü) ve stokta uç varsa uç kırılmadan önce kendisi değiştirir:
+// kısa duruş (1 saat), oyuncuya bildirim yok; yalnız gün sonu özetine yazılır. Makinede kimse yoksa ya da stok yoksa elle değişim/uyarı kalır.
+// Robot hücresi (ayar operatörü/kardeş takım/nöbetçi) ve vardiya sorumlusu kendi yollarından değiştirir (seri.js, robotkadro.js, sorumlu.js).
+const UC_OTO_ESIK = 12;                                  // operatör ucu bu % altında değiştirir
+function ucSayac(tip) {
+  const I = S.istat; if (!I) return;
+  const B = I.ucBugun || (I.ucBugun = { elle: 0, op: 0, sor: 0, rob: 0 });
+  B[tip] = (B[tip] || 0) + 1;
+  const T = I.ucTop || (I.ucTop = { elle: 0, op: 0, sor: 0, rob: 0 });
+  T[tip] = (T[tip] || 0) + 1;
+}
+function ucGunSonu() {
+  const I = S.istat; if (!I || !I.ucBugun) return;
+  const B = I.ucBugun, top = (B.elle || 0) + (B.op || 0) + (B.sor || 0) + (B.rob || 0);
+  I.ucGun = I.ucGun || []; I.ucGun.push({ g: S.gun - 1, e: B.elle || 0, o: B.op || 0, s: B.sor || 0, r: B.rob || 0 }); if (I.ucGun.length > 30) I.ucGun.shift();
+  I.ucBugun = null;
+  if (top && ((B.op || 0) + (B.sor || 0) + (B.rob || 0))) bildir('Dün ' + top + ' uç değişimi: ' + (B.op ? B.op + ' operatör, ' : '') + (B.sor ? B.sor + ' sorumlu, ' : '') + (B.rob ? B.rob + ' robot hücresi, ' : '') + (B.elle ? B.elle + ' elle' : '0 elle') + '.', 'bilgi', { sev: 0, popup: false });
+}
+function ucOtoDene(m, gece) {
+  if (S.ayarlar && S.ayarlar.ucOtoKapali) return false;   // gizli: eski davranış (karşılaştırma için)
+  if (m.arizaTur === 'ariza' || m.durSaat > 0 || m.durdu || S.gun < m.kurulumGunu || robotModu(m)) return false;
+  if (gece && !(geceAcikMi() && insanGeceVar())) return false;
+  const q = personelBul(gece ? m.geceOperatorId : m.operatorId);
+  if (!q || !operatorHazir(q) || operatorMesgul(q)) return false;
+  const gerek = m.arizaTur === 'uc' || (m.siparisId && m.ucOmru <= UC_OTO_ESIK);
+  if (!gerek) return false;
+  const tur = S.stok[m.ucTur] > 0 ? m.ucTur : Object.keys(UCLAR).find(t => S.stok[t] > 0);
+  if (!tur) {
+    if (m.ucOtoUyari !== S.gun) { m.ucOtoUyari = S.gun; bildir(m.ad + ': uç bitiyor ama bu tesisin stoğunda uç yok. Mağaza\'dan uç al!', 'kotu', { sev: 1, git: { sekme: 'atolye', makine: m.id } }); }
+    return false;
+  }
+  S.stok[tur]--; ucTuket(tur); ucSayac('op');
+  m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null; m.ucUyarildi = false;
+  m.durSaat = 1; m.durSebep = 'Uç değişiyor';
+  return true;
+}
 function ucDegistir(makineId, tur) {
   const m = makineBul(makineId);
   if (!m) return;
@@ -872,8 +910,8 @@ function ucDegistir(makineId, tur) {
   if (m.durSaat > 0) { toast('Makine serviste.', 'uyari'); return; }
   if (!S.stok[tur]) { toast('Stokta ' + UCLAR[tur].ad.toLowerCase() + ' yok. Mağaza\'dan al.', 'uyari'); return; }
   if (S.patron.enerji < 3) { toast('Patron çok yorgun, dinlen.', 'uyari'); return; }
-  S.stok[tur]--; ucTuket(tur);
-  m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null;
+  S.stok[tur]--; ucTuket(tur); ucSayac('elle');
+  m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null; m.ucUyarildi = false;
   m.durSaat = 1; m.durSebep = 'Uç değişiyor';
   enerjiHarca(4);
   toast('Uç değiştirildi.', 'iyi');
@@ -1141,6 +1179,7 @@ function ucSatinAl(tur, adet) {
 // ---------------------------------------------------------------------
 function yeniGun() {
   S.gun++; S.saat = AYAR.mesaiBas;
+  ucGunSonu();
   S.patron.enerji = Math.min(100, S.patron.enerji + 45);
   S.gelir30 = S.gelir30 || []; S.gelir30.push(S.bugun.gelir || 0); if (S.gelir30.length > 90) S.gelir30.shift();   // gece vardiyası kazanç tahmini için son 30 gün geliri
   S.bugun = { gelir: 0, gider: 0 };

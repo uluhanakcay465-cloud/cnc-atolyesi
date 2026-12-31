@@ -69,7 +69,8 @@ function canliVeri(m) {
   return {
     id: m.id, ad: m.ad, marka: mm.marka, model: mm.model, eksen: d.eksen, durum: hesap, durAd: du.ad, andon: an,
     parca: o ? o.parca : '', musteri: o ? (o.musteri || '') : '', adet: o ? o.adet : 0, iyi: o ? o.iyi : 0, mal: o ? o.malzeme : 'aluminyum', jid: o ? o.id : 0,
-    ucOm: Math.round(m.ucOmru), op: p ? p.ad : '', kir, saat: S.saat, kopru: !!d.kopru, torna: d.torna || 0, robot: !!m.robot, robotMod: !!m.robot && typeof robotModu === 'function' && robotModu(m)
+    ucOm: Math.round(m.ucOmru), op: p ? p.ad : '', kir, saat: S.saat, kopru: !!d.kopru, torna: d.torna || 0, robot: !!m.robot, robotMod: !!m.robot && typeof robotModu === 'function' && robotModu(m),
+    ucDeg: m.durSaat > 0 && m.durSebep === 'Uç değişiyor' && !m.arizaTur    // operatör/sorumlu ucu değiştiriyor: magazin döner
   };
 }
 
@@ -542,7 +543,7 @@ function canliSahneKur(ot) {
   }
 
   // ---- durum ----
-  let seg = 0, speedMul = 1, hq = true, hedef = V.durum, stT = 0, rpm = 0, acc = 0, atcSpin = 0, cC = -Math.PI / 2, aA = 0, tcT = 0, tcHedef = null, curSu = 0, bekler = false;
+  let ucSpinT = 0, seg = 0, speedMul = 1, hq = true, hedef = V.durum, stT = 0, rpm = 0, acc = 0, atcSpin = 0, cC = -Math.PI / 2, aA = 0, tcT = 0, tcHedef = null, curSu = 0, bekler = false;
   const tp = new T.Vector3(bes || ikiBir ? 0.3 : 0, -0.4, 0), o = new T.Vector3(), o2 = new T.Vector3(), tipW = new T.Vector3(), tmp = new T.Vector3(), lp = new T.Vector3();
   let sablon = null, parcaAd = null, jidSon = -1, malSon = '', cevrim = 0;
   const kapAc = { v: 0, hedef: 0 };
@@ -675,7 +676,7 @@ function canliSahneKur(ot) {
     const ucDeg = tcHedef !== null;
     if (!calis || dur) {
       rpm = Math.max(0, rpm - dt * 1.8); tp.y = Math.max(SAFE - 0.3, tp.y - dt * 1.2);
-      if (V.durum === 'bekle' || V.durum === 'uc') atcSpin += 0;
+      if (V.ucDeg && !dur) { atcSpin += dt * 2.5; ucSpinT += dt; }          // otomatik uç değişimi: magazin döner
     } else if (ucDeg) {
       rpm = Math.max(0, rpm - dt * 2); tp.y = Math.max(SAFE - 0.3, tp.y - dt * 1.2); atcSpin += dt * 2.5; tcT += dt;
       if (tcT > 1.3) { tkSec(tcHedef); tcHedef = null; tcT = 0; }
@@ -1290,7 +1291,7 @@ function canliSahneB(ot, tur) {
   }
 
   // ---- parça kurulumu ----
-  let curTool = 'kaba', jidSon = -1, malSon = '', cevrim = 0, seg = 0, speedMul = 1, hq = true, rpm = 0, acc = 0, atcSpin = 0, stT = 0;
+  let ucSpinT = 0, curTool = 'kaba', jidSon = -1, malSon = '', cevrim = 0, seg = 0, speedMul = 1, hq = true, rpm = 0, acc = 0, atcSpin = 0, stT = 0;
   const tp = new T.Vector3(0, -0.4, 0), o = new T.Vector3(), o2 = new T.Vector3(), tipW = new T.Vector3(), tmp = new T.Vector3();
   function tkSec(ad) {
     curTool = ad;
@@ -1414,6 +1415,8 @@ function canliSahneB(ot, tur) {
     else { kisi.position.x += (YUR.x - kisi.position.x) * Math.min(1, dt * 2); kisi.position.z += (YUR.z - kisi.position.z) * Math.min(1, dt * 2); kisi.rotation.y = 0; kolSag.rotation.x *= 0.9; kolSol.rotation.x *= 0.9; }
     const dur = !!olay.ad, sdt = dt * speedMul, ucDeg = tcHedef !== null;
     const SAFEY = torna ? sablon.pr + 0.3 : SAFE - 0.3;
+    if (!V.ucDeg) ucSpinT = 0;
+    if (V.ucDeg && !dur) { atcSpin += dt * 2.5; ucSpinT += dt; if (torna) turHedef = Math.floor(ucSpinT / 0.8) * Math.PI / 4; }
     if (!calis || dur) { rpm = Math.max(0, rpm - dt * 1.8); if (kopru) tp.y = Math.max(SAFE - 0.3, tp.y - dt * 1.2); else tp.y += (sablon.pr + 0.3 - tp.y) * Math.min(1, dt * 2); }
     else if (ucDeg) { rpm = Math.max(0, rpm - dt * 2); if (kopru) tp.y = Math.max(SAFE - 0.3, tp.y - dt * 1.2); else tp.y += (sablon.pr + 0.3 - tp.y) * Math.min(1, dt * 3); atcSpin += dt * 2.5; tcT += dt; if (torna) turHedef = (istasyon[tcHedef] || 0) * Math.PI / 4; if (tcT > 1.3 && (!torna || Math.abs(turHedef - turAci) < 0.03)) { tkSec(tcHedef); tcHedef = null; tcT = 0; } }
     else {

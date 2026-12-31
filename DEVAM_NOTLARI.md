@@ -1058,3 +1058,10 @@ Bot8 (STAJ=3 HZMIN=600000 KALIP=1 TORNA=1 SAV=1) 10 yapılandırma/şehir, tohum
 - Robot hücresi (`canliRobot`, `m.robot` varsa; 3/3+2/5 eksen, köprülü ve torna): kol (yaw + 2 bağlantı + bilek, ters kinematik) makinenin yanında; `robotModu(m)` doğruysa parça değişimini operatör yerine robot yapar (kapı açılır, bitmiş parça alınır, palete bırakılır, ham parça alınıp masaya konur); palette iki yığın. "Robot" kamera düğmesi. Robotlu makinede varsayılan kamera geniş.
 - Test: acilis-testi her tür için (köprülü, torna 1/2, 3+2, 5 eksen) pencereyi açıp 60 adım ilerletip kapatır (robotlu/robotsuz dönüşümlü). Süre ~32 sn.
 - Bilinen sınırlar: torna "Frezeleme" ve diş yalnız görsel; plastik malzeme yok; köprülüde kapı/kabin yok (açık makine), vinç yok.
+
+## Otomatik uç değişimi (operatör)
+- Önceki kural: oyuncu elle (`ucDegistir`), vardiya sorumlusu (`sorumluUc`, <%20), robot hücresinde ayar operatörü/kardeş takım/nöbetçi. Makinede operatör varken bile uç kırılınca makine durup oyuncuyu bekliyordu.
+- Yeni: `ucOtoDene(m, gece)` (game.js, `makineSaat` içinde): makinede çalışan operatör (gündüz/gece) varsa, stokta uç varsa ve uç <= %12 (`UC_OTO_ESIK`) ya da `arizaTur==='uc'` ise operatör kendisi değiştirir (durSaat=1, bildirim yok). Stok yoksa günde bir kez uyarı, kart "Uç yok" (makineDurum).
+- Sayaç: `S.istat.ucTop/ucBugun/ucGun` (elle / op / sor / rob); gün sonu özeti `ucGunSonu()` tek satır bildirim (sev 0, popup yok). Sorumlu artık bildirim üretmez, yalnız sorumlu günlüğüne yazar.
+- Gizli bayrak: `S.ayarlar.ucOtoKapali=true` eski davranış (karşılaştırma).
+- Canlı görünüm: `V.ucDeg` (durSebep 'Uç değişiyor') iken magazin/taret döner.

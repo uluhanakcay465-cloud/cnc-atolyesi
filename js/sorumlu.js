@@ -224,11 +224,11 @@ function sorumluUc(sr) {
       }
       continue;
     }
-    S.stok[tur]--; ucTuket(tur);
-    m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null;
+    S.stok[tur]--; ucTuket(tur); ucSayac('sor');
+    m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null; m.ucUyarildi = false;
     m.durSaat = 1; m.durSebep = 'Uç değişiyor';
     sr.ucDegisim = (sr.ucDegisim || 0) + 1;
-    sLog('Sorumlu ' + sr.ad + ', ' + m.ad + ' ucunu değiştirdi.', 'bilgi', { grup: 'sruc', ad: sr.ad });
+    sr.log.push({ gun: S.gun, saat: S.saat, metin: 'Sorumlu ' + sr.ad + ', ' + m.ad + ' ucunu değiştirdi.' }); if (sr.log.length > SORUMLU_LOG_MAX) sr.log.shift();   // bildirim yok: gün sonu özetinde
   }
 }
 
