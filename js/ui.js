@@ -806,6 +806,7 @@ function yerelOfisKarti() {
       else h += satir('Aday sayısı', '+' + ikAdayEk()) + satir('Moral artışı', '+' + ikEtki('moral').toFixed(2) + '/gün');
       if (!mudur) h += '<div class="alt kotu">Müdür olmadığı için etki %' + Math.round(OFIS_MUDURSUZ_VERIM * 100) + ' verimle çalışıyor.</div>';
     }
+    if (id === 'satinalma') h += ucStokBlok();
     h += '</div>';
   }
   const kapsam = K.kapsam && K.kapsam[SUBE_CUR];

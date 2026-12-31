@@ -145,7 +145,7 @@ function robotNobetSaat() {
     if (!m.nobetGel) { m.nobetGel = hs + NOBET_SURE[0] + Math.floor(Math.random() * (NOBET_SURE[1] - NOBET_SURE[0] + 1)); continue; }
     if (hs < m.nobetGel || say >= 2) continue;
     if (s === 'sikisma') { m.robot.sikisma = 0; }
-    else if (s === 'uc') { const tur = robotUcTur(m); if (!tur) continue; S.stok[tur]--; m.ucOmru = 100; m.ucTur = tur; if (m.arizaTur === 'uc') m.arizaTur = null; }
+    else if (s === 'uc') { const tur = robotUcTur(m); if (!tur) continue; S.stok[tur]--; ucTuket(tur); m.ucOmru = 100; m.ucTur = tur; if (m.arizaTur === 'uc') m.arizaTur = null; }
     else if (s === 'ariza') { const u = arizaUcret(m); paraEkle(-u); m.arizaTur = null; m.arizaDetay = null; N.masraf += u; }
     m.durSaat = 1; m.durSebep = 'Nöbetçi müdahale etti'; m.nobetGel = 0; say++; N.mudahale++;
     N.son = n.ad.split(' ')[0] + ' ' + kisaAd(m) + ' (' + ({ sikisma: 'sıkışma', uc: 'uç değişimi', ariza: 'küçük arıza' })[s] + '), g' + S.gun + ' s' + (S.saat % 24);

@@ -60,7 +60,7 @@ function robotHazirla(m, rb, gece) {
     const tur = robotUcTur(m);
     if (rb.gozetimsiz && !R.kardes) return false;        // Uç bitti, kardeş takım yok
     if (!tur) { if (R.ucUyari !== S.gun) { R.ucUyari = S.gun; bildir(m.ad + ': uç bitti ama stokta uç yok. Mağaza\'dan uç al!', 'kotu', { sev: 1, popup: false, git: { sekme: 'atolye', makine: m.id } }); } return false; }
-    S.stok[tur]--; m.ucOmru = 100; m.ucTur = tur; m.ucUyarildi = false;
+    S.stok[tur]--; ucTuket(tur); m.ucOmru = 100; m.ucTur = tur; m.ucUyarildi = false;
     if (rb.gozetimsiz) R.kardesSay = (R.kardesSay || 0) + 1;
     else { m.rbStop = { hs: hsNow(), k: 'u' }; return false; }                            // ayar operatörü ucu değiştirdi: bu saat kaybolur
   }

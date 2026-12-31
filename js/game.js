@@ -130,7 +130,7 @@ function makineDurum(m) {
   if (tasiniyor()) return { k: 'servis', ad: 'Taşınma sürüyor', sinif: 'bekle' };
   if (haftaSonuMu() && !mesaiMi() && !robotModu(m) && !(m.durSaat > 0) && !m.arizaTur) return { k: 'gece', ad: 'Hafta sonu tatili', sinif: 'bekle' };
   if (S.gun < m.kurulumGunu) return { k: 'kurulum', ad: 'Devreye alınıyor', sinif: 'bekle' };
-  if (m.arizaTur === 'uc') return { k: 'uc', ad: 'Uç kırıldı', sinif: 'kotu' };
+  if (m.arizaTur === 'uc') return { k: 'uc', ad: (typeof ucStokToplam === 'function' && !ucStokToplam()) ? 'Uç yok' : 'Uç kırıldı', sinif: 'kotu', sebepUzun: (typeof ucStokToplam === 'function' && !ucStokToplam()) ? 'Bu tesisin uç stoğu bitti: sipariş gelene ya da Mağaza\'dan uç alınana kadar makine durur' : undefined };
   if (m.arizaTur === 'ariza') return { k: 'ariza', ad: m.servisBitis ? 'Ucuz servis yolda' : 'Arızalı', sinif: 'kotu' };
   if (m.durSaat > 0) return { k: 'servis', ad: m.durSebep || 'Serviste', sinif: 'bekle' };
   const gece = geceSaatiMi() || (vardiyaDisiMi() && robotModu(m) && isiksizGeceVar());
@@ -872,7 +872,7 @@ function ucDegistir(makineId, tur) {
   if (m.durSaat > 0) { toast('Makine serviste.', 'uyari'); return; }
   if (!S.stok[tur]) { toast('Stokta ' + UCLAR[tur].ad.toLowerCase() + ' yok. Mağaza\'dan al.', 'uyari'); return; }
   if (S.patron.enerji < 3) { toast('Patron çok yorgun, dinlen.', 'uyari'); return; }
-  S.stok[tur]--;
+  S.stok[tur]--; ucTuket(tur);
   m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null;
   m.durSaat = 1; m.durSebep = 'Uç değişiyor';
   enerjiHarca(4);

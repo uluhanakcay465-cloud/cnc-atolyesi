@@ -224,7 +224,7 @@ function sorumluUc(sr) {
       }
       continue;
     }
-    S.stok[tur]--;
+    S.stok[tur]--; ucTuket(tur);
     m.ucOmru = 100; m.ucTur = tur; m.arizaTur = null;
     m.durSaat = 1; m.durSebep = 'Uç değişiyor';
     sr.ucDegisim = (sr.ucDegisim || 0) + 1;

@@ -154,7 +154,7 @@ const digerSubeBekliyor = () => !!(S.subeler && S.subeler.liste.some(b => b.id !
 function subeGunluk() {
   if (geceAcikMi()) vardiyaDevir('gece');
   subeHurdaGuncelle(subeBul(SUBE_CUR));
-  moralGunluk(); stajGunluk(); sorumluGunluk(); yonetimGunluk(); yerelOfisGunluk(); personelOlaylari(); zeminGunluk(); makineTeslimGunluk();
+  moralGunluk(); stajGunluk(); sorumluGunluk(); yonetimGunluk(); yerelOfisGunluk(); otoStokGunluk(); personelOlaylari(); zeminGunluk(); makineTeslimGunluk();
   if (S.sanayi) { projeGunluk(); osbGunluk(); }
   gecikmeKontrol(); teklifleriYenile(false);
   if (S.gun - S.adayGunu >= AYAR.adayYenilemeGun) adaylariYenile();
