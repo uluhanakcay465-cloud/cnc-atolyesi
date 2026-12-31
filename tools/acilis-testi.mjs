@@ -109,6 +109,14 @@ try {
       const acik=!!CANLI.ac, s=CANLI.ac&&CANLI.ac.sahne; if(s){ for(let i=0;i<40;i++) s.adim(0.05); }
       const ilk=!!s; canliKapat(); EYLEMLER.canli(); canliKapat();
       return {bt,acik,sahne:ilk,kapali:CANLI.ac===null&&!document.getElementById('canli')}; })()`);
+    // her makine türü (köprülü, torna, 3+2, robot hücreli) açılıp kapanır
+    const r2 = r.yok ? [] : await ev(`(async()=>{ const m=S.makineler[0], eski=m.tip, sonuc=[]; window.robotModu=()=>true;
+      const gor={}; for (const k of Object.keys(MAKINELER).filter(k=>{const d=MAKINELER[k],t=d.kopru?'k':d.torna?'t'+d.torna:(d.eksen==='3+2'||d.eksen===5)?'e'+d.eksen:null; if(!t||gor[t])return false; gor[t]=1; return true;})) {
+        m.tip=k; m.robot=sonuc.length%2?{palet:0}:null; UI.secili=m.id; EYLEMLER.canli();
+        for(let i=0;i<100&&!(CANLI.ac&&(CANLI.ac.sahne||/açılamadı|yüklenemedi/.test(CANLI.ac.kok.innerText)));i++) await new Promise(r=>setTimeout(r,100));
+        const s=CANLI.ac&&CANLI.ac.sahne; if(s){ for(let i=0;i<60;i++) s.adim(0.05); } canliKapat(); sonuc.push([k,!!s,CANLI.ac===null&&!document.getElementById('canli')]);
+      } m.tip=eski; m.robot=null; return sonuc; })()`);
+    r2.forEach(([k, sahne, kapali]) => { if (!kapali) kotu('Canlı görünüm (' + k + ') kapanınca kalıntı kaldı'); });
     if (!r.yok) {
       if (!r.bt) kotu('Canlı görünüm düğmesi makine kartında yok');
       if (!r.acik) kotu('Canlı görünüm penceresi açılmadı');
@@ -116,7 +124,7 @@ try {
     }
     await sleep(300);
     const cv = [...new Set(konsol)]; cv.forEach(h => kotu('Canlı görünüm konsol: ' + h));
-    console.log('Canlı görünüm testi: ' + (r.yok ? 'makine yok, atlandı' : 'pencere açıldı' + (r.sahne ? ' (3D sahne kuruldu)' : ' (WebGL yok: ileti gösterildi)') + ', kapandı') + ', konsol hatası ' + cv.length);
+    console.log('Canlı görünüm testi: ' + (r.yok ? 'makine yok, atlandı' : 'pencere açıldı' + (r.sahne ? ' (3D sahne kuruldu)' : ' (WebGL yok: ileti gösterildi)') + ', kapandı; ' + r2.length + ' makine türü denendi') + ', konsol hatası ' + cv.length);
   }
 
   // c) yavaş / sırasız yükleme: script yanıtları rastgele geciktirilir (ui.js en geç); açılışta hata çıkmamalı (UI tanımsız vb.)
